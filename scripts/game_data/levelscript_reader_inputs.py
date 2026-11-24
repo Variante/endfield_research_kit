@@ -5,6 +5,12 @@ route or contract can change an earlier refusal. The development import scan
 only supplements that scope with external shared sources; it never narrows it.
 NativeImage's path-loaded helpers and their Python helper directory are
 explicit additional dependencies, including newly added helper files.
+
+Rows name each file by its repository-relative path with its raw length and
+SHA-256, so a receipt recorded by one checkout authenticates in any other
+checkout of byte-identical code (a worktree), while a changed, added or
+removed file still fails the equality join. v1 rows carried absolute paths;
+a v1 receipt never equals a v2 snapshot and is re-recorded once.
 """
 from __future__ import annotations
 
@@ -17,7 +23,7 @@ from scripts.game_data.il2cpp.native_image import METADATA_HELPER_PATH, NATIVE_M
 from scripts.game_data.string_pool import PAGE_RE
 from scripts.repo_paths import REPO_ROOT
 
-SCHEMA = "endfield.levelscript-complete-reader-inputs.v1"
+SCHEMA = "endfield.levelscript-complete-reader-inputs.v2"
 
 
 def snapshot_string_pool_inputs(json_dir: Path) -> dict[str, Any]:
@@ -59,6 +65,19 @@ def complete_reader_input_paths() -> list[Path]:
     return sorted(paths)
 
 
+def reader_input_key(path: Path | str) -> str | None:
+    """The snapshot row name of ``path``, or None outside this checkout."""
+    try:
+        return Path(path).resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
+def reader_input_path(key: str) -> Path:
+    """The running checkout's file for a snapshot row name."""
+    return REPO_ROOT.resolve() / key
+
+
 def snapshot_complete_reader_inputs() -> dict[str, Any]:
     """Hash current paths, or delegate an owned pending operation's identity.
 
@@ -85,6 +104,7 @@ def fresh_complete_reader_inputs() -> dict[str, Any]:
 def _snapshot_complete_reader_inputs_fresh() -> dict[str, Any]:
     """Hash the entire current path set; saved path lists never define scope."""
     rows = []
+    repo_root = REPO_ROOT.resolve()
     for path in complete_reader_input_paths():
         digest = hashlib.sha256()
         length = 0
@@ -92,7 +112,7 @@ def _snapshot_complete_reader_inputs_fresh() -> dict[str, Any]:
             for block in iter(lambda: stream.read(1024 * 1024), b""):
                 digest.update(block)
                 length += len(block)
-        rows.append({"path": path.as_posix(), "length": length,
+        rows.append({"path": path.relative_to(repo_root).as_posix(), "length": length,
                      "sha256": digest.hexdigest().upper()})
     return {"schema": SCHEMA, "scope": "complete-raw-package-plus-external-reader-dependencies",
             "files": rows}

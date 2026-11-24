@@ -121,11 +121,13 @@ Scheduling (each default was measured; re-measure before changing one)
 from __future__ import annotations
 from scripts.source_paths import configured_animestudio_cli
 
+from scripts.game_data.extraction.animestudio_stage_ledger import StageLedger
 from scripts.game_data.extraction.unity_dependencies import builtin_inputs, files_for_source, MODEL_TYPES
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -4674,7 +4676,18 @@ def collect_source_sizes(game_root: Path, sources: tuple[str, ...]) -> dict[str,
     return result
 
 
-def run_animestudio_stage(
+@dataclass
+class AnimeStudioStageCommand:
+    name: str
+    cmd: list[str]
+    work_dir: Path
+    stale_paths: tuple[Path, ...]
+    footprint: tuple[Path, ...]
+    object_index_jsonl: Path | None
+    managed_reference_diagnostics_jsonl: Path | None
+
+
+def build_animestudio_stage_command(
     source: str,
     input_root: Path,
     output_root: Path,
@@ -4699,10 +4712,12 @@ def run_animestudio_stage(
     managed_reference_diagnostic_types: tuple[str, ...] = (),
     managed_reference_diagnostics_include_exact_matches: bool = False,
     sprite_images: Path | None = None,
-) -> CommandResult:
+) -> AnimeStudioStageCommand:
+    """The argv of one AnimeStudio call plus what it deletes before running and what it leaves."""
     work_dir = ensure_dir(animestudio_work_dir(output_root))
     stage_out = ensure_dir(animestudio_stage_dir(output_root, source, stage))
     name = command_name or f"{source}_animestudio_{stage}"
+    stale_paths: list[Path] = []
     is_asset_map_load = map_op is not None and "AssetMap" in str(map_op) and "Load" in str(map_op)
     use_map_op = map_op is not None and (not is_asset_map_load or animestudio_map_filter_is_safe(types))
     use_map_filter = use_map_op and is_asset_map_load
@@ -4767,9 +4782,7 @@ def run_animestudio_stage(
     if object_index_enabled and object_index_relevant:
         object_index_jsonl = animestudio_object_index_part_path(output_root, source, name)
         ensure_dir(object_index_jsonl.parent)
-        for stale_path in (object_index_jsonl, object_index_jsonl.with_name(object_index_jsonl.name + ".tmp")):
-            if stale_path.exists():
-                stale_path.unlink()
+        stale_paths.extend((object_index_jsonl, object_index_jsonl.with_name(object_index_jsonl.name + ".tmp")))
         cmd.extend(["--object_index_jsonl", str(object_index_jsonl)])
     managed_reference_diagnostics_jsonl: Path | None = None
     managed_reference_diagnostics_relevant = animestudio_managed_reference_diagnostics_export_is_relevant(
@@ -4791,12 +4804,10 @@ def run_animestudio_stage(
             name,
         )
         ensure_dir(managed_reference_diagnostics_jsonl.parent)
-        for stale_path in (
+        stale_paths.extend((
             managed_reference_diagnostics_jsonl,
             managed_reference_diagnostics_jsonl.with_name(managed_reference_diagnostics_jsonl.name + ".tmp"),
-        ):
-            if stale_path.exists():
-                stale_path.unlink()
+        ))
         cmd.extend(["--managed_reference_diagnostics_jsonl", str(managed_reference_diagnostics_jsonl)])
         if managed_reference_diagnostic_types:
             cmd.append("--managed_reference_diagnostic_types")
@@ -4850,15 +4861,11 @@ def run_animestudio_stage(
         document_store = animestudio_document_store_path(output_root, source, tuple(secondary_export.types))
     if document_store is not None:
         ensure_dir(document_store.parent)
-        for stale_path in (document_store, document_store.with_name(document_store.name + ".partial")):
-            if stale_path.exists():
-                stale_path.unlink()
+        stale_paths.extend((document_store, document_store.with_name(document_store.name + ".partial")))
         cmd.extend(["--document_store", str(document_store)])
     if sprite_images is not None:
         ensure_dir(sprite_images.parent)
-        for stale_path in (sprite_images, sprite_images.with_name(sprite_images.name + ".partial")):
-            if stale_path.exists():
-                stale_path.unlink()
+        stale_paths.extend((sprite_images, sprite_images.with_name(sprite_images.name + ".partial")))
         cmd.extend(["--sprite_images", str(sprite_images)])
     if secondary_export is not None:
         ensure_dir(secondary_export.output_path)
@@ -4867,6 +4874,82 @@ def run_animestudio_stage(
         if expanded_secondary_types:
             cmd.append(ANIMESTUDIO_SECONDARY_EXPORT_FLAGS["types"])
             cmd.extend(expanded_secondary_types)
+    # What this call leaves behind: the ledger reuses a call only while all of
+    # it is exactly as the call left it.
+    footprint: list[Path] = []
+    if stage == "maps":
+        footprint.append(stage_out)
+        footprint.extend(sorted(ExportLayout(output_root).cab_map_dir.glob(f"endfield_{source.lower()}_assets.*")))
+    else:
+        footprint.extend(stage_out / animestudio_type_name(spec) for spec in expanded_types)
+        footprint.append(animestudio_export_manifest_path(output_root, source, name))
+        if secondary_export is not None:
+            footprint.extend(
+                secondary_export.output_path / animestudio_type_name(spec) for spec in expanded_secondary_types
+            )
+    footprint.extend(
+        path for path in (object_index_jsonl, managed_reference_diagnostics_jsonl, document_store, sprite_images)
+        if path is not None
+    )
+    return AnimeStudioStageCommand(
+        name=name,
+        cmd=cmd,
+        work_dir=work_dir,
+        stale_paths=tuple(stale_paths),
+        footprint=tuple(footprint),
+        object_index_jsonl=object_index_jsonl,
+        managed_reference_diagnostics_jsonl=managed_reference_diagnostics_jsonl,
+    )
+
+
+def animestudio_stage_ledger_inputs(command: AnimeStudioStageCommand, input_root: Path, output_root: Path,
+                                    stage: str) -> list[Path]:
+    """Files a call reads besides the game layers: the argv's paths plus, for exports, every published map."""
+    layout = ExportLayout(output_root)
+    game_root = input_root.parent.resolve()
+    excluded = {Path(token) for token in command.cmd[:3]} | set(command.footprint) | set(command.stale_paths)
+    paths: list[Path] = []
+    for token in command.cmd[3:]:
+        if not (len(token) > 2 and token[1] == ":") or token.startswith("--"):
+            continue
+        path = Path(token)
+        if path in excluded or not path.exists():
+            continue
+        try:
+            path.resolve().relative_to(game_root)
+            continue  # installed layers are bound by the source fingerprint
+        except ValueError:
+            pass
+        if path.is_dir() and (stage == "maps" or path == layout.cab_map_dir):
+            continue  # an output folder, or the CAB maps added below
+        paths.append(path)
+    if stage != "maps":
+        for layer in INSTALLED_LAYERS:
+            paths.append(layout.asset_map_dir(layer))
+        paths.append(layout.cab_map_dir)
+    return paths
+
+
+def run_animestudio_stage(
+    *args: Any,
+    ledger: StageLedger | None = None,
+    ledger_key: str | None = None,
+    clear_items: tuple[str, list[dict[str, Any]]] | None = None,
+    **kwargs: Any,
+) -> CommandResult:
+    command = build_animestudio_stage_command(*args, **kwargs)
+    name, cmd, work_dir = command.name, command.cmd, command.work_dir
+    bound = inspect.signature(build_animestudio_stage_command).bind(*args, **kwargs).arguments
+    reports_dir: Path = bound["reports_dir"]
+    if clear_items is not None:
+        clear_animestudio_stage_outputs(bound["output_root"], bound["source"], clear_items[0], clear_items[1])
+    for stale_path in command.stale_paths:
+        if stale_path.exists():
+            stale_path.unlink()
+    if ledger is not None and ledger_key is not None:
+        ledger.forget(ledger_key)
+    object_index_jsonl = command.object_index_jsonl
+    managed_reference_diagnostics_jsonl = command.managed_reference_diagnostics_jsonl
     result = run_logged_command(name, cmd, work_dir, reports_dir, stream_output=True)
     result.object_index_jsonl = str(object_index_jsonl) if object_index_jsonl is not None else None
     result.managed_reference_diagnostics_jsonl = (
@@ -4888,6 +4971,15 @@ def run_animestudio_stage(
         ):
             if failed_path.exists():
                 failed_path.unlink()
+    if result.returncode == 0 and ledger is not None and ledger_key is not None:
+        ledger.record(
+            ledger_key,
+            name=name,
+            footprint_paths=list(command.footprint),
+            stdout_log=Path(result.stdout_log),
+            stderr_log=Path(result.stderr_log),
+            duration_seconds=result.duration_seconds,
+        )
     return result
 
 
@@ -5759,6 +5851,83 @@ def run_animestudio_stage_merge_plan(
     return [result]
 
 
+LEDGER_TASK_KWARGS = ("ledger", "ledger_key", "clear_items")
+
+
+def reuse_animestudio_ledger_calls(
+    normal_tasks: list[dict[str, Any]],
+    call_tasks: list[dict[str, Any]],
+    *,
+    ledger: StageLedger | None,
+    signatures: dict[str, Any],
+) -> None:
+    """Answer finished calls from the ledger and drop them from ``call_tasks``.
+
+    Every remaining normal call clears its own type outputs when it starts, not
+    up front, so the outputs a reused call left behind stay in place.
+    """
+    for task in normal_tasks:
+        kwargs = task["kwargs"]
+        kwargs["clear_items"] = (kwargs["stage"], task["items"])
+        if ledger is None:
+            continue
+        command = build_animestudio_stage_command(
+            **{key: value for key, value in kwargs.items() if key not in LEDGER_TASK_KWARGS}
+        )
+        key = ledger.key(
+            command.cmd,
+            animestudio_stage_ledger_inputs(command, kwargs["input_root"], kwargs["output_root"], kwargs["stage"]),
+            signatures,
+        )
+        if key is None:
+            continue
+        kwargs["ledger"] = ledger
+        kwargs["ledger_key"] = key
+        entry = ledger.lookup(key, list(command.footprint))
+        if entry is None:
+            continue
+        reports_dir = Path(kwargs["reports_dir"])
+        stdout_log = reports_dir / f"{command.name}.stdout.log"
+        stderr_log = reports_dir / f"{command.name}.stderr.log"
+        ledger.restore_logs(entry, stdout_log, stderr_log)
+        task["result"] = CommandResult(
+            name=command.name,
+            argv=command.cmd,
+            cwd=str(command.work_dir),
+            returncode=0,
+            duration_seconds=0.0,
+            stdout_log=str(stdout_log),
+            stderr_log=str(stderr_log),
+            object_index_jsonl=str(command.object_index_jsonl) if command.object_index_jsonl else None,
+            managed_reference_diagnostics_jsonl=(
+                str(command.managed_reference_diagnostics_jsonl)
+                if command.managed_reference_diagnostics_jsonl else None
+            ),
+        )
+        task["ledger_reuse"] = (entry, command.footprint)
+        call_tasks[:] = [queued for queued in call_tasks if queued is not task]
+        log(
+            f"  animestudio {kwargs['stage']} for {kwargs['source']}: reused finished call "
+            f"{command.name} ({', '.join(task['item_names'])}; "
+            f"originally {float(entry.get('duration_seconds') or 0):.0f}s)"
+        )
+
+
+def confirm_animestudio_ledger_reuse(normal_tasks: list[dict[str, Any]], ledger: StageLedger | None) -> None:
+    """Fail a reused call whose outputs another call of this run disturbed."""
+    if ledger is None:
+        return
+    for task in normal_tasks:
+        reuse = task.get("ledger_reuse")
+        if reuse is None:
+            continue
+        entry, footprint = reuse
+        if not ledger.still_valid(entry, list(footprint)):
+            ledger.forget(task["kwargs"]["ledger_key"])
+            log(f"  animestudio reused call {task['result'].name}: outputs changed during the run; failing it")
+            task["result"] = mark_command_result_failed(task["result"])
+
+
 def run_animestudio_stage_plan(
     source: str,
     input_root: Path,
@@ -5773,6 +5942,7 @@ def run_animestudio_stage_plan(
     object_index_enabled: bool = False,
     call_pool: AnimeStudioCallPool | None = None,
     broad_json_jobs: int = 1,
+    ledger: StageLedger | None = None,
 ) -> list[CommandResult]:
     options = plan["options"]
     runnable_items = animestudio_plan_runnable_items(plan)
@@ -5894,7 +6064,6 @@ def run_animestudio_stage_plan(
         }
 
     if normal_items and (stage == "maps" or len(normal_items) <= 1 or merge_normal_items):
-        clear_animestudio_stage_outputs(output_root, source, stage, normal_items)
         if merge_normal_items:
             log(
                 f"  animestudio stage {stage} for {source}: merging {len(normal_items)} type jobs "
@@ -5921,7 +6090,6 @@ def run_animestudio_stage_plan(
 
     elif normal_items:
         for item in normal_items:
-            clear_animestudio_stage_outputs(output_root, source, stage, [item])
             item_name = item["item_name"]
             type_spec = item["type_spec"]
             command_name = f"{source}_animestudio_{stage}_{animestudio_log_suffix(item_name)}"
@@ -6011,6 +6179,17 @@ def run_animestudio_stage_plan(
                 item_suffix = task["item_name"]
                 task["kwargs"]["command_name"] = f"{source}_animestudio_{stage}_{animestudio_log_suffix(item_suffix)}"
 
+    reuse_animestudio_ledger_calls(
+        normal_task_groups,
+        call_tasks,
+        ledger=ledger,
+        signatures={
+            "cli": plan.get("cli_signature"),
+            "dummy_dlls": plan.get("dummy_dll_signature"),
+            "source": plan.get("source_fingerprint"),
+        },
+    )
+
     if call_tasks and auto_sequential_type_jobs:
         # A broad Endfield JSON load can retain hundreds of thousands of
         # MonoBehaviours, so these types are isolated rather than merged. The
@@ -6036,6 +6215,8 @@ def run_animestudio_stage_plan(
             )
     elif call_tasks:
         run_animestudio_call_tasks(call_tasks, jobs=jobs, call_pool=call_pool)
+
+    confirm_animestudio_ledger_reuse(normal_task_groups, ledger)
 
     for asset_work in pending_asset_works:
         item_results, item_succeeded, item_failed = finalize_animestudio_asset_shard_work(
@@ -6701,6 +6882,12 @@ def main() -> int:
         animestudio_dummy_dll_signature = compact_dummy_dll_signature(
             build_dummy_dll_signature(animestudio_dummy_dlls)
         )
+    # Finished non-sharded calls are reused on a rerun under the same gates
+    # as the asset cache (see animestudio_stage_ledger.py).
+    animestudio_stage_ledger = StageLedger.open(
+        animestudio_work_dir(output_root),
+        enabled=animestudio_asset_cache_enabled and not args.report_only,
+    )
     animestudio_object_index_cli_provenance: dict[str, Any] = {}
     if animestudio_object_index_enabled:
         animestudio_object_index_cli_provenance = dict(animestudio_cli_signature or {})
@@ -6980,6 +7167,91 @@ def main() -> int:
             write_overlay_skip_lists(output_root, installed_layers, overlay_skip_signatures)
         )
 
+    def animestudio_common_stage_options(source: str, stage: str) -> dict[str, Any]:
+        options = dict(stage_options[stage])
+        options["mono_behaviour_type_tree_priority"] = animestudio_mono_behaviour_type_tree_priority
+        options["object_index_enabled"] = animestudio_object_index_enabled
+        options["managed_reference_diagnostics_enabled"] = (
+            managed_reference_diagnostics_enabled and stage == "json_by_type"
+        )
+        options["managed_reference_diagnostic_types"] = managed_reference_diagnostic_types
+        options["managed_reference_diagnostics_include_exact_matches"] = (
+            managed_reference_diagnostics_include_exact_matches
+        )
+        options["asset_cache_enabled"] = animestudio_asset_cache_enabled
+        options["unity_dependencies"] = unity_model_dependencies
+        options["sprite_images"] = bool(args.sprite_images)
+        options["overlay_skip_sha256"] = overlay_skip_signatures.get(source)
+        options["asset_shards"] = args.animestudio_shards
+        if stage == "maps":
+            options["map_name"] = f"endfield_{source.lower()}_assets"
+        return options
+
+    def plan_layer_animestudio_stage(source: str, stage: str, options: dict[str, Any]) -> dict[str, Any]:
+        return plan_animestudio_stage(
+            source=source,
+            output_root=output_root,
+            stage=stage,
+            options=options,
+            cli_signature=animestudio_cli_signature,
+            dummy_dll_signature=animestudio_asset_cache_dummy_evidence,
+            source_fingerprint=animestudio_cache_source_fingerprint(
+                source, cache_source_sizes, overlay_skip_signatures.get(source),
+            ),
+        )
+
+    # Each layer's export loads the other layer's CAB map as its fallback
+    # (`--fallback_cab_map`), so every installed layer's map must describe
+    # this build before any layer exports. Building them inside the
+    # per-layer loop left StreamingAssets reading the previous build's
+    # Persistent map, whose chunks a client update had deleted. The loop
+    # below reuses these plans instead of running maps again.
+    maps_prepass_plans: dict[str, dict[str, Any]] = {}
+    if (
+        not args.skip_animestudio
+        and not args.report_only
+        and "maps" in selected_animestudio_stages
+    ):
+        with AnimeStudioCallPool(animestudio_jobs) as maps_call_pool:
+            for source in installed_layers:
+                maps_plan = plan_layer_animestudio_stage(
+                    source, "maps", animestudio_common_stage_options(source, "maps")
+                )
+                maps_prepass_plans[source] = maps_plan
+                if not maps_plan["should_run"]:
+                    log(f"  animestudio maps pre-pass {source}: cache hit")
+                    continue
+                log(f"  animestudio maps pre-pass {source}: running {', '.join(maps_plan['run_items'])}")
+                maps_results = run_animestudio_stage_plan(
+                    source=source,
+                    input_root=game_root / source,
+                    output_root=output_root,
+                    reports_dir=ensure_dir(command_logs_dir / source),
+                    animestudio_exe=animestudio,
+                    animestudio_dummy_dlls=animestudio_dummy_dlls,
+                    stage="maps",
+                    plan=maps_plan,
+                    jobs=animestudio_jobs,
+                    type_job_mode=args.animestudio_type_job_mode,
+                    object_index_enabled=animestudio_object_index_enabled,
+                    call_pool=maps_call_pool,
+                    broad_json_jobs=args.animestudio_broad_json_jobs,
+                    ledger=animestudio_stage_ledger,
+                )
+                command_results.extend(maps_results)
+                for result in maps_results:
+                    command_results_by_name[result.name] = result
+                if maps_plan.get("succeeded_items"):
+                    write_animestudio_report_only_asset_statuses(
+                        output_root=output_root,
+                        source=source,
+                        stage="maps",
+                        plan=maps_plan,
+                        item_names=set(maps_plan["succeeded_items"]),
+                        skip_existing_types=True,
+                    )
+                refresh_animestudio_plan_output_counts(output_root, source, "maps", maps_plan)
+
     # Set when this run dumps the effective layer; only then is its staging
     # current enough to publish into game/.
     structured_dumped_this_run = False
@@ -7089,23 +7361,7 @@ def main() -> int:
         if not args.skip_animestudio:
             log(f"  animestudio broad export root: {animestudio_source_root(output_root, source)}")
             for stage in selected_animestudio_stages:
-                options = dict(stage_options[stage])
-                options["mono_behaviour_type_tree_priority"] = animestudio_mono_behaviour_type_tree_priority
-                options["object_index_enabled"] = animestudio_object_index_enabled
-                options["managed_reference_diagnostics_enabled"] = (
-                    managed_reference_diagnostics_enabled and stage == "json_by_type"
-                )
-                options["managed_reference_diagnostic_types"] = managed_reference_diagnostic_types
-                options["managed_reference_diagnostics_include_exact_matches"] = (
-                    managed_reference_diagnostics_include_exact_matches
-                )
-                options["asset_cache_enabled"] = animestudio_asset_cache_enabled
-                options["unity_dependencies"] = unity_model_dependencies
-                options["sprite_images"] = bool(args.sprite_images)
-                options["overlay_skip_sha256"] = overlay_skip_signatures.get(source)
-                options["asset_shards"] = args.animestudio_shards
-                if stage == "maps":
-                    options["map_name"] = f"endfield_{source.lower()}_assets"
+                options = animestudio_common_stage_options(source, stage)
                 if (
                     stage == "json_by_type"
                     and args.animestudio_story_monobehaviour_names
@@ -7142,16 +7398,10 @@ def main() -> int:
                     if options.get("webui_asset_filter"):
                         options["names"] = str(webui_texture_name_filter) if webui_texture_name_filter else None
                         options["webui_asset_filter_signature"] = webui_texture_name_filter_signature
-                plan = plan_animestudio_stage(
-                    source=source,
-                    output_root=output_root,
-                    stage=stage,
-                    options=options,
-                    cli_signature=animestudio_cli_signature,
-                    dummy_dll_signature=animestudio_asset_cache_dummy_evidence,
-                    source_fingerprint=animestudio_cache_source_fingerprint(
-                        source, cache_source_sizes, overlay_skip_signatures.get(source),
-                    ),
+                plan = (
+                    maps_prepass_plans[source]
+                    if stage == "maps" and source in maps_prepass_plans
+                    else plan_layer_animestudio_stage(source, stage, options)
                 )
                 animestudio_stage_plans[stage] = plan
                 log(
@@ -7283,6 +7533,7 @@ def main() -> int:
                         object_index_enabled=animestudio_object_index_enabled,
                         call_pool=call_pool,
                         broad_json_jobs=args.animestudio_broad_json_jobs,
+                        ledger=animestudio_stage_ledger,
                     )
 
                 with AnimeStudioCallPool(animestudio_jobs) as animestudio_call_pool:
@@ -7290,7 +7541,9 @@ def main() -> int:
 
                     if "maps" in selected_animestudio_stages:
                         maps_plan = animestudio_stage_plans["maps"]
-                        if maps_plan["should_run"]:
+                        if source in maps_prepass_plans:
+                            log(f"  animestudio stage maps for {source}: built by the maps pre-pass")
+                        elif maps_plan["should_run"]:
                             stage_results = run_stage_driver("maps", animestudio_call_pool)
                             remember_animestudio_results(stage_results)
                             finish_animestudio_stage("maps")

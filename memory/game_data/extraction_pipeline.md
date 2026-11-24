@@ -95,7 +95,11 @@ requires a caller to prepare an authenticated baseline or use full extraction.
 Per-asset Unity cache keys bind both the object's layer and all installed
 fallback layers, in addition to the overlay skip list, object Hash, CLI,
 DummyDll and export options. An unchanged object Hash cannot authenticate its
-parsed dependencies after a fallback-layer update.
+parsed dependencies after a fallback-layer update. Non-sharded calls (asset
+maps, JSON and unsharded Convert types) are reused across a failed run's rerun
+only through the stage-item ledger (`animestudio_stage_ledger.py`), under the
+same gates plus input-file content hashes and an exact output footprint; a CLI
+rebuild still reruns every call.
 
 Physical asset maps also contain bundle slots absent from both logical VFS
 catalogs. They are not current objects. Convert shard requests intersect the
@@ -516,5 +520,14 @@ local coordinates and winding and are not published as render replacements.
   and types whose RefTypes entry is absent or not unique.
 - Shader-container coverage, semantic shader fixtures, and converter
   regressions for more Unity layouts.
+- VFS block records whose flags carry `0x80` (2026-11 client on) are parsed
+  (four extra bytes, `vfsExtra`, varying per entry) but their payload has an
+  extra XOR keystream layer: a fixed period-16 pad on 12 columns plus a
+  per-row value on the state anti-diagonal (columns 3, 6, 9, 12), keyed by
+  position within the block only. The decoder runs in UnityPlayer's
+  protector section, whose call thunks are filled only at runtime, so static
+  disassembly and emulation stop at the first call. `VFSFile` rejects such an
+  entry by name and skips to its end; its objects stay missing. Needs the
+  runtime image capture in the capture backlog.
 - Lower peak memory for broad Story JSON/object-index work without unsafe
   filtering or unsupported JSON concurrency.

@@ -3,6 +3,13 @@
 This publishes no WebUI data. Receipts and their replay inputs belong to the
 selected export. Existing receipts are admitted by their original validators;
 cache metadata only avoids an unchanged VFS audit, never grants a schema claim.
+
+Repository code is pinned by repo-relative path and content
+(``corpus_gate._code_fingerprint``), never by checkout location or mtime, so a
+checkout running identical code (a worktree) admits evidence another checkout
+recorded while changed code still fails the join. Evidence that does not
+authenticate is rebuilt with its refusal reason printed first;
+``--verify-only`` writes nothing and exits 1 with that reason instead.
 """
 from __future__ import annotations
 
@@ -18,31 +25,80 @@ from scripts.game_data import jsondata_source_inventory as inventory
 from scripts.game_data import unity_scene_corpus as scenes
 from scripts.game_data.corpus_common import atomic_write_json, validate_provenance
 from scripts.game_data.extraction.unity_overlay import iter_asset_map_rows
+from scripts.game_data.memorypack.corpus_gate import _code_fingerprint
 from scripts.source_paths import ExportLayout, configured_animestudio_cli
+
+VFS_CACHE_SCHEMA = "endfield.vfs-audit-build-cache.v2"
+#: Set by ``--verify-only``: refuse instead of rebuilding, and write nothing.
+VERIFY_ONLY = {"enabled": False}
+
+
+class NotCurrent(ValueError):
+    """Saved evidence does not authenticate and ``--verify-only`` forbids a rebuild."""
 
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def stale(label, reason):
+    """State why saved evidence is rejected before it is rebuilt."""
+    detail = f"{label}: not current ({str(reason)[:600] or type(reason).__name__})"
+    if VERIFY_ONLY["enabled"]:
+        raise NotCurrent(detail)
+    print(f"[build-evidence] {detail}; rebuilding", flush=True)
+
+
+def make_dirs(path):
+    if not VERIFY_ONLY["enabled"]:
+        path.mkdir(parents=True, exist_ok=True)
+
+
 def publish(path, value):
+    if VERIFY_ONLY["enabled"]:
+        try:
+            unchanged = read_json(path) == json.loads(json.dumps(value, default=str))
+        except (OSError, ValueError) as error:
+            raise NotCurrent(f"{path}: cannot compare without writing ({error})") from error
+        if not unchanged:
+            raise NotCurrent(f"{path}: would change")
+        return
     atomic_write_json(path, value, sort_keys=True, skip_unchanged=True)
 
 
 def run(command, **options):
-    print("[build-evidence] " + subprocess.list2cmdline(list(map(str, command))), flush=True)
+    line = subprocess.list2cmdline(list(map(str, command)))
+    if VERIFY_ONLY["enabled"]:
+        raise NotCurrent(f"--verify-only refuses to run a producer: {line[:300]}")
+    print("[build-evidence] " + line, flush=True)
     subprocess.run(list(map(str, command)), check=True, **options)
 
 
 def input_snapshot(game_root, cli):
+    """VFS-audit cache key: installed sources and exporter by location and
+    mtime (configured inputs every checkout shares), this producer by
+    repo-relative path and content (so identical checkouts share the key)."""
     paths = {game_root.parent / "GameAssembly.dll", game_root.parent / "Endfield.exe",
-             game_root / "app.info", game_root / "il2cpp_data/Metadata/global-metadata.dat",
-             Path(__file__), cli}
+             game_root / "app.info", game_root / "il2cpp_data/Metadata/global-metadata.dat", cli}
     for assets in (game_root / "Persistent", game_root / "StreamingAssets"):
         paths.update(p for p in (assets / "VFS").rglob("*") if p.is_file())
     paths.update(p for p in cli.parent.rglob("*") if p.is_file())
-    return [{"path": str(p.resolve()), "size": p.stat().st_size, "mtimeNs": p.stat().st_mtime_ns}
-            for p in sorted(paths) if p.is_file()]
+    files = [{"path": str(p.resolve()), "size": p.stat().st_size, "mtimeNs": p.stat().st_mtime_ns}
+             for p in sorted(paths) if p.is_file()]
+    return {"schema": VFS_CACHE_SCHEMA, "producer": _code_fingerprint(Path(__file__)), "files": files}
+
+
+def snapshot_difference(saved, current):
+    """First bounded difference between a saved and the current cache key."""
+    if not isinstance(saved, dict) or saved.get("schema") != current["schema"]:
+        return f"cache schema {saved.get('schema') if isinstance(saved, dict) else type(saved).__name__} != {current['schema']}"
+    if saved.get("producer") != current["producer"]:
+        return f"producer code {saved.get('producer')} != {current['producer']}"
+    previous = {row.get("path"): row for row in saved.get("files", []) if isinstance(row, dict)}
+    for row in current["files"]:
+        if previous.pop(row["path"], None) != row:
+            return f"input changed: {row['path']}"
+    return f"input removed: {next(iter(previous), '?')}"
 
 
 def audit_paths(layout):
@@ -74,12 +130,14 @@ def ensure_audit(layout, game_root, cli):
     state_path = layout.evidence_dir / "animestudio/vfs_build_cache.json"
     before = input_snapshot(game_root, cli)
     try:
-        if read_json(state_path) == before:
-            summary = validate_audit(summary_path, ledger_path, game_root, cli)
-            print("[build-evidence] VFS audit: current", flush=True)
-            return summary
-    except (OSError, ValueError, KeyError, TypeError, StopIteration):
-        pass
+        saved = read_json(state_path)
+        if saved != before:
+            raise ValueError(snapshot_difference(saved, before))
+        summary = validate_audit(summary_path, ledger_path, game_root, cli)
+        print("[build-evidence] VFS audit: current", flush=True)
+        return summary
+    except (OSError, ValueError, KeyError, TypeError, StopIteration) as error:
+        stale("VFS audit", error)
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     run([cli, "vfs-audit", "--streaming-assets", game_root / "Persistent",
          "--fallback-assets", game_root / "StreamingAssets", "--summary-json", summary_path,
@@ -98,14 +156,17 @@ def ensure_jsondata(layout, summary):
     rows = output.with_name("jsondata_source_files_current.jsonl.gz")
     try:
         saved = read_json(output)
-        if (saved.get("format") == inventory.SOURCE_INVENTORY_FORMAT
-                and saved.get("inputSetSha256") == summary["inputSetSha256"]
-                and Path(saved["exportRoot"]).resolve() == layout.root.resolve()):
-            inventory.verify_saved_inventory(saved, ledger_path=rows)
-            print("[build-evidence] JsonData source inventory: current", flush=True)
-            return
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
+        if saved.get("format") != inventory.SOURCE_INVENTORY_FORMAT:
+            raise ValueError(f"format {saved.get('format')!r}")
+        if saved.get("inputSetSha256") != summary["inputSetSha256"]:
+            raise ValueError(f"input set {saved.get('inputSetSha256')} != {summary['inputSetSha256']}")
+        if Path(saved["exportRoot"]).resolve() != layout.root.resolve():
+            raise ValueError(f"export root {saved['exportRoot']}")
+        inventory.verify_saved_inventory(saved, ledger_path=rows)
+        print("[build-evidence] JsonData source inventory: current", flush=True)
+        return
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        stale("JsonData source inventory", error)
     code = inventory.main(["--outer-summary", str(outer), "--outer-ledger", str(ledger),
         "--export-root", str(layout.root), "--expected-input-set-sha256", summary["inputSetSha256"],
         "--output-json", str(output), "--output-files", str(rows)])
@@ -155,7 +216,7 @@ def _mesh_rows(path, active, shadowed=(), *, vfs_roots=()):
 def _mesh_discovery(layout, game_root, cli, layer, active, input_set):
     """Discover current Mesh identities from the audit's exact physical CABs."""
     root = layout.evidence_dir / "assets/discovery" / layer
-    root.mkdir(parents=True, exist_ok=True)
+    make_dirs(root)
     physical_root = (game_root / layer).resolve()
     selection = [dict(Source=source, Offset=offset, PathID=0, Type="AssetBundle", Name="")
                  for source, offset in sorted(active) if Path(source).is_relative_to(physical_root)]
@@ -180,8 +241,9 @@ def _mesh_discovery(layout, game_root, cli, layer, active, input_set):
             rows = _mesh_rows(candidate, active)
             print(f"[build-evidence] collision Mesh discovery {layer}: current", flush=True)
             return rows
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
+        raise ValueError("saved discovery inputs, producer or outputs differ")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        stale(f"collision Mesh discovery {layer}", error)
     work = Path(tempfile.mkdtemp(prefix="maps-", dir=root)).resolve()
     log = work / "discovery.log"
     with log.open("wb") as stream:
@@ -235,7 +297,7 @@ def mesh_selection(layout, game_root, cli, active, shadowed, *, input_set=None):
 def ensure_collision(layout, game_root, cli, summary):
     outer, ledger = audit_paths(layout)
     root = layout.evidence_dir / "assets"
-    root.mkdir(parents=True, exist_ok=True)
+    make_dirs(root)
     active, shadowed = bundle_slots(ledger)
     selection = mesh_selection(layout, game_root, cli, active, shadowed, input_set=summary['inputSetSha256'])
     selection_path = root / "collision_mesh_selection.json"
@@ -247,7 +309,8 @@ def ensure_collision(layout, game_root, cli, summary):
                 or read_json(Path(saved["selection"]["path"])) != selection):
             raise ValueError("collision selection/input set changed")
         print("[build-evidence] cooked collision: current", flush=True)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        stale("cooked collision", error)
         report = collision.audit_selection(selection_path=selection_path, summary_path=outer,
             ledger_path=ledger, expected_input_set=summary["inputSetSha256"], cli=cli,
             work_root=root / "collision_evidence", evidence_root=layout.evidence_dir)
@@ -266,7 +329,8 @@ def ensure_collision(layout, game_root, cli, summary):
                 or read_json(Path(saved["selection"]["path"])) != scene_selection):
             raise ValueError("scene selection/input set changed")
         print("[build-evidence] collision authored sources: current", flush=True)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        stale("collision authored sources", error)
         report = scenes.audit_selection(selection_path=scene_path, summary_path=outer, ledger_path=ledger,
             expected_input_set=summary["inputSetSha256"], work_root=root / "collision_ownership", cli=cli)
         if report["status"] != "complete":
@@ -281,7 +345,10 @@ def main(argv=None):
     parser.add_argument("--export-root", type=Path, required=True)
     parser.add_argument("--animestudio", type=Path, default=configured_animestudio_cli())
     parser.add_argument("--family", choices=("jsondata-source", "jsondata-classified", "collision", "vfs"), action="append", required=True)
+    parser.add_argument("--verify-only", action="store_true",
+                        help="authenticate saved evidence only; write nothing, exit 1 with the first refusal")
     args = parser.parse_args(argv)
+    VERIFY_ONLY["enabled"] = args.verify_only
     try:
         layout = ExportLayout(args.export_root.resolve()).require()
         game_root, cli = args.game_root.resolve(), args.animestudio.resolve()

@@ -15,13 +15,17 @@ from typing import Any, Mapping
 
 from scripts.game_data.memorypack.corpus_gate import (
     CensusGateError, HEX64, _discover_blc_paths, _expected_blc_paths,
-    _fingerprint, _snapshot_pinned_files,
+    _fingerprint, _snapshot_code_pin, _snapshot_pinned_files,
 )
 
 SCHEMA = "endfield.jsondata-current-source-receipt.v1"
 REGISTRY_FORMAT = "endfield-jsondata-current-corpus-v1"
 SOURCE_INVENTORY_FORMAT = "endfield-jsondata-current-source-inventory"
 SOURCE_INVENTORY_SCHEMA = "endfield.jsondata-current-source-inventory.v1"
+# Repo-relative producer module; its pin is checked against the running code.
+SOURCE_INVENTORY_PRODUCER = "scripts/game_data/jsondata_source_inventory.py"
+REGISTRY_PRODUCER = "scripts/game_data/jsondata_corpus.py"
+_PRODUCERS = {"producer": SOURCE_INVENTORY_PRODUCER, "registry": REGISTRY_PRODUCER}
 
 
 def _require(check: str, source: Any, expected: Any, actual: Any) -> None:
@@ -75,6 +79,11 @@ def _authenticate_envelope(*, summary_path, ledger_path, expected_summary_sha256
     checked: dict[str, Any] = {"schema": SCHEMA, "summary": summary_pin, "inputSetSha256": input_set}
     for role in ("outer", "ledger", producer_role):
         pin = provenance.get(role)
+        if role in _PRODUCERS:
+            # Producer code is identified by content, not by its checkout.
+            checked[role] = _snapshot_code_pin(pin if isinstance(pin, dict) else {},
+                anchor_relative=_PRODUCERS[role], label=f"provenance.{role}")
+            continue
         checked[role] = _snapshot_pinned_files([pin] if isinstance(pin, dict) else [],
                                               label=f"provenance.{role}")[0]
     for role in ("sourceFingerprints", "buildFingerprints"):

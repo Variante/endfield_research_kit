@@ -8,10 +8,9 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-import subprocess
 import sys
 
-from scripts.game_data.extraction.build_evidence import audit_paths, publish, read_json
+from scripts.game_data.extraction.build_evidence import audit_paths, publish, read_json, run, stale
 from scripts.game_data import jsondata_corpus
 from scripts.game_data.contracts import CONTRACTS_DIR
 from scripts.game_data.memorypack import corpus_gate, buff_selected_roots
@@ -23,6 +22,12 @@ from scripts.repo_paths import REPO_ROOT
 
 def fingerprints(paths):
     return [corpus_gate._fingerprint(path) for path in sorted(set(map(Path, paths)))]
+
+
+def code_fingerprints(paths):
+    """Repository code by repo-relative path and content, so any checkout of
+    identical code reuses the cache; export and game files stay absolute."""
+    return [corpus_gate._code_fingerprint(path) for path in sorted(set(map(Path, paths)))]
 
 
 def implementation_paths():
@@ -41,8 +46,7 @@ def launch(module, arguments, *, layout, game_root, cli):
     environment = {**os.environ, "ENDFIELD_EXPORT_ROOT": str(layout.root),
                    "ENDFIELD_GAME_ROOT": str(game_root), "ENDFIELD_ANIMESTUDIO": str(cli),
                    "ENDFIELD_BUILD_INPUT_BOUNDARY": "1"}
-    print("[build-evidence] " + subprocess.list2cmdline(command), flush=True)
-    subprocess.run(command, env=environment, cwd=REPO_ROOT, check=True)
+    run(command, env=environment, cwd=REPO_ROOT)
 
 
 def require_current_family_native(game_root):
@@ -64,7 +68,7 @@ def prepare(layout, game_root, cli, summary):
               root / "jsondata_source_files_current.jsonl.gz"]
     implementation = implementation_paths()
     declaration_paths = sorted(CONTRACTS_DIR.glob("*.json"))
-    before = fingerprints([*implementation, *shared])
+    before = code_fingerprints(implementation) + fingerprints(shared)
     state_path = root / "jsondata_build_cache.json"
     try:
         state = read_json(state_path)
@@ -101,14 +105,18 @@ def prepare(layout, game_root, cli, summary):
                      "command": [module, *map(str, arguments)]}
         try:
             previous = state[name]
-            if previous["signature"] == signature and previous["outputs"] == fingerprints(outputs):
-                validate()
-                print(f"[build-evidence] {name}: current", flush=True)
-                return
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
+            if previous["signature"] != signature:
+                differs = sorted(key for key in signature if previous["signature"].get(key) != signature[key])
+                raise ValueError(f"build-cache signature differs: {differs}")
+            if previous["outputs"] != fingerprints(outputs):
+                raise ValueError("outputs differ from the build cache")
+            validate()
+            print(f"[build-evidence] {name}: current", flush=True)
+            return
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            stale(name, error)
         launch(module, arguments, layout=layout, game_root=game_root, cli=cli)
-        if (fingerprints([*implementation, *shared]) != before
+        if (code_fingerprints(implementation) + fingerprints(shared) != before
                 or fingerprints(inputs) != signature["inputs"]):
             raise ValueError(f"{name}: source inputs changed during generation")
         validate()
@@ -171,7 +179,7 @@ def prepare(layout, game_root, cli, summary):
     # added dispatcher declaration is detected by the directory path set.
     # Avoid parsing the entire import graph a second time just for this check.
     if (sorted(CONTRACTS_DIR.glob("*.json")) != declaration_paths
-            or fingerprints([*implementation, *shared]) != before):
+            or code_fingerprints(implementation) + fingerprints(shared) != before):
         raise ValueError("JsonData evidence implementation or source set changed during generation")
     publish(root / "jsondata_build_status.json", {"inputSetSha256": expected, "nativeGates": gates,
         "registry": str(registry), "status": "complete" if all(

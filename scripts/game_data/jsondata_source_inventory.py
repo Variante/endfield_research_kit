@@ -26,12 +26,13 @@ from scripts.export_run import proof_key, run_dir, run_proof
 from scripts.game_data.game_file_store import GameFileStore, iter_game_tree, loose_packed_files
 from scripts.game_data.jsondata_blocks import JSON_BLOCKS, is_jsondata_identity
 from scripts.game_data.jsondata_source_provenance import (
-    SOURCE_INVENTORY_FORMAT, SOURCE_INVENTORY_SCHEMA, source_inventory_flags)
+    SOURCE_INVENTORY_FORMAT, SOURCE_INVENTORY_PRODUCER, SOURCE_INVENTORY_SCHEMA,
+    source_inventory_flags)
 from scripts.game_data.memorypack.corpus_gate import (
     CensusGateError, _atomic_write_json, _chunk_fingerprints,
-    _chunk_selection_snapshot, _discover_blc_paths, _fingerprint,
-    _guard_output_path, _package_import_closure, _read_outer_and_ledger,
-    _snapshot_pinned_files)
+    _chunk_selection_snapshot, _code_fingerprint, _code_pin, _discover_blc_paths,
+    _fingerprint, _guard_output_path, _legacy_code_root, _package_import_closure,
+    _read_outer_and_ledger, _require_code_content, _snapshot_pinned_files)
 from scripts.repo_paths import REPO_ROOT
 from scripts.source_paths import ExportLayout, game_relative_path
 
@@ -48,8 +49,36 @@ def _digest(value):
         separators=(",", ":")).encode("utf-8")).hexdigest().upper()
 
 
+def _producer():
+    return _code_fingerprint(Path(__file__))
+
+
 def _producer_inputs():
-    return [_fingerprint(path) for path in _package_import_closure(Path(__file__))]
+    """Repo-relative content pins of this producer's import closure.
+
+    The pins name no checkout, so identical code in another worktree verifies
+    the same inventory; differing bytes or a different closure are refused.
+    """
+    return [_code_fingerprint(path) for path in _package_import_closure(Path(__file__))]
+
+
+def _saved_producer_identity(provenance):
+    """Recorded producer pins as repo-relative identities.
+
+    Inventories recorded before content identity pinned absolute paths; the
+    producer anchor's own path names that checkout root, which is stripped.
+    """
+    producer = provenance.get("producer")
+    inputs = provenance.get("producerInputs")
+    if not isinstance(producer, dict):
+        raise CensusGateError("inventory-producer-pin", source="provenance.producer",
+                              expected="fingerprint object", actual=type(producer).__name__)
+    if not isinstance(inputs, list) or not inputs:
+        raise CensusGateError("inventory-producer-input-list", source="provenance.producerInputs")
+    root = _legacy_code_root(producer.get("path"), SOURCE_INVENTORY_PRODUCER, source="provenance.producer")
+    return (_code_pin(producer, legacy_root=root, source="provenance.producer"),
+            [_code_pin(row, legacy_root=root, source=f"provenance.producerInputs[{index}]")
+             for index, row in enumerate(inputs)])
 
 
 def _selected_rows(rows, input_set):
@@ -279,7 +308,7 @@ def build_report(*, outer_path, ledger_path, export_root, expected_input_set_sha
     report = dict(format=SOURCE_INVENTORY_FORMAT, schema=SOURCE_INVENTORY_SCHEMA,
         schemaVersion=1, status="complete", inputSetSha256=expected_input_set_sha256.upper(),
         exportRoot=layout.root.as_posix(), jsonRoot=layout.json_dir.as_posix(),
-        provenance={**provenance, "producer": _fingerprint(Path(__file__)),
+        provenance={**provenance, "producer": _producer(),
             "producerInputs": producer_inputs, "layout": layout_pin,
             "exportStorage": storage,
             "selectedChunkResolution": selection, "selectedChunkFingerprints": chunks,
@@ -344,8 +373,9 @@ def _verification_identity(summary, ledger_path):
     paths = [ledger_path, outer_path, provenance["ledger"]["path"], layout.layout_file,
              layout.game_file_store_path,
              *(str(layout.game_file_store_path) + suffix for suffix in ("-wal", "-shm", "-journal"))]
-    for role in ("producerInputs", "sourceFingerprints", "buildFingerprints",
-                 "selectedChunkFingerprints"):
+    # Producer pins are repo-relative; the code they describe is this checkout's.
+    paths.extend(REPO_ROOT / row["path"] for row in _saved_producer_identity(provenance)[1])
+    for role in ("sourceFingerprints", "buildFingerprints", "selectedChunkFingerprints"):
         paths.extend(row["path"] for row in provenance.get(role) or ())
     vfs = []
     for role in ("primaryAssets", "fallbackAssets"):
@@ -400,21 +430,26 @@ def _verify_in_process(summary, ledger_path):
 
 def _verify_saved_inventory(summary, *, ledger_path):
     provenance = summary["provenance"]
-    producer_inputs = provenance.get("producerInputs")
-    if not isinstance(producer_inputs, list):
-        raise CensusGateError("inventory-producer-input-list", source="provenance.producerInputs")
-    _snapshot_pinned_files(producer_inputs, label="source inventory producer inputs")
+    # Producer code is compared by repo-relative path and bytes against the
+    # code running now, so the checkout location never decides the result.
+    saved_producer, producer_inputs = _saved_producer_identity(provenance)
+    current_inputs = _producer_inputs()
     old_paths = [row["path"] for row in producer_inputs]
-    current_paths = [row["path"] for row in _producer_inputs()]
+    current_paths = [row["path"] for row in current_inputs]
     if old_paths != current_paths:
         raise CensusGateError("inventory-producer-path-set", source=__file__,
             expected=dict(count=len(old_paths), removed=sorted(set(old_paths)-set(current_paths))[:8]),
             actual=dict(count=len(current_paths), added=sorted(set(current_paths)-set(old_paths))[:8]))
+    current_producer = _producer()
+    for saved, current in zip([saved_producer, *producer_inputs], [current_producer, *current_inputs]):
+        _require_code_content(saved, current)
     fresh, fresh_rows = build_report(outer_path=Path(provenance["outer"]["path"]),
         ledger_path=Path(provenance["ledger"]["path"]), export_root=Path(summary["exportRoot"]),
         expected_input_set_sha256=summary["inputSetSha256"])
     _require("inventory-json-root", summary["exportRoot"], fresh["jsonRoot"], summary.get("jsonRoot"))
     expected_provenance = {key: value for key, value in provenance.items() if key != "outputFiles"}
+    # The saved producer pins were just proved to be the running code's text.
+    expected_provenance.update(producer=current_producer, producerInputs=current_inputs)
     _require("inventory-source-provenance", "source inventory", fresh["provenance"], expected_provenance)
     _require("inventory-summary", "source inventory", fresh["summary"], summary.get("summary"))
     saved_rows = []
@@ -486,7 +521,7 @@ def main(argv=None):
                          for row in outer.get(role, []))
         protected.extend(Path(row["physicalChunkPath"]) for row in outer.get("chunks", [])
                          if row.get("physicalChunkPath"))
-        protected.extend(Path(row["path"]) for row in _producer_inputs())
+        protected.extend(REPO_ROOT / row["path"] for row in _producer_inputs())
         layout = ExportLayout(args.export_root)
         protected.extend(path for path in layout.json_dir.rglob("*") if path.is_file())
         protected.extend([layout.layout_file, layout.game_file_store_path])

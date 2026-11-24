@@ -37,6 +37,7 @@ import sys
 from pathlib import Path
 
 from scripts.common import WEBUI_BUILD_DIR
+from scripts.game_data.levelscript_reader_inputs import reader_input_key
 from scripts.repo_paths import REPO_ROOT
 from scripts.webui.story import uid_source_store
 
@@ -115,9 +116,11 @@ class OwnerProjectionStore:
         from scripts.game_data.memorypack.levelscript_decode_batch import measure_batch_inputs
         inputs = measure_batch_inputs(game_root, self.json_root)
         reader_rows = {row['path'] for row in inputs['reader']['files']}
+        # Snapshot rows are repo-relative; loaded code paths are absolute.
+        reader_code = {path: reader_input_key(path) for path in code_paths}
         other = {}
         for path in code_paths:
-            if path in reader_rows:
+            if reader_code[path] in reader_rows:
                 continue
             try:
                 other[path] = _sha256(Path(path).read_bytes())
@@ -131,7 +134,7 @@ class OwnerProjectionStore:
             jsonRoot=self.json_root.as_posix(),
             gameRoot=Path(game_root).resolve().as_posix(),
             readerInputs=uid_source_store.reader_key(inputs['reader'],
-                [path for path in code_paths if path in reader_rows]),
+                [reader_code[path] for path in code_paths if reader_code[path] in reader_rows]),
             projectionCode=uid_source_store.canonical_digest(other),
             nativeInputs=dict(inputs['native']),
             stringPool=uid_source_store.canonical_digest(inputs['pool']),

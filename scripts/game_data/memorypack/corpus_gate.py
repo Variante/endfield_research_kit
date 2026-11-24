@@ -78,6 +78,111 @@ def _fingerprint(path: Path) -> dict[str, Any]:
     return {"path": resolved.as_posix(), "length": resolved.stat().st_size, "sha256": _sha256_file(resolved)}
 
 
+# Repository code is pinned by what it is, not where it is checked out: a
+# repo-relative path plus length and SHA-256, compared with the code actually
+# running (``MODULE_REPO_ROOT``). Another checkout of identical code, such as
+# a git worktree, authenticates; a changed, added or missing file is refused.
+# Line endings are folded first (see ``_code_fingerprint``).
+# Receipts written before this rule pinned absolute paths; they are read by
+# stripping the recording checkout's root, which the receipt's own producer
+# anchor names, and are then held to the same content comparison.
+
+def _code_fingerprint(path: Path) -> dict[str, Any]:
+    """Repo-relative identity of one code file, over LF-normalized bytes.
+
+    Checkouts differ in line endings (``core.autocrlf``), and Python reads CRLF
+    and LF source identically, including inside string literals, so CRLF is
+    folded to LF before hashing. Any other byte difference is a different file.
+    """
+    resolved = path.resolve()
+    if not resolved.is_file():
+        _fail("missing-file", source=str(resolved), expected="regular file", actual="missing")
+    try:
+        relative = resolved.relative_to(MODULE_REPO_ROOT.resolve())
+    except ValueError:
+        _fail("code-outside-repository", source=str(resolved), expected=str(MODULE_REPO_ROOT.resolve()),
+              actual=str(resolved))
+    data = resolved.read_bytes().replace(b"\r\n", b"\n")
+    return {"path": relative.as_posix(), "length": len(data),
+            "sha256": hashlib.sha256(data).hexdigest().upper()}
+
+
+def _code_spellings(row: Mapping[str, Any]) -> list[tuple[int, str]]:
+    """LF identity of a running code file, then the same text spelled with CRLF.
+
+    Legacy receipts hashed raw checkout bytes, which may use either spelling.
+    """
+    data = (MODULE_REPO_ROOT / row["path"]).read_bytes().replace(b"\r\n", b"\n")
+    crlf = data.replace(b"\n", b"\r\n")
+    return [(row["length"], row["sha256"]), (len(crlf), hashlib.sha256(crlf).hexdigest().upper())]
+
+
+def _is_absolute_spelling(raw: str) -> bool:
+    return raw.startswith(("/", "\\")) or bool(re.match(r"^[A-Za-z]:[\\/]", raw))
+
+
+def _legacy_code_root(anchor_path: Any, anchor_relative: str, *, source: str) -> str | None:
+    """Recording checkout root of a legacy absolute anchor, or None if relative."""
+    if not isinstance(anchor_path, str) or not anchor_path:
+        _fail("missing-fingerprint-path", source=source, actual=anchor_path)
+    if not _is_absolute_spelling(anchor_path):
+        return None
+    raw = anchor_path.replace("\\", "/")
+    suffix = "/" + anchor_relative
+    if not os.path.normcase(raw).endswith(os.path.normcase(suffix)):
+        _fail("code-pin-legacy-anchor", source=source, expected=f"<checkout>{suffix}", actual=anchor_path)
+    return raw[: len(raw) - len(suffix)]
+
+
+def _code_pin(row: Any, *, legacy_root: str | None, source: str) -> dict[str, Any]:
+    """Validate one recorded code pin and return its repo-relative identity."""
+    if not isinstance(row, Mapping):
+        _fail("missing-fingerprint", source=source, expected="fingerprint object", actual=type(row).__name__)
+    raw = row.get("path")
+    if not isinstance(raw, str) or not raw:
+        _fail("missing-fingerprint-path", source=source, actual=raw)
+    spelled = raw.replace("\\", "/")
+    if _is_absolute_spelling(raw):
+        prefix = (legacy_root or "").rstrip("/") + "/"
+        if legacy_root is None or not os.path.normcase(spelled).startswith(os.path.normcase(prefix)):
+            _fail("code-pin-outside-recording-root", source=source, expected=f"{legacy_root}/...", actual=raw)
+        spelled = spelled[len(prefix):]
+    parts = spelled.split("/")
+    if not spelled or any(part in ("", ".", "..") for part in parts):
+        _fail("code-pin-relative-path", source=source, expected="repo-relative path", actual=raw)
+    length = _require_int(row.get("length"), source=f"{source}.length")
+    sha = str(row.get("sha256") or "").upper()
+    if not HEX64.fullmatch(sha):
+        _fail("invalid-fingerprint-sha256", source=f"{source}.sha256", actual=sha)
+    return {"path": spelled, "length": length, "sha256": sha}
+
+
+def _require_code_content(saved: Mapping[str, Any], current: Mapping[str, Any]) -> None:
+    """Refuse a running code file whose text differs from the recorded pin.
+
+    ``current`` is ``_code_fingerprint`` of the running file at the same
+    repo-relative path; only the line-ending spelling may differ.
+    """
+    if saved["path"] != current["path"]:
+        _fail("code-pin-path", source=saved["path"], expected=saved["path"], actual=current["path"])
+    if (saved["length"], saved["sha256"]) in _code_spellings(current):
+        return
+    code = "fingerprint-sha256-mismatch" if saved["length"] == current["length"] else "fingerprint-length-mismatch"
+    _fail(code, source=saved["path"], expected={"length": saved["length"], "sha256": saved["sha256"]},
+          actual={"length": current["length"], "sha256": current["sha256"]})
+
+
+def _snapshot_code_pin(row: Any, *, anchor_relative: str, label: str) -> dict[str, Any]:
+    """Authenticate one recorded code pin against the running checkout's file."""
+    saved = _code_pin(row, source=label, legacy_root=_legacy_code_root(
+        row.get("path") if isinstance(row, Mapping) else None, anchor_relative, source=label))
+    if saved["path"] != anchor_relative:
+        _fail("code-pin-path", source=label, expected=anchor_relative, actual=saved["path"])
+    current = _code_fingerprint(MODULE_REPO_ROOT / anchor_relative)
+    _require_code_content(saved, current)
+    return {**current, "role": row.get("role")}
+
+
 def _chunk_fingerprints(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     by_path: dict[str, Path] = {}
     expected_md5: dict[str, str] = {}

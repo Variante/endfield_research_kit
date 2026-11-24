@@ -18,6 +18,8 @@ import struct
 import sys
 
 from scripts.export_run import proof_key,run_proof
+from scripts.game_data.levelscript_reader_inputs import SCHEMA as _READER_SCHEMA
+from scripts.repo_paths import REPO_ROOT
 
 
 _CURRENT=ContextVar('levelscript_operation_native_validation',default=None)
@@ -133,7 +135,7 @@ class _ValidationScope:
         self.cache={};self.calls=self.hits=self.misses=self.entries=self.bypasses=0;self.closed=False
         # Only the enclosing public operation supplies its freshly captured
         # entry identity. Unsupported private/test scopes keep fresh scans.
-        valid=(type(reader_inputs)is dict and reader_inputs.get('schema')=='endfield.levelscript-complete-reader-inputs.v1'
+        valid=(type(reader_inputs)is dict and reader_inputs.get('schema')==_READER_SCHEMA
             and reader_inputs.get('scope')=='complete-raw-package-plus-external-reader-dependencies'
             and type(reader_inputs.get('files'))is list)
         self._reader_inputs=_Snapshot(reader_inputs)if valid else None
@@ -143,7 +145,10 @@ class _ValidationScope:
             if all(type(row)is dict and type(row.get('path'))is str
                     and type(row.get('length'))is int and row['length']>=0
                     and type(row.get('sha256'))is str and len(row['sha256'])==64 for row in rows):
-                selected={row['path']:(row['path'],row['length'],row['sha256'])for row in rows}
+                # Rows are repository-relative; in-process lookups use the
+                # running checkout's resolved absolute spelling.
+                base=REPO_ROOT.resolve().as_posix().rstrip('/')+'/'
+                selected={base+row['path']:(base+row['path'],row['length'],row['sha256'])for row in rows}
                 if len(selected)==len(rows):self._reader_source_rows=selected
         self.reader_snapshot_copies=0
         self._reader_bytes={};self._reader_byte_size=0;self.reader_byte_hits=0

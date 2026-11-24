@@ -46,6 +46,7 @@ import time
 from pathlib import Path
 
 from scripts.common import WEBUI_BUILD_DIR
+from scripts.game_data.levelscript_reader_inputs import reader_input_key
 
 SCHEMA = 'endfield.story-uid-source-store.v2'
 STORE_ROOT = WEBUI_BUILD_DIR / 'work' / 'levelscript_uid_sources'
@@ -81,7 +82,7 @@ def loaded_reader_code(batch_inputs) -> list:
     for module in list(sys.modules.values()):
         origin = getattr(module, '__file__', None)
         if origin:
-            path = Path(origin).resolve().as_posix()
+            path = reader_input_key(origin)
             if path in rows:
                 loaded.add(path)
     return sorted(loaded)

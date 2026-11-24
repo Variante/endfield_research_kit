@@ -208,6 +208,7 @@ from scripts.game_data.memorypack.corpus_gate import (
     CensusGateError,
     _guard_output_path,
     _read_outer_and_ledger,
+    _code_fingerprint,
     _fingerprint,
     _snapshot_pinned_files,
     verify_current_report_inputs,
@@ -2708,7 +2709,7 @@ def _family_contract_input_gate(family, outer, path):
     root=Path(outer['primaryAssets']).parent
     gate=check_installed_native_inputs(pins['GameAssembly.dll'],pins['global-metadata.dat'],
         gameassembly=root.parent/'GameAssembly.dll',metadata=root/'il2cpp_data/Metadata/global-metadata.dat')
-    audit={'status':gate.status,'detail':gate.detail,'source':path.as_posix(),'sourceSha256':_fingerprint(path)['sha256'],
+    audit={'status':gate.status,'detail':gate.detail,'source':_code_fingerprint(path)['path'],'sourceSha256':_fingerprint(path)['sha256'],
         'gameassemblySha256':getattr(gate,'gameassembly_sha256',None),'metadataSha256':getattr(gate,'metadata_sha256',None)}
     if gate.status=='validated':audit.update(check_unity_input(gate.gameassembly,pins) or {})
     if audit['status'] not in ('validated','missing','mismatched'):
@@ -3257,11 +3258,9 @@ def _build_report(
         "exportRoot": export_root.as_posix(),
         "provenance": {
             **provenance,
-            "registry": {
-                "path": Path(__file__).resolve().as_posix(),
-                "length": Path(__file__).stat().st_size,
-                "sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest().upper(),
-            },
+            # Repo-relative and content-addressed: any checkout of identical
+            # code authenticates the receipt (corpus_gate._code_fingerprint).
+            "registry": _code_fingerprint(Path(__file__)),
             "familyReports": family_report_provenance,
             "familyNativeInputGates":family_native_gates,
             "lipSyncNativeValidation":lipsync_native_validation,

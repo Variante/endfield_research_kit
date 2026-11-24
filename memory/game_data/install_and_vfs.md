@@ -175,6 +175,20 @@ the bullets below are the routing facts and the boundaries this file owns.
   `jsondata_source_inventory`: it joins the complete available JsonData and
   JsonLip path set to the current audited chunks and exported loose/packed
   bytes, with source, build, catalog, storage and producer entry/exit checks.
+  Producer code is pinned by repo-relative path and line-ending-folded bytes
+  and compared with the running checkout, so identical code in another git
+  worktree verifies the same inventory while changed, added or missing
+  producer files are refused (`memorypack.corpus_gate._code_fingerprint`).
+  The rest of the `export.bat` evidence chain follows the same rule: the
+  VFS-audit and JsonData build caches key repository code by repo-relative
+  content (game and AnimeStudio inputs stay absolute, shared configuration),
+  the classified registry pins `jsondata_corpus.py` the same way, and the
+  complete reader snapshot (`levelscript_reader_inputs`, schema v2) stores
+  repo-relative rows. A worktree that sets `ENDFIELD_ANIMESTUDIO` to the
+  recording CLI (its path is part of `inputSetSha256`) and runs identical code
+  therefore reuses the main export's evidence; any code change still re-records.
+  `build_evidence` prints each refusal before rebuilding, and `--verify-only`
+  checks without writing.
   Optional-download exclusions remain current only while both installed-layer
   chunk candidates remain absent; an appearing chunk requires a fresh audit.
   Its distinct receipt carries no named-schema or native authority. It cannot
