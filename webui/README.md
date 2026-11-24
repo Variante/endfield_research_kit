@@ -51,7 +51,7 @@ Data navigation is 解码 / Decoded, with the English heading Data Decoding.
 | --- | --- | --- | --- |
 | Story | `story` | Reconstructed dialog, SNS, radio, cutscenes, media, and evidence-typed order | `app.js` |
 | Gameplay | `gameplay` | Characters, equipment, enemies, combat stages, activities, items and their effects, recipes, machines, progression, skills, projectiles, and assets | `src/features/gameplay/{tabs,index,battle_stages,items}.js`, `src/features/gameplay/activities/index.js` |
-| Map | `map` | Authored world-space evidence, encounters, patrols, NPCs and scene conditions with minimap, model, point, and water layers; a chunk-streamed 3D scene viewer (`?scene3d=<level>#map`) | `src/features/map_recovery/{index,scene3d}.js` |
+| Map | `map` | Authored world-space evidence, encounters, patrols, NPCs and scene conditions with minimap, model, point, and water layers; a 2D / 3D switch (2D default) into a chunk-streamed 3D scene viewer (`?scene3d=<level>#map` is the 3D state) | `src/features/map_recovery/{index,scene3d}.js` |
 | Characters | `characters` | Identity groups, complete source appearances, verified Story links, related assets, and live overrides | `src/features/characters/index.js` |
 | Text | `reference` | Searchable localized table/reference rows and configured achievement/activity targets and rewards | `src/features/reference/index.js` |
 | Audio | `audio` | Wwise Events/media, authored contexts, decoded playback candidates, and recovery state | `src/features/audio/index.js` |
@@ -132,7 +132,7 @@ Load order, as `index.html` declares it:
 | `src/features/gameplay/{labels.js,loadout.js,skill_refs.js,mechanics.js,index.js}` | Gameplay entity details, loadout, semantic summaries, authored skill references and item effects |
 | `src/features/audio/{index.js,style.css}` | Audio evidence browser |
 | `src/features/map_recovery/{index.js,encounters.js,style.css}` | Map view and selection-only authored encounter overlays |
-| `src/features/map_recovery/scene3d.js` | WebGL2 3D scene viewer: instanced draws from InitChunkData draw refs, approximate HGRP lit shading (not retail lighting), evidence-tier colouring, fly camera, 128 m chunk streaming; credits the 0BSD endfield-noclip reader |
+| `src/features/map_recovery/scene3d.js` | WebGL2 3D scene viewer after the 0BSD endfield-noclip project: instanced InitChunkData draws with per-renderer LOD bands and HLOD clusters, shader-family looks (lit, mist card, unlit; light beams/VFX/water hidden), sRGB textures, default-profile sun, baked irradiance-volume ambient (coarsest level) blended with the phase sky SH, a two-layer sun shadow map, atmosphere + two-layer height fog with an analytic volumetric-fog range from a name-matched environment phase (HUD select; default fog when none), sky and ACES tonemap, fly camera, 128 m cell streaming; Shaded/Albedo/Evidence tier/LOD/Normals modes. Owns the Map page's 2D / 3D switch: 2D stays mounted (invisible) in 3D so its pan/zoom/filters survive, and leaving 3D stops streaming and releases the WebGL context |
 | `src/features/next_views.js` | shared page-bootstrap wiring |
 | `src/features/reference/{files,index}.js` | bounded file reads/cache and localized Text Tables browser |
 | `src/features/gameplay/{battle_stages.js,battle_stages.css}` | Combat stage catalog |
@@ -413,7 +413,7 @@ webui/data/map_recovery/index.json
 webui/data/map_recovery/maps/<levelId>.json
 webui/data/map_recovery/encounters/{index,<levelId>,unplaced}.json
 webui/data/map_recovery/render/*.{json,png}
-webui/data/map_recovery/scene3d/{index.json,<levelId>/index.json,<levelId>/chunks/<x_z|global>.json}
+webui/data/map_recovery/scene3d/{index.json,<levelId>/index.json,<levelId>/chunks/<x_z|global>.json,<levelId>/terrain/<tier>_<x>_<z>{.json,.png,_n.png}}
 webui/data/assets/{index,relations,gameplay_refs,story_media,table_owners,activity_media,videos}.json
 webui/data/data_inspector/index.json
 webui/data/data_inspector/datasets/<datasetId>/{index,records.*}.json

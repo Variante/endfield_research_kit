@@ -16,7 +16,26 @@ renderer columns:
 * ``68..74`` draw refs, ``8 + 40*2^n`` bytes for ``n = id - 68``:
   ``u64 count`` then ``2^n`` ``(u64 material hash, u64 mesh hash, 24 bytes)``;
 * ``67`` LOD ranges: ``u8 lodCount`` and, at +16, ``u8[8]`` cumulative draw
-  counts per LOD.
+  counts per LOD;
+* ``0..5`` world AABB, one ``f32`` column each: centre xyz then extents xyz;
+* ``58`` (one byte, ``0`` on every row seen) marks a *distance-LOD* entity
+  whose draw bounds are squared camera distances in metres instead of
+  squared screen-relative heights.
+
+Each draw's ``(max^2, min^2)`` pair is the Unity LODGroup band the draw is
+visible in: ``min^2 < s^2 <= max^2`` where ``s`` is the renderer's height
+relative to the screen (``max(extents) / (distance * tan(fovY / 2))``), or the
+squared camera distance on a distance-LOD entity. ``max^2`` is ``FLT_MAX`` on
+the nearest LOD. The band semantics and the ``58`` reading are ``conditional``
+(endfield-noclip's census and its viewer's LOD selection,
+``packages/viewer/src/streaming/mesh-selection.ts``); this reader proves only
+their framing.
+
+The renderer flag word follows endfield-noclip's ``HGRenderFlags`` table
+(``docs/game-data/world.md#render-flags``): ``0x400`` ShadowOnly,
+``0x10`` AlphaTest, ``0x200`` Transparent, ``0x20000000`` MaterialTwoSided.
+Only ShadowOnly is consumed here; it is ``conditional`` (noclip verified it
+against shadow-map draws, not this repository).
 
 Evidence boundary: the framing, strides and count agreement between the info
 and ref columns are ``exact`` for every file this reader accepts. The column
@@ -47,6 +66,8 @@ from scripts.game_data.inverted_lz4 import decompress_inverted_lz4
 MATRIX_COMPONENT = 18
 NAME_COMPONENT = 21
 LOD_RANGES_COMPONENT = 67
+BOUNDS_FIRST = 0
+DISTANCE_LOD_COMPONENT = 58
 DRAW_INFO_FIRST = 8
 DRAW_REF_FIRST = 68
 DRAW_REF_LAST = 74
@@ -64,6 +85,8 @@ class RendererDraw:
     submesh: int
     flags: int
     lod: int
+    lod_max_sq: float = float("inf")
+    lod_min_sq: float = 0.0
 
     @property
     def shadow_only(self) -> bool:
@@ -79,6 +102,8 @@ class EntityDraws:
     matrix: tuple[float, ...]
     lod_count: int
     draws: tuple[RendererDraw, ...]
+    bounds: tuple[float, ...] | None = None  # centre xyz, extents xyz (Unity world)
+    distance_lod: bool = False
 
 
 def decode_init_chunk(packed: bytes) -> bytes:
@@ -162,7 +187,7 @@ def iter_entity_draws(data: bytes) -> Iterator[EntityDraws]:
                 at, stride = columns[NAME_COMPONENT]
                 raw = data[at + entity_index * stride:at + (entity_index + 1) * stride].split(b"\0", 1)[0]
                 name = raw.decode("utf-8", errors="replace") or None
-            draws: list[tuple[int, int, int, int]] = []
+            draws: list[tuple[int, int, int, int, float, float]] = []
             for ref_id in sorted(ref_ids):
                 capacity = 1 << (ref_id - DRAW_REF_FIRST)
                 info_id = ref_id - (DRAW_REF_FIRST - DRAW_INFO_FIRST)
@@ -183,7 +208,8 @@ def iter_entity_draws(data: bytes) -> Iterator[EntityDraws]:
                     material, mesh = struct.unpack_from("<QQ", data, ref + 8 + draw * 40)
                     submesh = data[info + 4 + draw * 24 + 2]
                     flags = _u32(data, info + 4 + draw * 24 + 16)
-                    draws.append((material, mesh, submesh, flags))
+                    lod_max, lod_min = struct.unpack_from("<ff", data, info + 4 + capacity * 24 + draw * 8)
+                    draws.append((material, mesh, submesh, flags, lod_max, lod_min))
             lod_count = 1
             lods = [0] * len(draws)
             if LOD_RANGES_COMPONENT in columns:
@@ -200,6 +226,12 @@ def iter_entity_draws(data: bytes) -> Iterator[EntityDraws]:
                             f"group {group_index} entity {entity_index} has more draws than LOD ranges"
                         )
                     lods[draw] = lod
+            bounds = None
+            bound_columns = [columns.get(BOUNDS_FIRST + axis) for axis in range(6)]
+            if all(column is not None and column[1] == 4 for column in bound_columns):
+                bounds = tuple(
+                    struct.unpack_from("<f", data, column[0] + entity_index * 4)[0] for column in bound_columns
+                )
             yield EntityDraws(
                 group=group_index,
                 index=entity_index,
@@ -208,9 +240,11 @@ def iter_entity_draws(data: bytes) -> Iterator[EntityDraws]:
                 matrix=matrix,
                 lod_count=lod_count,
                 draws=tuple(
-                    RendererDraw(material, mesh, submesh, flags, lods[position])
-                    for position, (material, mesh, submesh, flags) in enumerate(draws)
+                    RendererDraw(material, mesh, submesh, flags, lods[position], lod_max, lod_min)
+                    for position, (material, mesh, submesh, flags, lod_max, lod_min) in enumerate(draws)
                 ),
+                bounds=bounds,
+                distance_lod=DISTANCE_LOD_COMPONENT in columns,
             )
 
 
@@ -245,6 +279,31 @@ def scan_asset_map(path, containers: set[str]) -> dict[tuple[str, str], dict[str
             name = json.loads(b'"' + match.group(1) + b'"').casefold()
             type_name = match.group(4).decode()
             out.setdefault((type_name, container), {}).setdefault(name, set()).add(int(match.group(3)))
+    return out
+
+
+_SHADER_ROW = re.compile(
+    rb'\{\s*"Name": "((?:[^"\\]|\\.)*)",\s*"Container": "(?:[^"\\]|\\.)*",\s*'
+    rb'"Source": "(?:[^"\\]|\\.)*",\s*"PathID": (-?\d+),\s*"Type": "Shader"'
+)
+
+
+def scan_asset_map_shaders(path) -> dict[int, set[str]]:
+    """Collect ``{PathID: {Shader name, ...}}`` from an AnimeStudio asset map.
+
+    A Material document stores only its ``m_Shader`` PPtr. Joining that PathID
+    to the one Shader row the asset maps list is ``conditional``: the PathID is
+    unique among exported Shader rows, but the PPtr's FileID (which bundle
+    holds the shader) is not checked.
+    """
+    import json
+    import mmap
+
+    out: dict[int, set[str]] = {}
+    with open(path, "rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as view:
+        for match in _SHADER_ROW.finditer(view):
+            name = json.loads(b'"' + match.group(1) + b'"')
+            out.setdefault(int(match.group(2)), set()).add(name)
     return out
 
 

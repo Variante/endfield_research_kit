@@ -59,11 +59,85 @@ scene at all, stops the streaming-instance step with the failing map named.
 `webui/data/map_recovery/{index.json,maps/<levelId>.json,render/**}`; the
 payload contract is in [`../../webui/README.md`](../../webui/README.md) and the
 panel, layer, and inspector behavior in the header comment of
-`webui/src/features/map_recovery/index.js`. The 3D scene viewer
-(`scene3d.js`, `?scene3d=<level>#map`) reads
+`webui/src/features/map_recovery/index.js`. A 2D / 3D switch on the page
+keeps the 2D map as the default; the 3D scene viewer (`scene3d.js`,
+`?scene3d=<level>#map`, the URL form of the 3D state) reads
 `webui/data/map_recovery/scene3d/{index.json,<level>/index.json,<level>/chunks/<x_z|global>.json}`
-and streams 128 m chunks; its shading is an approximate HGRP lit preview, not
-retail lighting. Generated audits and changing coverage live under
+and streams 128 m cells with per-renderer LOD bands, HLOD clusters swapped
+by the level's HLODInfo links (StreamingChunkData key `0xff000000` coded
+Int4, `chunk_properties.hlod_links`, after noclip `hlodLink`; instance keys
+`hp` parent cluster id, `hc` published child count; dung02 31895 links,
+1132 clusters; a cluster hides once every child is loaded and a child hides
+while its parent is loaded and a sibling is not, with the viewer's cell
+streaming plus an HLOD0 ring standing in for the game's HLOD streaming), shader
+families, a 128 m terrain heightfield tier plus the 64 m leaf tier swapped in within 256 m of the camera, each with baked linear albedo and the baked `N` page (world normal, roughness, occlusion)
+(`<level>/terrain/`, `scene3d_terrain.py` over `terrain/pages.py`); leaf tiles
+also carry the close-up material layers after noclip terrain.wgsl
+`detail_surface`: `_S` control and `_T` tint cores (`<key>_s.png`, `<key>_t.png`),
+per-8 m-cell layer ordinals from `terrain/splatindexmap.tga` (row `cells`; the
+exported PNG is vertically flipped, checked against `sectorSplatInfo`, 244/256
+tiles), and the `Layers/LAYER_{D,N}_<t>` BC7 mip chains (512 down,
+`terrain/layers/*.bin.gz`, uploaded raw through `EXT_texture_compression_bptc`;
+triplanar, height-blended, tint, puddles, faded out 96-144 m; no cliff `_C`
+projection, which noclip's terrain.md also leaves open, and no deformation),
+the default phase's `rainConfig` wetness on every lit and terrain surface
+(index `environment.phases[].rain`, after noclip environment/wetness.ts and
+frame.wgsl `rain_wet_surface`: porosity darkening and smoother roughness
+within 100 m, far wetness beyond; no rain occlusion map, so everything counts
+as open sky; standing water stays off because the Wuling ripple threshold is
+0), the
+Global chunk's water surfaces (InitChunkData component 30 plus the
+entity's StreamingChunkData mesh/WaterConfig Asset properties,
+`streaming/chunk_properties.py`; `index.water`/`waterConfigs`, drawn as flat
+sky-reflecting tinted surfaces; `index.waterGlobal` adds the level's
+Global_Water_Config flow map and caustic map (picked by sector paths naming
+the level, conditional), which the viewer uses for flow-map foam and
+caustics on the water body after noclip water.wgsl, frozen at time 0; paddy
+configs have zero foam/caustic opacity; wave normals follow noclip's two-layer
+wave_taps/reoriented blend with WaterConfig tiling/strength/distance fade, but
+both layers sample the one exported stand-in `T_water_normal02_WN` because the
+config's `normalMapArray` Texture2DArray is not exported, evidence
+`waterWaves` conditional) and an
+endfield-noclip-style environment (details in the
+`build_map_scene3d.py`, `scene3d_materials.py` and `scene3d.js` headers);
+shader names, families, LOD bands and HLOD tiers are `conditional`. The sun
+is noclip's default profile; diffuse ambient is the level's baked irradiance
+volume (`scene3d_irradiance.py` + `scripts/game_data/irradiance_cells.py`:
+`raw/IrradianceVolume/PC/<level>/v3` cells and L1 probes read after noclip
+`irradiance.md`; the coarsest level, 8 m probes, as one static grid
+`<level>/irradiance.bin.gz`, plus levels 1/0, 2 m / 0.5 m probes, as per-cell
+blocks `<level>/iv/<ivLevel>_<x>_<y>_<z>.bin.gz` that the viewer copies into
+camera-centred clipmaps of 4x2x4 / 2x1x2 cells, where present probes replace
+the coarser level; base bake) blended with `_IVDefaultSH` from the
+phase (`customIVDefaultSH` or `skyAmbientSH` x `skyDirectIntensity`) as noclip
+`ambient_irradiance` does, falling back to ShadeSH9 of the phase's
+`skyAmbientSH` x `indirectDiffuseFactor` without a volume; specular is a
+sky-SH reflection term along noclip's roughness-bent vector, weighted by Karis'
+analytic environment BRDF x Lagarde specular occlusion x
+`indirectSpecularFactor` and scaled by noclip's `reflection_normalisation`
+(local irradiance against the sky-SH luminance); diffuse ambient uses noclip's
+multi-bounce occlusion fit (no reflection probes: the dung02 asset maps list
+no `reflectionprobedata`, and the phase's `skyConfig.reflectionMap` cubemap
+PathID is absent from both asset maps; the export has no Cubemap class), with a two-layer sun shadow map
+(80 m sharp + 800 m far, reduced from noclip's cascades; casters are
+selected per layer against that layer's light frustum, so objects outside
+the camera view still cast, at the LOD the camera would pick; off-screen
+casters follow noclip mesh-selection.ts: culled below 16 px as if on screen
+or beyond the layer's caster distance (160 m sharp, 800 m far), and only
+those still 16 px after the 0.1 caster priority start a mesh download, so a
+top-down view loads ~1500 meshes instead of ~2300); fog comes from the level's
+name-matched `Env_<level>_*` phases (`scene3d_environment.py`, atmosphere
+plus two-layer height fog as noclip packs them, with the volumetric medium's
+first `volumetricFogDistance` metres integrated analytically in place of
+froxels, so the phase's raw inscatter colour only tints the ray beyond it;
+`conditional`, the HUD picks the phase or the default fog). FogSimple /
+CloudCard mist cards follow noclip `fs_mist_card` (material `mistCard`:
+`_NoiseTex` break-up and wind gust, sun-lit `_LightFactor` / `_IndirectColor`,
+Fresnel; wind frozen at time 0, no soft depth blend). HGRP/CloudCard skybox cards
+(dung01's cloud cylinder; its `Buttom` card is the only "ground" under the
+floating platform, which has no Terrain folder) draw `_CloudMap`: alpha is
+coverage, red ramps `_ShadowsColor` -> `_HighlightsColor` times `_BaseColor`
+(name-inferred, conditional: no shader source or noclip port). Generated audits and changing coverage live under
 `reports/assets/map_recovery/`.
 
 ## Evidence boundary
@@ -353,8 +427,20 @@ activation, current condition results, visible NPCs nor traversable paths.
 - Authenticate the InitChunkData draw-ref column role against its native
   consumer (moves it from `structuralOnly`), and move the 2D streaming
   projection onto the draw-ref join.
-- 3D scene: LOD selection, sky/FX/decal/water shader families, terrain
-  surfaces, and the remaining name-only (`conditional`) asset-map misses.
+- 3D scene: HLOD cluster streaming itself (the viewer loads HLOD0 within
+  two cells of the detail ring and HLOD1 always), terrain cliff projection (`_C` pages, `LAYER_C_*`), the game's water shading (authored wave
+  normal array (stand-in texture used) and sector flow tiles not exported, caustics on the ground under the water, animation,
+  absorption depth, refraction; `plane.fbx` paddy pools have no exported mesh
+  and are drawn as the 0.1 m water quad), join the level's environment volumes
+  to their `EnvParse/Env_*` phases (only name-matched phase candidates exist;
+  the volume -> phase refs sit in undecoded StreamingChunkData, so the viewer
+  applies a name-matched phase's fog; the basin pink past the volumetric range
+  follows from that phase choice), froxel shadowing/local lights/directional inscatter, irradiance-volume scene-state bakes and lookup jitter, local reflection probes and the phase sky reflection cubemap (noclip `releasedata/reflectionprobedata/reflectionprobe-*.exr`; neither the dung02 asset-map rows nor the `skyConfig.reflectionMap` PathID resolve in this export, so covered pillars stay dark: their albedo is dark and the 0.5 m irradiance level is the finest GI shipped), an HDR target so mist cards composite
+  before tonemapping, noclip's three sharp
+  cascades, mist-card wind animation (frozen at time 0) and the soft blend
+  against scene depth (the viewer has no depth texture), and
+  VFX/decal/water families (now hidden), and close the name-only
+  (`conditional`) asset-map misses.
 - Recover water geometry where authored map art is insufficient.
 - Add maintained behavior-level browser coverage for map navigation and layers.
 
