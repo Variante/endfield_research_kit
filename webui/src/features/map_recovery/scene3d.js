@@ -106,6 +106,11 @@
     lighting: null, // default phase sky SH + indirect factors, else noclip default profile
     volumetricFog: null, // default phase volumetric medium (first metres of each ray), else off
     stats: { drawn: 0, triangles: 0, hlod: 0 },
+    // frame cost readout (debug toggle): CPU ms of the last redraw, GL draw calls,
+    // GPU ms from EXT_disjoint_timer_query_webgl2 when the browser exposes it
+    perf: { cpuMs: 0, calls: 0, gpuMs: null, query: null, selectMs: 0, shadowMs: 0 },
+    // drawing-buffer scale relative to CSS pixels x devicePixelRatio (HUD select)
+    resScale: readResScale(),
   };
 
   // ---------------------------------------------------------------- math
@@ -258,20 +263,20 @@
     float hgBase = 1.0 + g * g - 2.0 * g * dot(dir, uSun);
     float phase = (1.0 - g * g) / max(4.0 * 3.14159265 * hgBase * sqrt(hgBase), 1e-4);
     vec3 light = uVfSun * phase + uVfSky;
-    vec3 scattered = vec3(0.0);
-    float transmittance = 1.0;
-    const int STEPS = 12;
-    float span = (far - uVfRange.x) / float(STEPS);
-    for (int i = 0; i < STEPS; i++) {
-      float tNear = uVfRange.x + span * float(i);
-      float y = eye.y + dir.y * (tNear + 0.5 * span);
-      float sigma = max(0.5 * vfDensity(y) * uVfAlbedo.w, 0.0);
-      vec3 source = light * uVfAlbedo.rgb * sigma + uVfEmissive;
-      float fade = clamp((tNear + span - uVfRange.x) * uVfRange.z, 0.0, 1.0);
-      float stepT = exp(-sigma * span);
-      scattered += fade * (source - source * stepT) / max(sigma, 1e-5) * transmittance;
-      transmittance *= mix(1.0, stepT, fade);
-    }
+    // Light is constant along the ray (no froxel shadowing), so the march has
+    // a closed form: optical depth is the exponential height-fog line integral
+    // (fogLayerDensity) and in-scatter is albedo * light * (1 - T); emission
+    // adds E * len * (1 - T) / tau. The near fade-in (about a metre past the
+    // range start) is folded into a start offset of half its length.
+    float t0 = uVfRange.x + 0.5 / max(uVfRange.z, 1e-3);
+    float len = max(far - t0, 0.0);
+    float y0 = eye.y + dir.y * t0;
+    float dy = dir.y * len;
+    float tau = 0.5 * uVfAlbedo.w * len *
+      max(fogLayerDensity(uFogLayer0.xyz, y0, dy) + fogLayerDensity(uFogLayer1.xyz, y0, dy), 0.0);
+    float transmittance = exp(-tau);
+    float opacity = 1.0 - transmittance;
+    vec3 scattered = light * uVfAlbedo.rgb * opacity + uVfEmissive * (tau > 1e-4 ? len * opacity / tau : len);
     return vec4(scattered, transmittance);
   }
   vec3 applyFog(vec3 c, vec3 eye, vec3 p) {
@@ -1003,7 +1008,7 @@ uniform vec4 uWetB;
     gl.readBuffer(gl.NONE);
     const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return ok ? { tex, fbo } : null;
+    return ok ? { tex, fbo, keys: [] } : null;
   }
 
   // Light-space matrix of one layer: sphere centre c (world) and radius r,
@@ -1036,16 +1041,26 @@ uniform vec4 uWetB;
     return { m, texel };
   }
 
+  const SHADOW_VIEW_REFRESH = 1000; // ms between view-only far-layer refreshes
+  const SHADOW_LOAD_REFRESH = 4000; // ms between them while content is streaming
+  const SHADOW_SHARP_SNAP = 4;
+  const SHADOW_SHARP_CENTRE_SNAP = 4; // m: sharp-layer caster reuse cell and padding
+  const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
   function shadowLayers(cam) {
     const { fwd } = cameraBasis(cam);
     // The sharp layer covers the first SHADOW_SHARP metres of the view.
     const half = SHADOW_SHARP / 2;
-    const sharpCentre = cam.pos.map((v, i) => v + fwd[i] * half);
-    const sharpRadius = Math.hypot(half, SHADOW_SHARP * Math.tan(FOV / 2) * 1.8);
+    // The centre is snapped to SHADOW_SHARP_CENTRE_SNAP so the layer's matrix
+    // (and with it the redraw key in renderShadows) only changes when the
+    // camera crosses a snap cell; the texel grid is already world-snapped.
+    const sharpCentre = cam.pos.map((v, i) => Math.round((v + fwd[i] * half) / SHADOW_SHARP_CENTRE_SNAP) * SHADOW_SHARP_CENTRE_SNAP);
+    // padded by the snap so the snapped layer still covers the unsnapped one
+    const sharpRadius = Math.hypot(half, SHADOW_SHARP * Math.tan(FOV / 2) * 1.8) + SHADOW_SHARP_CENTRE_SNAP / 2;
     const snap = (v) => Math.round(v / SHADOW_FAR_SNAP) * SHADOW_FAR_SNAP;
     const farCentre = cam.pos.map(snap);
     return [
-      { ...shadowMatrix(S.sun, sharpCentre, sharpRadius), casterDistance: SHADOW_SHARP * 2 },
+      { ...shadowMatrix(S.sun, sharpCentre, sharpRadius), casterDistance: SHADOW_SHARP * 2, centre: sharpCentre, radius: sharpRadius },
       { ...shadowMatrix(S.sun, farCentre, SHADOW_FAR + SHADOW_FAR_SNAP), casterDistance: SHADOW_FAR },
     ];
   }
@@ -1055,24 +1070,79 @@ uniform vec4 uWetB;
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.fbo);
     gl.viewport(0, 0, SHADOW_SIZE * 2, SHADOW_SIZE);
     gl.depthMask(true);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.SCISSOR_TEST);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.5, 2.0);
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.uniform1i(u.uShadowPass, 1);
     gl.uniform4f(u.uShadowInfo, 0, 0, 0, 0);
-    const ident = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-    gl.uniformMatrix4fv(u.uView, false, ident);
+    gl.uniformMatrix4fv(u.uView, false, IDENTITY);
     const counted = [S.stats.drawn, S.stats.triangles];
     layers.forEach((layer, index) => {
+      // The far layer is snapped to SHADOW_FAR_SNAP, so it is redrawn only when
+      // its matrix, the loaded content, the sun or the view quadrant changed;
+      // the sharp layer follows the camera and is redrawn every frame.
+      const cam = S.camera;
+      let casters = null;
+      if (index > 0) {
+        // Matrix (32 m snap), sun and canvas changes redraw at once. View
+        // changes (off-screen caster culling follows the camera) and newly
+        // streamed content refresh at most every SHADOW_VIEW_REFRESH ms; a
+        // deferred refresh sets S.shadowPending, which asks frame() for an
+        // idle redraw without bumping contentGen. (Setting S.dirty here used
+        // to bump contentGen on the next frame, which changed this key and
+        // forced a full far redraw at every 8 m cell the camera crossed, and
+        // every finished fetch bumped it too while streaming.)
+        const key = `${Array.from(layer.m).join(",")}|${S.sun.join(",")}|${S.canvas.height}`;
+        const view = `${Math.round(cam.yaw / 0.25)}|${Math.round(cam.pitch / 0.25)}`
+          + `|${cam.pos.map((v) => Math.round(v / 8)).join(",")}`;
+        const gen = S.contentGen || 0;
+        const now = performance.now();
+        if (shadow.keys[index] === key) {
+          if (shadow.view === view && shadow.gen === gen) return;
+          // While chunks or meshes are still streaming in, each refresh
+          // (a cold ~2000-call far redraw, 20-45 ms) would repeat every
+          // second; wait longer until loading settles.
+          const loading = S.queue.length > 0 || S.fetches > 0 || (S.uploads && S.uploads.length > 0);
+          const wait = loading ? SHADOW_LOAD_REFRESH : SHADOW_VIEW_REFRESH;
+          if (now - (shadow.viewAt || 0) < wait) { S.shadowPending = true; return; }
+        }
+        shadow.keys[index] = key;
+        shadow.view = view;
+        shadow.gen = gen;
+        shadow.viewAt = now;
+      } else {
+        // Sharp layer: it follows the camera, so it is drawn every frame, but
+        // its caster list is selected for a padded volume and reused while the
+        // camera stays in the same 4 m cell and 0.1 rad heading.
+        const selKey = `${layer.centre.map((v) => Math.round(v / SHADOW_SHARP_SNAP)).join(",")}`
+          + `|${Math.round(cam.yaw / 0.1)}|${Math.round(cam.pitch / 0.1)}|${S.contentGen || 0}|${S.sun.join(",")}`;
+        if (shadow.sharpKey !== selKey || !shadow.sharpSel) {
+          const padded = shadowMatrix(S.sun, layer.centre, layer.radius + SHADOW_SHARP_SNAP * 2);
+          shadow.sharpSel = selectDraws(padded.m, true, layer.casterDistance + SHADOW_SHARP_SNAP * 2, "sharp").opaque;
+          shadow.sharpKey = selKey;
+        }
+        casters = shadow.sharpSel;
+        // Skip the redraw while the matrix and the caster list (its key holds
+        // the content generation and sun) are unchanged: the atlas region
+        // still holds the same depth.
+        const drawKey = `${Array.from(layer.m).join(",")}|${selKey}|${S.canvas.height}`;
+        if (shadow.keys[0] === drawKey) return;
+        shadow.keys[0] = drawKey;
+      }
+      S.perf.shadowLayers += 1;
       gl.viewport(index * SHADOW_SIZE, 0, SHADOW_SIZE, SHADOW_SIZE);
+      gl.scissor(index * SHADOW_SIZE, 0, SHADOW_SIZE, SHADOW_SIZE);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(u.uProj, false, layer.m);
-      for (const batch of selectDraws(layer.m, true, layer.casterDistance).opaque) drawItem(ctx, batch);
+      ctx.boundMat = null;
+      for (const batch of casters || selectDraws(layer.m, true, layer.casterDistance).opaque) drawItem(ctx, batch);
       drawTerrain(ctx);
     });
     [S.stats.drawn, S.stats.triangles] = counted;
+    gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.uniform1i(u.uShadowPass, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1091,9 +1161,126 @@ uniform vec4 uWetB;
     return { program, u };
   }
 
+  // Count GL draw calls for the debug frame readout: one increment per call.
+  function countDrawCalls(gl) {
+    for (const name of ["drawElementsInstanced", "drawArrays", "drawElements", "drawArraysInstanced"]) {
+      const fn = gl[name].bind(gl);
+      gl[name] = (...args) => { S.perf.calls += 1; fn(...args); };
+    }
+  }
+
+  function perfBegin(ctx) {
+    const { gl } = ctx;
+    const perf = S.perf;
+    perf.calls = 0;
+    perf.shadowLayers = 0;
+    perf.t0 = performance.now();
+    if (ctx.timer === undefined) ctx.timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+    const ext = ctx.timer;
+    if (!ext) return;
+    if (perf.query) {
+      // the previous redraw's query: read it once it is ready, else drop it
+      const ready = gl.getQueryParameter(perf.query, gl.QUERY_RESULT_AVAILABLE);
+      if (ready && !gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+        perf.gpuMs = gl.getQueryParameter(perf.query, gl.QUERY_RESULT) / 1e6;
+      }
+      gl.deleteQuery(perf.query);
+      perf.query = null;
+    }
+    perf.query = gl.createQuery();
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, perf.query);
+  }
+
+  function perfEnd(ctx) {
+    const perf = S.perf;
+    if (perf.query) ctx.gl.endQuery(ctx.timer.TIME_ELAPSED_EXT);
+    perf.cpuMs = performance.now() - perf.t0;
+  }
+
+  // Benchmark hook: redraw the current view n times (each finished with a
+  // 1-pixel readPixels so GPU work is included) and return per-frame averages.
+  // move > 0: walk the camera `move` metres forward and turn 0.01 rad per
+  // frame (a moving-camera path; streaming is paused), then restore it.
+  function bench(n = 30, cold = false, move = 0) {
+    const ctx = S.gl;
+    if (!ctx || !S.level) return null;
+    const { gl } = ctx;
+    const canvas = S.canvas;
+    const w = canvas.width;
+    const h = canvas.height;
+    const px = new Uint8Array(4);
+    render("bench", performance.now(), w, h);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let cpu = 0;
+    let wall = 0;
+    let gpu = 0;
+    let gpuN = 0;
+    let sel = 0;
+    let sh = 0;
+    let layersDrawn = 0;
+    const cam = S.camera;
+    const saved = { pos: cam.pos.slice(), yaw: cam.yaw, pitch: cam.pitch };
+    for (let i = 0; i < n; i += 1) {
+      if (cold && ctx.shadow) { ctx.shadow.keys = []; ctx.shadow.sharpKey = null; }
+      if (move) {
+        const { fwd } = cameraBasis(cam);
+        const flat = Math.hypot(fwd[0], fwd[2]) || 1;
+        cam.pos = [cam.pos[0] + (fwd[0] / flat) * move, cam.pos[1], cam.pos[2] + (fwd[2] / flat) * move];
+        cam.yaw += 0.01;
+      }
+      const t = performance.now();
+      render("bench", t, w, h);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      wall += performance.now() - t;
+      cpu += S.perf.cpuMs;
+      sel += S.perf.selectMs;
+      sh += S.perf.shadowMs;
+      layersDrawn += S.perf.shadowLayers;
+      if (S.perf.gpuMs !== null) { gpu += S.perf.gpuMs; gpuN += 1; }
+    }
+    S.lastSignature = "";
+    if (move) Object.assign(cam, saved);
+    return {
+      n, width: w, height: h, move,
+      wallMs: +(wall / n).toFixed(2),
+      cpuMs: +(cpu / n).toFixed(2),
+      selectMs: +(sel / n).toFixed(2),
+      shadowMs: +(sh / n).toFixed(2),
+      gpuMs: gpuN ? +(gpu / gpuN).toFixed(2) : null,
+      fps: +(1000 / (wall / n)).toFixed(1),
+      calls: S.perf.calls,
+      shadowLayers: layersDrawn,
+      instances: S.stats.drawn,
+      triangles: S.stats.triangles,
+      meshes: S.meshes.size,
+    };
+  }
+
+  const RES_SCALES = [1, 0.75, 0.5];
+
+  function readResScale() {
+    try {
+      const v = Number(window.localStorage.getItem("ms3d.resScale"));
+      return [1, 0.75, 0.5].includes(v) ? v : 1; // S is built before RES_SCALES
+    } catch (error) {
+      return 1;
+    }
+  }
+
+  function setResolutionScale(value) {
+    const v = RES_SCALES.includes(Number(value)) ? Number(value) : 1;
+    S.resScale = v;
+    try { window.localStorage.setItem("ms3d.resScale", String(v)); } catch (error) { /* private mode */ }
+    S.lastSignature = "";
+    const select = S.host && S.host.querySelector(".ms3d-res");
+    if (select) select.value = String(v);
+    return v;
+  }
+
   function createGl(canvas) {
     const gl = canvas.getContext("webgl2", { antialias: true });
     if (!gl) return null;
+    countDrawCalls(gl);
     const env = ["uFogColor", "uFogLayer0", "uFogLayer1", "uFogRange", "uSun",
       "uAtmoExtinction", "uAtmoRayleigh", "uAtmoMie", "uAtmoAmbient", "uAtmoG",
       "uVfRange", "uVfAlbedo", "uVfSun", "uVfSky", "uVfEmissive"];
@@ -1184,6 +1371,129 @@ uniform vec4 uWetB;
     };
   }
 
+  // One interleaved vertex array (position 3, normal 3, uv 2 = 32 bytes per
+  // vertex), built where the OBJ is parsed (normally a worker) so the main
+  // thread uploads one vertex buffer per mesh instead of three.
+  function interleaveMesh(parsed) {
+    const n = parsed.positions.length / 3;
+    const vertices = new Float32Array(n * 8);
+    const pos = parsed.positions, nor = parsed.normals, uv = parsed.uvs;
+    for (let i = 0; i < n; i += 1) {
+      const o = i * 8;
+      vertices[o] = pos[i * 3]; vertices[o + 1] = pos[i * 3 + 1]; vertices[o + 2] = pos[i * 3 + 2];
+      vertices[o + 3] = nor[i * 3]; vertices[o + 4] = nor[i * 3 + 1]; vertices[o + 5] = nor[i * 3 + 2];
+      vertices[o + 6] = uv[i * 2]; vertices[o + 7] = uv[i * 2 + 1];
+    }
+    return { vertices, indices: parsed.indices, submeshes: parsed.submeshes };
+  }
+
+  // GPU uploads (mesh buffers, textures) wait in S.uploads and are applied
+  // from frame() within UPLOAD_BUDGET_MS per frame, so a burst of finished
+  // fetches spreads over several frames instead of stalling one. At least one
+  // upload runs per frame.
+  const UPLOAD_BUDGET_MS = 4;
+
+  // Longest single main-thread task per load step (debug: status().stalls).
+  function stallNote(name, t0) {
+    const ms = performance.now() - t0;
+    const st = S.perf.stalls || (S.perf.stalls = {});
+    if (!(ms <= (st[name] || 0))) st[name] = Math.round(ms * 10) / 10;
+  }
+
+  function scheduleUpload(fn) {
+    (S.uploads || (S.uploads = [])).push(fn);
+  }
+
+  function runUploads() {
+    const list = S.uploads;
+    if (!list || !list.length) return;
+    const t0 = performance.now();
+    let done = 0;
+    while (list.length && (done === 0 || performance.now() - t0 < UPLOAD_BUDGET_MS)) {
+      const fn = list.shift();
+      const tu = performance.now();
+      try { fn(); } catch (error) { /* a failed upload leaves its entry pending */ }
+      stallNote("upload", tu);
+      done += 1;
+    }
+    S.perf.uploads = (S.perf.uploads || 0) + done;
+    S.dirty = true;
+  }
+
+  // OBJ fetch + parse runs in a small worker pool so streaming new cells does
+  // not block the main thread; the worker source is parseObj itself (one
+  // definition), and the typed arrays come back as transferables. If workers
+  // are unavailable the main thread parses as before.
+  const PARSE_WORKERS = 2;
+
+  function parseWorkers() {
+    if (S.parseWorkers !== undefined) return S.parseWorkers;
+    S.parseWorkers = null;
+    try {
+      const source = `${parseObj.toString()}
+${interleaveMesh.toString()}
+self.onmessage = async (event) => {
+  const { id, url } = event.data;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) { self.postMessage({ id, status: response.status }); return; }
+    const parsed = interleaveMesh(parseObj(await response.text()));
+    self.postMessage({ id, status: 200, parsed }, [parsed.vertices.buffer, parsed.indices.buffer]);
+  } catch (error) {
+    self.postMessage({ id, status: 0, error: String(error) });
+  }
+};`;
+      const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      const pool = { url, workers: [], next: 0, seq: 0, pending: new Map() };
+      for (let i = 0; i < PARSE_WORKERS; i += 1) {
+        const worker = new Worker(url);
+        worker.onmessage = (event) => {
+          const job = pool.pending.get(event.data.id);
+          if (!job) return;
+          pool.pending.delete(event.data.id);
+          job(event.data);
+        };
+        pool.workers.push(worker);
+      }
+      S.parseWorkers = pool;
+    } catch (error) {
+      S.parseWorkers = null;
+    }
+    return S.parseWorkers;
+  }
+
+  function releaseParseWorkers() {
+    const pool = S.parseWorkers;
+    S.parseWorkers = undefined;
+    if (!pool) return;
+    for (const worker of pool.workers) worker.terminate();
+    for (const job of pool.pending.values()) job({ status: 0, error: "released" });
+    URL.revokeObjectURL(pool.url);
+  }
+
+  async function loadObj(rel) {
+    const href = exportHref(rel);
+    const pool = parseWorkers();
+    if (pool) {
+      const id = (pool.seq += 1);
+      const worker = pool.workers[pool.next++ % pool.workers.length];
+      const reply = await new Promise((resolve) => {
+        pool.pending.set(id, resolve);
+        worker.postMessage({ id, url: new URL(href, window.location.href).href });
+      });
+      if (reply.parsed) return { status: 200, parsed: reply.parsed };
+      if (reply.status) return { status: reply.status };
+      // worker failed for another reason: fall through to the main thread
+    }
+    const response = await fetch(href);
+    if (!response.ok) return { status: response.status };
+    const text = await response.text();
+    const t0 = performance.now();
+    const parsed = interleaveMesh(parseObj(text));
+    S.perf.parseMainMs = (S.perf.parseMainMs || 0) + performance.now() - t0;
+    return { status: 200, parsed };
+  }
+
   function exportHref(rel) {
     return `/export_full/game/${String(rel).split("/").map(encodeURIComponent).join("/")}`;
   }
@@ -1211,25 +1521,23 @@ uniform vec4 uWetB;
     if (!info || !info.rel) { entry.state = "missing"; return entry; }
     const generation = S.generation;
     S.queue.push(async () => {
-      const response = await fetch(exportHref(info.rel));
-      if (!response.ok) { entry.state = "missing"; throw new Error(`HTTP ${response.status}`); }
-      const parsed = parseObj(await response.text());
+      const { status, parsed } = await loadObj(info.rel);
+      if (!parsed) { entry.state = "missing"; throw new Error(`HTTP ${status}`); }
+      if (generation !== S.generation || !S.gl) return;
+      scheduleUpload(() => {
       if (generation !== S.generation || !S.gl) return;
       const { gl } = S.gl;
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const buffers = [];
-      const attrib = (loc, data, size) => {
-        const buffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, parsed.vertices, gl.STATIC_DRAW);
+      for (const [loc, size, offset] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]]) {
         gl.enableVertexAttribArray(loc);
-        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
-        buffers.push(buffer);
-      };
-      attrib(0, parsed.positions, 3);
-      attrib(1, parsed.normals, 3);
-      attrib(2, parsed.uvs, 2);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 32, offset);
+      }
+      buffers.push(vbo);
       const ibo = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, parsed.indices, gl.STATIC_DRAW);
@@ -1252,6 +1560,7 @@ uniform vec4 uWetB;
         indexBytes: parsed.indices.BYTES_PER_ELEMENT,
         submeshes: parsed.submeshes,
       });
+      });
     });
     pump();
     return entry;
@@ -1273,11 +1582,14 @@ uniform vec4 uWetB;
       const bitmap = await createImageBitmap(await response.blob(), {
         imageOrientation: "flipY", colorSpaceConversion: "none", premultiplyAlpha: "none",
       });
-      if (generation !== S.generation || !S.gl) return;
+      if (generation !== S.generation || !S.gl) { bitmap.close(); return; }
+      scheduleUpload(() => {
+      if (generation !== S.generation || !S.gl) { bitmap.close(); return; }
       const { gl } = S.gl;
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+      S.perf.newTex = (S.perf.newTex || 0) + 1;
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -1287,6 +1599,7 @@ uniform vec4 uWetB;
       bitmap.close();
       entry.tex = tex;
       entry.state = "ready";
+      });
     });
     pump();
     return entry;
@@ -1310,6 +1623,75 @@ uniform vec4 uWetB;
       const size = S.level.chunkSize || 128;
       inst.cell = [Math.floor(-inst.b[0] / size), Math.floor(inst.b[2] / size)];
     }
+    // per-row facts selectDraws needs every frame, resolved once: material
+    // flags and the interned batch key (no per-frame string building)
+    const mats = S.level.materials;
+    inst.rows = inst.d.map((row) => {
+      const [meshIdx, submesh, matIdx, lod, maxSq, minSq] = row;
+      const mat = mats[matIdx] || {};
+      return {
+        meshIdx, submesh, matIdx, lod, maxSq, minSq,
+        hidden: mat.look === "hidden",
+        blended: !!(mat.blend && !["opaque", "alphaTest"].includes(mat.blend)),
+        key: `${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:0`,
+        keyId: batchKeyId(`${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:0`),
+        mesh: null,
+      };
+    });
+  }
+
+  // Batch keys are interned per level, so selectDraws can find a batch by
+  // array index and a per-call stamp instead of a string-keyed Map.
+  function batchKeyId(key) {
+    if (!S.batchKeys) S.batchKeys = new Map();
+    let id = S.batchKeys.get(key);
+    if (id === undefined) { id = S.batchKeys.size; S.batchKeys.set(key, id); }
+    return id;
+  }
+
+  // Bounding sphere around every instance sphere of a chunk, so selectDraws
+  // can reject a whole chunk with one test per frustum plane.
+  function chunkSphere(instances) {
+    if (!instances.length) return null;
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    for (const inst of instances) {
+      for (let i = 0; i < 3; i += 1) {
+        lo[i] = Math.min(lo[i], inst.b[i] - inst.radius);
+        hi[i] = Math.max(hi[i], inst.b[i] + inst.radius);
+      }
+    }
+    const c = [0, 1, 2].map((i) => (lo[i] + hi[i]) / 2);
+    return { c, r: Math.hypot(hi[0] - c[0], hi[1] - c[1], hi[2] - c[2]) };
+  }
+
+  // Spatial groups inside a chunk: instances bucketed by centre on a
+  // GROUP_CELL grid, each bucket with a bounding sphere. Selection tests the
+  // group spheres against the frustum once (out / wholly in / partial) and
+  // only partial groups test their instances, so the per-instance loop keeps
+  // its original order (identical batches) but mostly reads one flag.
+  const GROUP_CELL = 32;
+  function chunkGroups(instances) {
+    const keys = new Map();
+    const groups = [];
+    for (const inst of instances) {
+      const k = `${Math.floor(inst.b[0] / GROUP_CELL)},${Math.floor(inst.b[1] / GROUP_CELL)},${Math.floor(inst.b[2] / GROUP_CELL)}`;
+      let g = keys.get(k);
+      if (g === undefined) {
+        g = groups.length;
+        keys.set(k, g);
+        groups.push([]);
+      }
+      inst.g = g;
+      groups[g].push(inst);
+    }
+    const spheres = new Float32Array(groups.length * 4);
+    groups.forEach((list, g) => {
+      const sp = chunkSphere(list);
+      spheres[g * 4] = sp.c[0]; spheres[g * 4 + 1] = sp.c[1]; spheres[g * 4 + 2] = sp.c[2];
+      spheres[g * 4 + 3] = sp.r * 1.0001 + 1e-3;
+    });
+    return { count: groups.length, spheres, state: new Uint8Array(groups.length) };
   }
 
   function loadChunk(row) {
@@ -1317,11 +1699,18 @@ uniform vec4 uWetB;
     S.chunks.set(row.key, record);
     const generation = S.generation;
     fetch(chunkUrl(row.key))
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((data) => {
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((text) => {
         if (generation !== S.generation || S.chunks.get(row.key) !== record) return;
+        const t0 = performance.now();
+        const data = JSON.parse(text);
+        stallNote("chunkJson", t0);
+        const t1 = performance.now();
         record.instances = data.instances || [];
         for (const inst of record.instances) prepareInstance(inst);
+        record.sphere = chunkSphere(record.instances);
+        record.groups = chunkGroups(record.instances);
+        stallNote("chunkPrepare", t1);
         record.state = "ready";
         S.hlodVersion = (S.hlodVersion || 0) + 1;
         S.dirty = true;
@@ -1417,7 +1806,34 @@ uniform vec4 uWetB;
   // screen), and smaller ones only reuse meshes already loaded.
   const CASTER_MIN_PIXELS = 16;
   const CASTER_PRIORITY = 0.1;
-  function selectDraws(viewProj, casters = false, casterDistance = Infinity) {
+  // Instance arenas: each selection slot ("main", "sharp", "far") packs all of
+  // its instance matrices into one reused Float32Array and uploads it to one
+  // GPU buffer per selection; drawItem then only re-points the VAO's instance
+  // attributes at the item's offset. No per-batch arrays, no upload per draw.
+  function instanceArena(slot, floats) {
+    const arenas = S.arenas || (S.arenas = {});
+    let a = arenas[slot];
+    if (!a || a.data.length < floats) {
+      let size = a ? a.data.length : 4096;
+      while (size < floats) size *= 2;
+      a = { data: new Float32Array(size), buffer: a ? a.buffer : null, gpuFloats: a ? a.gpuFloats : 0 };
+      arenas[slot] = a;
+    }
+    return a;
+  }
+
+  function uploadArena(a, used) {
+    const { gl } = S.gl;
+    if (!a.buffer) a.buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, a.buffer);
+    if (a.gpuFloats < used) {
+      a.gpuFloats = a.data.length;
+      gl.bufferData(gl.ARRAY_BUFFER, a.data.byteLength, gl.DYNAMIC_DRAW);
+    }
+    if (used) gl.bufferSubData(gl.ARRAY_BUFFER, 0, a.data, 0, used);
+  }
+
+  function selectDraws(viewProj, casters = false, casterDistance = Infinity, slot = casters ? "far" : "main") {
     const planes = frustumPlanes(viewProj);
     const camPlanes = casters ? S.planes : null;
     const pixelFactor = (S.canvas && S.canvas.height ? S.canvas.height : 900) / (2 * Math.tan(FOV / 2));
@@ -1426,18 +1842,56 @@ uniform vec4 uWetB;
     const tanHalf = Math.tan(FOV / 2);
     const [cx, cz] = cameraCell();
     const batches = new Map();
+    const order = [];
+    const slots = S.batchSlots || (S.batchSlots = {});
+    const byId = slots[slot] || (slots[slot] = []);
+    const stamp = (S.selectStamp = (S.selectStamp || 0) + 1);
     const blended = [];
+    const lodMode = S.mode === "lod";
     let hlod = 0;
     updateHlodLinks(cx, cz);
     for (const record of S.chunks.values()) {
       if (record.state !== "ready") continue;
+      const cs = record.sphere;
+      let whole = false;
+      if (cs) {
+        let chunkIn = true;
+        whole = true;
+        for (const p of planes) {
+          const d = p[0] * cs.c[0] + p[1] * cs.c[1] + p[2] * cs.c[2] + p[3];
+          if (d < -cs.r) { chunkIn = false; break; }
+          if (d < cs.r) whole = false;
+        }
+        if (!chunkIn) continue;
+      }
+      // 0 = outside, 1 = wholly inside, 2 = partial (test each instance).
+      const grp = record.groups;
+      if (grp) {
+        const gs = grp.spheres, st = grp.state;
+        for (let g = 0; g < grp.count; g += 1) {
+          if (whole) { st[g] = 1; continue; }
+          const x = gs[g * 4], y = gs[g * 4 + 1], z = gs[g * 4 + 2], r = gs[g * 4 + 3];
+          let state = 1;
+          for (const p of planes) {
+            const d = p[0] * x + p[1] * y + p[2] * z + p[3];
+            if (d < -r) { state = 0; break; }
+            if (d < r) state = 2;
+          }
+          st[g] = state;
+        }
+      }
+      const gstate = grp ? grp.state : null;
       for (const inst of record.instances) {
         const b = inst.b;
-        let inside = true;
-        for (const p of planes) {
-          if (p[0] * b[0] + p[1] * b[1] + p[2] * b[2] + p[3] < -inst.radius) { inside = false; break; }
+        const gst = gstate ? gstate[inst.g] : 2;
+        if (gst === 0) continue;
+        if (gst === 2) {
+          let inside = true;
+          for (const p of planes) {
+            if (p[0] * b[0] + p[1] * b[1] + p[2] * b[2] + p[3] < -inst.radius) { inside = false; break; }
+          }
+          if (!inside) continue;
         }
-        if (!inside) continue;
         if ((inst.h !== undefined || inst.hVis !== undefined) && !hlodVisible(inst, cx, cz)) continue;
         const dx = b[0] - eye[0], dy = b[1] - eye[1], dz = b[2] - eye[2];
         const distSq = dx * dx + dy * dy + dz * dz;
@@ -1462,38 +1916,55 @@ uniform vec4 uWetB;
           squared = rel * rel;
         }
         if (inst.h !== undefined) hlod += 1;
-        for (const row of inst.d) {
-          const [meshIdx, submesh, matIdx, lod, maxSq, minSq] = row;
+        for (const row of inst.rows) {
+          const { meshIdx, submesh, matIdx, lod, maxSq, minSq } = row;
           if (!(squared > minSq && (maxSq < 0 || squared <= maxSq))) continue;
-          const mat = S.level.materials[matIdx] || {};
-          if (mat.look === "hidden") continue;
-          if (castOnly && !castFetch) {
-            const known = S.meshes.get(meshIdx);
-            if (!known || known.state !== "ready") continue;
+          if (row.hidden) continue;
+          let mesh = row.mesh;
+          if (!mesh) {
+            if (castOnly && !castFetch) {
+              const known = S.meshes.get(meshIdx);
+              if (!known || known.state !== "ready") continue;
+            }
+            mesh = row.mesh = requestMesh(meshIdx);
           }
-          const mesh = requestMesh(meshIdx);
           if (mesh.state !== "ready") continue;
-          const isBlended = mat.blend && !["opaque", "alphaTest"].includes(mat.blend);
-          if (isBlended) {
+          if (row.blended) {
             if (casters) continue;
             blended.push({ meshIdx, submesh, matIdx, lod, hlod: inst.h, mirrored: inst.mirrored, m: inst.m, dist: distSq });
             continue;
           }
-          const key = `${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:${S.mode === "lod" ? (inst.h !== undefined ? "h" : lod) : 0}`;
+          if (!lodMode) {
+            let batch = byId[row.keyId];
+            if (!batch || batch.stamp !== stamp) {
+              batch = { meshIdx, submesh, matIdx, lod, hlod: inst.h, mirrored: inst.mirrored, matrices: [], stamp };
+              byId[row.keyId] = batch;
+              order.push(batch);
+            }
+            batch.matrices.push(inst.m);
+            continue;
+          }
+          const key = `${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:${inst.h !== undefined ? "h" : lod}`;
           let batch = batches.get(key);
           if (!batch) {
             batch = { meshIdx, submesh, matIdx, lod, hlod: inst.h, mirrored: inst.mirrored, matrices: [] };
             batches.set(key, batch);
+            order.push(batch);
           }
           batch.matrices.push(inst.m);
         }
       }
     }
-    const opaque = [...batches.values()];
+    const opaque = order;
+    let floats = blended.length * 16;
+    for (const batch of opaque) floats += batch.matrices.length * 16;
+    const arena = instanceArena(slot, floats);
+    const data = arena.data;
+    let offset = 0;
     for (const batch of opaque) {
-      const data = new Float32Array(batch.matrices.length * 16);
-      batch.matrices.forEach((m, i) => data.set(m, i * 16));
-      batch.data = data;
+      batch.arena = arena;
+      batch.offset = offset;
+      for (const m of batch.matrices) { data.set(m, offset); offset += 16; }
       batch.count = batch.matrices.length;
       batch.matrices = null;
     }
@@ -1501,7 +1972,8 @@ uniform vec4 uWetB;
     opaque.sort((a, b) => {
       const qa = (S.level.materials[a.matIdx] || {}).queue || 2000;
       const qb = (S.level.materials[b.matIdx] || {}).queue || 2000;
-      return qa - qb;
+      // then by material and winding so drawItem can skip rebinding
+      return (qa - qb) || (a.matIdx - b.matIdx) || ((a.mirrored ? 1 : 0) - (b.mirrored ? 1 : 0));
     });
     blended.sort((a, b) => {
       const qa = (S.level.materials[a.matIdx] || {}).queue || 3000;
@@ -1509,9 +1981,13 @@ uniform vec4 uWetB;
       return (qa - qb) || (b.dist - a.dist);
     });
     for (const item of blended) {
-      item.data = new Float32Array(item.m);
+      item.arena = arena;
+      item.offset = offset;
+      data.set(item.m, offset);
+      offset += 16;
       item.count = 1;
     }
+    uploadArena(arena, offset);
     return { opaque, blended, hlod };
   }
 
@@ -1695,10 +2171,24 @@ uniform vec4 uWetB;
     const mesh = S.meshes.get(item.meshIdx);
     const sub = mesh.submeshes[item.submesh] || (mesh.submeshes.length === 1 ? mesh.submeshes[0] : null);
     if (!sub || !sub.count) return 0;
-    bindMaterial(ctx, S.level.materials[item.matIdx], item);
+    // Material state (≈30 uniforms, 5 textures, cull/blend) is only rebound when
+    // the material or winding changes; the draw loops reset ctx.boundMat first
+    // and draw nothing else in between.
+    const matKey = item.mirrored ? -1 - item.matIdx : item.matIdx;
+    if (ctx.boundMat !== matKey) {
+      bindMaterial(ctx, S.level.materials[item.matIdx], item);
+      ctx.boundMat = matKey;
+    }
     gl.bindVertexArray(mesh.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instanceBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, item.data, gl.DYNAMIC_DRAW);
+    if (item.arena) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.arena.buffer);
+      const base = item.offset * 4;
+      for (let k = 0; k < 4; k += 1) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, 64, base + k * 16);
+    } else {
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instanceBuffer);
+      for (let k = 0; k < 4; k += 1) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, 64, k * 16);
+      gl.bufferData(gl.ARRAY_BUFFER, item.data, gl.DYNAMIC_DRAW);
+    }
     gl.drawElementsInstanced(gl.TRIANGLES, sub.count, mesh.indexType, sub.start * mesh.indexBytes, item.count);
     S.stats.drawn += item.count;
     S.stats.triangles += (sub.count / 3) * item.count;
@@ -1729,18 +2219,40 @@ uniform vec4 uWetB;
       const [nx, ny, nz] = info.dims;
       const count = nx * ny * nz;
       if (buf.byteLength !== count * 16) throw new Error(`size ${buf.byteLength}`);
+      // Storage first, then z slabs of about 2 MB per queued upload job, so
+      // the volume does not reach the GPU process as one large upload.
       const a = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_3D, a);
-      gl.texImage3D(gl.TEXTURE_3D, 0, gl.R11F_G11F_B10F, nx, ny, nz, 0, gl.RGB,
-        gl.UNSIGNED_INT_10F_11F_11F_REV, new Uint32Array(buf, 0, count));
+      gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R11F_G11F_B10F, nx, ny, nz);
       ivParams(gl);
       const b = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_3D, b);
-      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, nx, 3 * ny, nz, 0, gl.RGBA, gl.UNSIGNED_BYTE,
-        new Uint8Array(buf, count * 4, count * 12));
+      gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, nx, 3 * ny, nz);
       ivParams(gl);
       gl.bindTexture(gl.TEXTURE_3D, null);
-      S.irradiance = { a, b, min: info.min, dims: info.dims, spacing: info.spacing };
+      const plane = nx * ny;
+      const slab = Math.max(1, Math.floor((2 << 20) / (plane * 16)));
+      const generation = S.generation;
+      for (let z0 = 0; z0 < nz; z0 += slab) {
+        const dz = Math.min(slab, nz - z0);
+        scheduleUpload(() => {
+          if (S.levelId !== levelId || S.generation !== generation || !S.gl) return;
+          const ts = performance.now();
+          const g = S.gl.gl;
+          g.bindTexture(g.TEXTURE_3D, a);
+          g.texSubImage3D(g.TEXTURE_3D, 0, 0, 0, z0, nx, ny, dz, g.RGB, g.UNSIGNED_INT_10F_11F_11F_REV,
+            new Uint32Array(buf, z0 * plane * 4, dz * plane));
+          g.bindTexture(g.TEXTURE_3D, b);
+          g.texSubImage3D(g.TEXTURE_3D, 0, 0, 0, z0, nx, 3 * ny, dz, g.RGBA, g.UNSIGNED_BYTE,
+            new Uint8Array(buf, count * 4 + z0 * plane * 12, dz * plane * 12));
+          g.bindTexture(g.TEXTURE_3D, null);
+          stallNote("irradianceSlab", ts);
+          if (z0 + dz >= nz) {
+            S.irradiance = { a, b, min: info.min, dims: info.dims, spacing: info.spacing };
+            S.dirty = true;
+          }
+        });
+      }
     } catch (err) {
       console.warn("scene3d irradiance", err);
     }
@@ -1922,6 +2434,10 @@ uniform vec4 uWetB;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     });
+    // Storage is allocated at once; each layer's mips are uploaded by its own
+    // queued job (scheduleUpload), so the ~36 MB of BC7 data reaches the GPU
+    // over several frames instead of one long GPU-process stall.
+    const jobs = [];
     const upload = (kind, format, buffers) => {
       const { gl } = S.gl;
       const tex = gl.createTexture();
@@ -1932,11 +2448,24 @@ uniform vec4 uWetB;
         let at = 0;
         for (let m = 0; m < L.mips; m++) {
           const w = Math.max(1, L.size >> m);
-          const len = Math.ceil(w / 4) * Math.ceil(w / 4) * 16;
-          gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, layer, w, w, 1, format, bytes.subarray(at, at + len));
-          at += len;
+          at += Math.ceil(w / 4) * Math.ceil(w / 4) * 16;
         }
         if (at !== bytes.length) throw new Error(`${kind}_${L.textures[layer]}: ${bytes.length} bytes, expected ${at}`);
+        jobs.push(() => {
+          if (generation !== S.generation || !S.gl || S.terrainLayers !== state) return;
+          const tl = performance.now();
+          const g = S.gl.gl;
+          g.bindTexture(g.TEXTURE_2D_ARRAY, tex);
+          let off = 0;
+          for (let m = 0; m < L.mips; m++) {
+            const w = Math.max(1, L.size >> m);
+            const len = Math.ceil(w / 4) * Math.ceil(w / 4) * 16;
+            g.compressedTexSubImage3D(g.TEXTURE_2D_ARRAY, m, 0, 0, layer, w, w, 1, format, bytes.subarray(off, off + len));
+            off += len;
+          }
+          g.bindTexture(g.TEXTURE_2D_ARRAY, null);
+          stallNote("terrainLayer", tl);
+        });
       });
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -1952,8 +2481,12 @@ uniform vec4 uWetB;
         if (generation !== S.generation || !S.gl || S.terrainLayers !== state) return;
         state.d = upload("D", ext.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT, dBufs);
         state.n = upload("N", ext.COMPRESSED_RGBA_BPTC_UNORM_EXT, nBufs);
-        state.state = "ready";
-        S.dirty = true;
+        jobs.push(() => {
+          if (S.terrainLayers !== state) return;
+          state.state = "ready";
+          S.dirty = true;
+        });
+        for (const job of jobs) scheduleUpload(job);
       })
       .catch((err) => {
         state.state = "missing";
@@ -2225,6 +2758,8 @@ uniform vec4 uWetB;
       bindWaterFlow(ctx, row.material.cfg || {});
       gl.bindVertexArray(mesh.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instanceBuffer);
+      // mesh VAOs may point at an instance arena; restore the own buffer
+      for (let k = 0; k < 4; k += 1) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, 64, k * 16);
       if (!row.data) row.data = new Float32Array(row.m);
       gl.bufferData(gl.ARRAY_BUFFER, row.data, gl.DYNAMIC_DRAW);
       for (const sub of mesh.submeshes) {
@@ -2242,10 +2777,13 @@ uniform vec4 uWetB;
     if (!ctx || !S.level) return;
     step();
     streamChunks();
+    runUploads();
+    const ti = performance.now();
     ivFineUpdate();
+    stallNote("ivFine", ti);
     const { gl, program, u } = ctx;
     const canvas = S.canvas;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * S.resScale;
     const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -2255,14 +2793,35 @@ uniform vec4 uWetB;
     const signature = `${cam.pos.join(",")}|${cam.yaw}|${cam.pitch}|${S.mode}|${w}x${h}`;
     const viewChanged = signature !== S.lastSignature;
     const now = performance.now();
-    if (!viewChanged && !(S.dirty && now - (S.lastDraw || 0) > 400)) return;
+    if (!viewChanged && !((S.dirty || S.shadowPending) && now - (S.lastDraw || 0) > 400)) return;
+    const tr = performance.now();
+    render(signature, now, w, h);
+    stallNote("render", tr);
+    const rms = performance.now() - tr;
+    if (rms > 30) {
+      const log = S.perf.slowRenders || (S.perf.slowRenders = []);
+      if (log.length < 40) log.push([Math.round(rms), Math.round(S.perf.selectMs || 0), Math.round(S.perf.shadowMs || 0), S.perf.calls || 0, S.perf.newTex || 0, S.meshes.size]);
+    }
+    S.perf.newTex = 0;
+  }
+
+  function render(signature, now, w, h) {
+    const ctx = S.gl;
+    const { gl, program, u } = ctx;
+    const cam = S.camera;
+    perfBegin(ctx);
     S.lastDraw = now;
     S.lastSignature = signature;
+    if (S.dirty) S.contentGen = (S.contentGen || 0) + 1;
     S.dirty = false;
+    S.shadowPending = false;
     const proj = perspective(FOV, w / h, 0.5, 12000);
     const view = viewMatrix(cam);
     const viewProj = multiply(proj, view);
+    const tSel = performance.now();
     S.selection = selectDraws(viewProj);
+    S.perf.selectMs = performance.now() - tSel;
+    stallNote("select", tSel);
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -2302,8 +2861,15 @@ uniform vec4 uWetB;
     // noclip derive.ts ivDefaultSh = shaderShL1(ivDefaultSH, skyDirectIntensity * kd): [u3, u1, u2, u0]
     const ivSh = lit && lit.ivDefaultSH ? lit.ivDefaultSH : shRaw;
     const ivK = (lit && lit.skyDirectIntensity != null ? lit.skyDirectIntensity : 1) * kd;
-    gl.uniform4fv(u.uIvDef, new Float32Array([0, 9, 18].flatMap((o) =>
-      [ivSh[o + 3] * ivK, ivSh[o + 1] * ivK, ivSh[o + 2] * ivK, ivSh[o] * ivK])));
+    const ivDef = S.ivDefScratch || (S.ivDefScratch = new Float32Array(12));
+    for (let c = 0; c < 3; c += 1) {
+      const o = c * 9;
+      ivDef[c * 4] = ivSh[o + 3] * ivK;
+      ivDef[c * 4 + 1] = ivSh[o + 1] * ivK;
+      ivDef[c * 4 + 2] = ivSh[o + 2] * ivK;
+      ivDef[c * 4 + 3] = ivSh[o] * ivK;
+    }
+    gl.uniform4fv(u.uIvDef, ivDef);
     ivDummies(gl);
     const iv = S.irradiance;
     gl.uniform1i(u.uIvA, 6);
@@ -2329,7 +2895,9 @@ uniform vec4 uWetB;
     gl.uniform1i(u.uShadowMap, 5);
     if (shadowsOn) {
       const layers = shadowLayers(cam);
+      const tSh = performance.now();
       renderShadows(ctx, layers);
+      S.perf.shadowMs = performance.now() - tSh;
       gl.viewport(0, 0, w, h);
       gl.uniformMatrix4fv(u.uProj, false, proj);
       gl.uniformMatrix4fv(u.uView, false, view);
@@ -2341,14 +2909,17 @@ uniform vec4 uWetB;
     } else {
       gl.uniform4f(u.uShadowInfo, 0, 0, 0, 0);
     }
+    ctx.boundMat = null;
     for (const batch of S.selection.opaque) drawItem(ctx, batch);
     drawTerrain(ctx);
     drawWater(ctx);
+    ctx.boundMat = null;
     for (const item of S.selection.blended) drawItem(ctx, item);
     gl.bindVertexArray(null);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     S.stats.hlod = S.selection.hlod;
+    perfEnd(ctx);
     updateHud();
   }
 
@@ -2398,6 +2969,10 @@ uniform vec4 uWetB;
     // Positions are shown in Unity world coordinates (X un-mirrored).
     hud.textContent = `cells ${chunks}/${S.level.chunks.length} · meshes ${ready}`
       + ` · draws ${S.stats.drawn} · HLOD ${S.stats.hlod} · tris ${Math.round(S.stats.triangles / 1000)}k`
+      + (document.body.classList.contains("show-debug")
+        ? ` · cpu ${S.perf.cpuMs.toFixed(1)} ms · calls ${S.perf.calls}`
+          + (S.perf.gpuMs !== null ? ` · gpu ${S.perf.gpuMs.toFixed(1)} ms` : "")
+        : "")
       + ` · pos ${(-p[0]).toFixed(0)}, ${p[1].toFixed(0)}, ${p[2].toFixed(0)}`
       + (pending ? ` · loading ${pending}` : "");
   }
@@ -2436,6 +3011,8 @@ uniform vec4 uWetB;
         for (const buffer of mesh.buffers || []) gl.deleteBuffer(buffer);
       }
       for (const tex of S.textures.values()) if (tex.tex) gl.deleteTexture(tex.tex);
+      for (const a of Object.values(S.arenas || {})) if (a.buffer) gl.deleteBuffer(a.buffer);
+    S.arenas = null;
     if (S.irradiance) { gl.deleteTexture(S.irradiance.a); gl.deleteTexture(S.irradiance.b); }
     S.irradiance = null;
     ivFineRelease(gl);
@@ -2461,20 +3038,90 @@ uniform vec4 uWetB;
       S.waterPlane = null;
     }
     S.meshes.clear();
+    S.batchKeys = null;
+    S.batchSlots = null;
     S.textures.clear();
     S.chunks.clear();
     S.queue.length = 0;
+    if (S.uploads) S.uploads.length = 0;
     S.selection = null;
     S.dirty = true;
+  }
+
+  // The level index (3.4 MB for dung02, mostly the meshes and materials
+  // tables) is fetched and parsed in a one-off worker; the large arrays come
+  // back in slices of INDEX_SLICE rows, one message each, so no single
+  // main-thread task deserialises the whole table.
+  const INDEX_SLICE = 400;
+  const INDEX_SPLIT = ["meshes", "materials"];
+
+  function fetchLevelIndex(url) {
+    let worker = null;
+    let blobUrl = null;
+    try {
+      const source = `self.onmessage = async (event) => {
+  const { url, slice, split } = event.data;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) { self.postMessage({ kind: "error", status: response.status }); return; }
+    const level = JSON.parse(await response.text());
+    const parts = {};
+    for (const key of split) { parts[key] = Array.isArray(level[key]) ? level[key] : []; level[key] = []; }
+    self.postMessage({ kind: "head", level, sizes: split.map((k) => parts[k].length) });
+    for (const key of split) {
+      const rows = parts[key];
+      for (let i = 0; i < rows.length; i += slice) self.postMessage({ kind: "rows", key, rows: rows.slice(i, i + slice) });
+    }
+    self.postMessage({ kind: "done" });
+  } catch (error) {
+    self.postMessage({ kind: "error", status: 0, error: String(error) });
+  }
+};`;
+      blobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      worker = new Worker(blobUrl);
+    } catch (error) {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      worker = null;
+    }
+    if (!worker) {
+      return fetch(url).then((r) => {
+        if (!r.ok) throw new Error(`scene3d index HTTP ${r.status}`);
+        return r.json();
+      });
+    }
+    return new Promise((resolve, reject) => {
+      let level = null;
+      const finish = (fn, value) => {
+        worker.terminate();
+        URL.revokeObjectURL(blobUrl);
+        fn(value);
+      };
+      worker.onmessage = (event) => {
+        const t0 = performance.now();
+        const msg = event.data;
+        if (msg.kind === "head") {
+          level = msg.level;
+          for (const key of INDEX_SPLIT) level[key] = [];
+        } else if (msg.kind === "rows") {
+          const target = level[msg.key];
+          for (const row of msg.rows) target.push(row);
+        } else if (msg.kind === "done") {
+          finish(resolve, level);
+        } else {
+          finish(reject, new Error(`scene3d index HTTP ${msg.status} ${msg.error || ""}`));
+        }
+        stallNote("levelIndex", t0);
+      };
+      worker.onerror = (event) => finish(reject, new Error(`scene3d index worker ${event.message || ""}`));
+      worker.postMessage({ url: new URL(url, window.location.href).href, slice: INDEX_SLICE, split: INDEX_SPLIT });
+    });
   }
 
   async function selectLevel(levelId) {
     resetGpu();
     S.levelId = levelId;
     S.level = null;
-    const response = await fetch(`${DATA_ROOT}/${encodeURIComponent(levelId)}/index.json`);
-    if (!response.ok) throw new Error(`scene3d index HTTP ${response.status}`);
-    const level = await response.json();
+    const level = await fetchLevelIndex(`${DATA_ROOT}/${encodeURIComponent(levelId)}/index.json`);
     if (S.levelId !== levelId) return;
     S.level = level;
     if (level.terrain) loadTerrain(levelId, level.terrain);
@@ -2539,11 +3186,14 @@ uniform vec4 uWetB;
     zh: {
       switchLabel: "地图视图",
       d2Title: "平面地图",
-      d3Title: "三维场景（InitChunkData）",
+      d3Title: "三维场景（InitChunkData，实验性：着色与光照为近似，未与游戏对齐）",
+      experimental: "实验性",
       bar: "3D 场景",
       level: "关卡",
       shading: "着色",
       env: "环境阶段（按名称匹配）",
+      res: "渲染分辨率（低于 100% 时更流畅）",
+      resShort: "分辨率",
       envDefault: "默认雾（无阶段）",
       modes: { shaded: "着色（HGRP 近似）", unlit: "反照率", tier: "证据等级", lod: "LOD / HLOD", normals: "法线" },
       help: "拖动转向 · WASD 移动 · Q/E 下降/上升 · Shift 加速 · 滚轮调速",
@@ -2553,11 +3203,14 @@ uniform vec4 uWetB;
     en: {
       switchLabel: "Map view",
       d2Title: "2D map",
-      d3Title: "3D scene (InitChunkData)",
+      d3Title: "3D scene (InitChunkData; experimental: shading and lighting are approximations, not matched to the game)",
+      experimental: "Experimental",
       bar: "3D scene",
       level: "Level",
       shading: "Shading",
       env: "Environment phase (name-matched)",
+      res: "Render resolution (below 100% is faster)",
+      resShort: "Resolution",
       envDefault: "Default fog (no phase)",
       modes: { shaded: "Shaded (HGRP approx.)", unlit: "Albedo", tier: "Evidence tier", lod: "LOD / HLOD", normals: "Normals" },
       help: "Drag to look · WASD move · Q/E down/up · Shift fast · wheel speed",
@@ -2610,6 +3263,9 @@ uniform vec4 uWetB;
     const modeSelect = el("select", { class: "ms3d-mode" });
     for (const value of ["shaded", "unlit", "tier", "lod", "normals"]) modeSelect.append(el("option", { value }));
     modeSelect.addEventListener("change", () => { S.mode = modeSelect.value; renderLegend(); });
+    const resSelect = el("select", { class: "ms3d-res" });
+    for (const value of RES_SCALES) resSelect.append(el("option", { value: String(value) }));
+    resSelect.addEventListener("change", () => setResolutionScale(resSelect.value));
     const envSelect = el("select", { class: "ms3d-env" });
     envSelect.hidden = true;
     envSelect.addEventListener("change", () => applyPhase(envSelect.value));
@@ -2620,8 +3276,10 @@ uniform vec4 uWetB;
     S.host = el("div", { class: "ms3d-host" }, [
       el("div", { class: "ms3d-bar" }, [
         el("strong", { class: "ms3d-title" }),
+        el("span", { class: "ms-exp-badge" }),
         levelSelect,
         modeSelect,
+        resSelect,
         envSelect,
         el("span", { class: "ms3d-stats" }),
       ]),
@@ -2637,6 +3295,7 @@ uniform vec4 uWetB;
     const group = el("div", { class: "ms-dim-switch", role: "group" });
     for (const dim of ["2d", "3d"]) {
       const button = el("button", { type: "button", class: "ms-dim-btn", "data-dim": dim, text: dim.toUpperCase() });
+      if (dim === "3d") button.append(el("span", { class: "ms-exp-badge" }));
       button.addEventListener("click", () => setDimension(dim).catch(showError));
       group.append(button);
     }
@@ -2653,15 +3312,21 @@ uniform vec4 uWetB;
         button.setAttribute("aria-pressed", String(S.dimension === dim));
         button.classList.toggle("is-active", S.dimension === dim);
       }
+      for (const badge of S.switch.querySelectorAll(".ms-exp-badge")) badge.textContent = tr("experimental");
     }
     if (!S.host) return;
     S.host.querySelector(".ms3d-title").textContent = tr("bar");
+    S.host.querySelector(".ms3d-bar .ms-exp-badge").textContent = tr("experimental");
     S.host.querySelector(".ms3d-level").setAttribute("aria-label", tr("level"));
     const modeSelect = S.host.querySelector(".ms3d-mode");
     modeSelect.setAttribute("aria-label", tr("shading"));
     for (const option of modeSelect.options) option.textContent = tr("modes")[option.value];
     modeSelect.value = S.mode;
     S.host.querySelector(".ms3d-env").setAttribute("aria-label", tr("env"));
+    const resSelect = S.host.querySelector(".ms3d-res");
+    resSelect.setAttribute("aria-label", tr("res"));
+    for (const option of resSelect.options) option.textContent = `${tr("resShort")} ${Math.round(Number(option.value) * 100)}%`;
+    resSelect.value = String(S.resScale);
     fillEnvSelect();
     S.host.querySelector(".ms3d-help").textContent = tr("help");
   }
@@ -2688,6 +3353,7 @@ uniform vec4 uWetB;
     S.running = false;
     S.keys.clear();
     resetGpu();
+    releaseParseWorkers();
     if (S.gl) {
       const { gl } = S.gl;
       gl.deleteProgram(S.gl.program);
@@ -2816,6 +3482,11 @@ uniform vec4 uWetB;
     const textures = [...S.textures.values()];
     return {
       level: S.levelId,
+      parseWorkers: S.parseWorkers ? S.parseWorkers.workers.length : 0,
+      parseMainMs: S.perf.parseMainMs || 0,
+      stalls: S.perf.stalls || {},
+      slowRenders: S.perf.slowRenders || [],
+      uploadsPending: S.uploads ? S.uploads.length : 0,
       queue: S.queue.length,
       fetches: S.fetches,
       chunksPending: chunks.filter((c) => c.state === "pending").length,
@@ -2831,5 +3502,5 @@ uniform vec4 uWetB;
     };
   }
 
-  window.WebUI.mapScene3d = { open, close, setDimension, setView, status, _parseObj: parseObj };
+  window.WebUI.mapScene3d = { open, close, setDimension, setView, status, bench, setResolutionScale, _parseObj: parseObj };
 })();

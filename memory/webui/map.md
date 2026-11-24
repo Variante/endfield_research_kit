@@ -137,7 +137,51 @@ Fresnel; wind frozen at time 0, no soft depth blend). HGRP/CloudCard skybox card
 (dung01's cloud cylinder; its `Buttom` card is the only "ground" under the
 floating platform, which has no Terrain folder) draw `_CloudMap`: alpha is
 coverage, red ramps `_ShadowsColor` -> `_HighlightsColor` times `_BaseColor`
-(name-inferred, conditional: no shader source or noclip port). Generated audits and changing coverage live under
+(name-inferred, conditional: no shader source or noclip port). Frame cost:
+with the WebUI debug toggle on (`body.show-debug`) the 3D HUD adds CPU ms of
+the last redraw, GL draw calls and GPU ms (EXT_disjoint_timer_query_webgl2
+when exposed); `WebUI.mapScene3d.bench(n)` redraws the current view n times
+and returns wall/CPU/GPU ms, select and shadow ms, calls and FPS, and
+`BENCH=30 VIEWS=views_perf.json node shoot.mjs <dir> <tag>` (scratch
+`assets/map3d`) logs it per view (`bench(n, true)` / `COLD=1` redraws
+both shadow layers every frame). The far shadow layer is cached: it is
+redrawn at once only when its snapped matrix, sun or canvas height changes;
+quantised view direction (0.25 rad), camera cell (8 m) and newly streamed
+content refresh it at most once a second (every 4 s while chunks, meshes or
+uploads are still pending, since each cold far redraw costs 20-45 ms), and a pending refresh is caught up
+by an idle redraw that does not bump the content generation; the
+sharp layer reuses a padded caster list per 4 m cell and 0.1 rad heading,
+its centre snaps to 4 m (radius padded by half the snap) and it is redrawn only when its matrix or caster
+list (content generation, sun) changed; opaque batches are
+sorted by material and rebound only on a material change; selection rejects
+whole chunks by a bounding sphere, then tests 32 m instance groups
+(bounding spheres built when the chunk loads) as outside, wholly inside or
+partial, so only instances in partial groups run their own frustum test,
+in unchanged order; it reads per-row material flags and batch
+keys resolved once when the chunk loads; each selection (main view,
+sharp casters, far casters) packs its instance matrices into one reused
+array and one GPU buffer, and draws re-point the instance attributes at an
+offset instead of uploading per draw. Mesh OBJ files are fetched and parsed
+in a two-worker pool (worker source is `parseObj` itself, typed arrays
+transferred back; main-thread parse is the fallback); the worker interleaves
+position/normal/uv into one 32-byte-stride vertex array, and mesh and texture
+GPU uploads wait in a queue that frame() drains for at most 4 ms per frame
+(at least one upload), so a burst of finished fetches no longer stalls one frame;
+terrain layer arrays queue one job per layer and the irradiance volume one
+job per ~2 MB z slab after allocating storage, and `status().stalls` (debug)
+records the longest main-thread step per load stage (level index, chunk JSON,
+chunk prepare, upload, select, render); `status().slowRenders` lists
+redraws over 30 ms as [ms, select ms, shadow ms, calls, new textures, meshes]. The level index (3.4 MB for
+dung02) is fetched and parsed in a one-off worker that posts the meshes and
+materials tables back in 400-row slices, so no main-thread task parses the
+whole file. Draw selection finds a batch through a per-level interned
+key id and a per-call stamp (no string-keyed Map per call), and each prepared
+row caches its mesh entry. The HUD resolution select (100 /
+75 / 50 %, kept in localStorage `ms3d.resScale`, also
+`WebUI.mapScene3d.setResolutionScale`) scales the drawing buffer. The
+volumetric-fog range is evaluated in closed form (exponential line integral
+of the two height-fog layers, constant light along the ray) instead of a
+12-step march; same-view shots differ by at most 14/255. Generated audits and changing coverage live under
 `reports/assets/map_recovery/`.
 
 ## Evidence boundary
