@@ -454,19 +454,21 @@ def add_io_entries(profile: dict, storage: dict, retention: dict, package: dict)
         profile["nativeHooks"].append({"name":"AkSoundEngine."+name,"sourceKind":name,"rva":groups[group]["entryRva"],"required":True,"returnKind":"void","args":{"providerPointer":{"index":0,"kind":"pointer"}},"memory":memory})
     groups = {g["key"]:g for g in package["nativeGroups"]}
     profile["nativeHooks"].append({"name":"AkSoundEngine.anonymousExternalPackagePathHash","sourceKind":"anonymousExternalPackagePathHash","rva":groups["externalPathHash"]["entryRva"],"required":True,"returnKind":"void",
-        "args":{"packageContextPointer":{"index":0,"kind":"pointer"},"pathPointer":{"index":1,"kind":"pointer"}},
-        "memory":[{"name":"externalPackageWideText","kind":"utf16Direct","argIndex":1,"offset":0,"requireArgument":{"name":"pathPointer","nonzero":True}}]})
-    table = package["lookupLayout"]["tablePointer"]
-    profile["nativeHooks"].append({"name":"AkSoundEngine.anonymousExternalPackageKeyLookup","sourceKind":"anonymousExternalPackageKeyLookup","rva":groups["externalKeyLookup"]["entryRva"],"required":True,"returnKind":"void",
-        "args":{"packageContextPointer":{"index":0,"kind":"pointer"},"externalPackageKey":{"index":1,"kind":"u64"},"flagsPointer":{"index":2,"kind":"pointer"}},
+        "args":{"pathPointer":{"index":0,"kind":"pointer"}},
+        "memory":[{"name":"externalPackageWideText","kind":"utf16Direct","argIndex":0,"offset":0,"requireArgument":{"name":"pathPointer","nonzero":True}}]})
+    # The search takes the merged lookup table object; its external rows and
+    # count are direct fields (v4 lookupTable), not a pointed-to header.
+    table = package["lookupTable"]
+    profile["nativeHooks"].append({"name":"AkSoundEngine.anonymousExternalPackageKeyLookup","sourceKind":"anonymousExternalPackageKeyLookup","rva":groups["externalRowSearch"]["entryRva"],"required":True,"returnKind":"void",
+        "args":{"lookupTablePointer":{"index":0,"kind":"pointer"},"externalPackageKey":{"index":1,"kind":"u64"},"flagsPointer":{"index":2,"kind":"pointer"}},
         "memory":[{"name":"externalPackageFlagsKind","kind":"u32","argIndex":2,"offset":0},
-                  {"name":"externalPackageTablePointer","kind":"pointer","argIndex":0,"offset":table},
-                  {"name":"externalPackageTableCount","kind":"u32","argIndex":0,"pointerOffsets":[table],"offset":0,"requireMemory":{"name":"externalPackageTablePointer","nonzero":True}}]})
+                  {"name":"externalPackageTablePointer","kind":"pointer","argIndex":0,"offset":table["externalRowsOffset"]},
+                  {"name":"externalPackageTableCount","kind":"u32","argIndex":0,"offset":table["externalCountOffset"]}]})
     profile["observerProfile"] = "endfieldSourceIoEntryV1"
     return profile
 
 
-def add_package_completion_entry(profile: dict, contract: dict) -> dict:
+def add_package_completion_entry(profile: dict, contract: dict, package: dict) -> dict:
     """Read completed descriptors before the handler can release its request."""
     if profile.get("observerProfile") != "endfieldSourceIoEntryV1":
         raise ValueError("package completion requires the complete source-I/O recipe")
@@ -489,7 +491,7 @@ def add_package_completion_entry(profile: dict, contract: dict) -> dict:
         memory.append({"name":name,"kind":kind,"argIndex":1,"pointerOffsets":[q['result']],"offset":r[key],
                        "requireMemory":{"name":"requestResultPointer","nonzero":True}})
     memory.append({"name":"resultPackageBackingObjectPointer","kind":"pointer","argIndex":1,"pointerOffsets":[q['result'],r['package']],
-                   "offset":contract['packageLayout']['backingObject'],"requireMemory":{"name":"resultPackagePointer","nonzero":True}})
+                   "offset":package['packageLayout']['backingOffset'],"requireMemory":{"name":"resultPackagePointer","nonzero":True}})
     entry = next(g['entryRva'] for g in contract['nativeGroups'] if g['key']=='providerPackageCompletion')
     result['nativeHooks'].append({"name":"AkSoundEngine.anonymousProviderPackageCompletion","sourceKind":"anonymousProviderPackageCompletion",
         "rva":entry,"required":True,"returnKind":"void","args":{"providerPointer":{"index":0,"kind":"pointer"},

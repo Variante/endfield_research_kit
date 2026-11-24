@@ -199,10 +199,12 @@ failures publish no resident bytes. The supplied stream interface selects the
 authenticated physical package occurrence. A stronger cohort now executes
 original encrypted-header loading, table assignment and list admission before
 native numeric row selection and original media XOR; its complete context PCM
-is identical. Successful package load prepends, explicit package reprioritization
-moves an ID to the head, and lookup selects the first matching key/language row.
-The game's load/reorder call sequence and standard-stream/device scheduling
-remain conditional. Original synchronous standard-stream reads, Windows
+is identical (previous build, where load prepended and lookup took the first
+matching row in list order). On the installed build lookup is one binary search
+over merged tables sorted by (key, language), and the highest package index
+among equal rows wins; admission appends the package index and re-merges
+(see [`audio_native_hooks.md`](audio_native_hooks.md)). The game's load call
+sequence and standard-stream/device scheduling remain conditional. Original synchronous standard-stream reads, Windows
 completion/decryption and resident publication now also feed original
 memory-provider methods before identical context PCM. Worker dispatch,
 read-only handle/metadata association and device/pool state remain supplied.
@@ -474,17 +476,22 @@ runtime bus and leaf selection.
 0. **Re-derive the drifted native contracts before citing them.** The latest
    client update changed both `GameAssembly.dll` and `AkSoundEngine.dll`. The
    PlaySound string contract is re-derived by name (its route now calls an
-   anonymous string hash, not `Compute(string)`). The other Wwise contracts
-   that pin the earlier `AkSoundEngine.dll` (the Mastering family, Convolution
-   consumer, effect controls/scalar/small fill, package read/result/transform,
-   standard stream, provider retention, external package, builtin parameters)
-   and the `audio_native.json` catalog still gate `mismatched`, so their
-   consumers publish nothing. No copy of the earlier binaries survives, and
-   most rows pin only an RVA, length and body hash, so each must be re-found
-   from its own callers and constants on the installed DLL; Mastering
-   context/dynamics/shared/startup keep byte fragments that still occur
-   uniquely there and are the cheapest start. The prose below describes what
-   they proved on the pinned build.
+   anonymous string hash, not `Compute(string)`). The Mastering family,
+   Convolution consumer, effect controls/scalar/small fill and provider
+   retention are re-proved on the installed `AkSoundEngine.dll`: each body was
+   re-found by its relocation-insensitive program bytes or instruction
+   witnesses at a unique function start, every rel32 target re-derived from the
+   new operands and re-joined, and the unchanged validators pass. Built-in
+   parameters are re-proved too (ray selection now takes a resume flag; the
+   subscriber callback is proved through its register chain, schema v6).
+   The package chain is re-proved statically on the installed build: a new
+   lookup contract (external package v4) proves the merged sorted tables,
+   search order, row layouts, highest-index tie-break and the admission,
+   merge, language-remap and removal routines that fill them; package
+   result (v2), read, transform (v5) and standard stream (v3) are rebased on
+   it. Host-execution cohorts in the prose below ran on the previous build
+   and are not repeated on the installed one. The `audio_native.json`
+   GameAssembly catalog is still pinned to an older build.
 1. **Plug-in meanings and processing.** Anonymous bulk-read partitions and
    numeric update transformations are authenticated for Convolution Reverb and
    Mastering Suite. Convolution also has parameter-copy/media-consumer joins,

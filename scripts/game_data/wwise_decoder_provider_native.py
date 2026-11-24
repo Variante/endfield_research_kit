@@ -40,6 +40,37 @@ def _fail(check: str, subject: str, expected: Any, actual: Any) -> None:
     raise SourceContractError(check, subject, expected, actual)
 
 
+class ContractPendingReview(ValueError):
+    """A reviewed package-chain contract that no longer holds on the installed build.
+
+    The contract keeps its previous pins for review; its reason names the claims
+    that failed. Callers report ``pendingReview`` and publish nothing from it.
+    """
+
+    def __init__(self, label: str, block: dict[str, Any]):
+        self.label, self.reason = label, str(block["reason"])
+        self.diagnostic = {"failedCheck": "contractPendingReview", "subject": label,
+                           "failedClaims": [str(claim)[:160] for claim in block.get("failedClaims", [])][:16]}
+        super().__init__(f"{label}.contract:pendingReview: {self.reason}")
+
+    def audit(self) -> dict[str, Any]:
+        return {"status": "pendingReview", "detail": str(self)[:640], "diagnostic": self.diagnostic}
+
+
+def read_package_chain_contract(path: Path, *, schema: str, label: str) -> tuple[dict[str, Any], str]:
+    """Load a package-chain contract, raising ContractPendingReview for a pendingReview one."""
+    value, digest = read_reviewed_contract(path, schema=schema, label=label)
+    status = value.get("status")
+    if status == "pendingReview":
+        block = value.get("pendingReview")
+        if not isinstance(block, dict) or not isinstance(block.get("reason"), str) or not block["reason"].strip():
+            raise ValueError(f"{label}.contract:pendingReview-without-reason")
+        raise ContractPendingReview(label, block)
+    if status != "reviewedCurrentBuild":
+        raise ValueError(f"{label}.contract:unsupported-status")
+    return value, digest
+
+
 def _rows(value: Any, subject: str, maximum: int) -> list[dict[str, Any]]:
     if not isinstance(value, list) or not 1 <= len(value) <= maximum or any(not isinstance(row, dict) for row in value):
         _fail("providerDeclarationRows", subject, f"1..{maximum} objects", type(value).__name__)
@@ -268,10 +299,10 @@ def load_validated_decoder_provider_contract(*, gameassembly: Path, metadata: Pa
             audit["providerRetentionGate"] = validate_optional_retention(image, bodies, records, contract, storage["contract"]) if storage.get("status") == "validated" else {"status":"missing","detail":"validated storage dependency required"}
         if include_result:
             storage, package = audit.get("providerStorageGate", {}), audit.get("externalPackageGate", {})
-            audit["packageResultGate"] = validate_optional_result(image, bodies, records, contract, storage["contract"], package["contract"]) if storage.get("status") == package.get("status") == "validated" else {"status":"missing", "detail":"validated storage and external-package dependencies required"}
+            audit["packageResultGate"] = validate_optional_result(image, bodies, records, contract, storage["contract"], package["contract"]) if storage.get("status") == package.get("status") == "validated" else {"status":"missing", "detail":f"validated storage and external-package dependencies required (storage {storage.get('status')}, external package {package.get('status')})"}
         if include_read:
             result = audit.get('packageResultGate', {})
-            audit['packageReadGate'] = validate_optional_read(image,bodies,records,contract,package['contract'],result['contract']) if result.get('status')=='validated' else {'status':'missing','detail':'validated package result dependency required'}
+            audit['packageReadGate'] = validate_optional_read(image,bodies,records,contract,package['contract'],result['contract']) if result.get('status')=='validated' else {'status':'missing','detail':f"validated package result dependency required (package result {result.get('status')})"}
         if include_standard_stream:
             audit['standardStreamGate'] = validate_optional_standard_stream(image,bodies,records,contract)
         return contract, audit
@@ -287,12 +318,14 @@ def validate_optional_standard_stream(image, bodies, records, parent):
     try:
         contract = stream.load_standard_stream_contract()
         stream.validate_standard_stream_bytes(contract,image,bodies,records,parent)
-        return {'status':'validated','detail':'numeric stream construction/read completion and resident-memory handoff validated',
+        return {'status':'validated','detail':'numeric stream construction/read completion and resident-memory handoff statically validated',
                 'selectedContractSchema':contract['schema'],'ownedNativeGroups':len(contract['nativeGroups']),
                 'nativeGroups':len(contract['nativeGroups'])+len(contract['nativeGroupDependencies']),
                 'nativeGroupDependencies':contract['nativeGroupDependencies'],
                 'nativeLeafDependencies':contract.get('nativeLeafDependencies',[]),
                 'evidenceBoundary':contract['evidenceBoundary']}
+    except ContractPendingReview as error:
+        return error.audit()
     except SourceContractError as error:
         return {'status':'mismatched','detail':str(error)[:320],'diagnostic':error.diagnostic}
     except FileNotFoundError as error:
@@ -310,6 +343,8 @@ def validate_optional_read(image, bodies, records, parent, package, result):
                 'contract':contract,'observerSpec':read.observer_spec(contract,package),'evidenceBoundary':contract['evidenceBoundary']}
         report['packageTransformGate']=validate_optional_transform(image,bodies,records,contract,result)
         return report
+    except ContractPendingReview as error:
+        return error.audit()
     except SourceContractError as error:
         return {'status':'mismatched','detail':str(error)[:320],'diagnostic':error.diagnostic}
     except FileNotFoundError as error:
@@ -326,6 +361,8 @@ def validate_optional_transform(image,bodies,records,read,result=None):
         transform.validate_transform_bytes(contract,image,bodies,records,read,result)
         return {'status':'validated','detail':'aligned native XOR, embedded transfer/back-pointer, producer calls and conditional primary-provider/queued-receiver interfaces validated',
                 'contract':contract,'evidenceBoundary':contract['evidenceBoundary']}
+    except ContractPendingReview as error:
+        return error.audit()
     except SourceContractError as error:
         return {'status':'mismatched','detail':str(error)[:320],'diagnostic':error.diagnostic}
     except FileNotFoundError as error:
@@ -340,7 +377,9 @@ def validate_optional_result(image: Any, bodies: dict, records: dict, parent: di
     try:
         contract = result.load_result_contract()
         result.validate_result_bytes(contract, image, bodies, records, parent, storage, package)
-        return {"status":"validated", "detail":"package result descriptor writes and primary completion entry validated", "contract":contract, "observerSpec":result.observer_spec(contract), "evidenceBoundary":contract["evidenceBoundary"]}
+        return {"status":"validated", "detail":"primary completion entry and its binding to the package lookup descriptor layout validated", "contract":contract, "observerSpec":result.observer_spec(contract), "evidenceBoundary":contract["evidenceBoundary"]}
+    except ContractPendingReview as error:
+        return error.audit()
     except SourceContractError as error:
         return {"status":"mismatched", "detail":str(error)[:320], "diagnostic":error.diagnostic}
     except FileNotFoundError as error:
@@ -370,12 +409,13 @@ def validate_optional_package(image: Any, bodies: dict, records: dict, parent: d
     try:
         contract = package.load_package_contract()
         package.validate_package_bytes(contract, image, bodies, records, parent)
-        return {"status": "validated", "detail": "conditional package header/load/list lifecycle, numeric lookup and external-path hashing validated",
+        return {"status": "validated", "detail": "sorted package lookup tables (search order, row layout, highest-index tie-break), admission/merge/removal and external-path hashing validated",
                 "selectedContractSchema": contract['schema'],
-                "nativeGroups": len(contract['nativeGroups'])+len(contract.get('nativeGroupDependencies',[])),
+                "nativeGroups": len(contract['nativeGroups']),
                 "ownedNativeGroups": len(contract['nativeGroups']),
-                "nativeGroupDependencies": contract.get('nativeGroupDependencies',[]),
                 "contract": contract, "observerSpec": package.observer_spec(contract), "evidenceBoundary": contract["evidenceBoundary"]}
+    except ContractPendingReview as error:
+        return error.audit()
     except SourceContractError as error:
         return {"status": "mismatched", "detail": str(error)[:320], "diagnostic": error.diagnostic}
     except FileNotFoundError as error:

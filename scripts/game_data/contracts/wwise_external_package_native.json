@@ -1,16 +1,1035 @@
 {
-  "schema": "endfield.wwise-external-package-native.v3",
+  "schema": "endfield.wwise-external-package-native.v4",
   "status": "reviewedCurrentBuild",
   "nativeInputs": {
-    "gameAssemblySha256": "c24495e51b406f03b03890c4788ee618ae022c991405be5d5b8b787cb775ae89",
-    "globalMetadataSha256": "0076743397acadf03d3b0064343a963c7c88863b8160526d397e4b3efb96f02e",
-    "akSoundEngineSha256": "fd75d48813dc5b6497f0fd18b1aee1912b8383ffa0ac229ad45a147a7ed052c6",
-    "akSoundEngineFileSize": 3586536
+    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
+    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
+    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "akSoundEngineFileSize": 3587560
   },
   "nativeGroups": [
     {
+      "key": "defaultIoInitialization",
+      "entryRva": "0x1060",
+      "requiredRoles": [
+        "primaryContext",
+        "primaryAddressPoint",
+        "storePrimaryAddressPoint",
+        "ioAddressPoint",
+        "storeIoAddressPoint",
+        "initializeLock",
+        "lookupTable",
+        "tableInitialize"
+      ],
+      "windows": [
+        {
+          "rva": "0x1060",
+          "bodyLength": 129,
+          "bodySha256": "43860ec3081d77fc039c9f00db951bcc5f58cfd0b79399762032e5f86d4bc35b",
+          "unwindRva": "0x2f03a8",
+          "unwindInfoHex": "0104010004420000"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "primaryContext",
+          "rva": "0x1064",
+          "instructionHex": "488d0d85cd3300"
+        },
+        {
+          "role": "primaryAddressPoint",
+          "rva": "0x1070",
+          "instructionHex": "488d0569bf2800"
+        },
+        {
+          "role": "storePrimaryAddressPoint",
+          "rva": "0x1081",
+          "instructionHex": "48890568cd3300"
+        },
+        {
+          "role": "ioAddressPoint",
+          "rva": "0x108f",
+          "instructionHex": "488d058abf2800"
+        },
+        {
+          "role": "storeIoAddressPoint",
+          "rva": "0x1099",
+          "instructionHex": "48890558cd3300"
+        },
+        {
+          "role": "initializeLock",
+          "rva": "0x10b6",
+          "instructionHex": "ff1554b12800"
+        },
+        {
+          "role": "lookupTable",
+          "rva": "0x10bc",
+          "instructionHex": "488d0dc5cd3300"
+        },
+        {
+          "role": "tableInitialize",
+          "rva": "0x10c3",
+          "instructionHex": "e898370000"
+        }
+      ]
+    },
+    {
+      "key": "defaultIoBatchDispatch",
+      "entryRva": "0x6f80",
+      "requiredRoles": [
+        "retainRequests",
+        "retainIoContext",
+        "lockObject",
+        "enterLock",
+        "loadRequest",
+        "loadPrimaryTable",
+        "adjustPrimaryContext",
+        "passDescriptor",
+        "lookupSlot",
+        "notFound",
+        "storeResult",
+        "callbackSlot",
+        "leaveLock"
+      ],
+      "windows": [
+        {
+          "rva": "0x6f80",
+          "bodyLength": 251,
+          "bodySha256": "38eeb8a8232918e68952b42f4044e294f0abc5b89867f738f816fb449ceba0af",
+          "unwindRva": "0x2f0f8c",
+          "unwindInfoHex": "01250d2525740d001e640c0017340b0013230e320af008e006d004c002500000"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "retainRequests",
+          "rva": "0x6f97",
+          "instructionHex": "4d8bf0"
+        },
+        {
+          "role": "retainIoContext",
+          "rva": "0x6f9e",
+          "instructionHex": "4c8be9"
+        },
+        {
+          "role": "lockObject",
+          "rva": "0x6fd6",
+          "instructionHex": "488d5968"
+        },
+        {
+          "role": "enterLock",
+          "rva": "0x6fe2",
+          "instructionHex": "ff1518522800"
+        },
+        {
+          "role": "loadRequest",
+          "rva": "0x6ff0",
+          "instructionHex": "498b3e"
+        },
+        {
+          "role": "loadPrimaryTable",
+          "rva": "0x6ff7",
+          "instructionHex": "498b45f8"
+        },
+        {
+          "role": "adjustPrimaryContext",
+          "rva": "0x6ffb",
+          "instructionHex": "498d4df8"
+        },
+        {
+          "role": "passDescriptor",
+          "rva": "0x6fff",
+          "instructionHex": "488bd7"
+        },
+        {
+          "role": "lookupSlot",
+          "rva": "0x700a",
+          "instructionHex": "ff5038"
+        },
+        {
+          "role": "notFound",
+          "rva": "0x700f",
+          "instructionHex": "83f842"
+        },
+        {
+          "role": "storeResult",
+          "rva": "0x7033",
+          "instructionHex": "48894728"
+        },
+        {
+          "role": "callbackSlot",
+          "rva": "0x7037",
+          "instructionHex": "ff5718"
+        },
+        {
+          "role": "leaveLock",
+          "rva": "0x704b",
+          "instructionHex": "ff15a7512800"
+        }
+      ]
+    },
+    {
+      "key": "packageDescriptorLookup",
+      "entryRva": "0x73c0",
+      "requiredRoles": [
+        "requireReadMode",
+        "retainOutput",
+        "retainOpenData",
+        "retainLookup",
+        "loadFlags",
+        "loadCompany",
+        "testNumericCompany",
+        "loadCodec",
+        "loadNumericKey",
+        "bankCodecBase",
+        "bankCodecLastDelta",
+        "loadName",
+        "bankNameKey",
+        "passNumericFlags",
+        "numericTable",
+        "numericRowLookup",
+        "numericPackageIndex",
+        "numericPackageTable",
+        "numericPackageByIndex",
+        "numericBacking",
+        "numericBackingSlot",
+        "numericAllocateDescriptor",
+        "allocationFailure",
+        "numericLength",
+        "storeLength",
+        "numericStartBlock",
+        "storeStartBlock",
+        "numericBlockBytes",
+        "storeBlockBytes",
+        "storePackage",
+        "loadEncryption",
+        "storeEncryption",
+        "numericByteOffsetStartBlock",
+        "numericByteOffsetBlockBytes",
+        "storeByteOffset",
+        "loadKeyLow",
+        "storeKeyLow",
+        "retainPackageReference",
+        "requireExternalCompany",
+        "loadExternalName",
+        "fileIdFormat",
+        "fileIdText",
+        "externalPathHash",
+        "passExternalFlags",
+        "externalTable",
+        "passExternalKey",
+        "externalRowSearch",
+        "externalPackageIndex",
+        "externalPackageTable",
+        "externalPackageByIndex",
+        "externalBacking",
+        "externalBackingSlot",
+        "externalAllocateDescriptor",
+        "externalLength",
+        "externalStoreLength",
+        "externalStartBlock",
+        "externalStoreStartBlock",
+        "externalBlockBytes",
+        "externalStoreBlockBytes",
+        "externalStorePackage",
+        "externalLoadEncryption",
+        "externalStoreEncryption",
+        "externalByteOffsetBlockBytes",
+        "externalByteOffsetStartBlock",
+        "joinDescriptorTail",
+        "fileNotFound"
+      ],
+      "windows": [
+        {
+          "rva": "0x73c0",
+          "bodyLength": 493,
+          "bodySha256": "fdf76b079251fab2f0f27dfa2b0e4b37de815cd1f7f3e6ed261913925620f191",
+          "unwindRva": "0x2f1068",
+          "unwindInfoHex": "0114080014640e0014540d0014340c0014921070"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "requireReadMode",
+          "rva": "0x73d4",
+          "instructionHex": "837a1400"
+        },
+        {
+          "role": "retainOutput",
+          "rva": "0x73d8",
+          "instructionHex": "498bf0"
+        },
+        {
+          "role": "retainOpenData",
+          "rva": "0x73db",
+          "instructionHex": "488bda"
+        },
+        {
+          "role": "retainLookup",
+          "rva": "0x73de",
+          "instructionHex": "488bf9"
+        },
+        {
+          "role": "loadFlags",
+          "rva": "0x73e7",
+          "instructionHex": "488b420c"
+        },
+        {
+          "role": "loadCompany",
+          "rva": "0x73f4",
+          "instructionHex": "8b08"
+        },
+        {
+          "role": "testNumericCompany",
+          "rva": "0x73f6",
+          "instructionHex": "85c9"
+        },
+        {
+          "role": "loadCodec",
+          "rva": "0x73fe",
+          "instructionHex": "8b4004"
+        },
+        {
+          "role": "loadNumericKey",
+          "rva": "0x7401",
+          "instructionHex": "8b5208"
+        },
+        {
+          "role": "bankCodecBase",
+          "rva": "0x7408",
+          "instructionHex": "83c0e2"
+        },
+        {
+          "role": "bankCodecLastDelta",
+          "rva": "0x740b",
+          "instructionHex": "83f801"
+        },
+        {
+          "role": "loadName",
+          "rva": "0x7410",
+          "instructionHex": "488b0b"
+        },
+        {
+          "role": "bankNameKey",
+          "rva": "0x7418",
+          "instructionHex": "e833caffff"
+        },
+        {
+          "role": "passNumericFlags",
+          "rva": "0x741f",
+          "instructionHex": "4c8b430c"
+        },
+        {
+          "role": "numericTable",
+          "rva": "0x7423",
+          "instructionHex": "488d8f98000000"
+        },
+        {
+          "role": "numericRowLookup",
+          "rva": "0x742a",
+          "instructionHex": "e831daffff"
+        },
+        {
+          "role": "numericPackageIndex",
+          "rva": "0x743b",
+          "instructionHex": "0fb75006"
+        },
+        {
+          "role": "numericPackageTable",
+          "rva": "0x743f",
+          "instructionHex": "488d8f98000000"
+        },
+        {
+          "role": "numericPackageByIndex",
+          "rva": "0x7446",
+          "instructionHex": "e885dfffff"
+        },
+        {
+          "role": "numericBacking",
+          "rva": "0x7457",
+          "instructionHex": "488b4818"
+        },
+        {
+          "role": "numericBackingSlot",
+          "rva": "0x745e",
+          "instructionHex": "ff5218"
+        },
+        {
+          "role": "numericAllocateDescriptor",
+          "rva": "0x746a",
+          "instructionHex": "41ff5010"
+        },
+        {
+          "role": "allocationFailure",
+          "rva": "0x7479",
+          "instructionHex": "b834000000"
+        },
+        {
+          "role": "numericLength",
+          "rva": "0x7483",
+          "instructionHex": "8b430c"
+        },
+        {
+          "role": "storeLength",
+          "rva": "0x7486",
+          "instructionHex": "488901"
+        },
+        {
+          "role": "numericStartBlock",
+          "rva": "0x748c",
+          "instructionHex": "8b4b10"
+        },
+        {
+          "role": "storeStartBlock",
+          "rva": "0x748f",
+          "instructionHex": "48894808"
+        },
+        {
+          "role": "numericBlockBytes",
+          "rva": "0x7496",
+          "instructionHex": "8b4308"
+        },
+        {
+          "role": "storeBlockBytes",
+          "rva": "0x7499",
+          "instructionHex": "894138"
+        },
+        {
+          "role": "storePackage",
+          "rva": "0x749f",
+          "instructionHex": "48896830"
+        },
+        {
+          "role": "loadEncryption",
+          "rva": "0x74a6",
+          "instructionHex": "0fb6452c"
+        },
+        {
+          "role": "storeEncryption",
+          "rva": "0x74aa",
+          "instructionHex": "884128"
+        },
+        {
+          "role": "numericByteOffsetStartBlock",
+          "rva": "0x74ad",
+          "instructionHex": "8b4b10"
+        },
+        {
+          "role": "numericByteOffsetBlockBytes",
+          "rva": "0x74b0",
+          "instructionHex": "0faf4b08"
+        },
+        {
+          "role": "storeByteOffset",
+          "rva": "0x74b7",
+          "instructionHex": "894820"
+        },
+        {
+          "role": "loadKeyLow",
+          "rva": "0x74ba",
+          "instructionHex": "8b03"
+        },
+        {
+          "role": "storeKeyLow",
+          "rva": "0x74bf",
+          "instructionHex": "894124"
+        },
+        {
+          "role": "retainPackageReference",
+          "rva": "0x74c7",
+          "instructionHex": "ff4528"
+        },
+        {
+          "role": "requireExternalCompany",
+          "rva": "0x74cf",
+          "instructionHex": "83f901"
+        },
+        {
+          "role": "loadExternalName",
+          "rva": "0x74d8",
+          "instructionHex": "488b0a"
+        },
+        {
+          "role": "fileIdFormat",
+          "rva": "0x74e4",
+          "instructionHex": "4c8d059d5a2800"
+        },
+        {
+          "role": "fileIdText",
+          "rva": "0x74f5",
+          "instructionHex": "e806d3ffff"
+        },
+        {
+          "role": "externalPathHash",
+          "rva": "0x74ff",
+          "instructionHex": "e8fcc9ffff"
+        },
+        {
+          "role": "passExternalFlags",
+          "rva": "0x7504",
+          "instructionHex": "4c8b430c"
+        },
+        {
+          "role": "externalTable",
+          "rva": "0x7508",
+          "instructionHex": "488d8f98000000"
+        },
+        {
+          "role": "passExternalKey",
+          "rva": "0x750f",
+          "instructionHex": "488bd0"
+        },
+        {
+          "role": "externalRowSearch",
+          "rva": "0x7512",
+          "instructionHex": "e889d9ffff"
+        },
+        {
+          "role": "externalPackageIndex",
+          "rva": "0x751f",
+          "instructionHex": "0fb7500a"
+        },
+        {
+          "role": "externalPackageTable",
+          "rva": "0x7523",
+          "instructionHex": "488d8f98000000"
+        },
+        {
+          "role": "externalPackageByIndex",
+          "rva": "0x752a",
+          "instructionHex": "e8a1deffff"
+        },
+        {
+          "role": "externalBacking",
+          "rva": "0x7537",
+          "instructionHex": "488b4818"
+        },
+        {
+          "role": "externalBackingSlot",
+          "rva": "0x753e",
+          "instructionHex": "ff5218"
+        },
+        {
+          "role": "externalAllocateDescriptor",
+          "rva": "0x754a",
+          "instructionHex": "41ff5010"
+        },
+        {
+          "role": "externalLength",
+          "rva": "0x755d",
+          "instructionHex": "8b4310"
+        },
+        {
+          "role": "externalStoreLength",
+          "rva": "0x7560",
+          "instructionHex": "488901"
+        },
+        {
+          "role": "externalStartBlock",
+          "rva": "0x7566",
+          "instructionHex": "8b4b14"
+        },
+        {
+          "role": "externalStoreStartBlock",
+          "rva": "0x7569",
+          "instructionHex": "48894808"
+        },
+        {
+          "role": "externalBlockBytes",
+          "rva": "0x7570",
+          "instructionHex": "8b430c"
+        },
+        {
+          "role": "externalStoreBlockBytes",
+          "rva": "0x7573",
+          "instructionHex": "894138"
+        },
+        {
+          "role": "externalStorePackage",
+          "rva": "0x7579",
+          "instructionHex": "48896830"
+        },
+        {
+          "role": "externalLoadEncryption",
+          "rva": "0x7580",
+          "instructionHex": "0fb6452c"
+        },
+        {
+          "role": "externalStoreEncryption",
+          "rva": "0x7584",
+          "instructionHex": "884128"
+        },
+        {
+          "role": "externalByteOffsetBlockBytes",
+          "rva": "0x7587",
+          "instructionHex": "8b4b0c"
+        },
+        {
+          "role": "externalByteOffsetStartBlock",
+          "rva": "0x758a",
+          "instructionHex": "0faf4b14"
+        },
+        {
+          "role": "joinDescriptorTail",
+          "rva": "0x758e",
+          "instructionHex": "e921ffffff"
+        },
+        {
+          "role": "fileNotFound",
+          "rva": "0x7593",
+          "instructionHex": "b842000000"
+        }
+      ]
+    },
+    {
+      "key": "numericRowLookup",
+      "entryRva": "0x4e60",
+      "requiredRoles": [
+        "testLanguageFlag",
+        "retainFlags",
+        "skipLanguage",
+        "loadCurrentLanguage",
+        "joinLanguage",
+        "neutralLanguage",
+        "loadCodec",
+        "testCodec",
+        "bankForZeroCodec",
+        "bankCodecBase",
+        "bankCodecLastDelta",
+        "bankForBankCodec",
+        "selectSoundTable",
+        "tailNumericRowSearch"
+      ],
+      "windows": [
+        {
+          "rva": "0x4e60",
+          "bodyLength": 44,
+          "bodySha256": "a4bb05b0aad0a751faac0dc2db1ee9a8c172d44c96352b1c9fd19669fa0dcef4",
+          "windowKind": "completeLeafThroughTailDispatch"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "testLanguageFlag",
+          "rva": "0x4e60",
+          "instructionHex": "4180781800"
+        },
+        {
+          "role": "retainFlags",
+          "rva": "0x4e65",
+          "instructionHex": "498bc0"
+        },
+        {
+          "role": "skipLanguage",
+          "rva": "0x4e68",
+          "instructionHex": "7407"
+        },
+        {
+          "role": "loadCurrentLanguage",
+          "rva": "0x4e6a",
+          "instructionHex": "440fb74154"
+        },
+        {
+          "role": "joinLanguage",
+          "rva": "0x4e6f",
+          "instructionHex": "eb03"
+        },
+        {
+          "role": "neutralLanguage",
+          "rva": "0x4e71",
+          "instructionHex": "4533c0"
+        },
+        {
+          "role": "loadCodec",
+          "rva": "0x4e74",
+          "instructionHex": "8b4004"
+        },
+        {
+          "role": "testCodec",
+          "rva": "0x4e77",
+          "instructionHex": "85c0"
+        },
+        {
+          "role": "bankForZeroCodec",
+          "rva": "0x4e79",
+          "instructionHex": "740c"
+        },
+        {
+          "role": "bankCodecBase",
+          "rva": "0x4e7b",
+          "instructionHex": "83c0e2"
+        },
+        {
+          "role": "bankCodecLastDelta",
+          "rva": "0x4e7e",
+          "instructionHex": "83f801"
+        },
+        {
+          "role": "bankForBankCodec",
+          "rva": "0x4e81",
+          "instructionHex": "7604"
+        },
+        {
+          "role": "selectSoundTable",
+          "rva": "0x4e83",
+          "instructionHex": "4883c110"
+        },
+        {
+          "role": "tailNumericRowSearch",
+          "rva": "0x4e87",
+          "instructionHex": "e934080000"
+        }
+      ]
+    },
+    {
+      "key": "numericRowSearch",
+      "entryRva": "0x56c0",
+      "requiredRoles": [
+        "loadRows",
+        "retainLanguage",
+        "loadCount",
+        "halveRange",
+        "scaleMiddle",
+        "compareMiddleKey",
+        "middleKeyBelow",
+        "compareMiddleLanguage",
+        "middleLanguageBelow",
+        "scaleScan",
+        "compareScanKey",
+        "compareScanLanguage",
+        "loadBestIndex",
+        "compareScanIndex",
+        "keepBestUnlessGreater",
+        "takeScanRow",
+        "returnBest"
+      ],
+      "windows": [
+        {
+          "rva": "0x56c0",
+          "bodyLength": 214,
+          "bodySha256": "215fc48c9a09673eee8065508eb4ccdc49f7eaa66584be23a7623653c0761623",
+          "unwindRva": "0x2f07ec",
+          "unwindInfoHex": "010f06000f7403000a64020005340100"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "loadRows",
+          "rva": "0x56cf",
+          "instructionHex": "488b31"
+        },
+        {
+          "role": "retainLanguage",
+          "rva": "0x56d2",
+          "instructionHex": "410fb7f8"
+        },
+        {
+          "role": "loadCount",
+          "rva": "0x56e2",
+          "instructionHex": "8b5908"
+        },
+        {
+          "role": "halveRange",
+          "rva": "0x5708",
+          "instructionHex": "d1f8"
+        },
+        {
+          "role": "scaleMiddle",
+          "rva": "0x570f",
+          "instructionHex": "4c8d0492"
+        },
+        {
+          "role": "compareMiddleKey",
+          "rva": "0x5713",
+          "instructionHex": "46391c86"
+        },
+        {
+          "role": "middleKeyBelow",
+          "rva": "0x5717",
+          "instructionHex": "720f"
+        },
+        {
+          "role": "compareMiddleLanguage",
+          "rva": "0x571b",
+          "instructionHex": "6642397c8604"
+        },
+        {
+          "role": "middleLanguageBelow",
+          "rva": "0x5721",
+          "instructionHex": "7205"
+        },
+        {
+          "role": "scaleScan",
+          "rva": "0x5742",
+          "instructionHex": "488d1480"
+        },
+        {
+          "role": "compareScanKey",
+          "rva": "0x5746",
+          "instructionHex": "44391c96"
+        },
+        {
+          "role": "compareScanLanguage",
+          "rva": "0x5750",
+          "instructionHex": "6641397804"
+        },
+        {
+          "role": "loadBestIndex",
+          "rva": "0x575c",
+          "instructionHex": "410fb74106"
+        },
+        {
+          "role": "compareScanIndex",
+          "rva": "0x5761",
+          "instructionHex": "6641394006"
+        },
+        {
+          "role": "keepBestUnlessGreater",
+          "rva": "0x5766",
+          "instructionHex": "7603"
+        },
+        {
+          "role": "takeScanRow",
+          "rva": "0x5768",
+          "instructionHex": "4d8bc8"
+        },
+        {
+          "role": "returnBest",
+          "rva": "0x5771",
+          "instructionHex": "498bc1"
+        }
+      ]
+    },
+    {
+      "key": "externalRowSearch",
+      "entryRva": "0x4ea0",
+      "requiredRoles": [
+        "requireExternalCompany",
+        "retainKey",
+        "testLanguageFlag",
+        "loadCurrentLanguage",
+        "loadRows",
+        "loadCount",
+        "halveRange",
+        "scaleMiddle",
+        "compareMiddleKey",
+        "middleKeyBelow",
+        "compareMiddleLanguage",
+        "middleLanguageBelow",
+        "scaleScan",
+        "compareScanKey",
+        "compareScanLanguage",
+        "loadBestIndex",
+        "compareScanIndex",
+        "keepBestUnlessGreater",
+        "takeScanRow",
+        "returnBest",
+        "rejectCompany"
+      ],
+      "windows": [
+        {
+          "rva": "0x4ea0",
+          "bodyLength": 18,
+          "bodySha256": "3b0fb0ee36465a64cf566c1d788d3b38a650a186f212487c3063b54ef6f602b5",
+          "unwindRva": "0x2f060c",
+          "unwindInfoHex": "0102010002300000"
+        },
+        {
+          "rva": "0x4eb2",
+          "bodyLength": 190,
+          "bodySha256": "4d76568b7163e7b3b93d375595e3d88a20b953aecb388f3bfd0c2d7f539fa221",
+          "unwindRva": "0x2f0614",
+          "unwindInfoHex": "211e04001e74030005640200a04e0000b24e00000c062f00"
+        },
+        {
+          "rva": "0x4f70",
+          "bodyLength": 4,
+          "bodySha256": "cc147a3a83d5222d00656d03c1cf2b38a396cd239b30829eb9d3e73ecb147522",
+          "unwindRva": "0x2f062c",
+          "unwindInfoHex": "21000000a04e0000b24e00000c062f00"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "requireExternalCompany",
+          "rva": "0x4ea2",
+          "instructionHex": "41833801"
+        },
+        {
+          "role": "retainKey",
+          "rva": "0x4ea6",
+          "instructionHex": "488bda"
+        },
+        {
+          "role": "testLanguageFlag",
+          "rva": "0x4eb7",
+          "instructionHex": "45384818"
+        },
+        {
+          "role": "loadCurrentLanguage",
+          "rva": "0x4ebd",
+          "instructionHex": "440fb75954"
+        },
+        {
+          "role": "loadRows",
+          "rva": "0x4ec7",
+          "instructionHex": "488b7120"
+        },
+        {
+          "role": "loadCount",
+          "rva": "0x4ed9",
+          "instructionHex": "8b7928"
+        },
+        {
+          "role": "halveRange",
+          "rva": "0x4ef8",
+          "instructionHex": "d1f8"
+        },
+        {
+          "role": "scaleMiddle",
+          "rva": "0x4eff",
+          "instructionHex": "4c8d0452"
+        },
+        {
+          "role": "compareMiddleKey",
+          "rva": "0x4f03",
+          "instructionHex": "4a391cc6"
+        },
+        {
+          "role": "middleKeyBelow",
+          "rva": "0x4f07",
+          "instructionHex": "720f"
+        },
+        {
+          "role": "compareMiddleLanguage",
+          "rva": "0x4f0b",
+          "instructionHex": "6646395cc608"
+        },
+        {
+          "role": "middleLanguageBelow",
+          "rva": "0x4f11",
+          "instructionHex": "7205"
+        },
+        {
+          "role": "scaleScan",
+          "rva": "0x4f32",
+          "instructionHex": "488d1440"
+        },
+        {
+          "role": "compareScanKey",
+          "rva": "0x4f36",
+          "instructionHex": "48391cd6"
+        },
+        {
+          "role": "compareScanLanguage",
+          "rva": "0x4f40",
+          "instructionHex": "6645395808"
+        },
+        {
+          "role": "loadBestIndex",
+          "rva": "0x4f4c",
+          "instructionHex": "410fb7410a"
+        },
+        {
+          "role": "compareScanIndex",
+          "rva": "0x4f51",
+          "instructionHex": "664139400a"
+        },
+        {
+          "role": "keepBestUnlessGreater",
+          "rva": "0x4f56",
+          "instructionHex": "7603"
+        },
+        {
+          "role": "takeScanRow",
+          "rva": "0x4f58",
+          "instructionHex": "4d8bc8"
+        },
+        {
+          "role": "returnBest",
+          "rva": "0x4f66",
+          "instructionHex": "498bc1"
+        },
+        {
+          "role": "rejectCompany",
+          "rva": "0x4f70",
+          "instructionHex": "33c0"
+        }
+      ]
+    },
+    {
+      "key": "packageByIndex",
+      "entryRva": "0x53d0",
+      "requiredRoles": [
+        "widenIndex",
+        "compareCount",
+        "rejectBeyondCount",
+        "loadPackages",
+        "widenSlot",
+        "loadPackage",
+        "returnPackage",
+        "nullPackage",
+        "returnNull"
+      ],
+      "windows": [
+        {
+          "rva": "0x53d0",
+          "bodyLength": 23,
+          "bodySha256": "7e15c77d4e92af6f3816493552fca174ca507ca628f1a90b8090415b065c807c",
+          "windowKind": "completeLeafThroughReturn"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "widenIndex",
+          "rva": "0x53d0",
+          "instructionHex": "0fb7c2"
+        },
+        {
+          "role": "compareCount",
+          "rva": "0x53d3",
+          "instructionHex": "3b413c"
+        },
+        {
+          "role": "rejectBeyondCount",
+          "rva": "0x53d6",
+          "instructionHex": "730c"
+        },
+        {
+          "role": "loadPackages",
+          "rva": "0x53d8",
+          "instructionHex": "488b4130"
+        },
+        {
+          "role": "widenSlot",
+          "rva": "0x53dc",
+          "instructionHex": "0fb7d2"
+        },
+        {
+          "role": "loadPackage",
+          "rva": "0x53df",
+          "instructionHex": "488b04d0"
+        },
+        {
+          "role": "returnPackage",
+          "rva": "0x53e3",
+          "instructionHex": "c3"
+        },
+        {
+          "role": "nullPackage",
+          "rva": "0x53e4",
+          "instructionHex": "33c0"
+        },
+        {
+          "role": "returnNull",
+          "rva": "0x53e6",
+          "instructionHex": "c3"
+        }
+      ]
+    },
+    {
       "key": "externalPathHash",
-      "entryRva": "0x3f30",
+      "entryRva": "0x3f00",
       "requiredRoles": [
         "retainText",
         "utf8CodePage",
@@ -25,1156 +1044,1941 @@
       ],
       "windows": [
         {
-          "rva": "0x3f30",
+          "rva": "0x3f00",
           "bodyLength": 423,
-          "bodySha256": "3c89d03e2a15031254205e5fce87fb3a2ca99057eea7c44c7f4b86d5e1c8a493",
-          "unwindRva": "0x2efb6c",
-          "unwindInfoHex": "01260b4526e40d001f740c0016640b000f340a000b43067202500000"
+          "bodySha256": "d6ee55d1c41045b0e779e2a65934df285cffe16faa5d1b058e91165f796ca88c",
+          "unwindRva": "0x2f04e0",
+          "unwindInfoHex": "01230b4523e40d001c740c0016640b000f340a000b43067202500000"
         }
       ],
       "instructionWitnesses": [
         {
           "role": "retainText",
-          "rva": "0x3f4f",
-          "instructionHex": "488bf2"
+          "rva": "0x3f1c",
+          "instructionHex": "488bf1"
         },
         {
           "role": "utf8CodePage",
-          "rva": "0x3f46",
+          "rva": "0x3f35",
           "instructionHex": "b9e9fd0000"
         },
         {
           "role": "convertSize",
-          "rva": "0x3f79",
-          "instructionHex": "ff15a1702800"
+          "rva": "0x3f49",
+          "instructionHex": "ff15d1802800"
         },
         {
           "role": "convertText",
-          "rva": "0x4049",
-          "instructionHex": "ff15d16f2800"
+          "rva": "0x4019",
+          "instructionHex": "ff1501802800"
         },
         {
           "role": "asciiUpperBound",
-          "rva": "0x4076",
+          "rva": "0x4046",
           "instructionHex": "3c19"
         },
         {
           "role": "asciiLowerOffset",
-          "rva": "0x407a",
+          "rva": "0x404a",
           "instructionHex": "80c120"
         },
         {
           "role": "seed",
-          "rva": "0x408a",
+          "rva": "0x405a",
           "instructionHex": "48b825232284e49cf2cb"
         },
         {
           "role": "multiplier",
-          "rva": "0x409c",
+          "rva": "0x406c",
           "instructionHex": "49b8b301000000010000"
         },
         {
           "role": "multiply",
-          "rva": "0x40b6",
+          "rva": "0x4086",
           "instructionHex": "490fafc0"
         },
         {
           "role": "xorByte",
-          "rva": "0x40ba",
+          "rva": "0x408a",
           "instructionHex": "4833c1"
         }
       ]
     },
     {
-      "key": "externalKeyLookup",
-      "entryRva": "0x3d70",
+      "key": "packageAdmission",
+      "entryRva": "0x6770",
       "requiredRoles": [
-        "requireExternalKind",
-        "retainKey",
-        "loadTable",
-        "loadCount",
-        "tableRows",
-        "rowStride",
-        "compareKey",
-        "compareLanguage"
+        "loadHeader",
+        "acceptLoaded",
+        "acceptPartial",
+        "observerRegistered",
+        "observerCookie",
+        "languageObserver",
+        "registerObserver",
+        "markObserverRegistered",
+        "lockObject",
+        "enterLock",
+        "packageLanguage",
+        "languageTable",
+        "languageMap",
+        "rewriteBankLanguage",
+        "rewriteSoundLanguage",
+        "rewriteExternalLanguage",
+        "numericRowBytes",
+        "bankOrder",
+        "sortBank",
+        "soundOrder",
+        "sortSound",
+        "externalOrder",
+        "externalRowBytes",
+        "sortExternal",
+        "lookupTable",
+        "currentLanguageName",
+        "passLanguageName",
+        "currentLanguage",
+        "allocateIndex",
+        "indexExhausted",
+        "bankIndexField",
+        "stampBankIndex",
+        "soundIndexField",
+        "stampSoundIndex",
+        "externalIndexField",
+        "stampExternalIndex",
+        "mergeRows",
+        "purgeFailedRows",
+        "releaseFailedIndex",
+        "loadHead",
+        "emptyHead",
+        "emptyTail",
+        "linkNext",
+        "storeHead",
+        "countPackage",
+        "leaveLock",
+        "loadPackageId",
+        "storePackageId"
       ],
       "windows": [
         {
-          "rva": "0x3d70",
-          "bodyLength": 42,
-          "bodySha256": "8d4c7eeee9d1e6dd46e94d18be5dd7596aea28c23f3df148822c827ec9cf66f8",
-          "unwindRva": "0x2efb1c",
-          "unwindInfoHex": "0104010004020000"
-        },
-        {
-          "rva": "0x3d9a",
-          "bodyLength": 132,
-          "bodySha256": "ac62c0974c5b172aeb08d058699ddeeb306cd396895dd95c3de01dde50e6ce0f",
-          "unwindRva": "0x2efb24",
-          "unwindInfoHex": "21140600147400000c64030005340200703d00009a3d00001cfb2e00"
-        },
-        {
-          "rva": "0x3e1e",
-          "bodyLength": 7,
-          "bodySha256": "c5c469ceca0e6f5e1f4d60044e1c0d14cbaa80b5d7b2925db0ed601622e1859e",
-          "unwindRva": "0x2efb40",
-          "unwindInfoHex": "21000000703d00009a3d00001cfb2e00"
+          "rva": "0x6770",
+          "bodyLength": 1582,
+          "bodySha256": "8adc43b86e6bf236ec1fa3d460cc6b26986dcc166e9bcec7a5e9e61f0c02e483",
+          "unwindRva": "0x2f0f00",
+          "unwindInfoHex": "01810c7581342a001c731701220010f00ee00cd00ac0087007600650"
         }
       ],
       "instructionWitnesses": [
         {
-          "role": "requireExternalKind",
-          "rva": "0x3d74",
-          "instructionHex": "41833801"
+          "role": "loadHeader",
+          "rva": "0x6892",
+          "instructionHex": "e8a93d0000"
         },
         {
-          "role": "retainKey",
-          "rva": "0x3d78",
-          "instructionHex": "4c8bda"
-        },
-        {
-          "role": "loadTable",
-          "rva": "0x3d81",
-          "instructionHex": "488b4128"
-        },
-        {
-          "role": "loadCount",
-          "rva": "0x3d8e",
-          "instructionHex": "448b08"
-        },
-        {
-          "role": "tableRows",
-          "rva": "0x3da6",
-          "instructionHex": "488d7004"
-        },
-        {
-          "role": "rowStride",
-          "rva": "0x3dd3",
-          "instructionHex": "488d1449"
-        },
-        {
-          "role": "compareKey",
-          "rva": "0x3dd7",
-          "instructionHex": "4c391cd6"
-        },
-        {
-          "role": "compareLanguage",
-          "rva": "0x3dec",
-          "instructionHex": "41394a14"
-        }
-      ]
-    },
-    {
-      "key": "packageDescriptorLookup",
-      "entryRva": "0x5870",
-      "requiredRoles": [
-        "retainDescriptor",
-        "requireMode",
-        "requireFlags",
-        "loadText",
-        "loadFlags",
-        "selectKeyFamily",
-        "hashExternalPath",
-        "passExternalFlags",
-        "passExternalKey",
-        "lookupExternalKey",
-        "loadedPackages",
-        "numericId",
-        "passNumericFlags",
-        "passNumericKey",
-        "lookupNumericKey",
-        "packageNext",
-        "allocationFailureStops",
-        "rowLength",
-        "rowBlockOffset",
-        "rowBlockBytes",
-        "storeLength",
-        "storeBlockOffset",
-        "storeBlockBytes",
-        "storePackage",
-        "rowByteOffset",
-        "storeByteOffset",
-        "storeNumericKey",
-        "incrementReference",
-        "allocationFailureStatus"
-      ],
-      "windows": [
-        {
-          "rva": "0x5870",
-          "bodyLength": 43,
-          "bodySha256": "61c6271453bfe107ff4292ed62db8ce31036074c1372eae045aeb5cc8c7de9e4",
-          "unwindRva": "0x2f040c",
-          "unwindInfoHex": "010d04000db209f007e005c0"
-        },
-        {
-          "rva": "0x589b",
-          "bodyLength": 604,
-          "bodySha256": "05281068e26b063d8c3f9eb1fa64adbcf03a14fb4d2ad72c5c411b36215ebb93",
-          "unwindRva": "0x2f0418",
-          "unwindInfoHex": "215f0a005fd40a005a54120010740b000c64130004341000705800009b5800000c042f00"
-        },
-        {
-          "rva": "0x5af7",
-          "bodyLength": 7,
-          "bodySha256": "0cf8b3a9b04c66065a76113682501f908b263ebc39f8bd29f53117cba7bcbda5",
-          "unwindRva": "0x2f043c",
-          "unwindInfoHex": "21000a0000d40a0000740b00006413000054120000341000705800009b5800000c042f00"
-        },
-        {
-          "rva": "0x5afe",
-          "bodyLength": 16,
-          "bodySha256": "8771800a8ad7ff240a691d1dddd804819eeb21799f349a851aba70a9feab6ef1",
-          "unwindRva": "0x2f0460",
-          "unwindInfoHex": "21000000705800009b5800000c042f00"
-        }
-      ],
-      "instructionWitnesses": [
-        {
-          "role": "retainDescriptor",
-          "rva": "0x5884",
-          "instructionHex": "4c8bf2"
-        },
-        {
-          "role": "requireMode",
-          "rva": "0x587d",
-          "instructionHex": "837a1400"
-        },
-        {
-          "role": "requireFlags",
-          "rva": "0x5890",
-          "instructionHex": "48837a0c00"
-        },
-        {
-          "role": "loadText",
-          "rva": "0x58b1",
-          "instructionHex": "498b0e"
-        },
-        {
-          "role": "loadFlags",
-          "rva": "0x5903",
-          "instructionHex": "498b460c"
-        },
-        {
-          "role": "selectKeyFamily",
-          "rva": "0x5907",
-          "instructionHex": "833800"
-        },
-        {
-          "role": "hashExternalPath",
-          "rva": "0x59cf",
-          "instructionHex": "e85ce5ffff"
-        },
-        {
-          "role": "passExternalFlags",
-          "rva": "0x59e6",
-          "instructionHex": "4c8bc6"
-        },
-        {
-          "role": "passExternalKey",
-          "rva": "0x59ed",
-          "instructionHex": "498bd5"
-        },
-        {
-          "role": "lookupExternalKey",
-          "rva": "0x59f0",
-          "instructionHex": "e87be3ffff"
-        },
-        {
-          "role": "loadedPackages",
-          "rva": "0x58e8",
-          "instructionHex": "498b5c2468"
-        },
-        {
-          "role": "numericId",
-          "rva": "0x5913",
-          "instructionHex": "418b6e08"
-        },
-        {
-          "role": "passNumericFlags",
-          "rva": "0x5949",
-          "instructionHex": "4c8bc6"
-        },
-        {
-          "role": "passNumericKey",
-          "rva": "0x594c",
-          "instructionHex": "8bd5"
-        },
-        {
-          "role": "lookupNumericKey",
-          "rva": "0x594e",
-          "instructionHex": "e82de3ffff"
-        },
-        {
-          "role": "packageNext",
-          "rva": "0x5aa3",
-          "instructionHex": "488b5b08"
-        },
-        {
-          "role": "allocationFailureStops",
-          "rva": "0x5aa1",
-          "instructionHex": "741a"
-        },
-        {
-          "role": "rowLength",
-          "rva": "0x5986",
-          "instructionHex": "8b4608"
-        },
-        {
-          "role": "rowBlockOffset",
-          "rva": "0x598f",
-          "instructionHex": "8b4e0c"
-        },
-        {
-          "role": "rowBlockBytes",
-          "rva": "0x5999",
-          "instructionHex": "8b4604"
-        },
-        {
-          "role": "storeLength",
-          "rva": "0x5989",
-          "instructionHex": "488901"
-        },
-        {
-          "role": "storeBlockOffset",
-          "rva": "0x5992",
-          "instructionHex": "48894808"
-        },
-        {
-          "role": "storeBlockBytes",
-          "rva": "0x599c",
-          "instructionHex": "894138"
-        },
-        {
-          "role": "storePackage",
-          "rva": "0x59a2",
-          "instructionHex": "48895830"
-        },
-        {
-          "role": "rowByteOffset",
-          "rva": "0x59b6",
-          "instructionHex": "0faf4e04"
-        },
-        {
-          "role": "storeByteOffset",
-          "rva": "0x59ba",
-          "instructionHex": "894820"
-        },
-        {
-          "role": "storeNumericKey",
-          "rva": "0x59c0",
-          "instructionHex": "896824"
-        },
-        {
-          "role": "incrementReference",
-          "rva": "0x5a74",
-          "instructionHex": "ff4360"
-        },
-        {
-          "role": "allocationFailureStatus",
-          "rva": "0x5a9e",
-          "instructionHex": "83fe34"
-        }
-      ]
-    },
-    {
-      "key": "defaultIoInitialization",
-      "entryRva": "0x1060",
-      "requiredRoles": [
-        "primaryTable",
-        "storePrimaryTable",
-        "ioTable",
-        "storeIoTable"
-      ],
-      "windows": [
-        {
-          "rva": "0x1060",
-          "bodyLength": 117,
-          "bodySha256": "dcc8463f48b51b3f8287d08166add47d0d3660c86d839348da10f2b433839a1d",
-          "unwindRva": "0x2efa30",
-          "unwindInfoHex": "0104010004420000"
-        }
-      ],
-      "instructionWitnesses": [
-        {
-          "role": "primaryTable",
-          "rva": "0x1070",
-          "instructionHex": "488d0569af2800"
-        },
-        {
-          "role": "storePrimaryTable",
-          "rva": "0x1081",
-          "instructionHex": "48890568cd3300"
-        },
-        {
-          "role": "ioTable",
-          "rva": "0x108f",
-          "instructionHex": "488d058aaf2800"
-        },
-        {
-          "role": "storeIoTable",
-          "rva": "0x1099",
-          "instructionHex": "48890558cd3300"
-        }
-      ]
-    },
-    {
-      "key": "defaultIoBatchDispatch",
-      "entryRva": "0x5430",
-      "requiredRoles": [
-        "retainRequests",
-        "retainIoContext",
-        "loadRequest",
-        "loadPrimaryTable",
-        "adjustPrimaryContext",
-        "passDescriptor",
-        "lookupSlot",
-        "storeResult",
-        "callbackSlot"
-      ],
-      "windows": [
-        {
-          "rva": "0x5430",
-          "bodyLength": 251,
-          "bodySha256": "4af9e84a6a96a229305d1438bb3533bb0192db0cf990cb53874579a3c3421068",
-          "unwindRva": "0x2f0330",
-          "unwindInfoHex": "01250d2525740d001e640c0017340b0013230e320af008e006d004c002500000"
-        }
-      ],
-      "instructionWitnesses": [
-        {
-          "role": "retainRequests",
-          "rva": "0x5447",
-          "instructionHex": "4d8bf0"
-        },
-        {
-          "role": "retainIoContext",
-          "rva": "0x544e",
-          "instructionHex": "4c8be9"
-        },
-        {
-          "role": "loadRequest",
-          "rva": "0x54a0",
-          "instructionHex": "498b3e"
-        },
-        {
-          "role": "loadPrimaryTable",
-          "rva": "0x54a7",
-          "instructionHex": "498b45f8"
-        },
-        {
-          "role": "adjustPrimaryContext",
-          "rva": "0x54ab",
-          "instructionHex": "498d4df8"
-        },
-        {
-          "role": "passDescriptor",
-          "rva": "0x54af",
-          "instructionHex": "488bd7"
-        },
-        {
-          "role": "lookupSlot",
-          "rva": "0x54ba",
-          "instructionHex": "ff5038"
-        },
-        {
-          "role": "storeResult",
-          "rva": "0x54e3",
-          "instructionHex": "48894728"
-        },
-        {
-          "role": "callbackSlot",
-          "rva": "0x54e7",
-          "instructionHex": "ff5718"
-        }
-      ]
-    },
-    {
-      "key": "numericKeyLookup",
-      "entryRva": "0x3c80",
-      "windows": [
-        {
-          "rva": "0x3c80",
-          "bodyLength": 78,
-          "bodySha256": "616734189d5c0e62c55f9a13f5487159960f8ddfa5f8eaf6db571cb453985234",
-          "unwindRva": "0x2efae8",
-          "unwindInfoHex": "0104010004420000"
-        },
-        {
-          "rva": "0x3cce",
-          "bodyLength": 143,
-          "bodySha256": "865ed6ed2f5880ee1825d88fba7d103639fb5d9d068f8d9d1e99fa82f5ac72e8",
-          "unwindRva": "0x2efaf0",
-          "unwindInfoHex": "21150600157404000c64070005340600803c0000ce3c0000e8fa2e00"
-        },
-        {
-          "rva": "0x3d5d",
-          "bodyLength": 7,
-          "bodySha256": "3c78f1b41c4bdbcf62f179b5439779dddea500cb3406038978dc1fdfa8242afb",
-          "unwindRva": "0x2efb0c",
-          "unwindInfoHex": "21000000803c0000ce3c0000e8fa2e00"
-        }
-      ],
-      "requiredRoles": [
-        "loadCodec",
-        "bankCodecZero",
-        "bankCodecOffset",
-        "bankCodecRange",
-        "bankTable",
-        "bankCount",
-        "tailBankSearch",
-        "soundTable",
-        "soundCount",
-        "languageFlag",
-        "languageId",
-        "soundRows",
-        "soundRowStride",
-        "compareNumericKey",
-        "compareLanguage"
-      ],
-      "instructionWitnesses": [
-        {
-          "role": "loadCodec",
-          "rva": "0x3c84",
-          "instructionHex": "418b4004"
-        },
-        {
-          "role": "bankCodecZero",
-          "rva": "0x3c8e",
-          "instructionHex": "85c0"
-        },
-        {
-          "role": "bankCodecOffset",
-          "rva": "0x3c92",
-          "instructionHex": "83c0e2"
-        },
-        {
-          "role": "bankCodecRange",
-          "rva": "0x3c95",
+          "role": "acceptLoaded",
+          "rva": "0x689d",
           "instructionHex": "83f801"
         },
         {
-          "role": "bankTable",
-          "rva": "0x3c9a",
-          "instructionHex": "4c8b4118"
+          "role": "acceptPartial",
+          "rva": "0x68a2",
+          "instructionHex": "83f816"
         },
         {
-          "role": "bankCount",
-          "rva": "0x3ca3",
-          "instructionHex": "41833800"
+          "role": "observerRegistered",
+          "rva": "0x68ab",
+          "instructionHex": "4538aff0000000"
         },
         {
-          "role": "tailBankSearch",
-          "rva": "0x3cb2",
-          "instructionHex": "e949060000"
+          "role": "observerCookie",
+          "rva": "0x68b8",
+          "instructionHex": "498bd7"
         },
         {
-          "role": "soundTable",
-          "rva": "0x3cb7",
-          "instructionHex": "488b4120"
+          "role": "languageObserver",
+          "rva": "0x68bb",
+          "instructionHex": "488d0d2e3d0000"
         },
         {
-          "role": "soundCount",
-          "rva": "0x3cc4",
-          "instructionHex": "8b10"
+          "role": "registerObserver",
+          "rva": "0x68c2",
+          "instructionHex": "e899140b00"
         },
         {
-          "role": "languageFlag",
-          "rva": "0x3ce3",
-          "instructionHex": "41385918"
+          "role": "markObserverRegistered",
+          "rva": "0x6933",
+          "instructionHex": "41c687f000000001"
         },
         {
-          "role": "languageId",
-          "rva": "0x3ce9",
-          "instructionHex": "0fb77908"
+          "role": "lockObject",
+          "rva": "0x693b",
+          "instructionHex": "498d4770"
+        },
+        {
+          "role": "enterLock",
+          "rva": "0x6951",
+          "instructionHex": "ff15a9582800"
+        },
+        {
+          "role": "packageLanguage",
+          "rva": "0x699b",
+          "instructionHex": "e850d8ffff"
+        },
+        {
+          "role": "languageTable",
+          "rva": "0x6a1c",
+          "instructionHex": "498d8f98000000"
+        },
+        {
+          "role": "languageMap",
+          "rva": "0x6a2e",
+          "instructionHex": "e84de5ffff"
+        },
+        {
+          "role": "rewriteBankLanguage",
+          "rva": "0x6a83",
+          "instructionHex": "668911"
+        },
+        {
+          "role": "rewriteSoundLanguage",
+          "rva": "0x6ab2",
+          "instructionHex": "668911"
+        },
+        {
+          "role": "rewriteExternalLanguage",
+          "rva": "0x6ae1",
+          "instructionHex": "668911"
+        },
+        {
+          "role": "numericRowBytes",
+          "rva": "0x6b22",
+          "instructionHex": "41b814000000"
+        },
+        {
+          "role": "bankOrder",
+          "rva": "0x6b28",
+          "instructionHex": "4c8d0d910e0000"
+        },
+        {
+          "role": "sortBank",
+          "rva": "0x6b32",
+          "instructionHex": "e859222600"
+        },
+        {
+          "role": "soundOrder",
+          "rva": "0x6b44",
+          "instructionHex": "4c8d0d750e0000"
+        },
+        {
+          "role": "sortSound",
+          "rva": "0x6b54",
+          "instructionHex": "e837222600"
+        },
+        {
+          "role": "externalOrder",
+          "rva": "0x6b63",
+          "instructionHex": "4c8d0d860e0000"
+        },
+        {
+          "role": "externalRowBytes",
+          "rva": "0x6b6a",
+          "instructionHex": "41b818000000"
+        },
+        {
+          "role": "sortExternal",
+          "rva": "0x6b73",
+          "instructionHex": "e818222600"
+        },
+        {
+          "role": "lookupTable",
+          "rva": "0x6b78",
+          "instructionHex": "498db798000000"
+        },
+        {
+          "role": "currentLanguageName",
+          "rva": "0x6b7f",
+          "instructionHex": "e84c1c0b00"
+        },
+        {
+          "role": "passLanguageName",
+          "rva": "0x6b84",
+          "instructionHex": "488bd0"
+        },
+        {
+          "role": "currentLanguage",
+          "rva": "0x6b8a",
+          "instructionHex": "e8c1e5ffff"
+        },
+        {
+          "role": "allocateIndex",
+          "rva": "0x6b95",
+          "instructionHex": "e826e7ffff"
+        },
+        {
+          "role": "indexExhausted",
+          "rva": "0x6ba2",
+          "instructionHex": "663bd8"
+        },
+        {
+          "role": "bankIndexField",
+          "rva": "0x6bc1",
+          "instructionHex": "488d4206"
+        },
+        {
+          "role": "stampBankIndex",
+          "rva": "0x6bd0",
+          "instructionHex": "668918"
+        },
+        {
+          "role": "soundIndexField",
+          "rva": "0x6be6",
+          "instructionHex": "488d4706"
+        },
+        {
+          "role": "stampSoundIndex",
+          "rva": "0x6bf0",
+          "instructionHex": "668918"
+        },
+        {
+          "role": "externalIndexField",
+          "rva": "0x6c06",
+          "instructionHex": "498d450a"
+        },
+        {
+          "role": "stampExternalIndex",
+          "rva": "0x6c10",
+          "instructionHex": "668918"
+        },
+        {
+          "role": "mergeRows",
+          "rva": "0x6c3a",
+          "instructionHex": "e811ddffff"
+        },
+        {
+          "role": "purgeFailedRows",
+          "rva": "0x6c50",
+          "instructionHex": "e87be0ffff"
+        },
+        {
+          "role": "releaseFailedIndex",
+          "rva": "0x6c5b",
+          "instructionHex": "e8c0e7ffff"
+        },
+        {
+          "role": "loadHead",
+          "rva": "0x6cf6",
+          "instructionHex": "498b4768"
+        },
+        {
+          "role": "emptyHead",
+          "rva": "0x6cff",
+          "instructionHex": "4d896768"
+        },
+        {
+          "role": "emptyTail",
+          "rva": "0x6d03",
+          "instructionHex": "4d896760"
+        },
+        {
+          "role": "linkNext",
+          "rva": "0x6d0e",
+          "instructionHex": "4989442408"
+        },
+        {
+          "role": "storeHead",
+          "rva": "0x6d13",
+          "instructionHex": "4d896768"
+        },
+        {
+          "role": "countPackage",
+          "rva": "0x6d17",
+          "instructionHex": "41ff4758"
+        },
+        {
+          "role": "leaveLock",
+          "rva": "0x6d1f",
+          "instructionHex": "ff15d3542800"
+        },
+        {
+          "role": "loadPackageId",
+          "rva": "0x6d7a",
+          "instructionHex": "418b442410"
+        },
+        {
+          "role": "storePackageId",
+          "rva": "0x6d7f",
+          "instructionHex": "8901"
+        }
+      ]
+    },
+    {
+      "key": "packageIndexAllocation",
+      "entryRva": "0x52c0",
+      "requiredRoles": [
+        "indexLimit",
+        "compareLimit",
+        "initialCapacity",
+        "doubleCapacity",
+        "compareCapacityLimit",
+        "clampCapacity",
+        "loadPackages",
+        "appendPackage",
+        "countPackage"
+      ],
+      "windows": [
+        {
+          "rva": "0x52c0",
+          "bodyLength": 261,
+          "bodySha256": "fdb09f8f9dbfda561c571249ead25bed533aff9f1b6d24b79c3427d904e95157",
+          "unwindRva": "0x2f06b4",
+          "unwindInfoHex": "011a0a001a7409001a6408001a5407001a3406001a3216e0"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "indexLimit",
+          "rva": "0x52dd",
+          "instructionHex": "41beffff0000"
+        },
+        {
+          "role": "compareLimit",
+          "rva": "0x52e9",
+          "instructionHex": "413bc6"
+        },
+        {
+          "role": "initialCapacity",
+          "rva": "0x5303",
+          "instructionHex": "bf08000000"
+        },
+        {
+          "role": "doubleCapacity",
+          "rva": "0x530a",
+          "instructionHex": "03ff"
+        },
+        {
+          "role": "compareCapacityLimit",
+          "rva": "0x5311",
+          "instructionHex": "413bfe"
+        },
+        {
+          "role": "clampCapacity",
+          "rva": "0x5314",
+          "instructionHex": "0f47f8"
+        },
+        {
+          "role": "loadPackages",
+          "rva": "0x5399",
+          "instructionHex": "488b4b30"
+        },
+        {
+          "role": "appendPackage",
+          "rva": "0x539d",
+          "instructionHex": "48892cd1"
+        },
+        {
+          "role": "countPackage",
+          "rva": "0x53a1",
+          "instructionHex": "ff433c"
+        }
+      ]
+    },
+    {
+      "key": "packageTableMerge",
+      "entryRva": "0x4950",
+      "requiredRoles": [
+        "testDirty",
+        "loadSlot",
+        "remapLiveSlot",
+        "nextLiveIndex",
+        "remapNewIndex",
+        "restampBank",
+        "restampSound",
+        "restampExternal",
+        "mergeBank",
+        "soundRows",
+        "mergeSound",
+        "externalRows",
+        "mergeExternal",
+        "replaceBank",
+        "replaceSound",
+        "replaceExternal",
+        "compactRemap",
+        "compactPackage",
+        "storeCompactCount",
+        "clearDirty"
+      ],
+      "windows": [
+        {
+          "rva": "0x4950",
+          "bodyLength": 884,
+          "bodySha256": "5b8aec211c906b54743d8bd1916467a5c3c657d3764cf0d0fbc21200f9db2001",
+          "unwindRva": "0x2f0578",
+          "unwindInfoHex": "01290b4529341700194314d210f00ee00cd00ac00870076006500000"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "testDirty",
+          "rva": "0x498c",
+          "instructionHex": "40387940"
+        },
+        {
+          "role": "loadSlot",
+          "rva": "0x4a17",
+          "instructionHex": "488b14c8"
+        },
+        {
+          "role": "remapLiveSlot",
+          "rva": "0x4a22",
+          "instructionHex": "66410f45c0"
+        },
+        {
+          "role": "nextLiveIndex",
+          "rva": "0x4a37",
+          "instructionHex": "66410f44c0"
+        },
+        {
+          "role": "remapNewIndex",
+          "rva": "0x4a46",
+          "instructionHex": "410fb74c7500"
+        },
+        {
+          "role": "restampBank",
+          "rva": "0x4a62",
+          "instructionHex": "668908"
+        },
+        {
+          "role": "restampSound",
+          "rva": "0x4a82",
+          "instructionHex": "668908"
+        },
+        {
+          "role": "restampExternal",
+          "rva": "0x4ab0",
+          "instructionHex": "668908"
+        },
+        {
+          "role": "mergeBank",
+          "rva": "0x4b03",
+          "instructionHex": "e8980c0000"
         },
         {
           "role": "soundRows",
-          "rva": "0x3cda",
-          "instructionHex": "488d7004"
+          "rva": "0x4b25",
+          "instructionHex": "488d4b10"
         },
         {
-          "role": "soundRowStride",
-          "rva": "0x3d11",
-          "instructionHex": "488d1489"
+          "role": "mergeSound",
+          "rva": "0x4b41",
+          "instructionHex": "e85a0c0000"
         },
         {
-          "role": "compareNumericKey",
-          "rva": "0x3d15",
-          "instructionHex": "44391c96"
+          "role": "externalRows",
+          "rva": "0x4b63",
+          "instructionHex": "488d4b20"
+        },
+        {
+          "role": "mergeExternal",
+          "rva": "0x4b7f",
+          "instructionHex": "e89c0e0000"
+        },
+        {
+          "role": "replaceBank",
+          "rva": "0x4ba5",
+          "instructionHex": "488903"
+        },
+        {
+          "role": "replaceSound",
+          "rva": "0x4bc5",
+          "instructionHex": "48894310"
+        },
+        {
+          "role": "replaceExternal",
+          "rva": "0x4be6",
+          "instructionHex": "48894320"
+        },
+        {
+          "role": "compactRemap",
+          "rva": "0x4c21",
+          "instructionHex": "470fb70447"
+        },
+        {
+          "role": "compactPackage",
+          "rva": "0x4c2c",
+          "instructionHex": "4f891cc2"
+        },
+        {
+          "role": "storeCompactCount",
+          "rva": "0x4c49",
+          "instructionHex": "89433c"
+        },
+        {
+          "role": "clearDirty",
+          "rva": "0x4c4c",
+          "instructionHex": "40887b40"
+        }
+      ]
+    },
+    {
+      "key": "numericRowMerge",
+      "entryRva": "0x57a0",
+      "requiredRoles": [
+        "mergedBytes",
+        "scaleRows",
+        "allocationFailure",
+        "compareKey",
+        "existingKeyAbove",
+        "compareLanguage",
+        "existingLanguageNotBelow",
+        "loadExistingIndex",
+        "remapExisting",
+        "storeExistingIndex"
+      ],
+      "windows": [
+        {
+          "rva": "0x57a0",
+          "bodyLength": 87,
+          "bodySha256": "c8147704b42767d145ae44011cc02ec62d9bc8d2342589d9532d5f121c58ceb2",
+          "unwindRva": "0x2f0714",
+          "unwindInfoHex": "0111060011520df00be009d007700630"
+        },
+        {
+          "rva": "0x57f7",
+          "bodyLength": 53,
+          "bodySha256": "838ea5ee73e42746d9d19e253d500caa9aae34af55d4375d98df5a0222a9245b",
+          "unwindRva": "0x2f0724",
+          "unwindInfoHex": "2105020005c40400a0570000f757000014072f00"
+        },
+        {
+          "rva": "0x582c",
+          "bodyLength": 8,
+          "bodySha256": "042f342a4dd06d2c01041b87985024d1c8d330dc53b38f48afa7b4ec8759a0a4",
+          "unwindRva": "0x2f0738",
+          "unwindInfoHex": "2100020000c40400a0570000f757000014072f00"
+        },
+        {
+          "rva": "0x5834",
+          "bodyLength": 385,
+          "bodySha256": "ee828184c41c89abc9c82f969f75ad82ea3f3505c426ed938f89bdd6e65e1447",
+          "unwindRva": "0x2f074c",
+          "unwindInfoHex": "210e04000e64050005540c002c5800003458000038072f00"
+        },
+        {
+          "rva": "0x59b5",
+          "bodyLength": 100,
+          "bodySha256": "3d8c9b056be5f0374f0de8f996ca13af9b62a2639bbea1d58074b6566fcd8645",
+          "unwindRva": "0x2f0764",
+          "unwindInfoHex": "210000002c5800003458000038072f00"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "mergedBytes",
+          "rva": "0x57ef",
+          "instructionHex": "4a8d14ad00000000"
+        },
+        {
+          "role": "scaleRows",
+          "rva": "0x5804",
+          "instructionHex": "48c1e202"
+        },
+        {
+          "role": "allocationFailure",
+          "rva": "0x581a",
+          "instructionHex": "b834000000"
+        },
+        {
+          "role": "compareKey",
+          "rva": "0x5883",
+          "instructionHex": "443909"
+        },
+        {
+          "role": "existingKeyAbove",
+          "rva": "0x5888",
+          "instructionHex": "0f97c0"
         },
         {
           "role": "compareLanguage",
-          "rva": "0x3d2a",
-          "instructionHex": "41394a10"
+          "rva": "0x5892",
+          "instructionHex": "66394104"
+        },
+        {
+          "role": "existingLanguageNotBelow",
+          "rva": "0x5896",
+          "instructionHex": "0f93c0"
+        },
+        {
+          "role": "loadExistingIndex",
+          "rva": "0x58ae",
+          "instructionHex": "0fb74206"
+        },
+        {
+          "role": "remapExisting",
+          "rva": "0x58b2",
+          "instructionHex": "410fb70c46"
+        },
+        {
+          "role": "storeExistingIndex",
+          "rva": "0x58b7",
+          "instructionHex": "66894a06"
         }
-      ],
-      "readOrder": "For codec classes zero, thirty and thirty-one, a present nonempty bank table is selected without fallback on key miss. Otherwise select the sound table. Binary search ordered DWORD key/language pairs in twenty-byte rows; selected language is the package WORD when requested, otherwise zero. No allocation or package loading occurs here."
+      ]
     },
     {
-      "key": "numericBankKeySearch",
-      "entryRva": "0x4300",
+      "key": "externalRowMerge",
+      "entryRva": "0x5a20",
+      "requiredRoles": [
+        "mergedRows",
+        "scaleRows",
+        "compareKey",
+        "existingKeyAbove",
+        "compareLanguage",
+        "existingLanguageNotBelow",
+        "loadExistingIndex",
+        "remapExisting",
+        "storeExistingIndex"
+      ],
       "windows": [
         {
-          "rva": "0x4300",
-          "bodyLength": 140,
-          "bodySha256": "e48a4b1c7abb00d3312b55f3260761d98d4a3c751fe68e70f0aaa0fc888b5ae4",
-          "unwindRva": "0x2efba0",
-          "unwindInfoHex": "010a04000a74020005340100"
+          "rva": "0x5a20",
+          "bodyLength": 87,
+          "bodySha256": "e35d01792bd5b54d2b59a6a4e37cd397a58d0fc7e736d9db538075ee101fe849",
+          "unwindRva": "0x2f0714",
+          "unwindInfoHex": "0111060011520df00be009d007700630"
+        },
+        {
+          "rva": "0x5a77",
+          "bodyLength": 53,
+          "bodySha256": "acd9e55c0fd58d78c91f32b49aced7f77507983c617023eff8d50a6203215308",
+          "unwindRva": "0x2f07fc",
+          "unwindInfoHex": "2105020005c40400205a0000775a000014072f00"
+        },
+        {
+          "rva": "0x5aac",
+          "bodyLength": 8,
+          "bodySha256": "042f342a4dd06d2c01041b87985024d1c8d330dc53b38f48afa7b4ec8759a0a4",
+          "unwindRva": "0x2f0810",
+          "unwindInfoHex": "2100020000c40400205a0000775a000014072f00"
+        },
+        {
+          "rva": "0x5ab4",
+          "bodyLength": 405,
+          "bodySha256": "fc5a1819ea62e4c6e36ea67363ddbbdd004f7fd35aeb705bfa78cd0bb5169dd8",
+          "unwindRva": "0x2f0824",
+          "unwindInfoHex": "210e04000e64050005540c00ac5a0000b45a000010082f00"
+        },
+        {
+          "rva": "0x5c49",
+          "bodyLength": 113,
+          "bodySha256": "6b0f1d539c6fe3b0c1fff492e0b1d0e9982e88c302534181cd979f18a2635a69",
+          "unwindRva": "0x2f083c",
+          "unwindInfoHex": "21000000ac5a0000b45a000010082f00"
         }
-      ],
-      "requiredRoles": [
-        "bankRows",
-        "languageFlag",
-        "languageId",
-        "bankCount",
-        "bankRowStride",
-        "compareNumericKey",
-        "compareLanguage"
       ],
       "instructionWitnesses": [
         {
-          "role": "bankRows",
-          "rva": "0x430d",
-          "instructionHex": "498d7804"
+          "role": "mergedRows",
+          "rva": "0x5a6f",
+          "instructionHex": "4a8d146d00000000"
         },
         {
-          "role": "languageFlag",
-          "rva": "0x4314",
-          "instructionHex": "4584c9"
+          "role": "scaleRows",
+          "rva": "0x5a84",
+          "instructionHex": "48c1e203"
         },
         {
-          "role": "languageId",
-          "rva": "0x4319",
-          "instructionHex": "0fb75908"
+          "role": "compareKey",
+          "rva": "0x5b07",
+          "instructionHex": "4c3909"
         },
         {
-          "role": "bankCount",
-          "rva": "0x4322",
-          "instructionHex": "458b00"
-        },
-        {
-          "role": "bankRowStride",
-          "rva": "0x4341",
-          "instructionHex": "488d1489"
-        },
-        {
-          "role": "compareNumericKey",
-          "rva": "0x4345",
-          "instructionHex": "44391c97"
+          "role": "existingKeyAbove",
+          "rva": "0x5b0c",
+          "instructionHex": "0f97c0"
         },
         {
           "role": "compareLanguage",
-          "rva": "0x435a",
-          "instructionHex": "41394910"
+          "rva": "0x5b16",
+          "instructionHex": "66394108"
+        },
+        {
+          "role": "existingLanguageNotBelow",
+          "rva": "0x5b1a",
+          "instructionHex": "0f93c0"
+        },
+        {
+          "role": "loadExistingIndex",
+          "rva": "0x5b36",
+          "instructionHex": "0fb7420a"
+        },
+        {
+          "role": "remapExisting",
+          "rva": "0x5b3a",
+          "instructionHex": "410fb70c46"
+        },
+        {
+          "role": "storeExistingIndex",
+          "rva": "0x5b3f",
+          "instructionHex": "66894a0a"
         }
-      ],
-      "readOrder": "Binary search the selected nonempty twenty-byte bank rows by unsigned DWORD key and language; this helper assumes a positive table count, which its authenticated caller checks."
+      ]
     },
     {
-      "key": "packageAdmission",
-      "entryRva": "0x6ad0",
+      "key": "numericRowOrder",
+      "entryRva": "0x79c0",
+      "requiredRoles": [
+        "loadKey",
+        "compareKey",
+        "keysEqual",
+        "greater",
+        "less",
+        "selectLess",
+        "returnKeyOrder",
+        "loadLanguage",
+        "compareLanguage",
+        "languagesDiffer",
+        "equal",
+        "returnEqual"
+      ],
       "windows": [
         {
-          "rva": "0x6ad0",
-          "bodyLength": 277,
-          "bodySha256": "0ba98e810f36c4c544041e7e9005d5116299c2a688c01a71c0a4bad947b65c6b",
-          "unwindRva": "0x2eff9c",
-          "unwindInfoHex": "01100600106413001034110010d20c70"
+          "rva": "0x79c0",
+          "bodyLength": 37,
+          "bodySha256": "013564f0e5a8216bda557300700604d4bcfce89fbad0607f729c7cb56e2c30cc",
+          "windowKind": "completeLeafThroughReturn"
         }
-      ],
-      "requiredRoles": [
-        "primaryContext",
-        "loadHeader",
-        "headRead",
-        "headWriteEmpty",
-        "tailWriteEmpty",
-        "nextWriteEmpty",
-        "nextWritePopulated",
-        "headWritePopulated",
-        "countIncrement",
-        "packageId"
       ],
       "instructionWitnesses": [
         {
-          "role": "primaryContext",
-          "rva": "0x6b61",
-          "instructionHex": "488d0d88723300"
+          "role": "loadKey",
+          "rva": "0x79c0",
+          "instructionHex": "448b09"
         },
         {
-          "role": "loadHeader",
-          "rva": "0x6b68",
-          "instructionHex": "e8a3200000"
+          "role": "compareKey",
+          "rva": "0x79c3",
+          "instructionHex": "443b0a"
         },
         {
-          "role": "headRead",
-          "rva": "0x6b86",
-          "instructionHex": "488b0dcb723300"
+          "role": "keysEqual",
+          "rva": "0x79c6",
+          "instructionHex": "7410"
         },
         {
-          "role": "headWriteEmpty",
-          "rva": "0x6b9a",
-          "instructionHex": "488905b7723300"
+          "role": "greater",
+          "rva": "0x79c8",
+          "instructionHex": "b801000000"
         },
         {
-          "role": "tailWriteEmpty",
-          "rva": "0x6ba1",
-          "instructionHex": "488905a8723300"
+          "role": "less",
+          "rva": "0x79cd",
+          "instructionHex": "41b8ffffffff"
         },
         {
-          "role": "nextWriteEmpty",
-          "rva": "0x6ba8",
-          "instructionHex": "48897008"
+          "role": "selectLess",
+          "rva": "0x79d3",
+          "instructionHex": "410f42c0"
         },
         {
-          "role": "nextWritePopulated",
-          "rva": "0x6bae",
-          "instructionHex": "48894808"
+          "role": "returnKeyOrder",
+          "rva": "0x79d7",
+          "instructionHex": "c3"
         },
         {
-          "role": "headWritePopulated",
-          "rva": "0x6bb2",
-          "instructionHex": "4889059f723300"
+          "role": "loadLanguage",
+          "rva": "0x79d8",
+          "instructionHex": "0fb74904"
         },
         {
-          "role": "countIncrement",
-          "rva": "0x6bb9",
-          "instructionHex": "ff0589723300"
+          "role": "compareLanguage",
+          "rva": "0x79dc",
+          "instructionHex": "663b4a04"
         },
         {
-          "role": "packageId",
-          "rva": "0x6bc6",
-          "instructionHex": "8b4040"
+          "role": "languagesDiffer",
+          "rva": "0x79e0",
+          "instructionHex": "75e6"
+        },
+        {
+          "role": "equal",
+          "rva": "0x79e2",
+          "instructionHex": "33c0"
+        },
+        {
+          "role": "returnEqual",
+          "rva": "0x79e4",
+          "instructionHex": "c3"
         }
-      ],
-      "readOrder": "Supplied standard-stream manager opens the package path under codec eleven. Original header loader must return success or language-miss status before list admission. Empty list sets head/tail; otherwise prepend the returned package to the head. Increment list count and return native package ID."
+      ]
     },
     {
-      "key": "packageReprioritization",
-      "entryRva": "0x7910",
+      "key": "externalRowOrder",
+      "entryRva": "0x79f0",
+      "requiredRoles": [
+        "loadKey",
+        "compareKey",
+        "keysEqual",
+        "greater",
+        "less",
+        "selectLess",
+        "returnKeyOrder",
+        "loadLanguage",
+        "compareLanguage",
+        "languagesDiffer",
+        "equal",
+        "returnEqual"
+      ],
       "windows": [
         {
-          "rva": "0x7910",
-          "bodyLength": 202,
-          "bodySha256": "56e3cc451f77a2724a7e35c2071edfab552706ff1ba427c43af19bfc08d44484",
-          "unwindRva": "0x2f011c",
-          "unwindInfoHex": "0106020006320230"
+          "rva": "0x79f0",
+          "bodyLength": 37,
+          "bodySha256": "6cc91913eaaeec6e8e3da7be3786929bbcc146bf60eddf9a696afcd151a26a75",
+          "windowKind": "completeLeafThroughReturn"
         }
-      ],
-      "requiredRoles": [
-        "headRead",
-        "comparePackageId",
-        "nextRead",
-        "headRemove",
-        "tailCompare",
-        "tailRemove",
-        "countRemove",
-        "headWriteEmpty",
-        "tailWriteEmpty",
-        "nextWriteEmpty",
-        "nextWritePopulated",
-        "headWritePopulated",
-        "countIncrement"
       ],
       "instructionWitnesses": [
         {
-          "role": "headRead",
-          "rva": "0x7925",
-          "instructionHex": "4c8b0d2c653300"
+          "role": "loadKey",
+          "rva": "0x79f0",
+          "instructionHex": "4c8b09"
         },
         {
-          "role": "comparePackageId",
-          "rva": "0x7937",
-          "instructionHex": "395840"
+          "role": "compareKey",
+          "rva": "0x79f3",
+          "instructionHex": "4c3b0a"
         },
         {
-          "role": "nextRead",
-          "rva": "0x793f",
-          "instructionHex": "488b4008"
+          "role": "keysEqual",
+          "rva": "0x79f6",
+          "instructionHex": "7410"
         },
         {
-          "role": "headRemove",
-          "rva": "0x7969",
-          "instructionHex": "48890de8643300"
+          "role": "greater",
+          "rva": "0x79f8",
+          "instructionHex": "b801000000"
         },
         {
-          "role": "tailCompare",
-          "rva": "0x797d",
-          "instructionHex": "483b05cc643300"
+          "role": "less",
+          "rva": "0x79fd",
+          "instructionHex": "41b8ffffffff"
         },
         {
-          "role": "tailRemove",
-          "rva": "0x7986",
-          "instructionHex": "4c8905c3643300"
+          "role": "selectLess",
+          "rva": "0x7a03",
+          "instructionHex": "410f42c0"
         },
         {
-          "role": "countRemove",
-          "rva": "0x798d",
-          "instructionHex": "ff0db5643300"
+          "role": "returnKeyOrder",
+          "rva": "0x7a07",
+          "instructionHex": "c3"
         },
         {
-          "role": "headWriteEmpty",
-          "rva": "0x799d",
-          "instructionHex": "488905b4643300"
+          "role": "loadLanguage",
+          "rva": "0x7a08",
+          "instructionHex": "0fb74908"
         },
         {
-          "role": "tailWriteEmpty",
-          "rva": "0x79a4",
-          "instructionHex": "488905a5643300"
+          "role": "compareLanguage",
+          "rva": "0x7a0c",
+          "instructionHex": "663b4a08"
         },
         {
-          "role": "nextWriteEmpty",
-          "rva": "0x79ab",
-          "instructionHex": "48894808"
+          "role": "languagesDiffer",
+          "rva": "0x7a10",
+          "instructionHex": "75e6"
         },
         {
-          "role": "nextWritePopulated",
-          "rva": "0x79b1",
-          "instructionHex": "48894808"
+          "role": "equal",
+          "rva": "0x7a12",
+          "instructionHex": "33c0"
         },
         {
-          "role": "headWritePopulated",
-          "rva": "0x79b5",
-          "instructionHex": "4889059c643300"
-        },
-        {
-          "role": "countIncrement",
-          "rva": "0x79bc",
-          "instructionHex": "ff0586643300"
+          "role": "returnEqual",
+          "rva": "0x7a14",
+          "instructionHex": "c3"
         }
-      ],
-      "readOrder": "Find the first matching package DWORD ID in the current list, remove it from head/interior/tail and reinsert at the head. Missing ID returns fourteen. Matching native package ID is conditional; collisions are not a unique physical identity."
-    },
-    {
-      "key": "packageRemoval",
-      "entryRva": "0x6c30",
-      "windows": [
-        {
-          "rva": "0x6c30",
-          "bodyLength": 199,
-          "bodySha256": "f0d73d12f7376fb79aa1783ce9d63b13e5bedcd086bbf3e68153feeab6d0b885",
-          "unwindRva": "0x2effac",
-          "unwindInfoHex": "0106020006520230"
-        }
-      ],
-      "requiredRoles": [
-        "headRead",
-        "comparePackageId",
-        "nextRead",
-        "headRemove",
-        "tailCompare",
-        "tailRemove",
-        "countRemove",
-        "releaseReference",
-        "destroyIfZero"
-      ],
-      "instructionWitnesses": [
-        {
-          "role": "headRead",
-          "rva": "0x6c45",
-          "instructionHex": "4c8b0d0c723300"
-        },
-        {
-          "role": "comparePackageId",
-          "rva": "0x6c56",
-          "instructionHex": "395940"
-        },
-        {
-          "role": "nextRead",
-          "rva": "0x6c5e",
-          "instructionHex": "488b4908"
-        },
-        {
-          "role": "headRemove",
-          "rva": "0x6cb0",
-          "instructionHex": "4c8905a1713300"
-        },
-        {
-          "role": "tailCompare",
-          "rva": "0x6cbd",
-          "instructionHex": "483b0d8c713300"
-        },
-        {
-          "role": "tailRemove",
-          "rva": "0x6cc6",
-          "instructionHex": "48891583713300"
-        },
-        {
-          "role": "countRemove",
-          "rva": "0x6ccd",
-          "instructionHex": "ff0d75713300"
-        },
-        {
-          "role": "releaseReference",
-          "rva": "0x6cd3",
-          "instructionHex": "834160ff"
-        },
-        {
-          "role": "destroyIfZero",
-          "rva": "0x6cdc",
-          "instructionHex": "ff5008"
-        }
-      ],
-      "readOrder": "Find the first matching package DWORD ID, unlink its list entry and decrement one reference. Destroy through the package address point only if that decrement reaches zero; hit descriptors already increment a separate retained reference."
+      ]
     },
     {
       "key": "packageHeaderLoad",
-      "entryRva": "0x8c10",
-      "windows": [
-        {
-          "rva": "0x8c10",
-          "bodyLength": 1010,
-          "bodySha256": "70c9f3f29d68db6b680a6fa8f79b99107eb52a305901b898efbc49d295293594",
-          "unwindRva": "0x2f0470",
-          "unwindInfoHex": "01390c453968060024431fe21bf019e017d015c01370126011301050"
-        }
-      ],
+      "entryRva": "0xa640",
       "requiredRoles": [
-        "acceptPlainMagic",
-        "acceptEncryptedMagic",
-        "headerExtent",
-        "packageIdStore",
+        "packageMagic",
+        "encryptedMagic",
+        "markEncrypted",
+        "retainEncrypted",
         "initialReference",
-        "retainStream",
-        "encryptedBranch",
+        "storePackageId",
+        "storeEncryption",
+        "storeBacking",
+        "testEncrypted",
         "headerTransform",
         "tableAssignment",
-        "callbackRegistrationFlag",
-        "languageSelection"
+        "assignmentSucceeded",
+        "languageSelection",
+        "externalRowBytes",
+        "scaleExternalRows"
+      ],
+      "windows": [
+        {
+          "rva": "0xa640",
+          "bodyLength": 1624,
+          "bodySha256": "eb8d0cd9b31465367891f3eacb960614772f36cb5dbbc709b7b33633cc838b2e",
+          "unwindRva": "0x2f107c",
+          "unwindInfoHex": "01460e454668090042341c0021431c01140015f013e011d00fc00d700c600b50"
+        }
       ],
       "instructionWitnesses": [
         {
-          "role": "acceptPlainMagic",
-          "rva": "0x8d57",
+          "role": "packageMagic",
+          "rva": "0xa7f4",
           "instructionHex": "3d414b504b"
         },
         {
-          "role": "acceptEncryptedMagic",
-          "rva": "0x8d63",
+          "role": "encryptedMagic",
+          "rva": "0xa800",
           "instructionHex": "3d3a297844"
         },
         {
-          "role": "headerExtent",
-          "rva": "0x8d71",
-          "instructionHex": "8d5908"
+          "role": "markEncrypted",
+          "rva": "0xa80b",
+          "instructionHex": "41b501"
         },
         {
-          "role": "packageIdStore",
-          "rva": "0x8de6",
-          "instructionHex": "894740"
+          "role": "retainEncrypted",
+          "rva": "0xa811",
+          "instructionHex": "4488adc0000000"
         },
         {
           "role": "initialReference",
-          "rva": "0x8df7",
-          "instructionHex": "c7476001000000"
+          "rva": "0xa8b2",
+          "instructionHex": "c7432801000000"
         },
         {
-          "role": "retainStream",
-          "rva": "0x8e0b",
-          "instructionHex": "48894748"
+          "role": "storePackageId",
+          "rva": "0xa8d1",
+          "instructionHex": "894310"
         },
         {
-          "role": "encryptedBranch",
-          "rva": "0x8eee",
-          "instructionHex": "80bd9000000000"
+          "role": "storeEncryption",
+          "rva": "0xa8da",
+          "instructionHex": "44886b2c"
+        },
+        {
+          "role": "storeBacking",
+          "rva": "0xa8e1",
+          "instructionHex": "48894318"
+        },
+        {
+          "role": "testEncrypted",
+          "rva": "0xa9e1",
+          "instructionHex": "80bdc000000000"
         },
         {
           "role": "headerTransform",
-          "rva": "0x8f05",
-          "instructionHex": "e816010000"
+          "rva": "0xa9f8",
+          "instructionHex": "e8b3020000"
         },
         {
           "role": "tableAssignment",
-          "rva": "0x8f19",
-          "instructionHex": "e8d2acffff"
+          "rva": "0xaa15",
+          "instructionHex": "e8a691ffff"
         },
         {
-          "role": "callbackRegistrationFlag",
-          "rva": "0x8f43",
-          "instructionHex": "80bb9800000000"
+          "role": "assignmentSucceeded",
+          "rva": "0xaa1c",
+          "instructionHex": "83f801"
         },
         {
           "role": "languageSelection",
-          "rva": "0x8f89",
-          "instructionHex": "e8a2aeffff"
+          "rva": "0xaa68",
+          "instructionHex": "e89393ffff"
+        },
+        {
+          "role": "externalRowBytes",
+          "rva": "0xaad6",
+          "instructionHex": "4b8d1476"
+        },
+        {
+          "role": "scaleExternalRows",
+          "rva": "0xaadf",
+          "instructionHex": "48c1e203"
         }
-      ],
-      "readOrder": "Read prefix and the rounded declared header through the supplied standard-stream interface, allocate original package/header storage, execute the existing aligned XOR owner for the encrypted header body, assign native tables and select current language. The isolated cohort supplies block size one and existing notification-registration state; header malformed-size safety is not generalized."
+      ]
     },
     {
       "key": "packageTableAssignment",
-      "entryRva": "0x3bf0",
+      "entryRva": "0x3bc0",
+      "requiredRoles": [
+        "loadLanguageBytes",
+        "languageSizeField",
+        "loadBankBytes",
+        "bankSizeField",
+        "soundSizeField",
+        "loadFirstSize",
+        "headerPrefix",
+        "compareHeaderEnd",
+        "rejectHeader",
+        "storeLanguageTable",
+        "storeBankTable",
+        "storeSoundTable",
+        "storeExternalTable",
+        "acceptHeader"
+      ],
       "windows": [
         {
-          "rva": "0x3bf0",
+          "rva": "0x3bc0",
           "bodyLength": 126,
           "bodySha256": "195c5cdfbb65cd086baab2a92b6c29d59da0d9e46863f240a508f04b597c61f8",
-          "unwindRva": "0x2efadc",
+          "unwindRva": "0x2f0450",
           "unwindInfoHex": "010a04000a74020005340100"
         }
       ],
-      "requiredRoles": [
-        "bankBytes",
-        "externalBytes",
-        "soundBytes",
-        "languageBytes",
-        "headerPrefix",
-        "headerBound",
-        "languageTable",
-        "bankTable",
-        "soundTable",
-        "externalTable",
-        "addressLanguageSize",
-        "addressSoundSize"
-      ],
       "instructionWitnesses": [
         {
-          "role": "bankBytes",
-          "rva": "0x3bfa",
+          "role": "loadLanguageBytes",
+          "rva": "0x3bca",
           "instructionHex": "8b4210"
         },
         {
-          "role": "externalBytes",
-          "rva": "0x3c01",
+          "role": "languageSizeField",
+          "rva": "0x3bcd",
+          "instructionHex": "488d5a10"
+        },
+        {
+          "role": "loadBankBytes",
+          "rva": "0x3bd1",
           "instructionHex": "448b4a18"
         },
         {
-          "role": "soundBytes",
-          "rva": "0x3c10",
-          "instructionHex": "418b03"
+          "role": "bankSizeField",
+          "rva": "0x3bd5",
+          "instructionHex": "4c8d5a14"
         },
         {
-          "role": "languageBytes",
-          "rva": "0x3c16",
+          "role": "soundSizeField",
+          "rva": "0x3bdc",
+          "instructionHex": "488d7a0c"
+        },
+        {
+          "role": "loadFirstSize",
+          "rva": "0x3be6",
           "instructionHex": "8b0f"
         },
         {
           "role": "headerPrefix",
-          "rva": "0x3c1b",
+          "rva": "0x3beb",
           "instructionHex": "4883c11c"
         },
         {
-          "role": "headerBound",
-          "rva": "0x3c25",
+          "role": "compareHeaderEnd",
+          "rva": "0x3bf5",
           "instructionHex": "483bc1"
         },
         {
-          "role": "languageTable",
-          "rva": "0x3c3e",
+          "role": "rejectHeader",
+          "rva": "0x3bfa",
+          "instructionHex": "b802000000"
+        },
+        {
+          "role": "storeLanguageTable",
+          "rva": "0x3c0e",
           "instructionHex": "49895210"
         },
         {
-          "role": "bankTable",
-          "rva": "0x3c4c",
+          "role": "storeBankTable",
+          "rva": "0x3c1c",
           "instructionHex": "49895218"
         },
         {
-          "role": "soundTable",
-          "rva": "0x3c5a",
+          "role": "storeSoundTable",
+          "rva": "0x3c2a",
           "instructionHex": "49895220"
         },
         {
-          "role": "externalTable",
-          "rva": "0x3c64",
+          "role": "storeExternalTable",
+          "rva": "0x3c34",
           "instructionHex": "49894228"
         },
         {
-          "role": "addressLanguageSize",
-          "rva": "0x3c0c",
-          "instructionHex": "488d7a0c"
-        },
-        {
-          "role": "addressSoundSize",
-          "rva": "0x3c05",
-          "instructionHex": "4c8d5a14"
+          "role": "acceptHeader",
+          "rva": "0x3c38",
+          "instructionHex": "b801000000"
         }
-      ],
-      "readOrder": "For the selected four-sector header shape, reject a supplied extent smaller than the summed sector sizes plus header prefix, then retain table pointers at the stored boundaries. Stored row ordering/count validity and meaning are not inferred by this assignment helper."
+      ]
     },
     {
       "key": "packageLanguageSelection",
-      "entryRva": "0x3e30",
-      "windows": [
-        {
-          "rva": "0x3e30",
-          "bodyLength": 74,
-          "bodySha256": "7fc7191a61f4469c51076ea330078699136fee3dacbbca0974dc29b08d983619",
-          "unwindRva": "0x2efb50",
-          "unwindInfoHex": "0106020006320230"
-        }
-      ],
+      "entryRva": "0x3e00",
       "requiredRoles": [
         "resetLanguage",
-        "languageTable",
+        "loadLanguageTable",
         "findLanguage",
-        "languageMissWithMultiple",
-        "retainLanguage"
+        "testFound",
+        "languageNotFound",
+        "storeLanguage"
+      ],
+      "windows": [
+        {
+          "rva": "0x3e00",
+          "bodyLength": 74,
+          "bodySha256": "d5b762a6328def891c30cb22b372f3dd04d016d3f5165f544602c607ef3de674",
+          "unwindRva": "0x2f04c4",
+          "unwindInfoHex": "0106020006320230"
+        }
       ],
       "instructionWitnesses": [
         {
           "role": "resetLanguage",
-          "rva": "0x3e3b",
+          "rva": "0x3e0b",
           "instructionHex": "66894108"
         },
         {
-          "role": "languageTable",
-          "rva": "0x3e3f",
+          "role": "loadLanguageTable",
+          "rva": "0x3e0f",
           "instructionHex": "488b4910"
         },
         {
           "role": "findLanguage",
-          "rva": "0x3e4d",
-          "instructionHex": "e86e030000"
+          "rva": "0x3e1d",
+          "instructionHex": "e88e020000"
         },
         {
-          "role": "languageMissWithMultiple",
-          "rva": "0x3e5b",
+          "role": "testFound",
+          "rva": "0x3e2b",
           "instructionHex": "833901"
         },
         {
-          "role": "retainLanguage",
-          "rva": "0x3e6b",
+          "role": "languageNotFound",
+          "rva": "0x3e30",
+          "instructionHex": "b816000000"
+        },
+        {
+          "role": "storeLanguage",
+          "rva": "0x3e3b",
           "instructionHex": "66894308"
         }
+      ]
+    },
+    {
+      "key": "packageLanguageMap",
+      "entryRva": "0x4f80",
+      "requiredRoles": [
+        "loadRegisteredCount",
+        "packageLanguage",
+        "neutralLanguage",
+        "asciiUpperBound",
+        "asciiLowerOffset",
+        "registerLanguage",
+        "storeMappedLanguage"
       ],
-      "readOrder": "Clear selected language, conditionally find the supplied current-language text in the package language table and retain the returned WORD. Multiple languages with no nonzero match return status twenty-two; package admission explicitly accepts this status."
+      "windows": [
+        {
+          "rva": "0x4f80",
+          "bodyLength": 432,
+          "bodySha256": "7e65c4e542296acfcc5e59dc057b634be56a2ec54e801c5ced6793012265820a",
+          "unwindRva": "0x2f063c",
+          "unwindInfoHex": "011f0d001f641d001f541c001f341b001f01140018f016e014d012c010700000"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "loadRegisteredCount",
+          "rva": "0x4faa",
+          "instructionHex": "8b4150"
+        },
+        {
+          "role": "packageLanguage",
+          "rva": "0x5004",
+          "instructionHex": "e8e7f1ffff"
+        },
+        {
+          "role": "neutralLanguage",
+          "rva": "0x501b",
+          "instructionHex": "66891e"
+        },
+        {
+          "role": "asciiUpperBound",
+          "rva": "0x50b8",
+          "instructionHex": "6683f919"
+        },
+        {
+          "role": "asciiLowerOffset",
+          "rva": "0x50be",
+          "instructionHex": "6683c220"
+        },
+        {
+          "role": "registerLanguage",
+          "rva": "0x50d7",
+          "instructionHex": "e824040000"
+        },
+        {
+          "role": "storeMappedLanguage",
+          "rva": "0x50ed",
+          "instructionHex": "6689044e"
+        }
+      ]
+    },
+    {
+      "key": "currentLanguageSelection",
+      "entryRva": "0x5150",
+      "requiredRoles": [
+        "resetLanguage",
+        "testNames",
+        "asciiUpperBound",
+        "asciiLowerOffset",
+        "loadNameCount",
+        "loadNames",
+        "nameRecordBytes",
+        "loadLanguageId",
+        "storeLanguage"
+      ],
+      "windows": [
+        {
+          "rva": "0x5150",
+          "bodyLength": 43,
+          "bodySha256": "2e81d32fda5a4b7d6c5312188a75fe419330dfe54184dd1913cce8786ba8d8cb",
+          "unwindRva": "0x2f065c",
+          "unwindInfoHex": "010f05000f5418000f01140008700000"
+        },
+        {
+          "rva": "0x517b",
+          "bodyLength": 11,
+          "bodySha256": "dcf9721e49a785165ffd270e333d2143b16c1e60f6c2e528703a1bf820517ea6",
+          "unwindRva": "0x2f066c",
+          "unwindInfoHex": "2104020004341600505100007b5100005c062f00"
+        },
+        {
+          "rva": "0x5186",
+          "bodyLength": 93,
+          "bodySha256": "fdd18258572dfb80f2f63d2992a27fbb5d3424162507bb4e8097c77c548874ab",
+          "unwindRva": "0x2f0680",
+          "unwindInfoHex": "21040200046417007b510000865100006c062f00"
+        },
+        {
+          "rva": "0x51e3",
+          "bodyLength": 77,
+          "bodySha256": "ec92558233e057d07e90f2af9c4cf178f23cc4d06cdb0398b1577dad48a46843",
+          "unwindRva": "0x2f0694",
+          "unwindInfoHex": "210000007b510000865100006c062f00"
+        },
+        {
+          "rva": "0x5230",
+          "bodyLength": 125,
+          "bodySha256": "ee1809fdfcc16967ef475313d05cd9f9fc3abf843d69c9c0a4bef5fd1d01303c",
+          "unwindRva": "0x2f06a4",
+          "unwindInfoHex": "21000000505100007b5100005c062f00"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "resetLanguage",
+          "rva": "0x5164",
+          "instructionHex": "66897954"
+        },
+        {
+          "role": "testNames",
+          "rva": "0x5171",
+          "instructionHex": "48397948"
+        },
+        {
+          "role": "asciiUpperBound",
+          "rva": "0x5208",
+          "instructionHex": "6683f819"
+        },
+        {
+          "role": "asciiLowerOffset",
+          "rva": "0x520e",
+          "instructionHex": "6683c220"
+        },
+        {
+          "role": "loadNameCount",
+          "rva": "0x521f",
+          "instructionHex": "448b5550"
+        },
+        {
+          "role": "loadNames",
+          "rva": "0x5230",
+          "instructionHex": "4c8b5d48"
+        },
+        {
+          "role": "nameRecordBytes",
+          "rva": "0x5247",
+          "instructionHex": "4c69c882000000"
+        },
+        {
+          "role": "loadLanguageId",
+          "rva": "0x5290",
+          "instructionHex": "410fb78180000000"
+        },
+        {
+          "role": "storeLanguage",
+          "rva": "0x5298",
+          "instructionHex": "66894554"
+        }
+      ]
+    },
+    {
+      "key": "currentLanguageCommand",
+      "entryRva": "0xa5f0",
+      "requiredRoles": [
+        "retainName",
+        "retainContext",
+        "lockObject",
+        "enterLock",
+        "lookupTable",
+        "selectLanguage",
+        "unlockObject",
+        "leaveLock"
+      ],
+      "windows": [
+        {
+          "rva": "0xa5f0",
+          "bodyLength": 72,
+          "bodySha256": "3e6d74b5e3e19c3351189de4ad12cbf3360e7322c350b76e35632c9d510ad1e3",
+          "unwindRva": "0x2f0fe0",
+          "unwindInfoHex": "010f06000f6407000f3406000f320b70"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "retainName",
+          "rva": "0xa5ff",
+          "instructionHex": "488bf1"
+        },
+        {
+          "role": "retainContext",
+          "rva": "0xa602",
+          "instructionHex": "488bfa"
+        },
+        {
+          "role": "lockObject",
+          "rva": "0xa605",
+          "instructionHex": "488d4a70"
+        },
+        {
+          "role": "enterLock",
+          "rva": "0xa609",
+          "instructionHex": "ff15f11b2800"
+        },
+        {
+          "role": "lookupTable",
+          "rva": "0xa60f",
+          "instructionHex": "488d8f98000000"
+        },
+        {
+          "role": "selectLanguage",
+          "rva": "0xa619",
+          "instructionHex": "e832abffff"
+        },
+        {
+          "role": "unlockObject",
+          "rva": "0xa61e",
+          "instructionHex": "488d4f70"
+        },
+        {
+          "role": "leaveLock",
+          "rva": "0xa631",
+          "instructionHex": "48ff25c01b2800"
+        }
+      ]
+    },
+    {
+      "key": "packageRemoval",
+      "entryRva": "0x6da0",
+      "requiredRoles": [
+        "enterLock",
+        "loadHead",
+        "compareId",
+        "loadNext",
+        "notFound",
+        "lookupTable",
+        "packageIndexOf",
+        "purgeRows",
+        "releaseIndex",
+        "uncountPackage",
+        "releaseReference",
+        "destroyPackage"
+      ],
+      "windows": [
+        {
+          "rva": "0x6da0",
+          "bodyLength": 163,
+          "bodySha256": "28a8a27e434aa64536f48c08d006ee8e93d6cfc2d14a4fb4cc6355234d34c7ef",
+          "unwindRva": "0x2f0f1c",
+          "unwindInfoHex": "01170a0017640f0017340e00175213f011e00fd00dc00b70"
+        },
+        {
+          "rva": "0x6e43",
+          "bodyLength": 68,
+          "bodySha256": "58dc0c60ec409b764a66354fa7544bb939ed0d824563ecb5aa94396e02cd9aaf",
+          "unwindRva": "0x2f0f34",
+          "unwindInfoHex": "2105020005540d00a06d0000436e00001c0f2f00"
+        },
+        {
+          "rva": "0x6e87",
+          "bodyLength": 70,
+          "bodySha256": "ec330a9ae2d1f67ac514c7419b073549f5acfd833bfc2f188772423d5dfe92a1",
+          "unwindRva": "0x2f0f48",
+          "unwindInfoHex": "21000000a06d0000436e00001c0f2f00"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "enterLock",
+          "rva": "0x6dc3",
+          "instructionHex": "ff1537542800"
+        },
+        {
+          "role": "loadHead",
+          "rva": "0x6dc9",
+          "instructionHex": "498b7d68"
+        },
+        {
+          "role": "compareId",
+          "rva": "0x6de0",
+          "instructionHex": "397710"
+        },
+        {
+          "role": "loadNext",
+          "rva": "0x6de8",
+          "instructionHex": "488b7f08"
+        },
+        {
+          "role": "notFound",
+          "rva": "0x6e23",
+          "instructionHex": "b80f000000"
+        },
+        {
+          "role": "lookupTable",
+          "rva": "0x6e48",
+          "instructionHex": "498d8d98000000"
+        },
+        {
+          "role": "packageIndexOf",
+          "rva": "0x6e52",
+          "instructionHex": "e899e5ffff"
+        },
+        {
+          "role": "purgeRows",
+          "rva": "0x6e64",
+          "instructionHex": "e867deffff"
+        },
+        {
+          "role": "releaseIndex",
+          "rva": "0x6e73",
+          "instructionHex": "e8a8e5ffff"
+        },
+        {
+          "role": "uncountPackage",
+          "rva": "0x6e9c",
+          "instructionHex": "41ff4d58"
+        },
+        {
+          "role": "releaseReference",
+          "rva": "0x6eb3",
+          "instructionHex": "41834628ff"
+        },
+        {
+          "role": "destroyPackage",
+          "rva": "0x6ec0",
+          "instructionHex": "ff5008"
+        }
+      ]
+    },
+    {
+      "key": "packageRowPurge",
+      "entryRva": "0x4cd0",
+      "requiredRoles": [
+        "retainIndex",
+        "purgeBank",
+        "soundRows",
+        "purgeSound",
+        "loadExternalRows",
+        "loadExternalCount",
+        "externalIndexField",
+        "countMatchingIndex",
+        "externalRowStride",
+        "compareKeptIndex",
+        "copyKeptRow",
+        "storeExternalRows",
+        "storeExternalCount"
+      ],
+      "windows": [
+        {
+          "rva": "0x4cd0",
+          "bodyLength": 46,
+          "bodySha256": "635ca31900c95afd2e25f2f5986e67e0491b43fa6bd710c7e528176b50546f9a",
+          "unwindRva": "0x2f0594",
+          "unwindInfoHex": "010a04000a3409000a320660"
+        },
+        {
+          "rva": "0x4cfe",
+          "bodyLength": 16,
+          "bodySha256": "066ea3a15ffe81557ae7809fcb8f947a38a1b6d5aab2b6528243d33475f4bb6d",
+          "unwindRva": "0x2f05a0",
+          "unwindInfoHex": "2105020005540600d04c0000fe4c000094052f00"
+        },
+        {
+          "rva": "0x4d0e",
+          "bodyLength": 98,
+          "bodySha256": "51dbcfc8f7f2015c627e196d79bd2f92c7f2f07441a8f5eadaeb251f387b1ee6",
+          "unwindRva": "0x2f05b4",
+          "unwindInfoHex": "2105020005740700fe4c00000e4d0000a0052f00"
+        },
+        {
+          "rva": "0x4d70",
+          "bodyLength": 212,
+          "bodySha256": "27e1da65e62d4d15fd421354703f823c80f6f284c0f7b67619be1bb57cfe4675",
+          "unwindRva": "0x2f05c8",
+          "unwindInfoHex": "2105020005e408000e4d0000704d0000b4052f00"
+        },
+        {
+          "rva": "0x4e44",
+          "bodyLength": 5,
+          "bodySha256": "aeb7fbe1df6f4e7b1d0f3b550e09b1649523fdcd712c1ced87ed2bc45e8df4bf",
+          "unwindRva": "0x2f05dc",
+          "unwindInfoHex": "210000000e4d0000704d0000b4052f00"
+        },
+        {
+          "rva": "0x4e49",
+          "bodyLength": 5,
+          "bodySha256": "d4ea3f500c7ddcc4ca1288ee9e23d3898724c08d3bea60fc6bd6225767498b6b",
+          "unwindRva": "0x2f05ec",
+          "unwindInfoHex": "21000000fe4c00000e4d0000a0052f00"
+        },
+        {
+          "rva": "0x4e4e",
+          "bodyLength": 11,
+          "bodySha256": "cecca17da783dc8a951c19dc0563748058d12904280ed469431e7bce06eddc3d",
+          "unwindRva": "0x2f05fc",
+          "unwindInfoHex": "21000000d04c0000fe4c000094052f00"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "retainIndex",
+          "rva": "0x4cda",
+          "instructionHex": "0fb7f2"
+        },
+        {
+          "role": "purgeBank",
+          "rva": "0x4ce0",
+          "instructionHex": "e8db0f0000"
+        },
+        {
+          "role": "soundRows",
+          "rva": "0x4ce5",
+          "instructionHex": "488d4b10"
+        },
+        {
+          "role": "purgeSound",
+          "rva": "0x4cec",
+          "instructionHex": "e8cf0f0000"
+        },
+        {
+          "role": "loadExternalRows",
+          "rva": "0x4cf1",
+          "instructionHex": "488b5320"
+        },
+        {
+          "role": "loadExternalCount",
+          "rva": "0x4d03",
+          "instructionHex": "8b6b28"
+        },
+        {
+          "role": "externalIndexField",
+          "rva": "0x4d1f",
+          "instructionHex": "4c8d420a"
+        },
+        {
+          "role": "countMatchingIndex",
+          "rva": "0x4d30",
+          "instructionHex": "66413930"
+        },
+        {
+          "role": "externalRowStride",
+          "rva": "0x4d37",
+          "instructionHex": "4d8d4018"
+        },
+        {
+          "role": "compareKeptIndex",
+          "rva": "0x4dfa",
+          "instructionHex": "663974c80a"
+        },
+        {
+          "role": "copyKeptRow",
+          "rva": "0x4e11",
+          "instructionHex": "410f1104ce"
+        },
+        {
+          "role": "storeExternalRows",
+          "rva": "0x4e38",
+          "instructionHex": "4c897320"
+        },
+        {
+          "role": "storeExternalCount",
+          "rva": "0x4e3c",
+          "instructionHex": "896b28"
+        }
+      ]
+    },
+    {
+      "key": "packageIndexOf",
+      "entryRva": "0x53f0",
+      "requiredRoles": [
+        "loadCount",
+        "missingIndex",
+        "testCount",
+        "emptyTable",
+        "loadPackages",
+        "align",
+        "comparePackage",
+        "foundPackage",
+        "nextIndex",
+        "compareCount",
+        "scanNext",
+        "notFound",
+        "returnIndex"
+      ],
+      "windows": [
+        {
+          "rva": "0x53f0",
+          "bodyLength": 35,
+          "bodySha256": "5a23408c6313d9c28a4074710906c94ef72f51911a9bddd51596ee81d264ba41",
+          "windowKind": "completeLeafThroughReturn"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "loadCount",
+          "rva": "0x53f0",
+          "instructionHex": "448b413c"
+        },
+        {
+          "role": "missingIndex",
+          "rva": "0x53f4",
+          "instructionHex": "33c0"
+        },
+        {
+          "role": "testCount",
+          "rva": "0x53f6",
+          "instructionHex": "4585c0"
+        },
+        {
+          "role": "emptyTable",
+          "rva": "0x53f9",
+          "instructionHex": "7412"
+        },
+        {
+          "role": "loadPackages",
+          "rva": "0x53fb",
+          "instructionHex": "4c8b4930"
+        },
+        {
+          "role": "align",
+          "rva": "0x53ff",
+          "instructionHex": "90"
+        },
+        {
+          "role": "comparePackage",
+          "rva": "0x5400",
+          "instructionHex": "493914c1"
+        },
+        {
+          "role": "foundPackage",
+          "rva": "0x5404",
+          "instructionHex": "740c"
+        },
+        {
+          "role": "nextIndex",
+          "rva": "0x5406",
+          "instructionHex": "ffc0"
+        },
+        {
+          "role": "compareCount",
+          "rva": "0x5408",
+          "instructionHex": "413bc0"
+        },
+        {
+          "role": "scanNext",
+          "rva": "0x540b",
+          "instructionHex": "72f3"
+        },
+        {
+          "role": "notFound",
+          "rva": "0x540d",
+          "instructionHex": "b8ffff0000"
+        },
+        {
+          "role": "returnIndex",
+          "rva": "0x5412",
+          "instructionHex": "c3"
+        }
+      ]
+    },
+    {
+      "key": "packageSlotRelease",
+      "entryRva": "0x5420",
+      "requiredRoles": [
+        "widenIndex",
+        "compareCount",
+        "rejectBeyondCount",
+        "loadPackages",
+        "widenSlot",
+        "clearPackage",
+        "markDirty",
+        "returnReleased"
+      ],
+      "windows": [
+        {
+          "rva": "0x5420",
+          "bodyLength": 28,
+          "bodySha256": "f6614998ea20bc7b9445eeaf1dbbf43c170c8f8ab7adf2a298fd4cf582eb5142",
+          "windowKind": "completeLeafThroughReturn"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "widenIndex",
+          "rva": "0x5420",
+          "instructionHex": "0fb7c2"
+        },
+        {
+          "role": "compareCount",
+          "rva": "0x5423",
+          "instructionHex": "3b413c"
+        },
+        {
+          "role": "rejectBeyondCount",
+          "rva": "0x5426",
+          "instructionHex": "7313"
+        },
+        {
+          "role": "loadPackages",
+          "rva": "0x5428",
+          "instructionHex": "488b4130"
+        },
+        {
+          "role": "widenSlot",
+          "rva": "0x542c",
+          "instructionHex": "0fb7d2"
+        },
+        {
+          "role": "clearPackage",
+          "rva": "0x542f",
+          "instructionHex": "48c704d000000000"
+        },
+        {
+          "role": "markDirty",
+          "rva": "0x5437",
+          "instructionHex": "c6414001"
+        },
+        {
+          "role": "returnReleased",
+          "rva": "0x543b",
+          "instructionHex": "c3"
+        }
+      ]
+    },
+    {
+      "key": "currentLanguageName",
+      "entryRva": "0xb87d0",
+      "requiredRoles": [
+        "languageNameBuffer",
+        "returnName"
+      ],
+      "windows": [
+        {
+          "rva": "0xb87d0",
+          "bodyLength": 8,
+          "bodySha256": "ef254cfef327afe72cfcead0f641161f0b000b50ec10ac881c6722095c568b23",
+          "windowKind": "completeLeafThroughReturn"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "languageNameBuffer",
+          "rva": "0xb87d0",
+          "instructionHex": "488d0589c12800"
+        },
+        {
+          "role": "returnName",
+          "rva": "0xb87d7",
+          "instructionHex": "c3"
+        }
+      ]
+    },
+    {
+      "key": "languageObserverRegistration",
+      "entryRva": "0xb7d60",
+      "requiredRoles": [
+        "retainCookie",
+        "retainHandler",
+        "storeHandler",
+        "storeCookie",
+        "registered"
+      ],
+      "windows": [
+        {
+          "rva": "0xb7d60",
+          "bodyLength": 156,
+          "bodySha256": "b3a36489349028b06371af7a1ac9b326ad98b6336f142a0eef1c3f70531ea068",
+          "unwindRva": "0x2f0fe0",
+          "unwindInfoHex": "010f06000f6407000f3406000f320b70"
+        }
+      ],
+      "instructionWitnesses": [
+        {
+          "role": "retainCookie",
+          "rva": "0xb7d76",
+          "instructionHex": "488bfa"
+        },
+        {
+          "role": "retainHandler",
+          "rva": "0xb7d80",
+          "instructionHex": "488bf1"
+        },
+        {
+          "role": "storeHandler",
+          "rva": "0xb7dcb",
+          "instructionHex": "488930"
+        },
+        {
+          "role": "storeCookie",
+          "rva": "0xb7dce",
+          "instructionHex": "48897808"
+        },
+        {
+          "role": "registered",
+          "rva": "0xb7dd2",
+          "instructionHex": "b801000000"
+        }
+      ]
     }
   ],
-  "hashRules": {
-    "encoding": "utf8",
-    "caseFold": "ascii-A-Z-only",
-    "algorithm": "fnv1-64",
-    "seed": "0xcbf29ce484222325",
-    "multiplier": "0x100000001b3",
-    "stripExtension": false,
-    "normalizeSeparators": false
-  },
-  "lookupLayout": {
-    "tablePointer": 40,
-    "countBytes": 4,
-    "rowsOffset": 4,
-    "rowBytes": 24,
-    "keyOffset": 0,
-    "keyBytes": 8,
-    "languageOffset": 20,
-    "languageBytes": 4,
-    "requiredKind": 1
-  },
-  "conversionImport": {
-    "name": "WideCharToMultiByte",
-    "iatRva": "0x28b020"
-  },
-  "evidenceBoundary": {
-    "exact": "Complete selected package lookup, numeric search, native package header/load/list lifecycle, external hash and default I/O dispatch groups, typed instructions and static table targets agree with the selected inputs. The existing aligned transform owner is reused on the same opened image, without duplicating its declaration.",
-    "direct": "The external path helper converts UTF-16 to UTF-8, folds only ASCII capitals and applies 64-bit multiply-before-xor FNV-1 to the complete path. The external lookup compares a 64-bit key in 24-byte rows, with a separate language comparison. The numeric family retains the DWORD descriptor ID and searches ordered twenty-byte key/language rows. Bank codec classes select a populated bank table, otherwise the sound table. The package loop returns its first successful row and writes the row geometry plus retained package pointer; allocation failure terminates the loop. Successful native package load prepends the package; a separate exact package-ID routine moves a matching entry to the head. Removal unlinks and releases one reference, while selected descriptors separately retain the package. Native encrypted-header load and table pointers agree with the offline header reader on the admitted physical cohort.",
-    "conditional": "When a local selected I/O address point matches the reviewed default table, its batch slot adjusts to the primary context and dispatches package descriptors through the reviewed primary slot. External lookup requires kind one and searches complete-path 64-bit keys with language selection; entry arguments do not report a selected row. Numeric original-host cohorts on real physical header rows and bounded synthetic loaded lists prove this behavior under supplied list order, language, descriptor allocation and backing-I/O interfaces; they do not establish the live game loaded list.",
-    "unresolved": "The live package-loading order/lifetime and numeric stream device scheduling remain unresolved. Offline original numeric lookup can be connected to independently authenticated physical WEM bytes and original codec/context output only under explicit supplied loaded-list and stream interfaces. Existing external entry captures do not themselves select a numeric row or establish continuous Event ownership."
-  },
-  "ioDispatch": {
-    "primaryAddressPointRva": "0x28bfe0",
-    "ioAddressPointRva": "0x28c020",
+  "lookupContext": {
     "primaryContextRva": "0x33ddf0",
     "ioContextOffset": 8,
+    "lockOffset": 112,
+    "tableOffset": 152,
+    "loadedCountOffset": 88,
+    "loadedTailOffset": 96,
+    "loadedHeadOffset": 104,
+    "observerRegisteredOffset": 240
+  },
+  "ioDispatch": {
+    "primaryAddressPointRva": "0x28cfe0",
+    "ioAddressPointRva": "0x28d020",
     "slots": [
+      {
+        "addressPoint": "primaryAddressPointRva",
+        "offset": 32,
+        "targetOwner": "packageAdmission"
+      },
+      {
+        "addressPoint": "primaryAddressPointRva",
+        "offset": 40,
+        "targetOwner": "packageRemoval"
+      },
       {
         "addressPoint": "primaryAddressPointRva",
         "offset": 56,
@@ -1187,72 +2991,321 @@
       }
     ]
   },
-  "numericLookup": {
-    "bankTablePointer": 24,
-    "soundTablePointer": 32,
-    "countBytes": 4,
-    "rowsOffset": 4,
-    "rowBytes": 20,
-    "keyBytes": 4,
-    "languageOffset": 16,
-    "languageBytes": 4,
-    "packageLanguageOffset": 8,
-    "packageLanguageBytes": 2,
-    "languageFlagOffset": 24,
-    "bankCodecBase": 30,
-    "bankCodecLastDelta": 1,
-    "loadedPackagesOffset": 104,
-    "nextPackageOffset": 8,
-    "packageReferenceOffset": 96,
-    "rowLengthOffset": 8,
-    "rowBlockOffset": 12,
-    "rowBlockBytesOffset": 4,
-    "descriptorLengthOffset": 0,
-    "descriptorBlockOffset": 8,
-    "descriptorBlockBytesOffset": 56,
-    "descriptorPackageOffset": 48,
-    "descriptorByteOffset": 32,
-    "descriptorNumericKeyOffset": 36,
-    "allocationFailureStatus": 52
+  "lookupTable": {
+    "bankRowsOffset": 0,
+    "bankCountOffset": 8,
+    "soundRowsOffset": 16,
+    "soundCountOffset": 24,
+    "externalRowsOffset": 32,
+    "externalCountOffset": 40,
+    "packagesOffset": 48,
+    "packageCountOffset": 60,
+    "dirtyOffset": 64,
+    "languageNamesOffset": 72,
+    "languageNameCountOffset": 80,
+    "currentLanguageOffset": 84,
+    "languageNameRecordBytes": 130,
+    "languageNameIdOffset": 128,
+    "packageIndexLimit": 65535,
+    "initialPackageCapacity": 8
   },
-  "nativeGroupDependencies": [
+  "rowLayouts": {
+    "numeric": {
+      "rowBytes": 20,
+      "keyOffset": 0,
+      "keyBytes": 4,
+      "languageOffset": 4,
+      "packageIndexOffset": 6,
+      "blockBytesOffset": 8,
+      "byteLengthOffset": 12,
+      "startBlockOffset": 16
+    },
+    "external": {
+      "rowBytes": 24,
+      "keyOffset": 0,
+      "keyBytes": 8,
+      "languageOffset": 8,
+      "packageIndexOffset": 10,
+      "blockBytesOffset": 12,
+      "byteLengthOffset": 16,
+      "startBlockOffset": 20
+    }
+  },
+  "searchRules": {
+    "rowOrder": "ascending-unsigned-key-then-language",
+    "search": "lowerBoundThenEqualScan",
+    "tieBreak": "highestPackageIndex",
+    "tieReplacement": "strictlyGreater",
+    "packageIndexAssignment": "appendThenOrderPreservingCompaction",
+    "numericCompany": 0,
+    "externalCompany": 1,
+    "bankCodecs": [
+      0,
+      30,
+      31
+    ],
+    "languageFlagOffset": 24,
+    "notFoundStatus": 66,
+    "allocationFailureStatus": 52,
+    "removalNotFoundStatus": 15
+  },
+  "requestLayout": {
+    "nameOffset": 0,
+    "numericKeyOffset": 8,
+    "flagsOffset": 12,
+    "modeOffset": 20,
+    "callbackOffset": 24,
+    "resultOffset": 40,
+    "companyOffset": 0,
+    "codecOffset": 4
+  },
+  "descriptorLayout": {
+    "byteLengthOffset": 0,
+    "startBlockOffset": 8,
+    "byteOffsetOffset": 32,
+    "keyLowOffset": 36,
+    "encryptionOffset": 40,
+    "packageOffset": 48,
+    "blockBytesOffset": 56
+  },
+  "packageLayout": {
+    "nextOffset": 8,
+    "idOffset": 16,
+    "backingOffset": 24,
+    "referenceOffset": 40,
+    "encryptionOffset": 44,
+    "initialReference": 1,
+    "packageMagic": "0x4b504b41",
+    "encryptedMagic": "0x4478293a"
+  },
+  "hashRules": {
+    "encoding": "utf8",
+    "caseFold": "ascii-A-Z-only",
+    "algorithm": "fnv1-64",
+    "seed": "0xcbf29ce484222325",
+    "multiplier": "0x100000001b3",
+    "stripExtension": false,
+    "normalizeSeparators": false,
+    "pathArgument": 0
+  },
+  "fileIdFormat": {
+    "rva": "0x28cf88",
+    "text": "%u.wem"
+  },
+  "imports": {
+    "WideCharToMultiByte": "0x28c020",
+    "EnterCriticalSection": "0x28c200",
+    "LeaveCriticalSection": "0x28c1f8",
+    "InitializeCriticalSection": "0x28c210"
+  },
+  "importCalls": [
     {
-      "key": "headerAlignedTransform",
-      "ownerContract": "wwise_package_transform_native",
-      "ownerGroup": "alignedPackageTransform"
+      "group": "externalPathHash",
+      "role": "convertSize",
+      "import": "WideCharToMultiByte"
+    },
+    {
+      "group": "externalPathHash",
+      "role": "convertText",
+      "import": "WideCharToMultiByte"
+    },
+    {
+      "group": "defaultIoInitialization",
+      "role": "initializeLock",
+      "import": "InitializeCriticalSection"
+    },
+    {
+      "group": "defaultIoBatchDispatch",
+      "role": "enterLock",
+      "import": "EnterCriticalSection"
+    },
+    {
+      "group": "defaultIoBatchDispatch",
+      "role": "leaveLock",
+      "import": "LeaveCriticalSection"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "enterLock",
+      "import": "EnterCriticalSection"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "leaveLock",
+      "import": "LeaveCriticalSection"
+    },
+    {
+      "group": "packageRemoval",
+      "role": "enterLock",
+      "import": "EnterCriticalSection"
+    },
+    {
+      "group": "currentLanguageCommand",
+      "role": "enterLock",
+      "import": "EnterCriticalSection"
+    },
+    {
+      "group": "currentLanguageCommand",
+      "role": "leaveLock",
+      "import": "LeaveCriticalSection"
     }
   ],
-  "packageLifecycle": {
-    "packageIdOffset": 64,
-    "nextPackageOffset": 8,
-    "referenceOffset": 96,
-    "languageTableOffset": 16,
-    "bankTableOffset": 24,
-    "soundTableOffset": 32,
-    "externalTableOffset": 40,
-    "headerPrefixBytes": 28,
-    "languageSizeOffset": 12,
-    "bankSizeOffset": 16,
-    "soundSizeOffset": 20,
-    "externalSizeOffset": 24,
-    "notificationRegistrationOffset": 152,
-    "initialReference": 1,
-    "loadedHeadOffset": 104,
-    "loadedTailOffset": 96,
-    "loadedCountOffset": 88,
-    "packageSourceOffset": 72,
-    "languageOffset": 8
-  },
-  "lifecycleEdges": [
+  "callEdges": [
+    {
+      "group": "defaultIoInitialization",
+      "role": "tableInitialize",
+      "target": {
+        "entryRva": "0x4860",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageDescriptorLookup",
+      "role": "bankNameKey",
+      "target": {
+        "entryRva": "0x3e50",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageDescriptorLookup",
+      "role": "numericRowLookup",
+      "target": "numericRowLookup"
+    },
+    {
+      "group": "packageDescriptorLookup",
+      "role": "numericPackageByIndex",
+      "target": "packageByIndex"
+    },
+    {
+      "group": "packageDescriptorLookup",
+      "role": "fileIdText",
+      "target": {
+        "entryRva": "0x4800",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageDescriptorLookup",
+      "role": "externalPathHash",
+      "target": "externalPathHash"
+    },
+    {
+      "group": "packageDescriptorLookup",
+      "role": "externalRowSearch",
+      "target": "externalRowSearch"
+    },
+    {
+      "group": "packageDescriptorLookup",
+      "role": "externalPackageByIndex",
+      "target": "packageByIndex"
+    },
+    {
+      "group": "numericRowLookup",
+      "role": "tailNumericRowSearch",
+      "target": "numericRowSearch"
+    },
     {
       "group": "packageAdmission",
       "role": "loadHeader",
       "target": "packageHeaderLoad"
     },
     {
+      "group": "packageAdmission",
+      "role": "registerObserver",
+      "target": "languageObserverRegistration"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "packageLanguage",
+      "target": {
+        "entryRva": "0x41f0",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageAdmission",
+      "role": "languageMap",
+      "target": "packageLanguageMap"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "sortBank",
+      "target": {
+        "entryRva": "0x268d90",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageAdmission",
+      "role": "sortSound",
+      "target": {
+        "entryRva": "0x268d90",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageAdmission",
+      "role": "sortExternal",
+      "target": {
+        "entryRva": "0x268d90",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageAdmission",
+      "role": "currentLanguageName",
+      "target": "currentLanguageName"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "currentLanguage",
+      "target": "currentLanguageSelection"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "allocateIndex",
+      "target": "packageIndexAllocation"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "mergeRows",
+      "target": "packageTableMerge"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "purgeFailedRows",
+      "target": "packageRowPurge"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "releaseFailedIndex",
+      "target": "packageSlotRelease"
+    },
+    {
+      "group": "packageTableMerge",
+      "role": "mergeBank",
+      "target": "numericRowMerge"
+    },
+    {
+      "group": "packageTableMerge",
+      "role": "mergeSound",
+      "target": "numericRowMerge"
+    },
+    {
+      "group": "packageTableMerge",
+      "role": "mergeExternal",
+      "target": "externalRowMerge"
+    },
+    {
       "group": "packageHeaderLoad",
       "role": "headerTransform",
-      "target": "headerAlignedTransform"
+      "target": {
+        "entryRva": "0xacb0",
+        "claim": "ownedBy",
+        "ownerContract": "wwise_package_transform_native",
+        "ownerGroup": "alignedPackageTransform"
+      }
     },
     {
       "group": "packageHeaderLoad",
@@ -1263,6 +3316,129 @@
       "group": "packageHeaderLoad",
       "role": "languageSelection",
       "target": "packageLanguageSelection"
+    },
+    {
+      "group": "packageLanguageSelection",
+      "role": "findLanguage",
+      "target": {
+        "entryRva": "0x40b0",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageLanguageMap",
+      "role": "packageLanguage",
+      "target": {
+        "entryRva": "0x41f0",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageLanguageMap",
+      "role": "registerLanguage",
+      "target": {
+        "entryRva": "0x5500",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "currentLanguageCommand",
+      "role": "selectLanguage",
+      "target": "currentLanguageSelection"
+    },
+    {
+      "group": "packageRemoval",
+      "role": "packageIndexOf",
+      "target": "packageIndexOf"
+    },
+    {
+      "group": "packageRemoval",
+      "role": "purgeRows",
+      "target": "packageRowPurge"
+    },
+    {
+      "group": "packageRemoval",
+      "role": "releaseIndex",
+      "target": "packageSlotRelease"
+    },
+    {
+      "group": "packageRowPurge",
+      "role": "purgeBank",
+      "target": {
+        "entryRva": "0x5cc0",
+        "claim": "unclaimedBody"
+      }
+    },
+    {
+      "group": "packageRowPurge",
+      "role": "purgeSound",
+      "target": {
+        "entryRva": "0x5cc0",
+        "claim": "unclaimedBody"
+      }
     }
-  ]
+  ],
+  "addressBindings": [
+    {
+      "group": "defaultIoInitialization",
+      "role": "primaryContext",
+      "target": "primaryContext"
+    },
+    {
+      "group": "defaultIoInitialization",
+      "role": "primaryAddressPoint",
+      "target": "primaryAddressPoint"
+    },
+    {
+      "group": "defaultIoInitialization",
+      "role": "storePrimaryAddressPoint",
+      "target": "primaryContext"
+    },
+    {
+      "group": "defaultIoInitialization",
+      "role": "ioAddressPoint",
+      "target": "ioAddressPoint"
+    },
+    {
+      "group": "defaultIoInitialization",
+      "role": "storeIoAddressPoint",
+      "target": "ioContext"
+    },
+    {
+      "group": "defaultIoInitialization",
+      "role": "lookupTable",
+      "target": "lookupTable"
+    },
+    {
+      "group": "packageDescriptorLookup",
+      "role": "fileIdFormat",
+      "target": "fileIdFormat"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "languageObserver",
+      "target": "currentLanguageCommand"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "bankOrder",
+      "target": "numericRowOrder"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "soundOrder",
+      "target": "numericRowOrder"
+    },
+    {
+      "group": "packageAdmission",
+      "role": "externalOrder",
+      "target": "externalRowOrder"
+    }
+  ],
+  "evidenceBoundary": {
+    "exact": "Every declared group body, unwind record and witness instruction matches the selected AkSoundEngine bytes; every call edge, import call, address-point slot and RIP-relative address binding is re-derived from instruction operands; layout and status values are checked against the operand bytes that read or write them.",
+    "direct": "Lookup (primary slot 56) holds no list walk: numeric requests (company 0) key the DWORD file ID, or for bank codecs 0/30/31 with a name the key of that name, and search the bank or sound table; external requests (company 1) hash the path (or the \"%u.wem\" text of the file ID) with ASCII-folded UTF-8 FNV-1 64 and search the external table. Each table is one array sorted ascending by unsigned key then language word; the search is a lower bound followed by a scan of the equal rows that keeps the row with the strictly greatest package index. Language is the table current language when the flags request it, else 0. Package indices are appended by admission and compacted in order, so among equal rows the most recently admitted live package wins. Admission (slot 32) loads the header, remaps package languages to registered ids, sorts each new row set, stamps the new index, merges into the tables and prepends the package to the list; removal (slot 40) purges the rows by index and releases the slot. Not found returns 66; descriptor allocation failure 52.",
+    "conditional": "The header-transform edge reaches the aligned transform entry declared here; its body is proven only by the transform contract. Package language remapping uses the registered-name helpers whose bodies are not claimed.",
+    "unresolved": "Bodies listed as unclaimedBody (bank-name key derivation, file-id formatting, qsort, numeric row purge, language-name registration) are reached by operand only; the game load/unload order and the runtime current-language value are not static facts."
+  }
 }

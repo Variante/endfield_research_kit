@@ -57,7 +57,7 @@ def prepare(game_root: Path, output: Path, report: Path, *, include_provider: bo
                         recipes._atomic_json(report,audit)
                         return None,audit
                     profile = profiles.add_io_entries(profile,storage_gate["contract"],children[0]["contract"],children[1]["contract"])
-                    profile = profiles.add_package_completion_entry(profile,children[2]["contract"])
+                    profile = profiles.add_package_completion_entry(profile,children[2]["contract"],children[1]["contract"])
                     profile = profiles.add_package_read_entries(profile,children[3]['contract'])
                     if include_transfer:
                         transform_gate=children[3].get('packageTransformGate',{'status':'missing','detail':'transfer companion unavailable'})

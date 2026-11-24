@@ -2,38 +2,38 @@
   "schema": "endfield.wwise-effect-controls-native.v1",
   "status": "reviewedCurrentBuild",
   "nativeInputs": {
-    "gameAssemblySha256": "c24495e51b406f03b03890c4788ee618ae022c991405be5d5b8b787cb775ae89",
-    "globalMetadataSha256": "0076743397acadf03d3b0064343a963c7c88863b8160526d397e4b3efb96f02e",
-    "akSoundEngineSha256": "fd75d48813dc5b6497f0fd18b1aee1912b8383ffa0ac229ad45a147a7ed052c6",
-    "akSoundEngineFileSize": 3586536
+    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
+    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
+    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "akSoundEngineFileSize": 3587560
   },
   "nativeGroups": [
     {
       "key": "stateAwareBankRead",
-      "entryRva": "0xfbb30",
+      "entryRva": "0xfd4c0",
       "windows": [
         {
-          "rva": "0xfbb30",
-          "bodyLength": 407,
-          "bodySha256": "342584cfdc629c41d8e58c02900febcef1fd2efbe1511cdaf371b3cf6540dd47",
-          "unwindRva": "0x3045a8",
-          "unwindInfoHex": "010f05000fa20bf009e0077006300000",
+          "rva": "0xfd4c0",
+          "bodyLength": 408,
+          "bodySha256": "68e57073294783cbcb49b2845988a01c6a466c05092ebc15c09b22fb74433692",
+          "unwindRva": "0x3050c4",
+          "unwindInfoHex": "010f05000fa20be009c0077006300000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0xfbcc7",
-          "bodyLength": 815,
-          "bodySha256": "6931f7ae1719f0fae6827c09ed1d067e0ed667ef433e95054483324e6ef28706",
-          "unwindRva": "0x3045b8",
-          "unwindInfoHex": "211d08001dd4080012c409000d640a000854120030bb0f00c7bc0f00a8453000",
+          "rva": "0xfd658",
+          "bodyLength": 790,
+          "bodySha256": "e5f3a834e48ed65b076ca87a038a35d01debc4187f72b8193cdb2c29e1eec185",
+          "unwindRva": "0x3050d4",
+          "unwindInfoHex": "2117080017f4080012d409000d640a0008541200c0d40f0058d60f00c4503000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0xfbff6",
-          "bodyLength": 173,
-          "bodySha256": "a0afce7a5e00b8212bb9b5ff70e051d415538ee6ef9bf2fd13632989523cabbf",
-          "unwindRva": "0x3045d8",
-          "unwindInfoHex": "2100080000d4080000c4090000640a000054120030bb0f00c7bc0f00a8453000",
+          "rva": "0xfd96e",
+          "bodyLength": 155,
+          "bodySha256": "87856999611e2ab13e1a24635c1d64bfff331b50ac31fc3b437d99a69633796c",
+          "unwindRva": "0x3050f4",
+          "unwindInfoHex": "2100080000f4080000d4090000640a0000541200c0d40f0058d60f00c4503000",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -57,78 +57,78 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0xfbb30",
+          "rva": "0xfd4c0",
           "instructionHex": "48894c2408"
         },
         {
           "role": "propertyCount",
-          "rva": "0xfbb48",
+          "rva": "0xfd4d8",
           "instructionHex": "440fb600"
         },
         {
           "role": "propertyId",
-          "rva": "0xfbc12",
+          "rva": "0xfd5a2",
           "instructionHex": "6645890402"
         },
         {
           "role": "propertyMode",
-          "rva": "0xfbc26",
+          "rva": "0xfd5b6",
           "instructionHex": "41884c0202"
         },
         {
           "role": "propertyFlag",
-          "rva": "0xfbc41",
-          "instructionHex": "84d2"
+          "rva": "0xfd5c7",
+          "instructionHex": "84c9"
         },
         {
           "role": "groupId",
-          "rva": "0xfbd06",
+          "rva": "0xfd696",
           "instructionHex": "8b18"
         },
         {
           "role": "groupSync",
-          "rva": "0xfbd60",
+          "rva": "0xfd6f0",
           "instructionHex": "884d48"
         },
         {
           "role": "stateCountLow16",
-          "rva": "0xfbd9f",
+          "rva": "0xfd72f",
           "instructionHex": "410fb7d8"
         },
         {
           "role": "stateId",
-          "rva": "0xfbdf9",
+          "rva": "0xfd789",
           "instructionHex": "8b38"
         },
         {
           "role": "valueCount",
-          "rva": "0xfbe84",
+          "rva": "0xfd817",
           "instructionHex": "0fb718"
         },
         {
           "role": "valueIdsCopy",
-          "rva": "0xfbed1",
-          "instructionHex": "e83ad61800"
+          "rva": "0xfd864",
+          "instructionHex": "e8c7c61800"
         },
         {
           "role": "valueIdsAdvance",
-          "rva": "0xfbed6",
+          "rva": "0xfd869",
           "instructionHex": "49011e"
         },
         {
           "role": "valuesCopy",
-          "rva": "0xfbeed",
-          "instructionHex": "e81ed61800"
+          "rva": "0xfd880",
+          "instructionHex": "e8abc61800"
         },
         {
           "role": "valuesAdvance",
-          "rva": "0xfbef2",
+          "rva": "0xfd885",
           "instructionHex": "49011e"
         },
         {
           "role": "valueOrderGuard",
-          "rva": "0xfbf52",
-          "instructionHex": "66413bc9"
+          "rva": "0xfd8d3",
+          "instructionHex": "663bca"
         }
       ]
     }
@@ -155,64 +155,64 @@
     {
       "key": "base",
       "group": "effectTemplateConstructor",
-      "leaRva": "0x149d00",
-      "leaHex": "488d0559f41400",
-      "vtableRva": "0x299160",
+      "leaRva": "0x14b200",
+      "leaHex": "488d0599ee1400",
+      "vtableRva": "0x29a0a0",
       "slot": 120,
       "targetGroup": "stateAwareBankRead"
     },
     {
       "key": "shared",
       "group": "sharedFxFactory",
-      "leaRva": "0x14af5f",
-      "leaHex": "488d05cae21400",
-      "vtableRva": "0x299230",
+      "leaRva": "0x14c4af",
+      "leaHex": "488d05badc1400",
+      "vtableRva": "0x29a170",
       "slot": 120,
       "targetGroup": "stateAwareBankRead"
     },
     {
       "key": "custom",
       "group": "customFxFactory",
-      "leaRva": "0x14af0f",
-      "leaHex": "488d05eae31400",
-      "vtableRva": "0x299300",
+      "leaRva": "0x14c45f",
+      "leaHex": "488d05dadd1400",
+      "vtableRva": "0x29a240",
       "slot": 120,
       "targetGroup": "stateAwareBankRead"
     }
   ],
   "stateReadCall": {
     "group": "effectTemplateLoad",
-    "rva": "0x14c3c6",
+    "rva": "0x14d8e6",
     "instructionHex": "ff5078",
     "slot": 120
   },
   "defaultReadInstructions": [
     {
-      "rva": "0x14c3d5",
+      "rva": "0x14d8f5",
       "instructionHex": "0fb711"
     },
     {
-      "rva": "0x14c440",
+      "rva": "0x14d960",
       "instructionHex": "4183e07f"
     },
     {
-      "rva": "0x14c473",
-      "instructionHex": "410fb612"
+      "rva": "0x14d98f",
+      "instructionHex": "410fb611"
     },
     {
-      "rva": "0x14c47e",
+      "rva": "0x14d99a",
       "instructionHex": "f30f1000"
     },
     {
-      "rva": "0x14c4b9",
+      "rva": "0x14d9cf",
       "instructionHex": "664489442470"
     },
     {
-      "rva": "0x14c516",
+      "rva": "0x14da38",
       "instructionHex": "f30f114004"
     },
     {
-      "rva": "0x14c51b",
+      "rva": "0x14da3d",
       "instructionHex": "885002"
     }
   ],

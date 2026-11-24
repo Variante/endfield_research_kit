@@ -2,32 +2,32 @@
   "schema": "endfield.wwise-mastering-trigonometry-native-contract.v2",
   "status": "reviewed",
   "nativeInputs": {
-    "gameAssemblySha256": "c24495e51b406f03b03890c4788ee618ae022c991405be5d5b8b787cb775ae89",
-    "globalMetadataSha256": "0076743397acadf03d3b0064343a963c7c88863b8160526d397e4b3efb96f02e",
-    "akSoundEngineSha256": "fd75d48813dc5b6497f0fd18b1aee1912b8383ffa0ac229ad45a147a7ed052c6",
-    "akSoundEngineFileSize": 3586536
+    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
+    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
+    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "akSoundEngineFileSize": 3587560
   },
   "evidenceBoundary": "conditional",
   "methods": {
     "pair": {
-      "rva": "0x25c400",
+      "rva": "0x25cfa0",
       "bodyLength": 67,
-      "bodySha256": "093d0d3460248be0a78000cb3f2a86488ac8b65ea3bd9336f5d2df04cb565015"
+      "bodySha256": "a9d16838719e91909a463c540c80e021fd8fec4f3f34a826b81e56a0badaef65"
     },
     "dispatch": {
-      "rva": "0x25c3e0",
+      "rva": "0x25cf80",
       "bodyLength": 18,
-      "bodySha256": "01993af9057a2629e5cf863d7d7c8f57810fd93c95c70ad099a1680ac1547186"
+      "bodySha256": "42be17ba4aef8b290710a3c53121468bf2b386264911091e40c3a440772466b3"
     },
     "lowerSelector": {
-      "rva": "0x25c8b0",
+      "rva": "0x25d450",
       "bodyLength": 2360,
-      "bodySha256": "989823f936de5247963a60e3c5c34ee7ba2521f4dc812308a61ac5aa0d034310"
+      "bodySha256": "7b264909a6e8f7a570863d4c9deaa8c66f3b44b074a2ca3b48f721c825cfa901"
     },
     "higherSelector": {
-      "rva": "0x25d1f0",
+      "rva": "0x25dd90",
       "bodyLength": 1905,
-      "bodySha256": "e829fbc2c936b6ccaf02a8be453efc76665e8fd4f348d0ec6ea6c1dd8c6bb4a5"
+      "bodySha256": "2559397c0fc19cccfc2a57e5abd14b1772093b2a15f46e559e33f3373dcc82ea"
     }
   },
   "data": {
@@ -80,23 +80,23 @@
       "bytesHex": "a6aa2abea6aa2abea6aa2abea6aa2abe"
     },
     "pairAbsoluteMask": {
-      "rva": "0x2dc480",
+      "rva": "0x2dce40",
       "bytesHex": "ffffff7f000000000000000000000000"
     },
     "tinyMaximumAbsolute": {
-      "rva": "0x2dc4b0",
+      "rva": "0x2dce70",
       "bytesHex": "00000039"
     },
     "halfPi": {
-      "rva": "0x2dc4c0",
+      "rva": "0x2dce80",
       "bytesHex": "db0fc93f"
     },
     "pairHalf": {
-      "rva": "0x2dc4a0",
+      "rva": "0x2dce60",
       "bytesHex": "0000003f000000000000000000000000"
     },
     "pairUnity": {
-      "rva": "0x2dc490",
+      "rva": "0x2dce50",
       "bytesHex": "0000803f"
     }
   },

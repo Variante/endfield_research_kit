@@ -2,10 +2,10 @@
   "schema": "endfield.wwise-mastering-context-native-contract.v6",
   "status": "reviewed",
   "nativeInputs": {
-    "gameAssemblySha256": "c24495e51b406f03b03890c4788ee618ae022c991405be5d5b8b787cb775ae89",
-    "globalMetadataSha256": "0076743397acadf03d3b0064343a963c7c88863b8160526d397e4b3efb96f02e",
-    "akSoundEngineSha256": "fd75d48813dc5b6497f0fd18b1aee1912b8383ffa0ac229ad45a147a7ed052c6",
-    "akSoundEngineFileSize": 3586536
+    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
+    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
+    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "akSoundEngineFileSize": 3587560
   },
   "evidenceBoundary": "conditional",
   "methods": {
@@ -21,7 +21,7 @@
           "prefixHex": "488d15",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2daeb0",
+          "target": "data2db890",
           "targetOffset": 0
         },
         {
@@ -33,7 +33,7 @@
           "prefixHex": "488d15",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2daef0",
+          "target": "data2db8d0",
           "targetOffset": 0
         },
         {
@@ -66,7 +66,7 @@
           "prefixHex": "488d15",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2daf40",
+          "target": "data2db920",
           "targetOffset": 0
         },
         {
@@ -78,7 +78,7 @@
           "prefixHex": "488d15",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2daf90",
+          "target": "data2db970",
           "targetOffset": 0
         },
         {
@@ -90,7 +90,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dafd8",
+          "target": "data2db9b8",
           "targetOffset": 0
         },
         {
@@ -102,7 +102,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entryb9c70",
+          "target": "entrybbc50",
           "targetOffset": 0
         },
         {
@@ -114,7 +114,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dae40",
+          "target": "data2db820",
           "targetOffset": 0
         },
         {
@@ -126,7 +126,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dae40",
+          "target": "data2db820",
           "targetOffset": 0
         },
         {
@@ -138,7 +138,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dae40",
+          "target": "data2db820",
           "targetOffset": 0
         },
         {
@@ -682,7 +682,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dae40",
+          "target": "data2db820",
           "targetOffset": 0
         },
         {
@@ -694,7 +694,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dae40",
+          "target": "data2db820",
           "targetOffset": 0
         },
         {
@@ -738,7 +738,7 @@
           "prefixHex": "4c8d0d",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dae40",
+          "target": "data2db820",
           "targetOffset": 0
         },
         {
@@ -750,7 +750,7 @@
           "prefixHex": "4c8d0d",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dae40",
+          "target": "data2db820",
           "targetOffset": 0
         },
         {
@@ -762,7 +762,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry24ad90",
+          "target": "entry24b7e0",
           "targetOffset": 0
         },
         {
@@ -774,7 +774,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2dae40",
+          "target": "data2db820",
           "targetOffset": 0
         },
         {
@@ -818,7 +818,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry242c80",
+          "target": "entry2434c0",
           "targetOffset": 0
         },
         {
@@ -830,7 +830,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry246900",
+          "target": "entry247350",
           "targetOffset": 0
         },
         {
@@ -899,7 +899,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry289bb0",
+          "target": "entry28a5d0",
           "targetOffset": 0
         },
         {
@@ -911,7 +911,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry289bb0",
+          "target": "entry28a5d0",
           "targetOffset": 0
         },
         {
@@ -923,7 +923,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry289bb0",
+          "target": "entry28a5d0",
           "targetOffset": 0
         },
         {
@@ -935,7 +935,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry24bf80",
+          "target": "entry24c9d0",
           "targetOffset": 0
         },
         {
@@ -947,7 +947,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry246900",
+          "target": "entry247350",
           "targetOffset": 0
         },
         {
@@ -959,7 +959,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry289bb0",
+          "target": "entry28a5d0",
           "targetOffset": 0
         },
         {
@@ -971,7 +971,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry24b2a0",
+          "target": "entry24bcf0",
           "targetOffset": 0
         },
         {
@@ -983,7 +983,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry247900",
+          "target": "entry248350",
           "targetOffset": 0
         },
         {
@@ -995,7 +995,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry249010",
+          "target": "entry249a60",
           "targetOffset": 0
         },
         {
@@ -1007,7 +1007,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry247ed0",
+          "target": "entry248920",
           "targetOffset": 0
         },
         {
@@ -1019,7 +1019,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry24b1b0",
+          "target": "entry24bc00",
           "targetOffset": 0
         },
         {
@@ -1031,7 +1031,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry246fa0",
+          "target": "entry2479f0",
           "targetOffset": 0
         },
         {
@@ -1108,7 +1108,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry2433b0",
+          "target": "entry243e00",
           "targetOffset": 0
         },
         {
@@ -1150,7 +1150,7 @@
       ]
     },
     "status": {
-      "rva": "0x2461d0",
+      "rva": "0x246c20",
       "bodyLength": 34,
       "bodySha256": "8093acdfd1cd0102117bdd6ed60532422cf35d3256fb5663c48724597848c67d",
       "program": [
@@ -1161,9 +1161,9 @@
       ]
     },
     "trigger": {
-      "rva": "0x246870",
+      "rva": "0x2472c0",
       "bodyLength": 133,
-      "bodySha256": "6b335489e40639a38c5fa51b68e1af67f3a687b7ea21b986177f6709f2ea43d2",
+      "bodySha256": "962eb7668636bbcd0bd4561cb04f76d2ceb4c5b9e6db8fc616b793b7d729108d",
       "program": [
         {
           "offset": 0,
@@ -1232,9 +1232,9 @@
       ]
     },
     "globalCallback": {
-      "rva": "0x2466f0",
+      "rva": "0x247140",
       "bodyLength": 375,
-      "bodySha256": "3dbde4b92eb6ea2bd73abdb1e603b91735aae7d5738378c4373f4291accaa523",
+      "bodySha256": "6deef586ccde106e154ab2361f8f53661e86594df6c5781b33c4400f037c4327",
       "program": [
         {
           "offset": 0,
@@ -1447,7 +1447,7 @@
       ]
     },
     "terminate": {
-      "rva": "0x2480a0",
+      "rva": "0x248af0",
       "bodyLength": 247,
       "bodySha256": "945c432fac2f7cdefd2a15c7e03ae7c2f3333dfcc8cd005f1f44e014901adb11",
       "program": [
@@ -1460,7 +1460,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry249600",
+          "target": "entry24a050",
           "targetOffset": 0
         },
         {
@@ -1472,7 +1472,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry24c070",
+          "target": "entry24cac0",
           "targetOffset": 0
         },
         {
@@ -1482,9 +1482,9 @@
       ]
     },
     "growKeys": {
-      "rva": "0x2464d0",
+      "rva": "0x246f20",
       "bodyLength": 297,
-      "bodySha256": "91f742739bff1089bf18f2b4472be4b279753a9fdfe71bcc1bf110076a8c9144",
+      "bodySha256": "8523261ac921936b7cd1b670eb55f707b05b817524004e21b1fbdb22837d88a1",
       "program": [
         {
           "offset": 0,
@@ -1495,7 +1495,7 @@
           "prefixHex": "4c8d0d",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2ba5d0",
+          "target": "data2bb0d0",
           "targetOffset": 0
         },
         {
@@ -1507,7 +1507,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2ba5d0",
+          "target": "data2bb0d0",
           "targetOffset": 0
         },
         {
@@ -1519,7 +1519,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry289510",
+          "target": "entry289f30",
           "targetOffset": 0
         },
         {
@@ -1529,9 +1529,9 @@
       ]
     },
     "growStatus": {
-      "rva": "0x246220",
+      "rva": "0x246c70",
       "bodyLength": 297,
-      "bodySha256": "96f3a27713dff7f3a42f3e6d9c01f56bf0dca0cb40f7ac1adf1cd81bb7f45c42",
+      "bodySha256": "cd80aa1455377a001de1d33064dc8793a01d75c00bed82049d6e0a7e0208e75d",
       "program": [
         {
           "offset": 0,
@@ -1542,7 +1542,7 @@
           "prefixHex": "4c8d0d",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2ba5d0",
+          "target": "data2bb0d0",
           "targetOffset": 0
         },
         {
@@ -1554,7 +1554,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2ba5d0",
+          "target": "data2bb0d0",
           "targetOffset": 0
         },
         {
@@ -1566,7 +1566,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "entry289510",
+          "target": "entry289f30",
           "targetOffset": 0
         },
         {
@@ -1576,9 +1576,9 @@
       ]
     },
     "growRecords": {
-      "rva": "0x246350",
+      "rva": "0x246da0",
       "bodyLength": 377,
-      "bodySha256": "8ed9106f364057de50929403fdec0c45cc8f43152353c595b182e1b47491912c",
+      "bodySha256": "8ec68d42d9cedef72c1fc8a501f38db6356bffbd8f1450dd16f64e326a75c478",
       "program": [
         {
           "offset": 0,
@@ -1589,7 +1589,7 @@
           "prefixHex": "4c8d0d",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2ba5d0",
+          "target": "data2bb0d0",
           "targetOffset": 0
         },
         {
@@ -1601,7 +1601,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "data2ba5d0",
+          "target": "data2bb0d0",
           "targetOffset": 0
         },
         {
@@ -1611,9 +1611,9 @@
       ]
     },
     "bufferSetup": {
-      "rva": "0x2489d0",
+      "rva": "0x249420",
       "bodyLength": 334,
-      "bodySha256": "fcb443f4e85fdf5a396f94397d212a9723c6885e80bbb31fc4d916cfc46d8bab",
+      "bodySha256": "2748d078dcf1155cd534a9ab099fd25017dbf6244bcd6c2b0daa5fb2766a251a",
       "program": [
         {
           "offset": 0,
@@ -1624,7 +1624,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "storageAddress2db250",
+          "target": "storageAddress2dbc30",
           "targetOffset": 0
         },
         {
@@ -1636,7 +1636,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "storageAddress2db0a0",
+          "target": "storageAddress2dba80",
           "targetOffset": 0
         },
         {
@@ -1648,7 +1648,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "storageAddress2db0a0",
+          "target": "storageAddress2dba80",
           "targetOffset": 0
         },
         {
@@ -1660,7 +1660,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "storageAddress2db0a0",
+          "target": "storageAddress2dba80",
           "targetOffset": 0
         },
         {
@@ -1672,7 +1672,7 @@
           "prefixHex": "4c8d05",
           "suffixHex": "",
           "targetKind": "data",
-          "target": "storageAddress2db0a0",
+          "target": "storageAddress2dba80",
           "targetOffset": 0
         },
         {
@@ -1696,150 +1696,150 @@
   },
   "globals": {
     "keyVector": {
-      "rva": "0x348750",
+      "rva": "0x348790",
       "byteLength": 24
     },
     "statusVector": {
-      "rva": "0x348738",
+      "rva": "0x348778",
       "byteLength": 24
     },
     "recordVector": {
-      "rva": "0x348768",
+      "rva": "0x3487a8",
       "byteLength": 24
     }
   },
   "data": {
-    "data2daeb0": {
-      "rva": "0x2daeb0",
+    "data2db890": {
+      "rva": "0x2db890",
       "byteLength": 8,
       "bytesHex": "4d6173746572696e"
     },
-    "data2daef0": {
-      "rva": "0x2daef0",
+    "data2db8d0": {
+      "rva": "0x2db8d0",
       "byteLength": 8,
       "bytesHex": "4d6173746572696e"
     },
-    "data2daf40": {
-      "rva": "0x2daf40",
+    "data2db920": {
+      "rva": "0x2db920",
       "byteLength": 8,
       "bytesHex": "4d6173746572696e"
     },
-    "data2daf90": {
-      "rva": "0x2daf90",
+    "data2db970": {
+      "rva": "0x2db970",
       "byteLength": 8,
       "bytesHex": "4d6173746572696e"
     },
-    "data2dafd8": {
-      "rva": "0x2dafd8",
+    "data2db9b8": {
+      "rva": "0x2db9b8",
       "byteLength": 8,
       "bytesHex": "4d6173746572696e"
     },
-    "data2dae40": {
-      "rva": "0x2dae40",
+    "data2db820": {
+      "rva": "0x2db820",
       "byteLength": 8,
       "bytesHex": "433a5c4a656e6b69"
     },
-    "data2ba5d0": {
-      "rva": "0x2ba5d0",
+    "data2bb0d0": {
+      "rva": "0x2bb0d0",
       "byteLength": 8,
       "bytesHex": "433a5c4a656e6b69"
     },
     "durationScale": {
-      "rva": "0x28fc0c",
+      "rva": "0x290c0c",
       "byteLength": 4,
       "bytesHex": "cdcc4c3d"
     },
     "sharedLock": {
-      "rva": "0x348710",
+      "rva": "0x348750",
       "byteLength": 8,
       "evidenceBoundary": "addressOnly"
     },
     "lockEnterImport": {
-      "rva": "0x28b200",
+      "rva": "0x28c200",
       "byteLength": 8,
       "evidenceBoundary": "addressOnly"
     },
     "lockLeaveImport": {
-      "rva": "0x28b1f8",
+      "rva": "0x28c1f8",
       "byteLength": 8,
       "evidenceBoundary": "addressOnly"
     },
-    "storageAddress2db250": {
-      "rva": "0x2db250",
+    "storageAddress2dbc30": {
+      "rva": "0x2dbc30",
       "evidenceBoundary": "addressOnly"
     },
-    "storageAddress2db0a0": {
-      "rva": "0x2db0a0",
+    "storageAddress2dba80": {
+      "rva": "0x2dba80",
       "evidenceBoundary": "addressOnly"
     }
   },
   "externalEntries": {
-    "entryb9c70": {
-      "rva": "0xb9c70",
+    "entrybbc50": {
+      "rva": "0xbbc50",
       "evidenceBoundary": "unresolved"
     },
-    "entry24ad90": {
-      "rva": "0x24ad90",
+    "entry24b7e0": {
+      "rva": "0x24b7e0",
       "evidenceBoundary": "unresolved"
     },
-    "entry242c80": {
-      "rva": "0x242c80",
+    "entry2434c0": {
+      "rva": "0x2434c0",
       "evidenceBoundary": "unresolved"
     },
-    "entry246900": {
-      "rva": "0x246900",
+    "entry247350": {
+      "rva": "0x247350",
       "evidenceBoundary": "unresolved"
     },
-    "entry289bb0": {
-      "rva": "0x289bb0",
+    "entry28a5d0": {
+      "rva": "0x28a5d0",
       "evidenceBoundary": "unresolved"
     },
-    "entry24bf80": {
-      "rva": "0x24bf80",
+    "entry24c9d0": {
+      "rva": "0x24c9d0",
       "evidenceBoundary": "unresolved"
     },
-    "entry24b2a0": {
-      "rva": "0x24b2a0",
+    "entry24bcf0": {
+      "rva": "0x24bcf0",
       "evidenceBoundary": "unresolved"
     },
-    "entry247900": {
-      "rva": "0x247900",
+    "entry248350": {
+      "rva": "0x248350",
       "evidenceBoundary": "unresolved"
     },
-    "entry249010": {
-      "rva": "0x249010",
+    "entry249a60": {
+      "rva": "0x249a60",
       "evidenceBoundary": "unresolved"
     },
-    "entry247ed0": {
-      "rva": "0x247ed0",
+    "entry248920": {
+      "rva": "0x248920",
       "evidenceBoundary": "unresolved"
     },
-    "entry24b1b0": {
-      "rva": "0x24b1b0",
+    "entry24bc00": {
+      "rva": "0x24bc00",
       "evidenceBoundary": "unresolved"
     },
-    "entry246fa0": {
-      "rva": "0x246fa0",
+    "entry2479f0": {
+      "rva": "0x2479f0",
       "evidenceBoundary": "unresolved"
     },
-    "entry2433b0": {
-      "rva": "0x2433b0",
+    "entry243e00": {
+      "rva": "0x243e00",
       "evidenceBoundary": "unresolved"
     },
-    "entry249600": {
-      "rva": "0x249600",
+    "entry24a050": {
+      "rva": "0x24a050",
       "evidenceBoundary": "unresolved"
     },
-    "entry24c070": {
-      "rva": "0x24c070",
+    "entry24cac0": {
+      "rva": "0x24cac0",
       "evidenceBoundary": "unresolved"
     },
-    "entry289510": {
-      "rva": "0x289510",
+    "entry289f30": {
+      "rva": "0x289f30",
       "evidenceBoundary": "unresolved"
     },
     "storageFormatSetup": {
-      "rva": "0x248850",
+      "rva": "0x2492a0",
       "evidenceBoundary": "addressOnly"
     }
   },

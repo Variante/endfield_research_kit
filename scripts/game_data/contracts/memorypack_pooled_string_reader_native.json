@@ -1,6 +1,16 @@
 {
   "schema": "endfield.memorypack-pooled-string-reader-native.v2",
-  "status": "exact-current-build",
+  "status": "pendingReview",
+  "pendingReview": {
+    "reason": "The reviewed v2 equivalence does not hold on the installed build (GameAssembly.dll 92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616, global-metadata.dat 37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F, UnityPlayer.dll E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C), so its rows were not regenerated. The pins and rows below still describe only the previously reviewed build.",
+    "failedClaims": [
+      "direct: 'identical pool instance to the same lookup helper' fails. The anonymous optimized reader (3626 direct callers, RVA 0x43E7670 on the installed build) tail-jumps on its RuntimeUniqueStringPool class-check branch to the named Beyond.UniqueStringPool.RuntimeUniqueStringPool.GetString(Int32) and otherwise dispatches through an interface; the named MemoryPackReaderExtensions.BeyondReadString now calls (no longer tail-jumps) a different anonymous helper (RVA 0x43E7FC0) that inlines a register-reallocated copy of GetString. No shared helper exists, and proving the inlined copy equal to GetString needs a body-equivalence check the v2 shape cannot state.",
+      "instructions: the 'named method sentinels and identical pool lookup' row family cannot be regenerated; the named method also gained a lazy metadata-initialization guard and reads the index through a separate Int32 helper instead of an inline cursor advance.",
+      "inlineSources: ParamKeyValueForMemoryPack.Deserialize and ParamValueAtomForMemoryPack.Deserialize no longer inline the pooled branch; both call the anonymous optimized reader directly, so the v2 inline-source rows describe code that is absent from the installed build.",
+      "lookupRva/inlineSymbols: memorypack.pooled_inline_sources derives the empty cell from a 'cmp edi, -0x1' sentinel; the installed reader holds the index in r14d, so the derivation would need a re-reviewed pattern."
+    ],
+    "nextStep": "Restate as a by-name claim on the anonymous reader's devirtualized branch to RuntimeUniqueStringPool.GetString(Int32), with the interface-dispatch branch kept conditional, then bump the schema and update every pooled_source_helper consumer in the same commit."
+  },
   "nativeInputs": {
     "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
     "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",

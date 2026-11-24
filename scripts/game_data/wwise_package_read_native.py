@@ -1,9 +1,13 @@
-"""Selected default package read, platform completion and pre-transform entry."""
+"""Selected default package read, platform completion and pre-transform entry.
+
+The read slot is bound to the package-lookup contract's I/O address point; the
+pre-transform leaf tests the descriptor encryption byte the lookup fills and
+tails into the same transform entry the lookup's header load calls.
+"""
 import hashlib
 import struct
 from pathlib import Path
 from scripts.game_data.contracts import CONTRACTS_DIR
-from scripts.game_data.il2cpp.native_image import read_reviewed_contract
 from scripts.game_data.wwise_source_queue_native import validate_native_group_windows
 from scripts.game_data import wwise_owner_carrier_native as carrier
 from scripts.game_data import wwise_decoder_provider_native as preparation
@@ -14,7 +18,7 @@ CONTRACT_PATH = CONTRACTS_DIR/'wwise_package_read_native.json'
 
 
 def load_read_contract(path: Path = CONTRACT_PATH) -> dict:
-    value, _ = read_reviewed_contract(path, schema=SCHEMA, status='reviewedCurrentBuild', label='wwise-package-read')
+    value, _ = preparation.read_package_chain_contract(path,schema=SCHEMA,label='wwise-package-read')
     return value
 
 
@@ -87,6 +91,9 @@ def validate_read_bytes(contract, image, bodies, records, parent, package, resul
         fail('packageReadTransformBytes', 'bounded complete leaf', leaf['bodySha256'], hashlib.sha256(raw).hexdigest())
     if any(at < start+len(raw) and record[1] > start for at,record in records.items()):
         fail('packageReadTransformLeaf', 'unwindless leaf', 'no overlapping unwind window', leaf['entryRva'])
+    owned=[e['target'] for e in package['callEdges'] if isinstance(e['target'],dict) and e['target'].get('claim')=='ownedBy']
+    if [int(t['entryRva'],16) for t in owned]!=[int(leaf['targetRva'],16)] or leaf['encryptionFlagOffset']!=package['descriptorLayout']['encryptionOffset']:
+        fail('packageReadLookupBinding', 'transform leaf', 'package-lookup header transform entry and descriptor encryption byte', leaf['targetRva'])
     lw={w['role']:w for w in leaf['instructionWitnesses']}
     for row in lw.values():
         at=int(row['rva'],16); code=bytes.fromhex(row['instructionHex'])

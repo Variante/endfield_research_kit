@@ -1,4 +1,9 @@
-"""Authenticate the reviewed optimized BeyondReadString source on selected inputs."""
+"""Authenticate the reviewed optimized BeyondReadString source on selected inputs.
+
+A ``pendingReview`` contract keeps the previous build's pins and rows for review
+and raises :class:`ContractPendingReview` with its recorded reason; every
+consumer then publishes nothing from it.
+"""
 from __future__ import annotations
 from pathlib import Path
 from scripts.common import check_installed_native_inputs,sha256_file_upper
@@ -9,8 +14,24 @@ CONTRACT_PATH=CONTRACTS_DIR/'memorypack_pooled_string_reader_native.json'
 LABEL='memorypackPooledSourceHelper'
 
 
+class ContractPendingReview(ValueError):
+    """The reviewed equivalence no longer holds; its kept rows describe only the pinned build."""
+
+    def __init__(self,block):
+        self.reason=str(block['reason'])
+        self.diagnostic={'failedCheck':'contractPendingReview','subject':LABEL,
+                         'failedClaims':[str(c)[:160] for c in block.get('failedClaims',[])][:16]}
+        super().__init__(f'{LABEL}.contract:pendingReview: {self.reason}')
+
+
 def _contract():
-    value,_=read_reviewed_contract(CONTRACT_PATH,schema='endfield.memorypack-pooled-string-reader-native.v2',status='exact-current-build',label=LABEL)
+    value,_=read_reviewed_contract(CONTRACT_PATH,schema='endfield.memorypack-pooled-string-reader-native.v2',label=LABEL)
+    if value.get('status')=='pendingReview':
+        block=value.get('pendingReview')
+        if not isinstance(block,dict) or not isinstance(block.get('reason'),str) or not block['reason'].strip():
+            raise ValueError(f'{LABEL}.contract:pendingReview-without-reason')
+        raise ContractPendingReview(block)
+    if value.get('status')!='exact-current-build':raise ValueError(f'{LABEL}.contract:unsupported-status')
     if (value.get('claim')!='MemoryPack.MemoryPackReader.ReadString'
             or value.get('equivalentMethod',[0])[1:3]!=['MemoryPack.MemoryPackReaderExtensions','BeyondReadString']
             or set(value.get('nativeInputs',{}))!={'GameAssembly.dll','global-metadata.dat','UnityPlayer.dll'}
@@ -58,5 +79,7 @@ def validate_current_native_contract(*,gameassembly:Path,metadata:Path,wrapper=N
         if after.status!='validated':return {'status':after.status,'detail':'native inputs changed during validation'}
         failed=check_unity_input(gate.gameassembly,pins)
         return failed or result
+    except ContractPendingReview as error:
+        return {**native_validation_failure(error,label=LABEL,source_path=CONTRACT_PATH),'status':'pendingReview'}
     except (ValueError,KeyError,IndexError,TypeError,OSError) as error:
         return native_validation_failure(error,label=LABEL,source_path=CONTRACT_PATH)

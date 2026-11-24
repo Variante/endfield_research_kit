@@ -7,7 +7,7 @@ from scripts.game_data.il2cpp.native_image import read_reviewed_contract
 from scripts.game_data.wwise_source_native import _collect_opened_source_image
 from scripts.game_data.wwise_source_queue_native import validate_native_group_declarations, validate_native_group_windows
 
-SCHEMA = 'endfield.wwise-built-in-parameters-native.v5'
+SCHEMA = 'endfield.wwise-built-in-parameters-native.v6'
 
 
 def load_contract():
@@ -61,9 +61,7 @@ def validate(contract, image, selected_inputs):
     if callback['ownerContract'] != 'wwise_effect_lifecycle_native' or callback['addressPoint'] != 'subscriberAddressPoint':
         raise ValueError('Built-in subscriber callback owner differs')
     point = owners[callback['ownerContract']][callback['addressPoint']]
-    witness = next(w for w in indexed[callback['dispatchGroup']]['instructionWitnesses'] if w['role'] == callback['dispatchRole'])
-    if bytes.fromhex(witness['instructionHex']) != bytes.fromhex('ff50') + bytes([point['callbackSlot']]):
-        raise ValueError('Built-in subscriber callback virtual slot differs')
+    _validate_subscriber_virtual_call(indexed[callback['dispatchGroup']], callback, point['callbackSlot'])
     target = image.image_base + int(indexed[point['callbackGroup']]['entryRva'], 16)
     if image.bytes_at_va(image.image_base + int(point['rva'], 16) + point['callbackSlot'], 8) != struct.pack('<Q', target):
         raise ValueError('Built-in subscriber callback virtual target differs')
@@ -87,3 +85,33 @@ def validate(contract, image, selected_inputs):
         raise ValueError('Transition receiver virtual target differs')
     return dict(nativeEntryRvas={key: group['entryRva'] for key, group in indexed.items()},
                 evidenceBoundary=contract['evidenceBoundary'])
+
+
+def _witness(group, role):
+    return next(w for w in group['instructionWitnesses'] if w['role'] == role)
+
+
+def _validate_subscriber_virtual_call(group, callback, slot):
+    """Prove `mov rcx,[subscriber]; mov vt,[rcx]; call [vt+slot]` inside the dispatch body.
+
+    The callback register is allocator-chosen per build, so the claim is the operand chain rather than one encoding:
+    the subscriber witness loads RCX, the vtable witness loads a register from [RCX], and the dispatch is a near
+    indirect call (FF /2, disp8) through that same register at the effect-lifecycle callback slot."""
+    subscriber = _witness(group, callback['subscriberRole']); table = _witness(group, callback['vtableRole'])
+    dispatch = _witness(group, callback['dispatchRole'])
+    if not int(subscriber['rva'], 16) < int(table['rva'], 16) < int(dispatch['rva'], 16):
+        raise ValueError('Built-in subscriber callback operand order differs')
+    raw = bytes.fromhex(subscriber['instructionHex'])
+    if len(raw) != 3 or raw[0] != 0x48 or raw[1] != 0x8b or (raw[2] >> 6) != 0 or ((raw[2] >> 3) & 7) != 1 or raw[2] & 7 in (4, 5):
+        raise ValueError('Built-in subscriber pointer load differs')
+    raw = bytes.fromhex(table['instructionHex'])
+    if len(raw) != 3 or raw[0] not in (0x48, 0x4c) or raw[1] != 0x8b or raw[2] & 0xc7 != 0x01:
+        raise ValueError('Built-in subscriber vtable load differs')
+    vtable = ((raw[0] & 4) << 1) | ((raw[2] >> 3) & 7)
+    raw = bytes.fromhex(dispatch['instructionHex']); rex = 0
+    if raw[:1] == b'A':
+        rex, raw = 8, raw[1:]
+    if len(raw) != 3 or raw[0] != 0xff or (raw[1] >> 6) != 1 or ((raw[1] >> 3) & 7) != 2 or raw[1] & 7 == 4:
+        raise ValueError('Built-in subscriber callback is not a disp8 indirect call')
+    if rex | (raw[1] & 7) != vtable or raw[2] != slot:
+        raise ValueError('Built-in subscriber callback virtual slot differs')

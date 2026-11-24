@@ -327,9 +327,13 @@ Inspect `--help` for non-CN or targeted maintenance options. Focused audits
   live in the published `stringPoolEventNameRecovery` /
   `luaAudioLiteralEventNameRecovery` blocks). Most of the rest are Events no
   shipped string spells; they need a new name source, not a wider grammar.
-- Events spelled `Play_au_*` outside the byte grammar are recovered only from
-  supported decoded payload roots; other roots need a measured reader, not a
-  prefix guess.
+- Events spelled `Play_au_*`/`indie_*` outside the byte grammar are recovered
+  from supported decoded payload roots, and from the StringPool only as
+  sibling pairs whose Events share a root-action object
+  (`stringPoolSiblingWwiseEventAliases`); NPC montage clip names and EnvTalk ids
+  are hash-gated candidates (`npcMontageClipEventNameRecovery`,
+  `envTalkIdentifierEventNameRecovery`). Unpaired pool entries and other roots
+  need a measured reader, not a prefix guess.
 - Close more authored consumer-to-Event and Event-to-media ownership paths, and
   recover selector/parameter meaning without conflating control with playback.
   The native Event registry/queue pair and Play Action target lookup now join

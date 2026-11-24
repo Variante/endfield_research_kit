@@ -1,17 +1,30 @@
-"""Selected native aligned package XOR path and anonymous callback dispatch."""
+"""Selected native aligned package XOR path and anonymous callback dispatch.
+
+Schema v5 (`wwise_package_transform_native.json`) proves on the selected
+AkSoundEngine: the aligned XOR body reached by the package read leaf (and named
+by the lookup contract's header-load edge); the unwindless transfer initializer
+that embeds the read transfer and installs the completion dispatcher; that
+dispatcher's list walk, which loads each node's next pointer before calling
+the node receiver's slot; the producer and anonymous read-queue callers of the
+initializer; and the two receiver completion handlers, identical except for
+the receiver field holding the current request (per-handler offsets in
+`receiverCurrentRequestOffsets`). The primary handler is the result address
+point's slot; the queued one is the slot of the address point a constructor
+installs. Receiver class, codec instance and decoded audio stay unresolved.
+"""
 from scripts.game_data.contracts import CONTRACTS_DIR
-from scripts.game_data.il2cpp.native_image import read_reviewed_contract
 from scripts.game_data.wwise_source_queue_native import validate_native_group_windows
 from scripts.game_data.wwise_owner_carrier_native import _witnesses
+from scripts.game_data import wwise_decoder_provider_native as preparation
 from scripts.game_data.wwise_decoder_provider_native import _fail
 from scripts.game_data.wwise_package import KEY_SEED_XOR, KEY_MULTIPLIER
 
-SCHEMA='endfield.wwise-package-transform-native.v4'
+SCHEMA='endfield.wwise-package-transform-native.v5'
 CONTRACT_PATH=CONTRACTS_DIR/'wwise_package_transform_native.json'
 
 
 def load_transform_contract(path=CONTRACT_PATH):
-    value,_=read_reviewed_contract(path,schema=SCHEMA,status='reviewedCurrentBuild',label='wwise-package-transform')
+    value,_=preparation.read_package_chain_contract(path,schema=SCHEMA,label='wwise-package-transform')
     return value
 
 
@@ -62,10 +75,18 @@ def validate_transform_bytes(contract,image,bodies,records,read,result):
     slot=contract['receiverSlotOffset']
     if type(slot) is not int or not 0<=slot<128 or slot%8:
         _fail('packageTransformReceiverSlot','dispatcher','bounded aligned slot',slot)
-    for role,code in {'retainContext':'488b7920','retainStatus':'8bf2','loadNext':'488b4318','passRequest':'488bd3',
-                      'loadReceiver':'488b4a20','retainNext':'488bd8','passStatus':'448bc6','loadAddressPoint':'488b01','callReceiver':'ff50'+slot.to_bytes(1,'little').hex()}.items():
+    for role,code in {'retainContext':'488b7920','retainStatus':'8bea','passRequest':'488bd7','retainCurrent':'488bdf',
+                      'loadReceiver':'488b4a20','passStatus':'448bc5','loadAddressPoint':'488b01','callReceiver':'ff50'+slot.to_bytes(1,'little').hex(),
+                      'passNext':'488bd3','testNext':'4885db'}.items():
         if dispatch[role]['instructionHex']!=code:
             _fail('packageTransformDispatchInstruction',role,code,dispatch[role]['instructionHex'])
+    # The walk loads the next node before dispatching the current one and loops back to that load.
+    at={role:int(row['rva'],16) for role,row in dispatch.items()}
+    loop=bytes.fromhex(dispatch['loopNext']['instructionHex'])
+    if len(loop)!=2 or loop[0]!=0x75 or at['loopNext']+2+int.from_bytes(loop[1:],'little',signed=True)!=at['loadNext'] or \
+            not at['loadNext']<at['loadReceiver']<at['callReceiver']<at['passNext']<at['loopNext']:
+        _fail('packageTransformDispatchOrder','completion walk','next loaded before receiver call, loop to next load',
+              {r:hex(v) for r,v in at.items()})
 
 
 def _validate_transfer_protocol(contract,image,records,read,result):
@@ -84,12 +105,12 @@ def _validate_transfer_protocol(contract,image,records,read,result):
         _fail('packageTransferLayout','buffer carrier','bounded transfer-block pointer offset',carrier)
     byte=lambda v:v.to_bytes(1,'little').hex()
     base=fields['transferOffset'];transfer=read['transferLayout'];lw={r['role']:r for r in leaf['instructionWitnesses']}
-    expected={'retainOwner':'4c8bda','storePosition':'488948'+byte(base+transfer['filePosition']),
+    expected={'retainPosition':'4d8bd9','retainOwner':'4c8bd2','addPosition':'4903cb','storePosition':'488948'+byte(base+transfer['filePosition']),
         'loadRequested':'8b4c2428','storeRequested':'8948'+byte(base+transfer['requestedBytes']),
         'loadTransform':'8b4c2430','storeTransform':'8948'+byte(base+transfer['transformBytes']),
         'storeCallback':'488948'+byte(base+transfer['callback']),'storeBuffer':'4c8940'+byte(base+transfer['buffer']),
         'storeUserData':'488940'+byte(fields['userData']),'clearCookie':'48c740'+byte(base+transfer['cookie'])+'00000000',
-        'storeOwner':'4c8958'+byte(fields['owner']),'return':'c3'}
+        'storeOwner':'4c8950'+byte(fields['owner']),'return':'c3'}
     for witness in lw.values():
         at=int(witness['rva'],16);code=bytes.fromhex(witness['instructionHex'])
         if not start<=at or at+len(code)>start+len(raw) or image.bytes_at_va(image.image_base+at,len(code))!=code:
@@ -101,20 +122,25 @@ def _validate_transfer_protocol(contract,image,records,read,result):
     if not lw['callbackAddress']['instructionHex'].startswith('488d0d') or target(lw['callbackAddress'])!=int(groups['transferCompletionDispatcher']['entryRva'],16):
         _fail('packageTransferInitializerCallback','callback LEA',groups['transferCompletionDispatcher']['entryRva'],lw['callbackAddress'])
     dispatcher=_witnesses(groups['transferCompletionDispatcher'])
-    for role,code in {'retainContext':'488b79'+byte(fields['userData']-base),'loadNext':'488b43'+byte(node['next']),
-                      'loadReceiver':'488b4a'+byte(node['receiver'])}.items():
+    for role,code in {'retainContext':'488b79'+byte(fields['userData']-base),'loadNext':'488b5b'+byte(node['next']),
+                      'loadUnlinkNext':'488b42'+byte(node['next']),'loadReceiver':'488b4a'+byte(node['receiver'])}.items():
         if dispatcher[role]['instructionHex']!=code:_fail('packageTransferDispatcherLayout',role,code,dispatcher[role]['instructionHex'])
+    list_head=byte(fields['completionList']);node_next=byte(node['next'])
     caller_expectations={
-      'deviceTransferProducer':{'retainDevice':'4c8bf1','retainOwner':'488bf2','passOwner':'488bd6','passDevice':'498bce','passPosition':'4d8bcf','loadBuffer':'4d8b4008','passRequested':'89442420','passTransform':'89442428'},
-      'anonymousReceiverReadQueue':{'retainReceiver':'488bf9','loadDevice':'488b4f60','passOwner':'488bd7','passPosition':'4d8bcf','passDevice':'498bce','passTransform':'89742428','passRequested':'89442420',
-        'retainBlock':'488be8','loadListHead':'488b45'+byte(fields['completionList']),'storeListHead':'48895d'+byte(fields['completionList']),
-        'storeNodeNext':'488943'+byte(node['next']),'storeReceiver':'48897b'+byte(node['receiver']),
-        'loadBufferCarrier':'488b4c2438','reloadBufferCarrier':'488b4c2438','storeNodeBufferCarrier':'48894b'+byte(node['bufferCarrier']),
-        'storeCarrierTransferBlock':'488941'+byte(contract['bufferCarrierLayout']['transferBlock'])},
-      'primaryProviderTransferCompletion':{'retainReceiver':'488bf9','retainDispatchFlag':'450fb6e9','retainStatus':'458be0','retainRequest':'488bf2','testRequest':'4885f6',
-        'requireSuccess':'4183fc01','loadRequestState':'8b4e'+byte(node['state']),'stateMask':'2407','blockedState':'3c02',
-        'currentRequest':'48397500','storeRequestState':'894e'+byte(node['state']),'wakeTargetDevice':'488b4f60'}}
-    caller_expectations['queuedReceiverTransferCompletion']=caller_expectations['primaryProviderTransferCompletion']
+      'deviceTransferProducer':{'retainDevice':'4c8bf1','retainOwner':'488bf2','passOwner':'488bd6','passDevice':'498bce','passPosition':'4d8bcd','loadBuffer':'4d8b4008','passRequested':'89442420','passTransform':'89442428'},
+      'anonymousReceiverReadQueue':{'retainReceiver':'488bf1','loadDevice':'4c8b7e60','passOwner':'488bd6','passPosition':'4d8bcd','passDevice':'498bcf','passTransform':'4489742428','passRequested':'89442420',
+        'retainBlock':'488be8','loadListHead':'488b45'+list_head,'storeEmptyListHead':'48897d'+list_head,'storeListHead':'48897d'+list_head,
+        'storeEmptyNodeNext':'488947'+node_next,'storeNodeNext':'488947'+node_next,'storeReceiver':'488977'+byte(node['receiver']),
+        'loadBufferCarrier':'488b4c2438','reloadBufferCarrier':'488b4c2438','storeNodeBufferCarrier':'48894f'+byte(node['bufferCarrier']),
+        'storeCarrierTransferBlock':'488941'+byte(contract['bufferCarrierLayout']['transferBlock'])}}
+    current=contract['receiverCurrentRequestOffsets']
+    if set(current)!={'primaryProviderTransferCompletion','queuedReceiverTransferCompletion'} or any(type(v) is not int or not 0<=v<4096 or v%8 for v in current.values()):
+        _fail('packageTransferLayout','receiver current request','bounded aligned per-handler offsets',current)
+    for name,offset in current.items():
+        # Both handlers share one state-machine shape; only their receiver's current-request field differs.
+        caller_expectations[name]={'retainReceiver':'488bf9','retainDispatchFlag':'450fb6e1','retainStatus':'458bf8','retainRequest':'488bf2','testRequest':'4885f6',
+            'requireSuccess':'4183ff01','loadRequestState':'8b4e'+byte(node['state']),'stateMask':'2407','blockedState':'3c02',
+            'currentRequest':'4839b7'+offset.to_bytes(4,'little').hex(),'storeRequestState':'894e'+byte(node['state']),'wakeTargetDevice':'488b4f60'}
     for name,wanted in caller_expectations.items():
         witnesses=_witnesses(groups[name])
         for role,code in wanted.items():

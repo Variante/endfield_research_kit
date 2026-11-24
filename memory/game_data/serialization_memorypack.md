@@ -6580,26 +6580,29 @@ stored level ID and four unnamed bytes. An empty pooled path stays empty;
 zero does not infer current-script selection. Refill effects, live provider
 selection, effective script resolution and enclosing owners remain separate.
 
-LevelScript formatter regeneration can recognize an anonymous optimized clone
+LevelScript formatter regeneration recognized an anonymous optimized clone
 of `MemoryPackReaderExtensions.BeyondReadString` through the reviewed
-`memorypack_pooled_string_reader_native.json` fact. The native code consumes
-an Int32 pool index, returns empty/null for the two sentinels, and forwards
-the remaining index to the shared pool lookup. This establishes a string-valued
-read; it does not establish inline MemoryPack string wire compatibility or
-admit a current corpus. The selected build and complete native windows must
-match before the equivalence is used.
+`memorypack_pooled_string_reader_native.json` fact: an Int32 pool index,
+empty/null for the two sentinels, the rest forwarded to one shared lookup.
+That fact is `pendingReview` on the current client (reason and failed claims
+in the contract): the anonymous reader now tail-jumps to the named
+`RuntimeUniqueStringPool.GetString(Int32)` only on its class-check branch
+(else interface dispatch), the named method lazy-initializes and calls a
+different helper holding an inlined copy of that lookup, so the shared-lookup
+claim no longer holds. Its consumers publish nothing until a by-name claim on
+the devirtualized lookup branch replaces the pinned rows (schema bump with
+every consumer). It never established inline MemoryPack string wire
+compatibility or a current corpus.
 Enum Params with the same member count can have different constant widths.
 Check the selected enum backing declaration and actual source helper before
 choosing a codec; a stored byte enum preserves its bits and is not a Boolean. The reviewed byte-enum Param catalog has its own selected-native gate and cursor: one raw unsigned byte followed by the ordinary pooled Param tail. Its complete typed caller profiles preserve the low-byte argument, while the source proof rejects Boolean normalization, signed extension and wider reads. Regeneration chooses that explicit profile; the separate signed-Int32 catalog keeps its four-byte grammar. Neither component proof admits an enclosing owner or effective runtime value.
-The same contract separately records conditional inlined sources for
-`ParamKeyValue.key` and `ParamValueAtom.valueString`. Their validator checks
-the actual pool/empty cells and lookup, buffered index/cursor paths, current
-reader ABI, typed holder/field and unchanged result store. The last atom field
-reuses the reader register only after consuming its index; it needs its own
-profile. These source-site facts alone do not admit an enclosing owner;
-see the current OperaSegment composition under the Module graph below. Missing
-or mismatched selected inputs yield no field facts, and every call rechecks
-the inputs after validation.
+The same contract recorded conditional inlined sources for
+`ParamKeyValue.key` and `ParamValueAtom.valueString`. On the current client
+both `Deserialize` bodies call the shared anonymous reader instead, so the
+inline-source profiles have no current site; a replacement must prove the
+call-site register/store profile rather than an inlined pool lookup. These
+source-site facts never admitted an enclosing owner. Missing or mismatched
+selected inputs yield no field facts.
 Native reference discovery must scan PE sections by their executable flag,
 not by the `.text` name: generated formatter registration also lives in other
 code sections. The mapper exposes section characteristics;

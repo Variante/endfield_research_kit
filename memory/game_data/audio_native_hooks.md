@@ -295,8 +295,8 @@ branches.
 | queue and selection | [`wwise_source_queue_native.py`](../../scripts/game_data/wwise_source_queue_native.py) | Descriptor retained through event queue into the Action argument blob; posted Event ID resolved by full-DWORD registry match; Event→Action list order is *conditional* (distinct Actions, no later link mutation); Play Action target lookup has no namespace fallback. The bank source ID is the descriptor cookie, not a package key. The selector takes the first usable descriptor in stored order (no path choice from the Event ID alone), and preparation may replace the match word, so a source snapshot need not retain its cookie. The prepared source argument is the raw codec value's low halfword moved to the high halfword plus the codec-kind tag, not a managed enum translation. Bank loader takes a fifth Win64 stack-byte argument. |
 | playable-file provenance | [`package_decode_witness.py`](../../scripts/webui/audio/semantics/package_decode_witness.py), [`wwise_package.py`](../../scripts/game_data/wwise_package.py), [`hirc_v150.py`](../../scripts/webui/audio/semantics/hirc_v150.py) | Physical bank Event → Play Action → Sound → external or numeric package row decodes to exactly the existing voice/WEM PCM, Vorbis and Opus. Stream type is buffering policy, not media location; a numeric media ID alone is not physical file identity. Authored provenance only. |
 | codec construction | [`wwise_codec_factory_native.py`](../../scripts/game_data/wwise_codec_factory_native.py) | Plugin registry first match wins; Vorbis and Opus share the media wrapper with distinct codec instances. The RIFF reader is not a safe arbitrary decoder. Original native codec execution reproduces the offline PCM (isolated helper: exact floats). Duplicate IDs: lookup picks the greatest byte count, ties the first list occurrence. Memory-labelled sources use the resident-memory branch though their WEM lives in a sound package. Registry ID and numeric file ID stay distinct. |
-| package lookup and load | [`wwise_external_package_native.py`](../../scripts/game_data/wwise_external_package_native.py) | Numeric lookup compares key/language pairs; bank codec classes do not fall through to the sound table; packages searched in list order, first success wins; load prepends, the package-ID routine moves a match to the head. Original header load and media XOR yield the maintained reader's tables and the exact clear WEM. |
-| standard stream | [`wwise_standard_stream_native.py`](../../scripts/game_data/wwise_standard_stream_native.py) | Original factory, `ReadFileEx` reads and completion feed resident memory, provider and context PCM. A short OS read is **not reconciled** by the completion chain: admission must keep actual OS counts and full encoded/clear hashes. |
+| package lookup and load | [`wwise_external_package_native.py`](../../scripts/game_data/wwise_external_package_native.py) | Installed build (static, v4): bank, sound and external rows live in three merged tables sorted ascending by unsigned key then language; one lower-bound search plus an equal-row scan keeps the strictly greater package index, so the highest index wins and equal-index rows keep the first. Bank codec classes use the bank table only. Admission remaps package languages, sorts the new rows, appends the package index (indices never reused until a dirty-slot compaction that preserves order) and merges; removal purges the package's rows. The previous build searched packages in list order (first success, load prepends, reprioritization moves to head); that claim no longer holds. Original header load and media XOR yielding the reader's tables and exact clear WEM is previous-build host evidence. |
+| standard stream | [`wwise_standard_stream_native.py`](../../scripts/game_data/wwise_standard_stream_native.py) | Statically re-proved on the installed build (v3: groups, fields, edges, slots and address bindings; every owned group anchored). Previous-build host runs: original factory, `ReadFileEx` reads and completion feed resident memory, provider and context PCM; a short OS read is **not reconciled** by the completion chain, so admission must keep actual OS counts and full encoded/clear hashes. |
 | owner, frame, sink | [`wwise_voice_pipeline_native.py`](../../scripts/game_data/wwise_voice_pipeline_native.py) | The former "owner readiness" is a parameter refresh whose result is ignored. Attachment success does not imply preparation or PCM. Frame preparation removes a leading-silence quantum; frame release is mandatory. The steady-state sink ignores the `ReleaseBuffer` HRESULT, so buffer contents alone never prove OS acceptance. |
 | routing and bus mix | [`wwise_voice_routing_native.py`](../../scripts/game_data/wwise_voice_routing_native.py) | Gain refresh must precede route preparation; the bus allocation is built from native route rows; bus frame reset is required. Logical sample values match the decoder; signed-zero bit differences are recorded separately. |
 | sink negotiation | [`wwise_sink_negotiation_native.py`](../../scripts/game_data/wwise_sink_negotiation_native.py) | Shared-mode, event-callback negotiation with Windows auto-conversion first and a native resampler fallback (its output unproved). Stream category is a conditional interface call, not a voice-family endpoint mapping. |
@@ -1396,21 +1396,23 @@ Captured ordinary-provider and alternate-factory address points match their
 reviewed tables locally; input text does not prove a retained descriptor,
 factory result, completed copy, file dispatch or PCM output.
 
-The reviewed
+The
 [`external-package contract`](../../scripts/game_data/contracts/wwise_external_package_native.json)
 and [`reader`](../../scripts/game_data/wwise_external_package_native.py)
-close a separate conditional naming route. The external helper converts valid
+close a separate conditional naming route (the installed build keeps the hash algorithm; the path is now the helper's first argument). The external helper converts valid
 terminated UTF-16 to UTF-8, folds only ASCII capitals, and computes
 multiply-before-XOR FNV-1-64 over the complete path. It preserves the extension
-and separators. The external-key consumer compares a full-width key in its
-typed package table and separately compares language. Do not reuse the sibling
+and separators. The external-row search compares the full 64-bit key, then language, in the
+merged external table. Do not reuse the sibling
 ordinary helper, which strips the extension and uses a narrower key, or apply
 Unicode lowercasing/slash normalization to captured paths. Candidate keys from
 saved provider inputs resolve to decoded voice candidates; a calculation alone
 does not observe an invocation or returned row. The admitted source-I/O
 recording separately observes the hash-input paths and lookup-input keys with
 the required external kind at authenticated package-consumer return sites.
-It attempts each key against multiple package tables. The contract also
+On the previous build it attempted each key against multiple package tables;
+the installed build searches one merged table, so the key-lookup hook now
+reads that table's rows and count directly. The contract also
 authenticates default I/O initialization and table slots: the selected I/O
 batch slot adjusts to the primary context and dispatches descriptor requests
 to the package lookup slot. A captured matching I/O address point admits this

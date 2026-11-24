@@ -5,6 +5,21 @@ This module authenticates contracts; it does not create streams or decode media.
 
 Evidence and admission boundary:
 
+Schema v3 (`wwise_standard_stream_native.json`) proves on the selected
+AkSoundEngine, statically: the 28 owned standard-stream construction, open,
+read, accounting and memory-provider groups; their reuse of existing package,
+transfer, read, storage and codec owners; field offsets bound to instruction
+operands; direct call/tail edges re-derived from rel32 operands; static slot
+QWORDs; and RIP-relative address bindings (the constructor's primary and
+secondary address points and the open callback stored by descriptor storage).
+Every owned group must be the target of at least one edge, slot or address
+binding, so a one-instruction entry witness never identifies a body alone.
+
+The host-execution cohorts below were recorded against the previous build.
+They describe what the same routines did there; this static contract does not
+re-run them on the selected build, so treat them as previous-build evidence
+until a host run on the selected build repeats them.
+
 The standard-stream contract (`wwise_standard_stream_native.json`) separately
 authenticates the numeric factory and open-completion route, reusing the
 existing constructor, descriptor-storage/open and completion owners. The
@@ -65,7 +80,6 @@ import hashlib
 import struct
 
 from scripts.game_data.contracts import CONTRACTS_DIR
-from scripts.game_data.il2cpp.native_image import read_reviewed_contract
 from scripts.game_data.wwise_source_queue_native import validate_native_group_declarations, validate_native_group_windows
 from scripts.game_data import wwise_decoder_provider_native as preparation
 from scripts.game_data.wwise_package_transform_native import load_transform_contract
@@ -77,7 +91,7 @@ from scripts.game_data.wwise_external_package_native import load_package_contrac
 from scripts.game_data.wwise_codec_factory_native import load_codec_contract
 
 CONTRACT_PATH = CONTRACTS_DIR / 'wwise_standard_stream_native.json'
-SCHEMA = 'endfield.wwise-standard-stream-native.v2'
+SCHEMA = 'endfield.wwise-standard-stream-native.v3'
 DEPENDENCIES = {
     'standardConstructor': ('wwise_package_transform_native','queuedReceiverConstructor'),
     'providerOpen': ('wwise_source_provider_dispatch_native','anonymousProviderStorageOpen'),
@@ -109,7 +123,7 @@ LEAF_DEPENDENCIES = {
 
 
 def load_standard_stream_contract(path=CONTRACT_PATH):
-    value, _ = read_reviewed_contract(path,schema=SCHEMA,status='reviewedCurrentBuild',label='wwise-standard-stream')
+    value, _ = preparation.read_package_chain_contract(path,schema=SCHEMA,label='wwise-standard-stream')
     return value
 
 
@@ -249,5 +263,24 @@ def validate_standard_stream_bytes(contract,image,bodies,records,parent,*,depend
         expected = image.image_base+int(groups[row['targetGroup']]['entryRva'],16)
         if len(raw) != 8 or hashlib.sha256(raw).hexdigest() != row['sha256'] or struct.unpack('<Q',raw)[0] != expected:
             fail('standardStreamSlotBytes',row['key'],hex(expected),raw.hex())
+    anchored = {row['targetGroup'] for row in contract['directEdges']}|{row['targetGroup'] for row in contract['addressPointBindings']}
+    for row in preparation._rows(contract['addressBindings'],'addressBindings',16):
+        raw = _read_instruction(image,groups,row,7)
+        actual = (int(row['rva'],16)+7+struct.unpack_from('<i',raw,3)[0]
+                  if raw[0] in (0x48,0x4c) and raw[1] == 0x8d and raw[2] & 0xc7 == 5 else None)
+        target = row['target']
+        if isinstance(target,dict) and set(target) == {'addressPointRva'}:
+            expected = int(target['addressPointRva'],16)
+            if not any(int(p['addressPointRva'],16) == expected for p in contract['addressPointBindings']):
+                fail('standardStreamAddressTarget',row['group'],'address point with bound slots',target)
+        elif isinstance(target,str) and target in groups:
+            expected = int(groups[target]['entryRva'],16);anchored.add(target)
+        else:
+            fail('standardStreamAddressTarget',row['group'],'address point or known group',target)
+        if actual != expected:
+            fail('standardStreamAddress',row['group']+'@'+row['rva'],hex(expected),None if actual is None else hex(actual))
+    unanchored = sorted(g['key'] for g in contract['nativeGroups'] if g['key'] not in anchored)
+    if unanchored:
+        fail('standardStreamGroupAnchor','nativeGroups','every owned group reached by an edge, slot or address binding',unanchored)
     if covered != set(layout):
         fail('standardStreamFieldCoverage','layout',sorted(layout),sorted(covered))

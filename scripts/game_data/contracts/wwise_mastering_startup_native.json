@@ -2,19 +2,19 @@
   "schema": "endfield.wwise-mastering-startup-native-contract.v2",
   "status": "reviewed",
   "nativeInputs": {
-    "gameAssemblySha256": "c24495e51b406f03b03890c4788ee618ae022c991405be5d5b8b787cb775ae89",
-    "globalMetadataSha256": "0076743397acadf03d3b0064343a963c7c88863b8160526d397e4b3efb96f02e",
-    "akSoundEngineSha256": "fd75d48813dc5b6497f0fd18b1aee1912b8383ffa0ac229ad45a147a7ed052c6",
-    "akSoundEngineFileSize": 3586536
+    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
+    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
+    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "akSoundEngineFileSize": 3587560
   },
   "evidenceBoundary": "conditional",
   "pe": {
-    "optionalHeaderRva": "0x138",
+    "optionalHeaderRva": "0x140",
     "entryPointFieldOffset": 16
   },
   "methods": {
     "entry": {
-      "rva": "0x25c2b8",
+      "rva": "0x25ce58",
       "bodyLength": 61,
       "bodySha256": "bd3a708d620d45e1fb5ef343dbddbe4c1910a7abd4919d582d90fd3083b86503",
       "program": [
@@ -27,7 +27,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25c744"
+          "target": "external25d2e4"
         },
         {
           "offset": 33,
@@ -43,9 +43,9 @@
       ]
     },
     "dllStart": {
-      "rva": "0x25c190",
+      "rva": "0x25cd30",
       "bodyLength": 296,
-      "bodySha256": "ee5da9544a76c6c272f847709db0d89322e5fe7def298041292c1132b4268a6d",
+      "bodySha256": "3fe0abe03abd2c39039bec0eb6340a068e388e53309e3727524eb5b968a4caa0",
       "program": [
         {
           "offset": 0,
@@ -56,7 +56,7 @@
           "prefixHex": "3915",
           "suffixHex": "",
           "targetKind": "reference",
-          "target": "reference349284"
+          "target": "reference3492c4"
         },
         {
           "offset": 44,
@@ -67,7 +67,7 @@
           "prefixHex": "488b05",
           "suffixHex": "",
           "targetKind": "reference",
-          "target": "reference2dc478"
+          "target": "reference2dce38"
         },
         {
           "offset": 68,
@@ -100,7 +100,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external3e8d0"
+          "target": "external402e0"
         },
         {
           "offset": 138,
@@ -111,7 +111,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external3e8d0"
+          "target": "external402e0"
         },
         {
           "offset": 166,
@@ -122,14 +122,14 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25c110"
+          "target": "external25ccb0"
         },
         {
           "offset": 177,
           "prefixHex": "488b05",
           "suffixHex": "",
           "targetKind": "reference",
-          "target": "reference2dc478"
+          "target": "reference2dce38"
         },
         {
           "offset": 184,
@@ -162,7 +162,7 @@
           "prefixHex": "488b05",
           "suffixHex": "",
           "targetKind": "reference",
-          "target": "reference2dc478"
+          "target": "reference2dce38"
         },
         {
           "offset": 242,
@@ -182,7 +182,7 @@
       ]
     },
     "reasonRoute": {
-      "rva": "0x25bfa8",
+      "rva": "0x25cb48",
       "bodyLength": 80,
       "bodySha256": "95a7d033572a91ede6e3864bc93fed57353b6f0334727c296d129ecbc53a5b90",
       "program": [
@@ -195,7 +195,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25b8f4"
+          "target": "external25c494"
         },
         {
           "offset": 38,
@@ -206,7 +206,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25b8cc"
+          "target": "external25c46c"
         },
         {
           "offset": 45,
@@ -228,14 +228,14 @@
           "prefixHex": "e9",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25c110"
+          "target": "external25ccb0"
         }
       ]
     },
     "processAttach": {
-      "rva": "0x25bff8",
+      "rva": "0x25cb98",
       "bodyLength": 278,
-      "bodySha256": "39f4e4d22a8582d463a636c0ecf0ce66f73ad0126729d0c24b1da66eaa869612",
+      "bodySha256": "ee67db3b1feea2096a311019535e494fabedea6b61ac547e3e63346652230646",
       "program": [
         {
           "offset": 0,
@@ -246,7 +246,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25b9b0"
+          "target": "external25c550"
         },
         {
           "offset": 34,
@@ -257,7 +257,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25b844"
+          "target": "external25c3e4"
         },
         {
           "offset": 47,
@@ -268,7 +268,7 @@
           "prefixHex": "833d",
           "suffixHex": "00",
           "targetKind": "reference",
-          "target": "reference349230"
+          "target": "reference349270"
         },
         {
           "offset": 63,
@@ -279,14 +279,14 @@
           "prefixHex": "c705",
           "suffixHex": "01000000",
           "targetKind": "reference",
-          "target": "reference349230"
+          "target": "reference349270"
         },
         {
           "offset": 79,
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25b8b4"
+          "target": "external25c454"
         },
         {
           "offset": 84,
@@ -297,35 +297,35 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25c830"
+          "target": "external25d3d0"
         },
         {
           "offset": 93,
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25c7f0"
+          "target": "external25d390"
         },
         {
           "offset": 98,
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25c80c"
+          "target": "external25d3ac"
         },
         {
           "offset": 103,
           "prefixHex": "488d15",
           "suffixHex": "",
           "targetKind": "reference",
-          "target": "reference28be20"
+          "target": "reference28ce20"
         },
         {
           "offset": 110,
           "prefixHex": "488d0d",
           "suffixHex": "",
           "targetKind": "reference",
-          "target": "reference28bdf0"
+          "target": "reference28cdf0"
         },
         {
           "offset": 117,
@@ -343,7 +343,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25b880"
+          "target": "external25c420"
         },
         {
           "offset": 131,
@@ -375,7 +375,7 @@
           "prefixHex": "c705",
           "suffixHex": "02000000",
           "targetKind": "reference",
-          "target": "reference349230"
+          "target": "reference349270"
         },
         {
           "offset": 164,
@@ -386,7 +386,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25bb10"
+          "target": "external25c6b0"
         },
         {
           "offset": 174,
@@ -397,7 +397,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25c828"
+          "target": "external25d3c8"
         },
         {
           "offset": 184,
@@ -408,7 +408,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25ba78"
+          "target": "external25c618"
         },
         {
           "offset": 201,
@@ -430,7 +430,7 @@
           "prefixHex": "ff05",
           "suffixHex": "",
           "targetKind": "reference",
-          "target": "reference349284"
+          "target": "reference3492c4"
         },
         {
           "offset": 235,
@@ -441,7 +441,7 @@
           "prefixHex": "e8",
           "suffixHex": "",
           "targetKind": "external",
-          "target": "external25c464"
+          "target": "external25d004"
         },
         {
           "offset": 276,
@@ -450,9 +450,9 @@
       ]
     },
     "initializerWalk": {
-      "rva": "0x27903c",
+      "rva": "0x279a54",
       "bodyLength": 65,
-      "bodySha256": "821ddfe7b93b890b9f51d61665377f0453b79afcc56b4a2557609f4f03b6dc8f",
+      "bodySha256": "12850f1497b680a946d5624765b89ae55f86a663ab597ade29db5e2e618a2c53",
       "program": [
         {
           "offset": 0,
@@ -472,9 +472,9 @@
       ]
     },
     "guardThunk": {
-      "rva": "0x2894d0",
+      "rva": "0x289ef0",
       "bodyLength": 6,
-      "bodySha256": "a967c55598b7207bd5e980ea250fffd26f2347b6879f06593e7228071423c252",
+      "bodySha256": "03361381e59874ba053a363e9554ec3a2e8ebebc2d12e372ec082bf22e37c71b",
       "program": [
         {
           "offset": 0,
@@ -486,7 +486,7 @@
       ]
     },
     "guardTarget": {
-      "rva": "0x2894b0",
+      "rva": "0x289ed0",
       "bodyLength": 2,
       "bodySha256": "b5916d40205265465cce91e2cd0704bf6e1e36263acfe53c729a06f296e9f353",
       "program": [
@@ -497,9 +497,9 @@
       ]
     },
     "errorInitializerWalk": {
-      "rva": "0x279080",
+      "rva": "0x279a98",
       "bodyLength": 71,
-      "bodySha256": "f3881921d67c778790b052455aabb00f0b5f538d5d267e4fba72a8217fc7088f",
+      "bodySha256": "db18a42df2ba597ed5d9f0e8a5e9c39eb87026d014c7662b98404f0aae2971fa",
       "program": [
         {
           "offset": 0,
@@ -519,9 +519,9 @@
       ]
     },
     "fmaInitialize": {
-      "rva": "0x27c770",
+      "rva": "0x27d190",
       "bodyLength": 112,
-      "bodySha256": "82a10fc413715b45bf7427fbb1e362d19d221852afdc21aa460779f92fae1a60",
+      "bodySha256": "ce2b6904357b56952843fa063c2aaa26171df1c45e119efcdd527263e000878c",
       "program": [
         {
           "offset": 0,
@@ -571,100 +571,100 @@
     }
   },
   "references": {
-    "reference349284": {
-      "rva": "0x349284"
+    "reference3492c4": {
+      "rva": "0x3492c4"
     },
-    "reference2dc478": {
-      "rva": "0x2dc478"
+    "reference2dce38": {
+      "rva": "0x2dce38"
     },
     "guardTargetPointer": {
-      "rva": "0x28b498"
+      "rva": "0x28c498"
     },
-    "reference349230": {
-      "rva": "0x349230"
+    "reference349270": {
+      "rva": "0x349270"
     },
-    "reference28be20": {
-      "rva": "0x28be20"
+    "reference28ce20": {
+      "rva": "0x28ce20"
     },
-    "reference28bdf0": {
-      "rva": "0x28bdf0"
+    "reference28cdf0": {
+      "rva": "0x28cdf0"
     },
     "initializerEnd": {
-      "rva": "0x28bdd8"
+      "rva": "0x28cdd8"
     },
     "initializerBegin": {
-      "rva": "0x28b4c0"
+      "rva": "0x28c4c0"
     },
     "guardDispatchPointer": {
-      "rva": "0x28b4a0"
+      "rva": "0x28c4a0"
     },
     "cpuAvailability": {
-      "rva": "0x34a128"
+      "rva": "0x34a168"
     }
   },
   "externals": {
-    "external25c744": {
-      "rva": "0x25c744",
+    "external25d2e4": {
+      "rva": "0x25d2e4",
       "evidenceBoundary": "unresolved"
     },
-    "external3e8d0": {
-      "rva": "0x3e8d0",
+    "external402e0": {
+      "rva": "0x402e0",
       "evidenceBoundary": "unresolved"
     },
-    "external25c110": {
-      "rva": "0x25c110",
+    "external25ccb0": {
+      "rva": "0x25ccb0",
       "evidenceBoundary": "unresolved"
     },
-    "external25b8f4": {
-      "rva": "0x25b8f4",
+    "external25c494": {
+      "rva": "0x25c494",
       "evidenceBoundary": "unresolved"
     },
-    "external25b8cc": {
-      "rva": "0x25b8cc",
+    "external25c46c": {
+      "rva": "0x25c46c",
       "evidenceBoundary": "unresolved"
     },
-    "external25b9b0": {
-      "rva": "0x25b9b0",
+    "external25c550": {
+      "rva": "0x25c550",
       "evidenceBoundary": "unresolved"
     },
-    "external25b844": {
-      "rva": "0x25b844",
+    "external25c3e4": {
+      "rva": "0x25c3e4",
       "evidenceBoundary": "unresolved"
     },
-    "external25b8b4": {
-      "rva": "0x25b8b4",
+    "external25c454": {
+      "rva": "0x25c454",
       "evidenceBoundary": "unresolved"
     },
-    "external25c830": {
-      "rva": "0x25c830",
+    "external25d3d0": {
+      "rva": "0x25d3d0",
       "evidenceBoundary": "unresolved"
     },
-    "external25c7f0": {
-      "rva": "0x25c7f0",
+    "external25d390": {
+      "rva": "0x25d390",
       "evidenceBoundary": "unresolved"
     },
-    "external25c80c": {
-      "rva": "0x25c80c",
+    "external25d3ac": {
+      "rva": "0x25d3ac",
       "evidenceBoundary": "unresolved"
     },
-    "external25b880": {
-      "rva": "0x25b880",
+    "external25c420": {
+      "rva": "0x25c420",
       "evidenceBoundary": "unresolved"
     },
-    "external25bb10": {
-      "rva": "0x25bb10",
+    "external25c6b0": {
+      "rva": "0x25c6b0",
       "evidenceBoundary": "unresolved"
     },
-    "external25c828": {
-      "rva": "0x25c828",
+    "external25d3c8": {
+      "rva": "0x25d3c8",
       "evidenceBoundary": "unresolved"
     },
-    "external25ba78": {
-      "rva": "0x25ba78",
+    "external25c618": {
+      "rva": "0x25c618",
       "evidenceBoundary": "unresolved"
     },
-    "external25c464": {
-      "rva": "0x25c464",
+    "external25d004": {
+      "rva": "0x25d004",
       "evidenceBoundary": "unresolved"
     }
   },
@@ -675,293 +675,293 @@
       "0x1000",
       "0x1060",
       "0x1030",
-      "0x1110",
-      "0x10e0",
-      "0x1140",
-      "0x1160",
+      "0x1120",
+      "0x10f0",
       "0x1150",
-      "0x1180",
+      "0x1170",
+      "0x1160",
       "0x1190",
-      "0x11b0",
       "0x11a0",
       "0x11c0",
+      "0x11b0",
       "0x11d0",
-      "0x1230",
-      "0x11f0",
-      "0x1220",
-      "0x1210",
-      "0x1200",
       "0x11e0",
       "0x1240",
-      "0x1290",
+      "0x1200",
+      "0x1230",
+      "0x1220",
+      "0x1210",
+      "0x11f0",
+      "0x1250",
       "0x12a0",
       "0x12b0",
       "0x12c0",
       "0x12d0",
-      "0x1330",
-      "0x1310",
+      "0x12e0",
+      "0x1340",
       "0x1320",
-      "0x1380",
+      "0x1330",
       "0x1390",
+      "0x13a0",
+      "0x13d0",
       "0x13c0",
       "0x13b0",
-      "0x13a0",
-      "0x1410",
-      "0x14b0",
-      "0x14a0",
-      "0x1450",
       "0x1420",
-      "0x1490",
-      "0x1460",
       "0x14c0",
-      "0x14f0",
-      "0x1530",
+      "0x14b0",
+      "0x1460",
+      "0x1430",
+      "0x14a0",
+      "0x1470",
       "0x14d0",
-      "0x15a0",
+      "0x1500",
+      "0x1540",
+      "0x14e0",
       "0x15b0",
-      "0x1570",
-      "0x15d0",
       "0x15c0",
+      "0x1580",
       "0x15e0",
+      "0x15d0",
       "0x15f0",
       "0x1600",
-      "0x1620",
       "0x1610",
       "0x1630",
+      "0x1620",
       "0x1640",
-      "0x1690",
-      "0x1680",
-      "0x16b0",
       "0x1650",
       "0x16a0",
+      "0x1690",
+      "0x16c0",
+      "0x1660",
+      "0x16b0",
+      "0x16f0",
       "0x16e0",
-      "0x16d0",
-      "0x1720",
-      "0x1710",
       "0x1730",
-      "0x1760",
+      "0x1720",
+      "0x1740",
       "0x1770",
       "0x1780",
-      "0x17e0",
-      "0x1800",
-      "0x17c0",
-      "0x1840",
-      "0x17a0",
-      "0x1820",
-      "0x1860",
+      "0x1790",
+      "0x17f0",
+      "0x1810",
+      "0x17d0",
+      "0x1850",
+      "0x17b0",
+      "0x1830",
       "0x1870",
-      "0x1890",
-      "0x18b0",
-      "0x18d0",
-      "0x18f0",
-      "0x1940",
+      "0x1880",
+      "0x18a0",
+      "0x18c0",
+      "0x18e0",
       "0x1900",
-      "0x1920",
       "0x1950",
-      "0x19b0",
-      "0x19e0",
-      "0x1a40",
-      "0x1aa0",
-      "0x1ac0",
-      "0x1ae0",
-      "0x1b00",
-      "0x1b20",
-      "0x1b40",
-      "0x1b60",
-      "0x1b80",
-      "0x1ba0",
-      "0x1bc0",
-      "0x1be0",
-      "0x1c00",
-      "0x1c20",
-      "0x1c40",
-      "0x1c60",
-      "0x1c80",
-      "0x1ca0",
-      "0x1cc0",
-      "0x1ce0",
-      "0x1d00",
-      "0x1d20",
-      "0x1d40",
-      "0x1d70",
-      "0x1da0",
+      "0x1910",
+      "0x1930",
+      "0x1960",
+      "0x19c0",
+      "0x19f0",
+      "0x1a50",
+      "0x1ab0",
+      "0x1ad0",
+      "0x1af0",
+      "0x1b10",
+      "0x1b30",
+      "0x1b50",
+      "0x1b70",
+      "0x1b90",
+      "0x1bb0",
+      "0x1bd0",
+      "0x1bf0",
+      "0x1c10",
+      "0x1c30",
+      "0x1c50",
+      "0x1c70",
+      "0x1c90",
+      "0x1cb0",
+      "0x1cd0",
+      "0x1cf0",
+      "0x1d10",
+      "0x1d30",
+      "0x1d50",
+      "0x1d80",
+      "0x1db0",
+      "0x1e40",
       "0x1e30",
       "0x1e20",
-      "0x1e10",
-      "0x1df0",
-      "0x1dc0",
-      "0x1ec0",
+      "0x1e00",
+      "0x1dd0",
       "0x1ed0",
       "0x1ee0",
-      "0x1f00",
       "0x1ef0",
-      "0x1f20",
       "0x1f10",
+      "0x1f00",
       "0x1f30",
-      "0x1f50",
-      "0x1f70",
-      "0x1f90",
-      "0x1e60",
+      "0x1f20",
+      "0x1f40",
+      "0x1f60",
+      "0x1f80",
+      "0x1fa0",
       "0x1e70",
       "0x1e80",
-      "0x1e40",
-      "0x1e50",
       "0x1e90",
+      "0x1e50",
+      "0x1e60",
       "0x1ea0",
       "0x1eb0",
-      "0x2030",
+      "0x1ec0",
       "0x2040",
       "0x2050",
-      "0x2070",
       "0x2060",
-      "0x2090",
       "0x2080",
+      "0x2070",
       "0x20a0",
-      "0x20c0",
-      "0x20e0",
-      "0x2100",
-      "0x1fd0",
+      "0x2090",
+      "0x20b0",
+      "0x20d0",
+      "0x20f0",
+      "0x2110",
       "0x1fe0",
       "0x1ff0",
-      "0x1fb0",
-      "0x1fc0",
       "0x2000",
+      "0x1fc0",
+      "0x1fd0",
       "0x2010",
       "0x2020",
-      "0x21a0",
+      "0x2030",
       "0x21b0",
       "0x21c0",
-      "0x21e0",
       "0x21d0",
-      "0x2200",
       "0x21f0",
+      "0x21e0",
       "0x2210",
-      "0x2230",
-      "0x2250",
-      "0x2270",
-      "0x2140",
+      "0x2200",
+      "0x2220",
+      "0x2240",
+      "0x2260",
+      "0x2280",
       "0x2150",
       "0x2160",
-      "0x2120",
-      "0x2130",
       "0x2170",
+      "0x2130",
+      "0x2140",
       "0x2180",
       "0x2190",
-      "0x2310",
+      "0x21a0",
       "0x2320",
       "0x2330",
-      "0x2350",
       "0x2340",
-      "0x2370",
       "0x2360",
+      "0x2350",
       "0x2380",
-      "0x23a0",
-      "0x23c0",
-      "0x23e0",
-      "0x22b0",
+      "0x2370",
+      "0x2390",
+      "0x23b0",
+      "0x23d0",
+      "0x23f0",
       "0x22c0",
       "0x22d0",
-      "0x2290",
-      "0x22a0",
       "0x22e0",
+      "0x22a0",
+      "0x22b0",
       "0x22f0",
       "0x2300",
-      "0x2480",
+      "0x2310",
       "0x2490",
       "0x24a0",
-      "0x24c0",
       "0x24b0",
-      "0x24e0",
       "0x24d0",
+      "0x24c0",
       "0x24f0",
-      "0x2510",
-      "0x2530",
-      "0x2550",
-      "0x2420",
+      "0x24e0",
+      "0x2500",
+      "0x2520",
+      "0x2540",
+      "0x2560",
       "0x2430",
       "0x2440",
-      "0x2400",
-      "0x2410",
       "0x2450",
+      "0x2410",
+      "0x2420",
       "0x2460",
       "0x2470",
-      "0x25f0",
+      "0x2480",
       "0x2600",
       "0x2610",
-      "0x2630",
       "0x2620",
-      "0x2650",
       "0x2640",
+      "0x2630",
       "0x2660",
-      "0x2680",
-      "0x26a0",
-      "0x26c0",
-      "0x2590",
+      "0x2650",
+      "0x2670",
+      "0x2690",
+      "0x26b0",
+      "0x26d0",
       "0x25a0",
       "0x25b0",
-      "0x2570",
-      "0x2580",
       "0x25c0",
+      "0x2580",
+      "0x2590",
       "0x25d0",
       "0x25e0",
-      "0x2760",
+      "0x25f0",
       "0x2770",
       "0x2780",
-      "0x27a0",
       "0x2790",
-      "0x27c0",
       "0x27b0",
+      "0x27a0",
       "0x27d0",
-      "0x27f0",
-      "0x2810",
-      "0x2830",
-      "0x2700",
+      "0x27c0",
+      "0x27e0",
+      "0x2800",
+      "0x2820",
+      "0x2840",
       "0x2710",
       "0x2720",
-      "0x26e0",
-      "0x26f0",
       "0x2730",
+      "0x26f0",
+      "0x2700",
       "0x2740",
       "0x2750",
-      "0x28d0",
+      "0x2760",
       "0x28e0",
       "0x28f0",
-      "0x2910",
       "0x2900",
-      "0x2930",
       "0x2920",
+      "0x2910",
       "0x2940",
-      "0x2960",
-      "0x2980",
-      "0x29a0",
-      "0x2870",
+      "0x2930",
+      "0x2950",
+      "0x2970",
+      "0x2990",
+      "0x29b0",
       "0x2880",
       "0x2890",
-      "0x2850",
-      "0x2860",
       "0x28a0",
+      "0x2860",
+      "0x2870",
       "0x28b0",
       "0x28c0",
-      "0x2a40",
+      "0x28d0",
       "0x2a50",
       "0x2a60",
-      "0x2a80",
       "0x2a70",
-      "0x2aa0",
       "0x2a90",
+      "0x2a80",
       "0x2ab0",
-      "0x2ad0",
-      "0x2af0",
-      "0x2b10",
-      "0x29e0",
+      "0x2aa0",
+      "0x2ac0",
+      "0x2ae0",
+      "0x2b00",
+      "0x2b20",
       "0x29f0",
       "0x2a00",
-      "0x29c0",
-      "0x29d0",
       "0x2a10",
+      "0x29d0",
+      "0x29e0",
       "0x2a20",
       "0x2a30",
-      "0x2b30"
+      "0x2a40",
+      "0x2b40"
     ],
     "selectedInitializerJoins": [
       {
@@ -1052,16 +1052,16 @@
   },
   "meaningBoundary": "Static process-attach entry route invokes an earlier half-open error-returning initializer table, then the non-null Mastering SIMD initializer pointer range through file-default indirect dispatch. The earlier table contains the CPU-selector initializer: it tests declared CPUID/XGETBV bits and writes zero or one to the power/time helper selector, returning zero. Other prerequisite gates and earlier initializer returns, unchanged loader dispatch and no later selector/constant overwrite remain conditions. No live invocation, public CPU capability name, complete effects of other initializers, loader-patched guard implementation, thread/reinitialization/lifetime or whole CRT semantics established.",
   "cpuInitialization": {
-    "tableBeginReference": "reference28bdf0",
-    "tableEndReference": "reference28be20",
+    "tableBeginReference": "reference28cdf0",
+    "tableEndReference": "reference28ce20",
     "tableByteLength": 48,
     "entries": [
       null,
-      "0x25e8f8",
-      "0x269164",
-      "0x27c770",
-      "0x287d50",
-      "0x288c58"
+      "0x25f498",
+      "0x26a114",
+      "0x27d190",
+      "0x288770",
+      "0x289678"
     ],
     "selectedTableByteOffset": 24,
     "cpuidLeaf": 1,

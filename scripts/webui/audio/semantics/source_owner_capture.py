@@ -370,7 +370,7 @@ def audit(session: Path, game_root: Path | None = None, *, gameassembly: Path | 
                     result_gate = provider_gate.get("packageResultGate", {"status":"missing","detail":"package result gate unavailable"})
                     if result_gate.get("status") != "validated":
                         return {"schema":SCHEMA,"status":result_gate["status"],"claimsAvailable":False,"nativeGate":result_gate}
-                    profile = profiles.add_package_completion_entry(profile,result_gate["contract"])
+                    profile = profiles.add_package_completion_entry(profile,result_gate["contract"],children[1]["contract"])
                 if include_read:
                     read_gate=provider_gate.get('packageReadGate',{'status':'missing','detail':'package read gate unavailable'})
                     if read_gate.get('status')!='validated':

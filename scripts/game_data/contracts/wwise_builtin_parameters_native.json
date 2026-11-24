@@ -1,22 +1,22 @@
 {
-  "schema": "endfield.wwise-built-in-parameters-native.v5",
+  "schema": "endfield.wwise-built-in-parameters-native.v6",
   "status": "reviewedCurrentBuild",
   "nativeInputs": {
-    "gameAssemblySha256": "c24495e51b406f03b03890c4788ee618ae022c991405be5d5b8b787cb775ae89",
-    "globalMetadataSha256": "0076743397acadf03d3b0064343a963c7c88863b8160526d397e4b3efb96f02e",
-    "akSoundEngineSha256": "fd75d48813dc5b6497f0fd18b1aee1912b8383ffa0ac229ad45a147a7ed052c6",
-    "akSoundEngineFileSize": 3586536
+    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
+    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
+    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "akSoundEngineFileSize": 3587560
   },
   "nativeGroups": [
     {
       "key": "rayArrayBuild",
-      "entryRva": "0x1190e0",
+      "entryRva": "0x11a820",
       "windows": [
         {
-          "rva": "0x1190e0",
-          "bodyLength": 1224,
-          "bodySha256": "ca600a360470cfde86246c7e145e006e7c6825d0daacfc2e5cc6ab5c5467f7c6",
-          "unwindRva": "0x306cb8",
+          "rva": "0x11a820",
+          "bodyLength": 1218,
+          "bodySha256": "4d4923822c387778648eaba5968f0b5fe582b3395b6f75ef9a5565810de8422b",
+          "unwindRva": "0x30770c",
           "unwindInfoHex": "01380c2538680500292324c220f01ee01cd01ac01870176016301550",
           "windowKind": "fullExceptionExtent"
         }
@@ -31,73 +31,73 @@
       "instructionWitnesses": [
         {
           "role": "rowCount",
-          "rva": "0x1193e0",
-          "instructionHex": "8b5628"
+          "rva": "0x11ab20",
+          "instructionHex": "8b4628"
         },
         {
           "role": "rowStride",
-          "rva": "0x1193e3",
-          "instructionHex": "4869fa88000000"
+          "rva": "0x11ab23",
+          "instructionHex": "4869f888000000"
         },
         {
           "role": "rowBase",
-          "rva": "0x1193f0",
+          "rva": "0x11ab30",
           "instructionHex": "48037e20"
         },
         {
           "role": "distanceOutput",
-          "rva": "0x119497",
+          "rva": "0x11abd8",
           "instructionHex": "4c8bc7"
         },
         {
           "role": "calculateDistance",
-          "rva": "0x119511",
-          "instructionHex": "e8ba56ffff"
+          "rva": "0x11ac50",
+          "instructionHex": "e88b57ffff"
         }
       ]
     },
     {
       "key": "rayBuiltInPrepare",
-      "entryRva": "0x1195b0",
+      "entryRva": "0x11acf0",
       "windows": [
         {
-          "rva": "0x1195b0",
+          "rva": "0x11acf0",
           "bodyLength": 21,
           "bodySha256": "2ebe09f3abe54abdf227e07df74d3159f8716e03b824b4a62e44167d67662e9c",
-          "unwindRva": "0x306d48",
+          "unwindRva": "0x307764",
           "unwindInfoHex": "01130500136416001301120008500000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x1195c5",
+          "rva": "0x11ad05",
           "bodyLength": 153,
-          "bodySha256": "93d312d6c6124ede8b82a7c1a9f0a8d59ad43266ecbf25414f4539457871f57b",
-          "unwindRva": "0x306d58",
-          "unwindInfoHex": "213104003168080004341400b0951100c5951100486d3000",
+          "bodySha256": "ab99b2f9cd2ec931322055ad809cf11a76948619e2bd347513a11c448b7db685",
+          "unwindRva": "0x307774",
+          "unwindInfoHex": "213104003168080004341400f0ac110005ad110064773000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x11965e",
+          "rva": "0x11ad9e",
           "bodyLength": 91,
-          "bodySha256": "12af2744793dedea5657787cc1fc919be585491792070067987ac04dd1f3cdf7",
-          "unwindRva": "0x306d70",
-          "unwindInfoHex": "2108020008741500c59511005e961100586d3000",
+          "bodySha256": "d86887dd166cfaeb96998022d8120543d7dd9e3b7eddd697f2a72ceaec38453d",
+          "unwindRva": "0x30778c",
+          "unwindInfoHex": "210802000874150005ad11009ead110074773000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x1196b9",
+          "rva": "0x11adf9",
           "bodyLength": 29,
           "bodySha256": "7c8010a312dbed423d83c6469874b736ea275b0548799ea7a50e6df4e171907f",
-          "unwindRva": "0x306d84",
-          "unwindInfoHex": "21000000c59511005e961100586d3000",
+          "unwindRva": "0x3077a0",
+          "unwindInfoHex": "2100000005ad11009ead110074773000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x1196d6",
+          "rva": "0x11ae16",
           "bodyLength": 39,
-          "bodySha256": "b5bb25642d417014cfdbaf0e0bb97c23e2a34bf0c01648cb6a588decda1cf713",
-          "unwindRva": "0x306d94",
-          "unwindInfoHex": "21000000b0951100c5951100486d3000",
+          "bodySha256": "65f4e65d581fb7dcd1256858c6bad3366db3953b0f63a9044c13ae297f9741e4",
+          "unwindRva": "0x3077b0",
+          "unwindInfoHex": "21000000f0ac110005ad110064773000",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -113,67 +113,67 @@
       "instructionWitnesses": [
         {
           "role": "buildRays",
-          "rva": "0x119646",
+          "rva": "0x11ad86",
           "instructionHex": "e895faffff"
         },
         {
           "role": "selectRay",
-          "rva": "0x119651",
-          "instructionHex": "e80a080000"
+          "rva": "0x11ad91",
+          "instructionHex": "e86a060000"
         },
         {
           "role": "selectedIndex",
-          "rva": "0x119656",
+          "rva": "0x11ad96",
           "instructionHex": "8b45ff"
         },
         {
           "role": "selectedStride",
-          "rva": "0x119666",
+          "rva": "0x11ada6",
           "instructionHex": "4869f888000000"
         },
         {
           "role": "selectedBase",
-          "rva": "0x119671",
+          "rva": "0x11adb1",
           "instructionHex": "48037820"
         },
         {
           "role": "selectedInput",
-          "rva": "0x1196a9",
+          "rva": "0x11ade9",
           "instructionHex": "488bd7"
         },
         {
           "role": "updateBuiltIns",
-          "rva": "0x1196ac",
-          "instructionHex": "e87f080000"
+          "rva": "0x11adec",
+          "instructionHex": "e8df070000"
         }
       ]
     },
     {
       "key": "raySelection",
-      "entryRva": "0x119e60",
+      "entryRva": "0x11b400",
       "windows": [
         {
-          "rva": "0x119e60",
-          "bodyLength": 30,
-          "bodySha256": "57f779f4d6a4955b55f22b71cb0b317c6d5ecbd8772adbe4cee73ed07cd4b13d",
-          "unwindRva": "0x303e28",
-          "unwindInfoHex": "01080300084204e002300000",
+          "rva": "0x11b400",
+          "bodyLength": 31,
+          "bodySha256": "36678b83dc197b31eaf8b7a8c5388f64224cc1915210b02c2efdf66404749f40",
+          "unwindRva": "0x3076c8",
+          "unwindInfoHex": "010c02000c720830",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x119e7e",
-          "bodyLength": 165,
-          "bodySha256": "b391a7c4f3ecabdd0d771cadc37599f86b4dba68a05b8ce690b1256db5fa89fd",
-          "unwindRva": "0x306c88",
-          "unwindInfoHex": "2114080014f404000f740b000a640a0005540800609e11007e9e1100283e3000",
+          "rva": "0x11b41f",
+          "bodyLength": 423,
+          "bodySha256": "611858e8d3bb4e500298eb6139c1cb65e34a5bf30d4b12da9071cc3e1dff1177",
+          "unwindRva": "0x3076d0",
+          "unwindInfoHex": "21200e0020e405001cc4070018f4040014d4060010740d0008640c0004540a0000b411001fb41100c8763000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x119f23",
-          "bodyLength": 12,
-          "bodySha256": "bd239e38973bf2f947683ddcdb93732519321c1d2c208d4ba646a8893edc7f20",
-          "unwindRva": "0x306ca8",
-          "unwindInfoHex": "21000000609e11007e9e1100283e3000",
+          "rva": "0x11b5c6",
+          "bodyLength": 9,
+          "bodySha256": "3649aa0f5cdbe9a1bccbc16dee1dac0d0007f6ee3094b7c00cb4ce19ca6a23d2",
+          "unwindRva": "0x3076fc",
+          "unwindInfoHex": "2100000000b411001fb41100c8763000",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -183,20 +183,20 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x119e60",
-          "instructionHex": "4053"
+          "rva": "0x11b400",
+          "instructionHex": "88542410"
         }
       ]
     },
     {
       "key": "rayDistance",
-      "entryRva": "0x10ebd0",
+      "entryRva": "0x1103e0",
       "windows": [
         {
-          "rva": "0x10ebd0",
+          "rva": "0x1103e0",
           "bodyLength": 708,
-          "bodySha256": "1658eeb0206475880de8d6b8093b77bb6a21536ae80e930e293fd0a06a37de11",
-          "unwindRva": "0x305e48",
+          "bodySha256": "1a506462598ed1a2dd6a9fc7a5093794eb6b653155ba9ac65b5c4070bf801313",
+          "unwindRva": "0x30694c",
           "unwindInfoHex": "01480b0048a802004298030038880400327805002768060004e20000",
           "windowKind": "fullExceptionExtent"
         }
@@ -219,80 +219,80 @@
       "instructionWitnesses": [
         {
           "role": "sourcePointX",
-          "rva": "0x10ebd4",
+          "rva": "0x1103e4",
           "instructionHex": "f2410f106018"
         },
         {
           "role": "sourcePointY",
-          "rva": "0x10ebdd",
+          "rva": "0x1103ed",
           "instructionHex": "f2410f106820"
         },
         {
           "role": "sourcePointZ",
-          "rva": "0x10ebf7",
+          "rva": "0x110407",
           "instructionHex": "f2410f107028"
         },
         {
           "role": "listenerPointX",
-          "rva": "0x10ebe6",
+          "rva": "0x1103f6",
           "instructionHex": "f20f5c4178"
         },
         {
           "role": "listenerPointY",
-          "rva": "0x10ec20",
+          "rva": "0x110430",
           "instructionHex": "f20f5c8180000000"
         },
         {
           "role": "listenerPointZ",
-          "rva": "0x10ec36",
+          "rva": "0x110446",
           "instructionHex": "f20f5c8188000000"
         },
         {
           "role": "normSqrt",
-          "rva": "0x10ec5d",
+          "rva": "0x11046d",
           "instructionHex": "f3440f51c2"
         },
         {
           "role": "probeOwner",
-          "rva": "0x10ebeb",
+          "rva": "0x1103fb",
           "instructionHex": "488b8198000000"
         },
         {
           "role": "probeSqrt",
-          "rva": "0x10ecd0",
+          "rva": "0x1104e0",
           "instructionHex": "f30f51d9"
         },
         {
           "role": "listenerScaling",
-          "rva": "0x10ee48",
+          "rva": "0x110658",
           "instructionHex": "f30f108990000000"
         },
         {
           "role": "sourceScaling",
-          "rva": "0x10ee5a",
+          "rva": "0x11066a",
           "instructionHex": "f3410f594978"
         },
         {
           "role": "scaledDistance",
-          "rva": "0x10ee7c",
+          "rva": "0x11068c",
           "instructionHex": "f30f5ed9"
         },
         {
           "role": "distanceStore",
-          "rva": "0x10ee86",
+          "rva": "0x110696",
           "instructionHex": "f3410f115830"
         }
       ]
     },
     {
       "key": "rayBuiltInUpdate",
-      "entryRva": "0x119f30",
+      "entryRva": "0x11b5d0",
       "windows": [
         {
-          "rva": "0x119f30",
-          "bodyLength": 500,
-          "bodySha256": "ac4c642e86bad10f13229bf81841cbb216a1d497c9bb82a781170d6605686f49",
-          "unwindRva": "0x306da4",
+          "rva": "0x11b5d0",
+          "bodyLength": 523,
+          "bodySha256": "70fa91bdc90abcbc2082da76149bfbca4ca7f20cc0139c08d1e41c27144d39ab",
+          "unwindRva": "0x3077c0",
           "unwindInfoHex": "01390a0039780500166806000f6413000f3412000fd20b70",
           "windowKind": "fullExceptionExtent"
         }
@@ -307,57 +307,57 @@
       "instructionWitnesses": [
         {
           "role": "distanceEnabled",
-          "rva": "0x119f46",
+          "rva": "0x11b5e6",
           "instructionHex": "f6414801"
         },
         {
           "role": "distanceInput",
-          "rva": "0x119f7d",
+          "rva": "0x11b61d",
           "instructionHex": "f30f105a30"
         },
         {
           "role": "distanceManager",
-          "rva": "0x119f87",
-          "instructionHex": "488b0d5aaa2200"
+          "rva": "0x11b627",
+          "instructionHex": "488b0d92932200"
         },
         {
           "role": "distanceBinding",
-          "rva": "0x119f8e",
+          "rva": "0x11b62e",
           "instructionHex": "ba01000000"
         },
         {
           "role": "distanceWrite",
-          "rva": "0x119f93",
-          "instructionHex": "e8188ffeff"
+          "rva": "0x11b633",
+          "instructionHex": "e87892feff"
         }
       ]
     },
     {
       "key": "builtInParameterWrite",
-      "entryRva": "0x102eb0",
+      "entryRva": "0x1048b0",
       "windows": [
         {
-          "rva": "0x102eb0",
-          "bodyLength": 72,
-          "bodySha256": "840ab907531a922182df9bba47ad68dcf4eabe12e43f279c84f4769d451807f1",
-          "unwindRva": "0x304ee4",
+          "rva": "0x1048b0",
+          "bodyLength": 74,
+          "bodySha256": "7e1110ad70a1b1a77b395af76e13501ab94bbf043dcf5b20619f8e0d31e232be",
+          "unwindRva": "0x3059d8",
           "unwindInfoHex": "010d06000d3411000d9209e007700660",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x102ef8",
-          "bodyLength": 201,
-          "bodySha256": "9a997c770e6c793717d1a69ac76f259e0a2818da642a95fd280c8573f310c6b2",
-          "unwindRva": "0x304ef4",
-          "unwindInfoHex": "2108020008541000b02e1000f82e1000e44e3000",
+          "rva": "0x1048fa",
+          "bodyLength": 197,
+          "bodySha256": "e93c71b34e3ea6df263e7d2320d7c84779fa619fd3fff4bb127e9b242616d785",
+          "unwindRva": "0x3059e8",
+          "unwindInfoHex": "2108020008541000b0481000fa481000d8593000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x102fc1",
+          "rva": "0x1049bf",
           "bodyLength": 17,
           "bodySha256": "bcafaaed5dd1823e6e37687322e6fa2cc183fb72ea94d76ba0591d17549e9b70",
-          "unwindRva": "0x304f08",
-          "unwindInfoHex": "21000000b02e1000f82e1000e44e3000",
+          "unwindRva": "0x3059fc",
+          "unwindInfoHex": "21000000b0481000fa481000d8593000",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -375,77 +375,61 @@
       "instructionWitnesses": [
         {
           "role": "bindingOrdinal",
-          "rva": "0x102ec3",
-          "instructionHex": "4883c605"
+          "rva": "0x1048c3",
+          "instructionHex": "4883c705"
         },
         {
           "role": "bindingList",
-          "rva": "0x102edd",
-          "instructionHex": "488b1cf1"
+          "rva": "0x1048e1",
+          "instructionHex": "488b1f"
         },
         {
           "role": "bindingCount",
-          "rva": "0x102ee1",
-          "instructionHex": "8b44f108"
+          "rva": "0x1048e4",
+          "instructionHex": "8b4708"
         },
         {
           "role": "packedKey",
-          "rva": "0x102f10",
+          "rva": "0x104910",
           "instructionHex": "488b0b"
         },
         {
           "role": "keyType",
-          "rva": "0x102f1a",
+          "rva": "0x10491a",
           "instructionHex": "0fb6c0"
         },
         {
           "role": "exactId",
-          "rva": "0x102f40",
+          "rva": "0x104940",
           "instructionHex": "394808"
         },
         {
           "role": "skipOverride",
-          "rva": "0x102f64",
+          "rva": "0x104964",
           "instructionHex": "4883782000"
         },
         {
           "role": "providedValue",
-          "rva": "0x102f97",
+          "rva": "0x104997",
           "instructionHex": "896c2470"
         },
         {
           "role": "applyScopedValue",
-          "rva": "0x102f9b",
-          "instructionHex": "e8804d0600"
+          "rva": "0x10499b",
+          "instructionHex": "e8e03c0600"
         }
       ]
     },
     {
       "key": "parameterScopedValueApply",
-      "entryRva": "0x167d20",
+      "entryRva": "0x168680",
       "windows": [
         {
-          "rva": "0x167d20",
-          "bodyLength": 76,
-          "bodySha256": "a3a788f2586bd26e14ea469917ec7f00a5d461d43252e33db16ee4aaf1af20ad",
-          "unwindRva": "0x30c458",
-          "unwindInfoHex": "0116080016d20ff00dd00bc00970086007300650",
-          "windowKind": "fullExceptionExtent"
-        },
-        {
-          "rva": "0x167d6c",
-          "bodyLength": 335,
-          "bodySha256": "508253fffa6965127e41d040c0e50e901ce1bb3a99825331ed1fc18ca8cc9a76",
-          "unwindRva": "0x30c46c",
-          "unwindInfoHex": "2108020008e41700207d16006c7d160058c43000",
-          "windowKind": "fullExceptionExtent"
-        },
-        {
-          "rva": "0x167ebb",
-          "bodyLength": 149,
-          "bodySha256": "7f975d2bc215c7c769f16baa80a763b3c6cbac3daf8c2e2fd5f97bbf7b1e3ad1",
-          "unwindRva": "0x30c480",
-          "unwindInfoHex": "21000000207d16006c7d160058c43000",
+          "rva": "0x168680",
+          "bodyLength": 557,
+          "bodySha256": "7089781dd27b69add26efd9fef2d501d11914523e5e9107c77442bef2432e193",
+          "unwindRva": "0x30ce7c",
+          "unwindInfoHex": "018c0a008c34170017d210f00ee00cd00ac0087007600650",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -461,50 +445,50 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x167d20",
+          "rva": "0x168680",
           "instructionHex": "4c89442418"
         },
         {
           "role": "scopeCopy0",
-          "rva": "0x167d8e",
+          "rva": "0x1686e0",
           "instructionHex": "0f1006"
         },
         {
           "role": "scopeCopy1",
-          "rva": "0x167d95",
+          "rva": "0x1686e7",
           "instructionHex": "0f104e10"
         },
         {
           "role": "scopeCopy2",
-          "rva": "0x167da1",
+          "rva": "0x1686f3",
           "instructionHex": "0f104620"
         },
         {
           "role": "notificationDispatch",
-          "rva": "0x167e5c",
-          "instructionHex": "e8afb7ffff"
+          "rva": "0x1687c5",
+          "instructionHex": "e856b7ffff"
         },
         {
           "role": "valueUpdate",
-          "rva": "0x167e10",
-          "instructionHex": "e83b010000"
+          "rva": "0x168779",
+          "instructionHex": "e832010000"
         },
         {
           "role": "scopeEntry",
-          "rva": "0x167d52",
-          "instructionHex": "e879f4ffff"
+          "rva": "0x1686b3",
+          "instructionHex": "e848f4ffff"
         }
       ]
     },
     {
       "key": "transitionManagerProcess",
-      "entryRva": "0xec280",
+      "entryRva": "0xeddd0",
       "windows": [
         {
-          "rva": "0xec280",
+          "rva": "0xeddd0",
           "bodyLength": 56,
           "bodySha256": "508c3c966a8ce1238bee7bcfdf6ea597f86859ba073b10169801523f2e1d2497",
-          "unwindRva": "0x2efac4",
+          "unwindRva": "0x2f043c",
           "unwindInfoHex": "010a04000a3406000a320670",
           "windowKind": "fullExceptionExtent"
         }
@@ -517,47 +501,47 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0xec280",
+          "rva": "0xeddd0",
           "instructionHex": "48895c2408"
         },
         {
           "role": "firstList",
-          "rva": "0xec296",
+          "rva": "0xedde6",
           "instructionHex": "e8b5feffff"
         },
         {
           "role": "secondList",
-          "rva": "0xec2a4",
+          "rva": "0xeddf4",
           "instructionHex": "e8a7feffff"
         }
       ]
     },
     {
       "key": "transitionListProcess",
-      "entryRva": "0xec150",
+      "entryRva": "0xedca0",
       "windows": [
         {
-          "rva": "0xec150",
+          "rva": "0xedca0",
           "bodyLength": 39,
           "bodySha256": "25b46309439253f54a2c57f07924da1e5a64f1a3d759c4b91e80c536f528b3ef",
-          "unwindRva": "0x302e4c",
+          "unwindRva": "0x3039ac",
           "unwindInfoHex": "010e06000e640b000e320af008c00670",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0xec177",
+          "rva": "0xedcc7",
           "bodyLength": 245,
-          "bodySha256": "aa503500d53d1b55c093c02102cf114d736de80b2a201f602072e62222ce4de3",
-          "unwindRva": "0x302e5c",
-          "unwindInfoHex": "2114060014e40a000a5409000534080050c10e0077c10e004c2e3000",
+          "bodySha256": "7233587fb0932c7c1dc3becb7485777805b2abaf81e26570c096797aa3d93e0d",
+          "unwindRva": "0x3039bc",
+          "unwindInfoHex": "2114060014e40a000a54090005340800a0dc0e00c7dc0e00ac393000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0xec26c",
+          "rva": "0xeddbc",
           "bodyLength": 15,
           "bodySha256": "208344ba79fdd58996bac95877905258ef50a878f0a085c016024ee7eb0b0b96",
-          "unwindRva": "0x302e78",
-          "unwindInfoHex": "2100000050c10e0077c10e004c2e3000",
+          "unwindRva": "0x3039d8",
+          "unwindInfoHex": "21000000a0dc0e00c7dc0e00ac393000",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -569,47 +553,47 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0xec150",
+          "rva": "0xedca0",
           "instructionHex": "4889742420"
         },
         {
           "role": "advance",
-          "rva": "0xec201",
-          "instructionHex": "e8aaf1ffff"
+          "rva": "0xedd51",
+          "instructionHex": "e8baf1ffff"
         },
         {
           "role": "completionRemove",
-          "rva": "0xec22a",
+          "rva": "0xedd7a",
           "instructionHex": "ff4e08"
         }
       ]
     },
     {
       "key": "transitionAdvance",
-      "entryRva": "0xeb3b0",
+      "entryRva": "0xecf10",
       "windows": [
         {
-          "rva": "0xeb3b0",
+          "rva": "0xecf10",
           "bodyLength": 48,
-          "bodySha256": "6b8c3961f6493665640306fc69f395165b908e807e4b3dcd5b374cb762b31ff8",
-          "unwindRva": "0x2f2e1c",
+          "bodySha256": "7381ce68670b577bf72db4a338c5315f2e5f901b77d04be86b133a8c97a0680f",
+          "unwindRva": "0x2f3a08",
           "unwindInfoHex": "010a04000a3408000a320670",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0xeb3e0",
+          "rva": "0xecf40",
           "bodyLength": 126,
           "bodySha256": "99eed38d8c0928d68abe69598094c6d7a129f5a90f665f60139280530da8db43",
-          "unwindRva": "0x302da0",
-          "unwindInfoHex": "2105020005640600b0b30e00e0b30e001c2e2f00",
+          "unwindRva": "0x303900",
+          "unwindInfoHex": "210502000564060010cf0e0040cf0e00083a2f00",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0xeb45e",
+          "rva": "0xecfbe",
           "bodyLength": 157,
-          "bodySha256": "5ea9afda961e8d28c5d25e8753b4cc3b507c121d3df25f8b864a569725dc127d",
-          "unwindRva": "0x302db4",
-          "unwindInfoHex": "21000000b0b30e00e0b30e001c2e2f00",
+          "bodySha256": "ffd7d47c9a8face3e0127d545c14e1c32fe9d67755ade929a1cb94fd24608ff9",
+          "unwindRva": "0x303914",
+          "unwindInfoHex": "2100000010cf0e0040cf0e00083a2f00",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -623,40 +607,40 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0xeb3b0",
+          "rva": "0xecf10",
           "instructionHex": "48895c2418"
         },
         {
           "role": "completionTarget",
-          "rva": "0xeb3cf",
+          "rva": "0xecf2f",
           "instructionHex": "f30f105b14"
         },
         {
           "role": "progressFraction",
-          "rva": "0xeb42d",
+          "rva": "0xecf8d",
           "instructionHex": "f30f5ed8"
         },
         {
           "role": "curveEvaluate",
-          "rva": "0xeb447",
+          "rva": "0xecfa7",
           "instructionHex": "e884030000"
         },
         {
           "role": "notifyUsers",
-          "rva": "0xeb4e7",
+          "rva": "0xed047",
           "instructionHex": "e864060000"
         }
       ]
     },
     {
       "key": "transitionNotifyUsers",
-      "entryRva": "0xebb50",
+      "entryRva": "0xed6b0",
       "windows": [
         {
-          "rva": "0xebb50",
+          "rva": "0xed6b0",
           "bodyLength": 166,
-          "bodySha256": "a2745e387292e7cb7c8c1cf33bc4260e52879d60f9af5e49effcc329597d5873",
-          "unwindRva": "0x302dd4",
+          "bodySha256": "92031a0686c179d2a624843081e73eb1eccca52904db74b7f1260cede2fb3ad5",
+          "unwindRva": "0x303934",
           "unwindInfoHex": "01290d252968020021e40b001a740a00136409000f3408000b23065202500000",
           "windowKind": "fullExceptionExtent"
         }
@@ -669,30 +653,30 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0xebb50",
+          "rva": "0xed6b0",
           "instructionHex": "4055"
         },
         {
           "role": "snapshotUsers",
-          "rva": "0xebbb1",
-          "instructionHex": "e85ad91900"
+          "rva": "0xed711",
+          "instructionHex": "e81ac81900"
         },
         {
           "role": "valueAndCompletionCallback",
-          "rva": "0xebbd0",
+          "rva": "0xed730",
           "instructionHex": "ff10"
         }
       ]
     },
     {
       "key": "transitionValueReceiver",
-      "entryRva": "0x168a10",
+      "entryRva": "0x169360",
       "windows": [
         {
-          "rva": "0x168a10",
+          "rva": "0x169360",
           "bodyLength": 153,
-          "bodySha256": "fefc8efed1d2ff5cd36da100103e9da8177b19ffd5399bf667fbaa47d0277fd5",
-          "unwindRva": "0x30c26c",
+          "bodySha256": "b4effe7e3a8d8c7f439281a96e67039707194a537a814b34caaf78649c9a8ac0",
+          "unwindRva": "0x30cc8c",
           "unwindInfoHex": "010a04000a3410000ad20670",
           "windowKind": "fullExceptionExtent"
         }
@@ -705,30 +689,30 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x168a10",
+          "rva": "0x169360",
           "instructionHex": "48895c2408"
         },
         {
           "role": "clearCompletedTransition",
-          "rva": "0x168a2b",
+          "rva": "0x16937b",
           "instructionHex": "48894b10"
         },
         {
           "role": "applyCurrentValue",
-          "rva": "0x168a8d",
-          "instructionHex": "e88ef2ffff"
+          "rva": "0x1693dd",
+          "instructionHex": "e89ef2ffff"
         }
       ]
     },
     {
       "key": "transitionInitialize",
-      "entryRva": "0xeb500",
+      "entryRva": "0xed060",
       "windows": [
         {
-          "rva": "0xeb500",
+          "rva": "0xed060",
           "bodyLength": 710,
-          "bodySha256": "ad2d526974ac73786a8f6616e34b843aca2169094bdb99fe38e5fbf1250a86e3",
-          "unwindRva": "0x302dc4",
+          "bodySha256": "ff58e4d07a0a12b1d902924941fb6b5172dace19034b4acf32f38adf05f91336",
+          "unwindRva": "0x303924",
           "unwindInfoHex": "010c06000c3409000c32087007600650",
           "windowKind": "fullExceptionExtent"
         }
@@ -746,72 +730,72 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0xeb500",
+          "rva": "0xed060",
           "instructionHex": "48895c2410"
         },
         {
           "role": "nativeFrequency",
-          "rva": "0xeb6b0",
-          "instructionHex": "8b0546432400"
+          "rva": "0xed210",
+          "instructionHex": "8b05e6272400"
         },
         {
           "role": "nativeQuantum",
-          "rva": "0xeb6c3",
-          "instructionHex": "0fb7053a432400"
+          "rva": "0xed223",
+          "instructionHex": "0fb705da272400"
         },
         {
           "role": "durationToSeconds",
-          "rva": "0xeb6cd",
-          "instructionHex": "f30f5915236c1a00"
+          "rva": "0xed22d",
+          "instructionHex": "f30f5915c3601a00"
         },
         {
           "role": "durationFrequency",
-          "rva": "0xeb6dc",
+          "rva": "0xed23c",
           "instructionHex": "f30f59d0"
         },
         {
           "role": "quantumDivision",
-          "rva": "0xeb6e0",
+          "rva": "0xed240",
           "instructionHex": "f30f5ed1"
         },
         {
           "role": "durationTicksInteger",
-          "rva": "0xeb6e4",
+          "rva": "0xed244",
           "instructionHex": "f3480f2cc2"
         },
         {
           "role": "durationTicksStore",
-          "rva": "0xeb6e9",
+          "rva": "0xed249",
           "instructionHex": "89471c"
         }
       ]
     },
     {
       "key": "parameterTransitionApply",
-      "entryRva": "0x165cc0",
+      "entryRva": "0x1665e0",
       "windows": [
         {
-          "rva": "0x165cc0",
+          "rva": "0x1665e0",
           "bodyLength": 295,
-          "bodySha256": "0fb2ba986af18dc6ab007607727bda37449a29e2a791a8c2a5a9a1edbc5b547e",
-          "unwindRva": "0x30c234",
+          "bodySha256": "b7ae118c859cd8a52f02075fb3c7d96bcdead07249617d3562c25cae62aa9741",
+          "unwindRva": "0x30cc54",
           "unwindInfoHex": "0123080023680700125414001234130012f20b70",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x165de7",
+          "rva": "0x166707",
           "bodyLength": 122,
-          "bodySha256": "d003d485b7b77d74ffab1c6d24ce1b652835513e498a07b9f092a4d16dbf8213",
-          "unwindRva": "0x30c248",
-          "unwindInfoHex": "2108020008641200c05c1600e75d160034c23000",
+          "bodySha256": "2130253f798e155b53f2ed2da30bda90016221fb212282674462cb44cc39c74a",
+          "unwindRva": "0x30cc68",
+          "unwindInfoHex": "2108020008641200e06516000767160054cc3000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x165e61",
+          "rva": "0x166781",
           "bodyLength": 60,
           "bodySha256": "47cfebdd88a794fd1dcf168beacbaf5e68f0e037c78fa62903c0bc65baa29e6b",
-          "unwindRva": "0x30c25c",
-          "unwindInfoHex": "21000000c05c1600e75d160034c23000",
+          "unwindRva": "0x30cc7c",
+          "unwindInfoHex": "21000000e06516000767160054cc3000",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -834,85 +818,85 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x165cc0",
+          "rva": "0x1665e0",
           "instructionHex": "48895c2410"
         },
         {
           "role": "policyMode",
-          "rva": "0x165d32",
+          "rva": "0x166652",
           "instructionHex": "8b10"
         },
         {
           "role": "rateIncrease",
-          "rva": "0x165d4a",
+          "rva": "0x16666a",
           "instructionHex": "f30f105004"
         },
         {
           "role": "increaseDelta",
-          "rva": "0x165d57",
+          "rva": "0x166677",
           "instructionHex": "f30f5cc1"
         },
         {
           "role": "increaseRateDivision",
-          "rva": "0x165d5b",
+          "rva": "0x16667b",
           "instructionHex": "f30f5ec2"
         },
         {
           "role": "rateDecrease",
-          "rva": "0x165d61",
+          "rva": "0x166681",
           "instructionHex": "f30f105008"
         },
         {
           "role": "decreaseDelta",
-          "rva": "0x165d6e",
+          "rva": "0x16668e",
           "instructionHex": "f30f5cc6"
         },
         {
           "role": "decreaseRateDivision",
-          "rva": "0x165d72",
+          "rva": "0x166692",
           "instructionHex": "f30f5ec2"
         },
         {
           "role": "fixedIncrease",
-          "rva": "0x165d82",
+          "rva": "0x1666a2",
           "instructionHex": "f30f104004"
         },
         {
           "role": "fixedDecrease",
-          "rva": "0x165d89",
+          "rva": "0x1666a9",
           "instructionHex": "f30f104008"
         },
         {
           "role": "durationScale",
-          "rva": "0x165d8e",
-          "instructionHex": "f30f590552c51200"
+          "rva": "0x1666ae",
+          "instructionHex": "f30f590532cc1200"
         },
         {
           "role": "truncateDuration",
-          "rva": "0x165d96",
+          "rva": "0x1666b6",
           "instructionHex": "f30f2cc8"
         },
         {
           "role": "maxRequestedDuration",
-          "rva": "0x165da4",
+          "rva": "0x1666c4",
           "instructionHex": "440f4ec1"
         },
         {
           "role": "positiveDuration",
-          "rva": "0x165da8",
+          "rva": "0x1666c8",
           "instructionHex": "4585c0"
         }
       ]
     },
     {
       "key": "parameterEntryDestructor",
-      "entryRva": "0x165290",
+      "entryRva": "0x165ac0",
       "windows": [
         {
-          "rva": "0x165290",
+          "rva": "0x165ac0",
           "bodyLength": 186,
-          "bodySha256": "c2572a470a4c275d7b4f68e7707d3e1fb15963ede5496821ede0cb591f45e9d5",
-          "unwindRva": "0x2f0384",
+          "bodySha256": "ea97a84c0337b8045a03c21afd33497fc475d838c16ace849022b34c82d307e6",
+          "unwindRva": "0x2f0fe0",
           "unwindInfoHex": "010f06000f6407000f3406000f320b70",
           "windowKind": "fullExceptionExtent"
         }
@@ -926,52 +910,52 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x165290",
+          "rva": "0x165ac0",
           "instructionHex": "48895c2408"
         },
         {
           "role": "scopedValuesDestroy",
-          "rva": "0x1652f3",
-          "instructionHex": "e8d82e0000"
+          "rva": "0x165b23",
+          "instructionHex": "e808300000"
         },
         {
           "role": "defaultTargetStorage",
-          "rva": "0x165318",
+          "rva": "0x165b48",
           "instructionHex": "488b5358"
         },
         {
           "role": "defaultTargetFree",
-          "rva": "0x165326",
-          "instructionHex": "e885baf4ff"
+          "rva": "0x165b56",
+          "instructionHex": "e895d2f4ff"
         }
       ]
     },
     {
       "key": "scopeEntryFactory",
-      "entryRva": "0x1671d0",
+      "entryRva": "0x167b00",
       "windows": [
         {
-          "rva": "0x1671d0",
+          "rva": "0x167b00",
           "bodyLength": 11,
           "bodySha256": "846155878a023c70b1c8a4b4db99c11784c575786e6fe12fcd0df890adb98aa4",
-          "unwindRva": "0x30c2e8",
+          "unwindRva": "0x30cd08",
           "unwindInfoHex": "010b04000b5207c005700460",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x1671db",
-          "bodyLength": 380,
-          "bodySha256": "79df923553473339a779ed49e12e8a0db4d9f0a1f0c408ecebbb54f692c2a12f",
-          "unwindRva": "0x30c2f4",
-          "unwindInfoHex": "21200a0020f404001ae4050013d40d000b540c0004340b00d0711600db711600e8c23000",
+          "rva": "0x167b0b",
+          "bodyLength": 385,
+          "bodySha256": "291eb10fcc5c5baf56a9bee56f3b00d8c83c25f745fd9ba0f9b17912d754acb7",
+          "unwindRva": "0x30cd14",
+          "unwindInfoHex": "21200a0020f404001ae4050013d40d000b540c0004340b00007b16000b7b160008cd3000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x167357",
+          "rva": "0x167c8c",
           "bodyLength": 30,
           "bodySha256": "cfdd835f75eb2c6440637104020079f8dca1fbfdd13b958d2fa326435290ba4c",
-          "unwindRva": "0x30c318",
-          "unwindInfoHex": "21000000d0711600db711600e8c23000",
+          "unwindRva": "0x30cd38",
+          "unwindInfoHex": "21000000007b16000b7b160008cd3000",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -985,57 +969,57 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x1671d0",
+          "rva": "0x167b00",
           "instructionHex": "488bc4"
         },
         {
           "role": "allocateValueRow",
-          "rva": "0x16724b",
-          "instructionHex": "e8d0fcffff"
+          "rva": "0x167b82",
+          "instructionHex": "e8c9fcffff"
         },
         {
           "role": "valueRowStride",
-          "rva": "0x167263",
+          "rva": "0x167b9a",
           "instructionHex": "488d0c92"
         },
         {
           "role": "newValueRow",
-          "rva": "0x167276",
+          "rva": "0x167bad",
           "instructionHex": "498930"
         },
         {
           "role": "selectedValueRow",
-          "rva": "0x167330",
+          "rva": "0x167bf9",
           "instructionHex": "488d34c8"
         }
       ]
     },
     {
       "key": "scopeTargetBind",
-      "entryRva": "0x155500",
+      "entryRva": "0x155e10",
       "windows": [
         {
-          "rva": "0x155500",
+          "rva": "0x155e10",
           "bodyLength": 44,
-          "bodySha256": "c8cab27a86d1fee1d0a2033e73ccb9ff22c2f58822f6d93d01c6b9407802a57a",
-          "unwindRva": "0x30af44",
+          "bodySha256": "5f01e20a2d5707c68822aea06df7e4c7e1750dbb18616441f3fe79555e38126a",
+          "unwindRva": "0x30a9a0",
           "unwindInfoHex": "010d06000d340a000d3209e007700660",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x15552c",
-          "bodyLength": 338,
-          "bodySha256": "a9c8035310c71de94b72399f99b650c589c3fd8dc462d947d63088fae7594596",
-          "unwindRva": "0x30af54",
-          "unwindInfoHex": "210d04000d54080005f40900005515002c55150044af3000",
+          "rva": "0x155e3c",
+          "bodyLength": 341,
+          "bodySha256": "d9d64bea5e97f255ce0497963ab1e22b2fccee08f25854e706cb7b6543794a57",
+          "unwindRva": "0x30b990",
+          "unwindInfoHex": "210d04000d54080005f40900105e15003c5e1500a0a93000",
           "windowKind": "fullExceptionExtent"
         },
         {
-          "rva": "0x15567e",
+          "rva": "0x155f91",
           "bodyLength": 14,
           "bodySha256": "3cc5a14267f899f0fee548706df07195a30b05bfcac0084c2e636a6085e23bab",
-          "unwindRva": "0x30af6c",
-          "unwindInfoHex": "21000000005515002c55150044af3000",
+          "unwindRva": "0x30b9a8",
+          "unwindInfoHex": "21000000105e15003c5e1500a0a93000",
           "windowKind": "fullExceptionExtent"
         }
       ],
@@ -1048,35 +1032,35 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x155500",
+          "rva": "0x155e10",
           "instructionHex": "48895c2418"
         },
         {
           "role": "scopeGetter",
-          "rva": "0x155546",
+          "rva": "0x155e56",
           "instructionHex": "ff10"
         },
         {
           "role": "moveTarget",
-          "rva": "0x155600",
+          "rva": "0x155f14",
           "instructionHex": "0f1003"
         },
         {
           "role": "removeSourceTarget",
-          "rva": "0x155636",
+          "rva": "0x155f49",
           "instructionHex": "41ff4e08"
         }
       ]
     },
     {
       "key": "scopedValueUpdate",
-      "entryRva": "0x167f50",
+      "entryRva": "0x1688b0",
       "windows": [
         {
-          "rva": "0x167f50",
-          "bodyLength": 573,
-          "bodySha256": "b453199fc5ab731124e1871e2f76ea192bd3bcee748471dab6e597447caac926",
-          "unwindRva": "0x2fdce8",
+          "rva": "0x1688b0",
+          "bodyLength": 570,
+          "bodySha256": "623629a9079cfed087fc7a0db54229fa88ecbf5aecdd679d430fccb10b59247f",
+          "unwindRva": "0x2feae0",
           "unwindInfoHex": "011c0c001c6414001c5413001c3412001cb218f016e014d012c01070",
           "windowKind": "fullExceptionExtent"
         }
@@ -1091,40 +1075,40 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x167f50",
+          "rva": "0x1688b0",
           "instructionHex": "48895c2408"
         },
         {
           "role": "transitionControl",
-          "rva": "0x167fa1",
+          "rva": "0x168901",
           "instructionHex": "85c0"
         },
         {
           "role": "transitionApply",
-          "rva": "0x1680cc",
-          "instructionHex": "e8efdbffff"
+          "rva": "0x168a30",
+          "instructionHex": "e8abdbffff"
         },
         {
           "role": "changedValue",
-          "rva": "0x168115",
+          "rva": "0x168a79",
           "instructionHex": "3b06"
         },
         {
           "role": "notifyValue",
-          "rva": "0x168139",
-          "instructionHex": "e812efffff"
+          "rva": "0x168a9d",
+          "instructionHex": "e8deeeffff"
         }
       ]
     },
     {
       "key": "subscriberValueDispatch",
-      "entryRva": "0x167050",
+      "entryRva": "0x167980",
       "windows": [
         {
-          "rva": "0x167050",
-          "bodyLength": 115,
-          "bodySha256": "917632afdb46510014cf26a0fe3ff7ed832e7683313e4fcc9fb8093d796faa6c",
-          "unwindRva": "0x2f64dc",
+          "rva": "0x167980",
+          "bodyLength": 119,
+          "bodySha256": "da3f1cb7aa0060de540adbec22cd08589406a6671e7ca35bce35179061aeecd9",
+          "unwindRva": "0x2f70a0",
           "unwindInfoHex": "010a04000a340a000a720670",
           "windowKind": "fullExceptionExtent"
         }
@@ -1139,93 +1123,99 @@
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x167050",
+          "rva": "0x167980",
           "instructionHex": "48895c2408"
         },
         {
           "role": "oldValue",
-          "rva": "0x16705a",
-          "instructionHex": "418b19"
+          "rva": "0x16798a",
+          "instructionHex": "458b19"
         },
         {
           "role": "newValue",
-          "rva": "0x167078",
-          "instructionHex": "448b18"
+          "rva": "0x1679ac",
+          "instructionHex": "448b10"
         },
         {
           "role": "notificationCounter",
-          "rva": "0x16707f",
+          "rva": "0x1679b3",
           "instructionHex": "fe4111"
         },
         {
           "role": "dispatch",
-          "rva": "0x16709d",
-          "instructionHex": "e81ea6ffff"
+          "rva": "0x1679d1",
+          "instructionHex": "e80aa6ffff"
         }
       ]
     },
     {
       "key": "subscriberCallbackDispatch",
-      "entryRva": "0x1616c0",
+      "entryRva": "0x161fe0",
       "windows": [
         {
-          "rva": "0x1616c0",
-          "bodyLength": 184,
-          "bodySha256": "844d9c6a7d8747adf44565399ffd42c11ae006c74b2e11dbd3eb284b8c9262d0",
-          "unwindRva": "0x2f8bb8",
+          "rva": "0x161fe0",
+          "bodyLength": 183,
+          "bodySha256": "488a2ae6f4459346c7b4f4950a3d3a574038de94db95f23a3dc865b6741044c0",
+          "unwindRva": "0x2f97b8",
           "unwindInfoHex": "010f06000f640d000f340c000f920b70",
           "windowKind": "fullExceptionExtent"
         }
       ],
       "requiredRoles": [
+        "dispatchCallback",
         "entry",
-        "subscriberPointer",
+        "mutationGuard",
         "newValuePointer",
         "oldValuePointer",
-        "scopePointer",
         "packedKey",
-        "dispatchCallback",
-        "mutationGuard"
+        "scopePointer",
+        "subscriberPointer",
+        "subscriberVtable"
       ],
       "instructionWitnesses": [
         {
           "role": "entry",
-          "rva": "0x1616c0",
+          "rva": "0x161fe0",
           "instructionHex": "48895c2408"
         },
         {
           "role": "subscriberPointer",
-          "rva": "0x1616f0",
+          "rva": "0x162010",
           "instructionHex": "488b0b"
         },
         {
           "role": "newValuePointer",
-          "rva": "0x1616f3",
-          "instructionHex": "488d5614"
+          "rva": "0x16201a",
+          "instructionHex": "488d4614"
         },
         {
           "role": "oldValuePointer",
-          "rva": "0x1616fa",
+          "rva": "0x162013",
           "instructionHex": "4c8d4e10"
         },
         {
           "role": "scopePointer",
-          "rva": "0x1616fe",
+          "rva": "0x16201e",
           "instructionHex": "4c8b4608"
         },
         {
           "role": "packedKey",
-          "rva": "0x16170a",
+          "rva": "0x162022",
           "instructionHex": "488b16"
         },
         {
+          "role": "subscriberVtable",
+          "rva": "0x162025",
+          "instructionHex": "4c8b11"
+        },
+        {
           "role": "dispatchCallback",
-          "rva": "0x16170d",
-          "instructionHex": "ff5008"
+          "rva": "0x16202d",
+          "instructionHex": "41ff5208"
         },
         {
           "role": "mutationGuard",
-          "rva": "0x161710",
+          "rva": "0x162031",
           "instructionHex": "f6471003"
         }
       ]
@@ -1523,15 +1513,17 @@
     "ownerContract": "wwise_effect_lifecycle_native",
     "addressPoint": "subscriberAddressPoint",
     "dispatchGroup": "subscriberCallbackDispatch",
+    "subscriberRole": "subscriberPointer",
+    "vtableRole": "subscriberVtable",
     "dispatchRole": "dispatchCallback"
   },
   "transition": {
     "group": "parameterTransitionApply",
-    "prefixStopBeforeRva": "0x165dab",
+    "prefixStopBeforeRva": "0x1666cb",
     "scaleFactor": {
       "role": "durationScale",
       "operandOffset": 4,
-      "rva": "0x2922e8",
+      "rva": "0x2932e8",
       "word": 1148846080
     },
     "modes": [
@@ -1553,9 +1545,9 @@
   },
   "transitionReceiverAddressPoint": {
     "constructorGroup": "scopedValueUpdate",
-    "leaRva": "0x168039",
-    "leaHex": "488d05582b1300",
-    "rva": "0x29ab98",
+    "leaRva": "0x16899c",
+    "leaHex": "488d053d311300",
+    "rva": "0x29bae0",
     "slot": 0,
     "receiverGroup": "transitionValueReceiver",
     "dispatchGroup": "transitionNotifyUsers",

@@ -2,93 +2,93 @@
   "schema": "endfield.wwise-mastering-consumer-native.v2",
   "status": "reviewedCurrentBuild",
   "nativeInputs": {
-    "gameAssemblySha256": "c24495e51b406f03b03890c4788ee618ae022c991405be5d5b8b787cb775ae89",
-    "globalMetadataSha256": "0076743397acadf03d3b0064343a963c7c88863b8160526d397e4b3efb96f02e",
-    "akSoundEngineSha256": "fd75d48813dc5b6497f0fd18b1aee1912b8383ffa0ac229ad45a147a7ed052c6",
-    "akSoundEngineFileSize": 3586536
+    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
+    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
+    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "akSoundEngineFileSize": 3587560
   },
   "evidenceBoundary": "direct",
   "classId": "0x00ba0003",
-  "effectVtableRva": "0x2dade8",
+  "effectVtableRva": "0x2db7c8",
   "callbackSlots": {
     "init": 48,
     "execute": 56
   },
   "methods": {
     "factory": {
-      "rva": "0x2431c0",
+      "rva": "0x243c10",
       "bodyLength": 197,
-      "bodySha256": "4eacef925ce83407a03deefe2dd40a1b82217bd6d589ac9cf3bf5041b67697a7"
+      "bodySha256": "3af625df99793ef4f98ded51a845228cd51059af5f4919f146b46e428a3d1ef3"
     },
     "parameterConstructor": {
-      "rva": "0x249630",
+      "rva": "0x24a080",
       "bodyLength": 117,
-      "bodySha256": "a5c7b769d8b51a78bfff0056700dffbf10a3401be520a9e4e59c883c43272078"
+      "bodySha256": "1a2140bcfc17d23203cd2ee9316d7f3dcbee3aef0de07016006db410626763a8"
     },
     "init": {
-      "rva": "0x246600",
+      "rva": "0x247050",
       "bodyLength": 235,
-      "bodySha256": "9f23f9584dc05fcd1743e3a359dfb690d6fd5338f73a30667ec6caa7cb510782"
+      "bodySha256": "d76ad937145e72134c76c232aa9b89ff7fb821ee38bc7a45e1ffa804dffdb8e5"
     },
     "execute": {
-      "rva": "0x2432d0",
+      "rva": "0x243d20",
       "bodyLength": 219,
-      "bodySha256": "ca10f624233e51dc8ea53c7beb6f29d62b3d98c347e9cbfe0698e8ec8889e950"
+      "bodySha256": "c1307068896b4f462e64d3965dd2ff188a26acd564a81ac57dc72ece927fb793"
     },
     "prepare": {
-      "rva": "0x2471c0",
+      "rva": "0x247c10",
       "bodyLength": 1841,
-      "bodySha256": "9f6b36c7d5c70ea6a58da299c58ccf5f808175b12732863802bb2da2fb32f5f8"
+      "bodySha256": "040a00cb02439249ea6b63e3476a9b90bc89f76f5132f0da7a5e156d8b05a7d0"
     },
     "refresh": {
-      "rva": "0x246a60",
+      "rva": "0x2474b0",
       "bodyLength": 1339,
-      "bodySha256": "67c34dc22b9447e01abccdb40dc7b221f6a8f82c6a9bcef58ac5d053ba6ec8f2"
+      "bodySha256": "d8e4f24dc66641d57fb3dd9275790a5d5bb7f0853611bf2bed4f2dab72300329"
     },
     "sync": {
-      "rva": "0x246900",
+      "rva": "0x247350",
       "bodyLength": 341,
       "bodySha256": "691a8931694ea04f6d8a9068d55d72d6a04edac356d3a413ce648f0cf1058dc5"
     },
     "convert": {
-      "rva": "0x248c70",
+      "rva": "0x2496c0",
       "bodyLength": 924,
       "bodySha256": "78081f39f39130b84a9b5c29fbfa035895c3948838832e6baa2a1bd031117247"
     },
     "convertSections": {
-      "rva": "0x24c7e0",
+      "rva": "0x24d230",
       "bodyLength": 260,
       "bodySha256": "bc12e36d80aed072fa12e770104b8cf878346bd874bc3f1f48b7163bab8a700c"
     },
     "engineControl": {
-      "rva": "0x249010",
+      "rva": "0x249a60",
       "bodyLength": 1510,
       "bodySha256": "14e3422e27ee9cb8cf25d61ed270c83e0ccb5ff24833e20e1052d7630d5025e1"
     },
     "sectionToggle": {
-      "rva": "0x24ce90",
+      "rva": "0x24d8e0",
       "bodyLength": 94,
       "bodySha256": "7e575be62993cc28f98b03d6ed8378d9c6f38aed1a5ca46a77163afc16fe070b"
     },
     "engineProcess": {
-      "rva": "0x24cd50",
+      "rva": "0x24d7a0",
       "bodyLength": 309,
-      "bodySha256": "20e6172e1eb59d130d77571c445c15d0c335bef876b4377ef0a28955b05a546e"
+      "bodySha256": "542f1a531be173a4d787c287a4dd712fb86f8cb857eb2619c9439cc9f3d7299b"
     },
     "engineInit": {
-      "rva": "0x24cb20",
+      "rva": "0x24d570",
       "bodyLength": 556,
       "bodySha256": "0fdc5c380a4a961dea147375a13167f8829f173dae4e725573a9f99157d22005"
     },
     "engineInitialize": {
-      "rva": "0x24d020",
+      "rva": "0x24da70",
       "bodyLength": 484,
-      "bodySha256": "e4ff2e008ad10980a7576addc841e9b1d15173adc055ace36f35ae80e1b9b4b3"
+      "bodySha256": "cf3c069cb050c75e65d7052b1fa074014d4694ad30290cb9597740b961ac2cea"
     },
     "bindCallbacks": {
-      "rva": "0x24c6b0",
+      "rva": "0x24d100",
       "bodyLength": 295,
-      "bodySha256": "b11f54da9fc7f5d35a3fcf008490112778cf535d03200b3888d5e4d72d978ec2"
+      "bodySha256": "e7cc25560091bee77a6ce3ae46d2d6ee82a73788c27fdd1b7729fa86efefeab4"
     }
   },
   "layout": {
@@ -118,7 +118,7 @@
       "convertDestinationBodyOffset": 679,
       "engineDescriptorBodyOffset": 615,
       "conversionCallBodyOffset": 193,
-      "conversionTargetRva": "0x24d5b0"
+      "conversionTargetRva": "0x24e000"
     },
     {
       "index": 1,
@@ -130,7 +130,7 @@
       "convertDestinationBodyOffset": 687,
       "engineDescriptorBodyOffset": 594,
       "conversionCallBodyOffset": 171,
-      "conversionTargetRva": "0x24dda0"
+      "conversionTargetRva": "0x24e7f0"
     },
     {
       "index": 2,
@@ -142,7 +142,7 @@
       "convertDestinationBodyOffset": 695,
       "engineDescriptorBodyOffset": 571,
       "conversionCallBodyOffset": 149,
-      "conversionTargetRva": "0x2512d0"
+      "conversionTargetRva": "0x251d20"
     },
     {
       "index": 3,
@@ -154,7 +154,7 @@
       "convertDestinationBodyOffset": 706,
       "engineDescriptorBodyOffset": 548,
       "conversionCallBodyOffset": 127,
-      "conversionTargetRva": "0x2507b0"
+      "conversionTargetRva": "0x251200"
     }
   ],
   "engineRecord": {
@@ -167,7 +167,7 @@
     "disabledValue": 1
   },
   "contextRoutine": {
-    "rva": "0x2433b0",
+    "rva": "0x243e00",
     "recordStrideBytes": 104,
     "ownershipBoundary": "The context key is retained and an indexed record is passed after refresh. This contract does not prove the routine's DSP meaning or observe live invocation."
   },
@@ -176,7 +176,7 @@
     "factoryVtableLea": {
       "method": "factory",
       "bodyOffset": 37,
-      "instructionHex": "488d0dfc7b0900"
+      "instructionHex": "488d0d8c7b0900"
     },
     "factoryVtableStore": {
       "method": "factory",
@@ -466,12 +466,12 @@
     "contextLookupCount": {
       "method": "execute",
       "bodyOffset": 69,
-      "instructionHex": "8b1545541000"
+      "instructionHex": "8b15354a1000"
     },
     "contextLookupTable": {
       "method": "execute",
       "bodyOffset": 88,
-      "instructionHex": "4c8b0d29541000"
+      "instructionHex": "4c8b0d194a1000"
     },
     "contextLookup": {
       "method": "execute",
@@ -486,7 +486,7 @@
     "contextRecordBase": {
       "method": "execute",
       "bodyOffset": 145,
-      "instructionHex": "48030d08541000"
+      "instructionHex": "48030df8491000"
     },
     "controlSectionDispatch": {
       "method": "engineControl",
@@ -561,7 +561,7 @@
     "engineInitializeOrderTable": {
       "method": "engineInitialize",
       "bodyOffset": 160,
-      "instructionHex": "488d0d29e40800"
+      "instructionHex": "488d0db9e30800"
     },
     "engineInitializeOrderPointers": {
       "method": "engineInitialize",
@@ -658,31 +658,31 @@
             "bodyOffset": 255,
             "kind": "lea",
             "prefixHex": "488d15",
-            "targetRva": "0x24d5b0"
+            "targetRva": "0x24e000"
           },
           {
             "bodyOffset": 262,
             "kind": "lea",
             "prefixHex": "488d05",
-            "targetRva": "0x24d7f0"
+            "targetRva": "0x24e240"
           },
           {
             "bodyOffset": 269,
             "kind": "lea",
             "prefixHex": "4c8d05",
-            "targetRva": "0x24d8e0"
+            "targetRva": "0x24e330"
           },
           {
             "bodyOffset": 276,
             "kind": "lea",
             "prefixHex": "4c8d15",
-            "targetRva": "0x24db10"
+            "targetRva": "0x24e560"
           },
           {
             "bodyOffset": 283,
             "kind": "lea",
             "prefixHex": "4c8d1d",
-            "targetRva": "0x24dd40"
+            "targetRva": "0x24e790"
           }
         ],
         "branchOffset": 290,
@@ -696,37 +696,37 @@
             "bodyOffset": 205,
             "kind": "lea",
             "prefixHex": "488d15",
-            "targetRva": "0x24dda0"
+            "targetRva": "0x24e7f0"
           },
           {
             "bodyOffset": 212,
             "kind": "lea",
             "prefixHex": "4c8d05",
-            "targetRva": "0x24ec50"
+            "targetRva": "0x24f6a0"
           },
           {
             "bodyOffset": 219,
             "kind": "lea",
             "prefixHex": "4c8d0d",
-            "targetRva": "0x24e670"
+            "targetRva": "0x24f0c0"
           },
           {
             "bodyOffset": 226,
             "kind": "lea",
             "prefixHex": "4c8d15",
-            "targetRva": "0x24ef20"
+            "targetRva": "0x24f970"
           },
           {
             "bodyOffset": 233,
             "kind": "lea",
             "prefixHex": "4c8d1d",
-            "targetRva": "0x250720"
+            "targetRva": "0x251170"
           },
           {
             "bodyOffset": 240,
             "kind": "lea",
             "prefixHex": "488d05",
-            "targetRva": "0x24e840"
+            "targetRva": "0x24f290"
           }
         ],
         "branchOffset": 247,
@@ -745,31 +745,31 @@
             "bodyOffset": 168,
             "kind": "lea",
             "prefixHex": "488d15",
-            "targetRva": "0x2512d0"
+            "targetRva": "0x251d20"
           },
           {
             "bodyOffset": 175,
             "kind": "lea",
             "prefixHex": "488d05",
-            "targetRva": "0x251570"
+            "targetRva": "0x251fc0"
           },
           {
             "bodyOffset": 182,
             "kind": "lea",
             "prefixHex": "4c8d05",
-            "targetRva": "0x2515e0"
+            "targetRva": "0x252030"
           },
           {
             "bodyOffset": 189,
             "kind": "lea",
             "prefixHex": "4c8d15",
-            "targetRva": "0x251640"
+            "targetRva": "0x252090"
           },
           {
             "bodyOffset": 196,
             "kind": "lea",
             "prefixHex": "4c8d1d",
-            "targetRva": "0x5c30"
+            "targetRva": "0x76d0"
           }
         ],
         "branchOffset": 203,
@@ -783,44 +783,44 @@
             "bodyOffset": 121,
             "kind": "lea",
             "prefixHex": "488d15",
-            "targetRva": "0x2507b0"
+            "targetRva": "0x251200"
           },
           {
             "bodyOffset": 128,
             "kind": "lea",
             "prefixHex": "4c8d05",
-            "targetRva": "0x250c90"
+            "targetRva": "0x2516e0"
           },
           {
             "bodyOffset": 135,
             "kind": "lea",
             "prefixHex": "4c8d0d",
-            "targetRva": "0x250a60"
+            "targetRva": "0x2514b0"
           },
           {
             "bodyOffset": 142,
             "kind": "lea",
             "prefixHex": "4c8d15",
-            "targetRva": "0x250dd0"
+            "targetRva": "0x251820"
           },
           {
             "bodyOffset": 149,
             "kind": "lea",
             "prefixHex": "4c8d1d",
-            "targetRva": "0x5c30"
+            "targetRva": "0x76d0"
           },
           {
             "bodyOffset": 156,
             "kind": "lea",
             "prefixHex": "488d05",
-            "targetRva": "0x250b30"
+            "targetRva": "0x251580"
           }
         ],
         "branchOffset": 163,
         "branchHex": "ebb4"
       }
     ],
-    "orderTableRva": "0x2db4f0",
+    "orderTableRva": "0x2dbed0",
     "orders": [
       {
         "mode": 0,

@@ -2,10 +2,10 @@
   "schema": "endfield.wwise-effect-scalar-native.v2",
   "status": "reviewedCurrentBuild",
   "nativeInputs": {
-    "gameAssemblySha256": "c24495e51b406f03b03890c4788ee618ae022c991405be5d5b8b787cb775ae89",
-    "globalMetadataSha256": "0076743397acadf03d3b0064343a963c7c88863b8160526d397e4b3efb96f02e",
-    "akSoundEngineSha256": "fd75d48813dc5b6497f0fd18b1aee1912b8383ffa0ac229ad45a147a7ed052c6",
-    "akSoundEngineFileSize": 3586536
+    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
+    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
+    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "akSoundEngineFileSize": 3587560
   },
   "evidenceBoundary": "conditional",
   "meaningBoundary": "Reviewed code regions and referenced constant/table bytes match the named Microsoft CRT powf implementation after explicit relative operands are normalized. The whole implementations differ, including rounding paths. This is partial named implementation correspondence, not complete function equivalence, a live CPU-path witness or exact arbitrary-input DSP parity.",
@@ -20,9 +20,9 @@
     "symbolBodySha256": "1cbcb71c199802292d44de12eda406b78efe8ee1a64ee082c0a0ff4662bc2f73"
   },
   "method": {
-    "rva": "0x26a7e0",
+    "rva": "0x26b6d0",
     "bodyLength": 3782,
-    "bodySha256": "a5a880892141e5bdf0381180dd0a8418235c90c62fc3cd180b36b04c15e42200"
+    "bodySha256": "15dc5042d7f766540a9ee2ee28a5b310c09bfcdc510478424ebd65c789e0d95c"
   },
   "codeCorrespondences": [
     {
@@ -578,156 +578,156 @@
   ],
   "dataCorrespondences": [
     {
-      "rva": "0x2def00",
+      "rva": "0x2df8c0",
       "byteLength": 16,
       "sha256": "b5cd67bdeaed012deed679567e46fa9958e4dfc6ab498e17fc02bef581af4506",
       "symbol": "L__xexp_bits_xmantissa_bits",
       "reference": {
         "nativeBodyOffset": 111,
-        "instructionHex": "660fdb15a9460700",
+        "instructionHex": "660fdb1579410700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2deee0",
+      "rva": "0x2df8a0",
       "byteLength": 16,
       "sha256": "898cbf30b93f86082996bca1fad83351f2040d030832bf45ff79f0720efa0fba",
       "symbol": "L__1_by_2",
       "reference": {
         "nativeBodyOffset": 148,
-        "instructionHex": "660feb1564460700",
+        "instructionHex": "660feb1534410700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2deef0",
+      "rva": "0x2df8b0",
       "byteLength": 16,
       "sha256": "b01ff272b19ec7debf12a307807fd2a6ff960a0c32aec046e5bca309645cd4d1",
       "symbol": "L__1023",
       "reference": {
         "nativeBodyOffset": 166,
-        "instructionHex": "660ffb1d62460700",
+        "instructionHex": "660ffb1d32410700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2e4aa0",
+      "rva": "0x2e5470",
       "byteLength": 2064,
       "sha256": "27f755979d3d1e9176c146df350a017aaea83b4285eeb1ae184a1be8f2316d8e",
       "symbol": "__log_F_inv_qword",
       "reference": {
         "nativeBodyOffset": 178,
-        "instructionHex": "488d0d07a20700",
+        "instructionHex": "488d0de79c0700",
         "displacementOffset": 3
       }
     },
     {
-      "rva": "0x2dee44",
+      "rva": "0x2df804",
       "byteLength": 8,
       "sha256": "9327e29fb26cdc73f5247fe463c0a619d7da9fa1a20ad5dbd8f555090f1a21d6",
       "symbol": "L__1_by_3",
       "reference": {
         "nativeBodyOffset": 198,
-        "instructionHex": "f20f102596450700",
+        "instructionHex": "f20f102566400700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2deee0",
+      "rva": "0x2df8a0",
       "byteLength": 8,
       "sha256": "4cfa5b42ca669328764e67cd9a34bb8f90b16ed7ca8d85e8443783d7ccce15ed",
       "symbol": "L__1_by_2",
       "reference": {
         "nativeBodyOffset": 148,
-        "instructionHex": "660feb1564460700",
+        "instructionHex": "660feb1534410700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2dee4c",
+      "rva": "0x2df80c",
       "byteLength": 8,
       "sha256": "54d8a917cdcca9efc3aee3ea6da0821e22c7a513a8b8b34fbd92ff0912139dc8",
       "symbol": "L__log2",
       "reference": {
         "nativeBodyOffset": 230,
-        "instructionHex": "f20f591d7e450700",
+        "instructionHex": "f20f591d4e400700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2def10",
+      "rva": "0x2df8d0",
       "byteLength": 2056,
       "sha256": "6e3c1a3efc4d537e009d971c928441d68e508b8e09a7de1ef09aa3c5bf740bb4",
       "symbol": "L__log_256_table",
       "reference": {
         "nativeBodyOffset": 238,
-        "instructionHex": "488d0d3b460700",
+        "instructionHex": "488d0d0b410700",
         "displacementOffset": 3
       }
     },
     {
-      "rva": "0x2dee54",
+      "rva": "0x2df814",
       "byteLength": 8,
       "sha256": "c0c96171051f5004572fb8c94201972dddf1e4403a4420443129191b9369e9fb",
       "symbol": "L__max_exp_arg",
       "reference": {
         "nativeBodyOffset": 258,
-        "instructionHex": "660f2e056a450700",
+        "instructionHex": "660f2e053a400700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2dee5c",
+      "rva": "0x2df81c",
       "byteLength": 8,
       "sha256": "3cd1f7a6ba4326083c0d51cd767015f63f3d423e9397169b029b06937710b699",
       "symbol": "L__min_exp_arg",
       "reference": {
         "nativeBodyOffset": 272,
-        "instructionHex": "660f2e0564450700",
+        "instructionHex": "660f2e0534400700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2deed0",
+      "rva": "0x2df890",
       "byteLength": 16,
       "sha256": "79d48ce335d9c6a303b168ac20dd20f0873da01c5cc3124ace1764bc581f803b",
       "symbol": "L__real_64_by_log2",
       "reference": {
         "nativeBodyOffset": 290,
-        "instructionHex": "660f591dc6450700",
+        "instructionHex": "660f591d96400700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2dee64",
+      "rva": "0x2df824",
       "byteLength": 8,
       "sha256": "14edc7c0a4a8910e04404dc0716be887d0f6badb0a57b17a40ff89f83d3f616b",
       "symbol": "L__real_log2_by_64",
       "reference": {
         "nativeBodyOffset": 306,
-        "instructionHex": "f20f59154a450700",
+        "instructionHex": "f20f59151a400700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2dee6c",
+      "rva": "0x2df82c",
       "byteLength": 8,
       "sha256": "81b6e2a4b36d6e3769d1dbdc98c6acd12183f4009025b003ccd2c203b16c365b",
       "symbol": "L__1_by_6",
       "reference": {
         "nativeBodyOffset": 326,
-        "instructionHex": "f20f101d3e450700",
+        "instructionHex": "f20f101d0e400700",
         "displacementOffset": 4
       }
     },
     {
-      "rva": "0x2e48a0",
+      "rva": "0x2e5270",
       "byteLength": 512,
       "sha256": "88c233557c8c42e92e6e0af7bd1704fcad9d649c3c5aeef5a87004915d81d98f",
       "symbol": "__two_to_jby64_table",
       "reference": {
         "nativeBodyOffset": 367,
-        "instructionHex": "488d0d4a9f0700",
+        "instructionHex": "488d0d2a9a0700",
         "displacementOffset": 3
       }
     }
@@ -735,8 +735,8 @@
   "wholeFunctionEquivalent": false,
   "runtimeSelector": {
     "instructionBodyOffset": 16,
-    "instructionHex": "833d35f90d0000",
-    "cellRva": "0x0034a12c",
+    "instructionHex": "833d85ea0d0000",
+    "cellRva": "0x0034a16c",
     "comparedValue": 0,
     "meaningBoundary": "Live branch choice remains unobserved; emulator zero-initialization selects the scalar route."
   },
