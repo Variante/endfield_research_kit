@@ -491,7 +491,12 @@ runtime bus and leaf selection.
    result (v2), read, transform (v5) and standard stream (v3) are rebased on
    it. Host-execution cohorts in the prose below ran on the previous build
    and are not repeated on the installed one. The `audio_native.json`
-   GameAssembly catalog is still pinned to an older build.
+   GameAssembly catalog (v2) is a by-name claims catalog with no pinned build:
+   every callsite, route, selector/music group and runtime anchor is re-proved
+   on the measured pair, so a client update re-derives rather than empties it.
+   Open: the overloaded `AudioStateSystem+MaskCondition.IsMet` anchor and the
+   playback call chains (`pendingReview`: prose relations, not checkable
+   claims).
 1. **Plug-in meanings and processing.** Anonymous bulk-read partitions and
    numeric update transformations are authenticated for Convolution Reverb and
    Mastering Suite. Convolution also has parameter-copy/media-consumer joins,

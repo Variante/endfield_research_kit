@@ -11,7 +11,6 @@ from scripts.game_data.memorypack.npc_patrol import CurrentNpcPatrolSource
 import hashlib
 from scripts.common import native_evidence_required
 import json
-from scripts.webui.audio.semantics import build_contracts
 from scripts.webui.audio.semantics import context_utils
 from scripts.webui.audio.semantics import event_projection
 from scripts.webui.audio.semantics import identifiers
@@ -24,96 +23,8 @@ from scripts.webui.audio.semantics.context_utils import load_json as load_json
 from scripts.source_paths import ExportLayout
 from scripts.game_data.string_pool import export_string_pool
 
-MODEL_VIEW_NATIVE_ANCHOR_METADATA_SHA256 = build_contracts.MODEL_VIEW_NATIVE_ANCHOR_METADATA_SHA256
-
-CUSTOM_FOOTSTEP_GAME_ASSEMBLY_SHA256 = build_contracts.CUSTOM_FOOTSTEP_GAME_ASSEMBLY_SHA256
-
-CUSTOM_FOOTSTEP_NATIVE_ANCHORS = (
-    {
-        "type": "CustomFootStepEvent",
-        "method": "ParseIntParameter",
-        "token": "0x0600cf1f",
-        "virtualAddress": "0x18378d410",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "FootStepHandler",
-        "method": "_OnCustomFootStepWithStringSpan",
-        "token": "0x0600cf33",
-        "virtualAddress": "0x18378c4a0",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "FootStepHandler",
-        "method": "_EnqueueFootStep",
-        "token": "0x0600cf34",
-        "virtualAddress": "0x18378d480",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "FootStepHandler",
-        "method": "_GetGroundInfo",
-        "token": "0x0600cf36",
-        "virtualAddress": "0x1832894e0",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "FootStepHandler",
-        "method": "_SyncGroundInfo",
-        "token": "0x0600cf38",
-        "virtualAddress": "0x183289390",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "FootStepHandler",
-        "method": "_ProcessFootStep",
-        "token": "0x0600cf3a",
-        "virtualAddress": "0x183289920",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "FootStepHandler",
-        "method": "_SetAudioMaterialType",
-        "token": "0x0600cf3b",
-        "virtualAddress": "0x183287770",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "FootStepHandler",
-        "method": "_SetAudioWaterDepth",
-        "token": "0x0600cf3c",
-        "virtualAddress": "0x183289190",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "FootStepHandler",
-        "method": "_SetAudioMatSwitch",
-        "token": "0x0600cf3d",
-        "virtualAddress": "0x1832878f0",
-        "evidence": "exactCurrentGameAssembly",
-    },
-    {
-        "type": "NPCAnimatorMono",
-        "method": "OnCustomFootStep",
-        "token": "0x0600d0e2",
-        "virtualAddress": "0x1832881e0",
-        "evidence": "exactCurrentGameAssemblyLegacyReceiver",
-    },
-)
-
-
-# The runtime fields the footstep receiver reads, by type and field name; the
-# token and offset are the reviewed build's and are re-derived on any other.
-CUSTOM_FOOTSTEP_FIELD_ANCHORS = (
-    {"type": "FootStepConfig", "field": "footstepAudioSwitch", "token": "0x04001386",
-     "offset": "0x20", "meaning": "surface enum to AudioId"},
-    {"type": "FootStepConfig", "field": "footstepAudioCustomTypeSwitch", "token": "0x04001387",
-     "offset": "0x28", "meaning": "GameplayTag to AudioId"},
-    {"type": "WaterInteractSettings", "field": "waterDepthRtpc", "token": "0x040053b5",
-     "offset": "0x74", "meaning": "water-depth RTPC AudioId"},
-)
-
 normalize_posix = context_utils.normalize_posix
+
 
 def _attach_custom_footstep_parameters(
     context: dict[str, Any], evidence_rows: Iterable[dict[str, Any]]
@@ -134,27 +45,19 @@ def build_custom_footstep_model(
     language: str,
     native_context: Any = None,
 ) -> dict[str, Any]:
-    # Anchors name methods and fields of one build: the reviewed ones on that
-    # build, the ones re-derived by name on another measured build, none else.
-    if native_context is not None and native_context.validated:
-        native_anchors, field_anchors = CUSTOM_FOOTSTEP_NATIVE_ANCHORS, CUSTOM_FOOTSTEP_FIELD_ANCHORS
-        status = "exactCurrentBuildStaticEvidence"
-        game_assembly_sha256, metadata_sha256 = CUSTOM_FOOTSTEP_GAME_ASSEMBLY_SHA256, MODEL_VIEW_NATIVE_ANCHOR_METADATA_SHA256
-    else:
-        from scripts.webui.audio.semantics import native_callsite_rederivation
+    # Anchors name methods and fields by type and name in ``audio_native.json``;
+    # tokens, addresses and offsets are re-derived on the measured build only.
+    from scripts.webui.audio.semantics import native_callsite_rederivation
 
-        rederived = (
-            native_callsite_rederivation.current_routes(native_context)["customFootstep"]
-            if native_context is not None else None
-        ) or {}
-        native_anchors = rederived.get("nativeAnchors") or ()
-        field_anchors = rederived.get("fieldAnchors") or ()
-        status = (
-            "anchorsRederivedByNameReviewedSemanticsFromPreviousBuild" if rederived
-            else "nativeAnchorsUnavailable"
-        )
-        game_assembly_sha256 = native_context.gameassembly_sha256 if rederived else None
-        metadata_sha256 = native_context.metadata_sha256 if rederived else None
+    rederived = (
+        native_callsite_rederivation.current_routes(native_context)["customFootstep"]
+        if native_context is not None else None
+    ) or {}
+    native_anchors = rederived.get("nativeAnchors") or ()
+    field_anchors = rederived.get("fieldAnchors") or ()
+    status = "anchorsRederivedByNameOnInstalledBuild" if rederived else "nativeAnchorsUnavailable"
+    game_assembly_sha256 = native_context.gameassembly_sha256 if rederived else None
+    metadata_sha256 = native_context.metadata_sha256 if rederived else None
     event_rows = [
         event for event in events
         if isinstance(event, dict) and event.get("customFootstepParameterVariants")

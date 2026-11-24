@@ -95,6 +95,11 @@ from scripts.webui.audio.semantics.table_contexts import InteractiveContextScan,
 from scripts.webui.audio.semantics.event_projection import HIRC_OBJECT_TYPE_LABELS
 from scripts.webui.audio.semantics import rtpc_contract
 from scripts.webui.audio.semantics.context_utils import SELECTION_HIRC_TYPES, json_dump, load_json_strict, normalize_posix, iter_asset_map_objects, display_path
+from scripts.webui.audio.semantics.identifier_event_names import (
+    collect_env_talk_id_event_names,
+    collect_montage_clip_event_names,
+    collect_string_pool_sibling_wwise_event_aliases,
+)
 from scripts.webui.audio.semantics.event_aliases import collect_audio_dialog_wwise_event_aliases, collect_skill_id_dictionary_wwise_event_aliases, collect_sns_voice_wwise_event_aliases, collect_typed_ui_table_wwise_event_aliases, collect_voice_table_wwise_event_aliases
 from scripts.webui.audio.semantics.cutscene_audio import collect_fmv_cutscene_audio_events, collect_levelseq_cutscene_audio_events, collect_timeline_cutscene_audio_events, collect_video_binding_audio_containers, mono_behaviour_json_by_path_id, story_key_from_fmv_id, story_key_from_video_binding, strip_fmv_gender_prefix, timeline_audio_container_for
 from scripts.webui.audio.semantics.projectile_audio import projectile_event_key, projectile_sound_hashes, projectile_sound_references, write_projectile_audio_sidecar
@@ -110,6 +115,13 @@ from scripts.common import EXPORT_LAYOUT
 from scripts.source_paths import ExportLayout
 
 ROOT = REPO_ROOT
+# Candidate-only name sources: they join the HIRC pass but only a current Event
+# id promotes one into the published Event-name pool.
+HASH_GATED_CANDIDATE_SOURCES = frozenset({
+    "decodedPayloadMember",
+    "npcMontageClipName",
+    "envTalkIdentifier",
+})
 DEFAULT_GAME_ROOT = resolve_installed_game_data_root()
 DEFAULT_ANIMESTUDIO = configured_animestudio_cli()
 DEFAULT_AUDIO_DUMPER = DEFAULT_ANIMESTUDIO
@@ -3078,6 +3090,7 @@ def load_cached_event_audio_index(
     expected_media_inventory_fingerprint: str | None = None,
     expected_decoded_payload_names: set[str] | None = None,
     expected_decoded_payload_audit: dict[str, Any] | None = None,
+    expected_hash_gated_names: set[str] | None = None,
     *, export_root: Path | None = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]] | None:
     """Reuse event-to-media links from the last audio index when complete."""
@@ -3128,6 +3141,18 @@ def load_cached_event_audio_index(
         for name in event_names
         if str(name or "").strip()
     }
+    # A hash-gated candidate is wanted exactly when the cached HIRC inventory
+    # holds its Event, so a cache built before the candidate existed is refused.
+    if expected_hash_gated_names:
+        inventory_hashes = {
+            int(row["eventHash"]) & 0xFFFFFFFF
+            for row in raw_inventory
+            if isinstance(row, dict) and isinstance(row.get("eventHash"), int)
+        }
+        wanted_names.update(
+            name for name in expected_hash_gated_names
+            if fnv1_32(name) in inventory_hashes
+        )
     wanted_hashes = {
         int(value) & 0xFFFFFFFF
         for value in (explicit_event_hashes or set())
@@ -4037,6 +4062,16 @@ def build_audio(args: argparse.Namespace) -> int:
     string_pool_event_names, string_pool_event_name_audit = collect_string_pool_event_names(
         args.export_root
     )
+    # Identifier maps that spell Events without an audio member: NPC montage
+    # clip names (animation-event sound hooks) and EnvTalk ids. Like decoded
+    # members they are candidates only; a current Event id promotes them.
+    montage_clip_event_names, montage_clip_event_name_audit = collect_montage_clip_event_names(
+        args.export_root
+    )
+    env_talk_id_event_names, env_talk_id_event_name_audit = collect_env_talk_id_event_names(
+        args.export_root
+    )
+    hash_gated_candidate_names = montage_clip_event_names | env_talk_id_event_names
     decoded_payload_candidates, decoded_payload_grammar_reachable, decoded_payload_actions, decoded_payload_audit = collect_decoded_event_names(
         args.export_root,
         gameassembly=args.game_root.parent / "GameAssembly.dll",
@@ -4053,6 +4088,8 @@ def build_audio(args: argparse.Namespace) -> int:
         "authoredPayloadLiteral": set(authored_payload_event_names),
         "authoredStringPoolEntry": set(string_pool_event_names),
         "decodedPayloadMember": decoded_payload_event_names,
+        "npcMontageClipName": set(montage_clip_event_names),
+        "envTalkIdentifier": set(env_talk_id_event_names),
     }
     stage.mark("collectAudioEventNames")
     event_names = set().union(*event_name_source_sets.values())
@@ -4122,7 +4159,7 @@ def build_audio(args: argparse.Namespace) -> int:
     # gate have their own exact cache check.
     other_event_names = set().union(*(
         names for source, names in event_name_source_sets.items()
-        if source != "decodedPayloadMember"
+        if source not in HASH_GATED_CANDIDATE_SOURCES
     ))
     projectile_event_hashes = projectile_sound_hashes(args.webui_root)
     explicit_event_hashes = projectile_event_hashes | table_event_hashes
@@ -4248,6 +4285,7 @@ def build_audio(args: argparse.Namespace) -> int:
             expected_media_inventory_fingerprint=media_inventory_fingerprint,
             expected_decoded_payload_names=decoded_payload_event_names,
             expected_decoded_payload_audit=decoded_payload_audit,
+            expected_hash_gated_names=hash_gated_candidate_names,
             export_root=args.export_root,
         )
         if args.skip_decode and not args.refresh_hirc
@@ -4289,6 +4327,25 @@ def build_audio(args: argparse.Namespace) -> int:
     event_names = other_event_names | set(
         decoded_payload_event_name_recovery["promotedNames"]
     )
+    montage_clip_event_name_recovery = summarize_authored_payload_event_name_recovery(
+        montage_clip_event_names,
+        montage_clip_event_name_audit,
+        wwise_event_inventory,
+        fnv1_32=fnv1_32,
+    )
+    env_talk_id_event_name_recovery = summarize_authored_payload_event_name_recovery(
+        env_talk_id_event_names,
+        env_talk_id_event_name_audit,
+        wwise_event_inventory,
+        fnv1_32=fnv1_32,
+    )
+    for source_kind, recovery in (
+        ("npcMontageClipName", montage_clip_event_name_recovery),
+        ("envTalkIdentifier", env_talk_id_event_name_recovery),
+    ):
+        promoted = set(recovery["promotedNames"])
+        event_name_source_sets[source_kind] = promoted
+        event_names |= promoted
     stage.mark("decodedPayloadEventNameRecovery")
     audio_dialog_wwise_event_aliases = collect_audio_dialog_wwise_event_aliases(
         audio_dialog_paths,
@@ -4310,12 +4367,17 @@ def build_audio(args: argparse.Namespace) -> int:
         args.export_root,
         wwise_event_inventory,
     )
+    string_pool_sibling_wwise_event_aliases = collect_string_pool_sibling_wwise_event_aliases(
+        args.export_root,
+        wwise_event_inventory,
+    )
     recovered_alias_rows = [
         *audio_dialog_wwise_event_aliases,
         *voice_table_wwise_event_aliases,
         *typed_ui_table_wwise_event_aliases,
         *sns_voice_wwise_event_aliases,
         *skill_id_dictionary_wwise_event_aliases,
+        *string_pool_sibling_wwise_event_aliases,
     ]
     audio_dialog_alias_hashes = {
         int(row["eventHash"]) for row in audio_dialog_wwise_event_aliases
@@ -4336,6 +4398,10 @@ def build_audio(args: argparse.Namespace) -> int:
         int(row["eventHash"]) for row in skill_id_dictionary_wwise_event_aliases
     }
     recovered_alias_hashes.update(skill_id_dictionary_alias_hashes)
+    string_pool_sibling_alias_hashes = {
+        int(row["eventHash"]) for row in string_pool_sibling_wwise_event_aliases
+    }
+    recovered_alias_hashes.update(string_pool_sibling_alias_hashes)
     event_names.update(
         str(row["name"]) for row in recovered_alias_rows
     )
@@ -4362,6 +4428,8 @@ def build_audio(args: argparse.Namespace) -> int:
                 if event_hash in sns_voice_alias_hashes
                 else "skillIdDictionaryEventNameRecovered"
                 if event_hash in skill_id_dictionary_alias_hashes
+                else "stringPoolSiblingEventNameRecovered"
+                if event_hash in string_pool_sibling_alias_hashes
                 else "typedVoiceTableEventNameRecovered"
             )
     # Remaining hash-only Events are candidates for grammar recovery.
@@ -4524,6 +4592,7 @@ def build_audio(args: argparse.Namespace) -> int:
             "typedUiTableWwiseEventAliases": len(typed_ui_table_wwise_event_aliases),
             "snsVoiceWwiseEventAliases": len(sns_voice_wwise_event_aliases),
             "skillIdDictionaryWwiseEventAliases": len(skill_id_dictionary_wwise_event_aliases),
+            "stringPoolSiblingWwiseEventAliases": len(string_pool_sibling_wwise_event_aliases),
             "grammarRecoveredWwiseEventNames": len(grammar_recovered_wwise_event_names),
             "grammarRecoveredWwiseEventNameCandidates": int(
                 grammar_event_name_recovery.get("candidateCount") or 0
@@ -4593,6 +4662,7 @@ def build_audio(args: argparse.Namespace) -> int:
         "typedUiTableWwiseEventAliases": typed_ui_table_wwise_event_aliases,
         "snsVoiceWwiseEventAliases": sns_voice_wwise_event_aliases,
         "skillIdDictionaryWwiseEventAliases": skill_id_dictionary_wwise_event_aliases,
+        "stringPoolSiblingWwiseEventAliases": string_pool_sibling_wwise_event_aliases,
         "grammarRecoveredWwiseEventNames": grammar_recovered_wwise_event_names,
         # ``entries`` are published separately above as the alias list; keep the
         # summary, the statistics, and the uncorroborated preimages that are
@@ -4604,6 +4674,8 @@ def build_audio(args: argparse.Namespace) -> int:
         },
         "authoredPayloadEventNameRecovery": authored_payload_event_name_recovery,
         "stringPoolEventNameRecovery": string_pool_event_name_recovery,
+        "npcMontageClipEventNameRecovery": montage_clip_event_name_recovery,
+        "envTalkIdentifierEventNameRecovery": env_talk_id_event_name_recovery,
         "luaAudioLiteralEventNameRecovery": lua_literal_event_name_recovery,
         "decodedPayloadEventNameRecovery": decoded_payload_event_name_recovery,
         "luaAudioReferenceSummary": lua_audio_payload.get("summary") or {},

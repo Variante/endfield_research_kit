@@ -1,11 +1,14 @@
 """Re-derive the managed audio callsite catalog on the installed build by name.
 
-``managed_literals`` records, for each Wwise Event literal, the managed method
-that plays it, how the literal reaches the call, and the playback path. Those
-rows were reviewed on one client build and carry its method indexes and
-instruction addresses. The names are what survive an update, so this module
-re-checks every row on whichever build is installed and publishes only the rows
-whose claims still hold, with that build's addresses:
+``scripts/game_data/contracts/audio_native.json``
+(``endfield.audio-native-catalog.v3``) records, for each Wwise Event literal,
+the managed method that plays it, how the literal reaches the call, and the
+playback path, by type and method name only. Every build field (method index,
+token, address, offset, body hash) is present as ``null``: the loader refuses a
+contract that carries one, so no value of the reviewed build can leak into a
+published row. This module re-checks every row on whichever build the gate
+measured and publishes only the rows whose claims still hold, with that build's
+addresses; there is no pinned build and no unverified shortcut:
 
 * the consumer method resolves by type and method name;
 * the literal is loaded by the consumer itself (its body, split-off ``.pdata``
@@ -25,8 +28,8 @@ Every operation re-proves the catalog against its selected native pair. A
 report records the evaluation and is never reused as proof. Audio shares one
 explicit lexical operation; standalone callers evaluate afresh.
 
-The same by-name re-derivation covers the other build-locked catalogs from
-``build_contracts``: SwitchAudioCustomState callsites and voice-response
+The same by-name re-derivation covers the contract's other routes:
+SwitchAudioCustomState callsites and voice-response
 triggers, the AnimatorMono, enemy voice-action and AI-bark routes, the Wwise
 music state groups (setter, enum members from the installed metadata, and
 each callsite that still loads its value and calls the setter), and the
@@ -38,19 +41,35 @@ the consumer must still call each target, and a target whose owner changed
 reviewed re-reading in ``_MODEL_VIEW_TARGET_CANDIDATES``, not a loosened
 check.
 
+Runtime-system anchors (``runtimeAnchors``) publish a method only when its
+exact type and name resolve to one pointer and each listed ``calls`` /
+``loadsImmediates`` claim holds on that body; an ambiguous name (two
+overload pointers) is withheld with the reason.
+
+The dialog lifecycle route (``dialogLifecycle``) proves that the consumer's
+dialog entry method reads every ``AudioDialogCustomEventData`` lifecycle array
+and passes the row to its event-data setter, and publishes the shared cinematic
+phase handlers whose own call claims hold. The handlers serve dialog, cutscene,
+FMV and level-sequence alike, so which one consumes which lifecycle array is
+``pendingReview``; a row names the entry method, never a per-phase handler.
+
 Music transition registrations are read from each ``RegisterTransitionAction``
 call's own arguments (state mask, enter/leave, action order, delegate target).
 On the current build every state registers an ``_OnEnter*``/``_OnLeave*``
 pair, and none matches the reviewed pairing, which the previous build can no
 longer confirm. Playback call chains stay withheld: their links include
 delegate callbacks and native engine stages a call-graph check cannot prove,
-and sibling entry points are listed as sequential stages, not a chain.
+and sibling entry points are listed as sequential stages, not a chain. The
+contract keeps them under ``pendingReview`` (names, prose relations and the
+runtime systems they belong to, no address); the runtime model publishes only
+their ids and that status.
 Authored and HIRC evidence is unaffected by any withheld row.
 """
 from __future__ import annotations
 
 import bisect
 import copy
+import functools
 import hashlib
 import json
 import re
@@ -68,6 +87,8 @@ from scripts.game_data.contracts import CONTRACTS_DIR
 SCHEMA = "audioNativeCallsiteRederivation.v1"
 DEFAULT_REPORT = REPO_ROOT / "reports" / "audio" / "native_callsite_rederivation.json"
 CURRENT_PROGRAMS = CONTRACTS_DIR / "audio_current_callsite_programs.json"
+CATALOG_CONTRACT = CONTRACTS_DIR / "audio_native.json"
+CATALOG_SCHEMA = "endfield.audio-native-catalog.v3"
 MAX_HELPER_BYTES = 0x800
 INITIALIZER_METHODS = (".ctor", ".cctor", "_Init", "Init", "Setup", "Awake", "OnValidate")
 _BRANCH = re.compile(r"(?:call|jmp|j[a-z]{1,3}|jcc) 0x([0-9a-f]+)$")
@@ -1168,6 +1189,94 @@ def verify_music_transitions(build: _Build, transitions: Any) -> tuple[list[dict
     return sorted(current, key=lambda row: row["registrationCallOffsets"][0] if row["registrationCallOffsets"] else ""), "verified"
 
 
+def _anchor_failure(build: _Build, full: str, claims: Mapping[str, Any]) -> str:
+    """Why ``full`` cannot be published by name on this build; empty when it can.
+
+    The name must resolve to exactly one method pointer, each ``calls`` name
+    must be a callee of that body, and each ``loadsImmediates`` value must be
+    moved into a register.
+    """
+    pointers = build.index.pointers_by_name.get(full) or ()
+    if len(pointers) != 1:
+        return "missing-method" if not pointers else f"ambiguous-method:{len(pointers)}-pointers"
+    callees = {name for _va, names in build.calls(full) for name in names}
+    missing = [name for name in claims.get("calls") or () if name not in callees]
+    if missing:
+        return "call-claim-failed:" + ",".join(missing)
+    unloaded = [f"0x{int(value) & 0xFFFFFFFF:x}" for value in claims.get("loadsImmediates") or ()
+                if not _immediate_loaded(build, full, int(value))]
+    return "immediate-claim-failed:" + ",".join(unloaded) if unloaded else ""
+
+
+def verify_runtime_anchors(build: _Build, spec: Mapping[str, Any]) -> tuple[dict[str, Any], str]:
+    """Runtime-system anchors by exact type and method, with their listed claims.
+
+    An anchor publishes only when its name resolves to one method pointer on
+    this build and every listed claim holds on that body: each ``calls`` name
+    is a callee, each ``loadsImmediates`` value is moved into a register.
+    Ambiguous or missing names and failed claims are withheld with the reason.
+    """
+    index = build.index
+    systems: dict[str, list[dict[str, Any]]] = {}
+    withheld: dict[str, list[dict[str, str]]] = {}
+    for system, anchors in spec.items():
+        for anchor in anchors:
+            full = _full(str(anchor["type"]), str(anchor["method"]))
+            reason = _anchor_failure(build, full, anchor.get("claims") or {})
+            if reason:
+                withheld.setdefault(system, []).append({"role": str(anchor["role"]), "method": full, "reason": reason})
+                continue
+            systems.setdefault(system, []).append({
+                **anchor, "methodIndex": _method_index(index, full), "token": _token(index, full),
+                "virtualAddress": _address(index, full), "evidence": "rederivedByNameOnInstalledBuild",
+            })
+    return {"systems": systems, "withheld": withheld}, "verified"
+
+
+def verify_dialog_lifecycle(build: _Build, spec: Mapping[str, Any]) -> tuple[dict[str, Any] | None, str]:
+    """The AudioDialogCustomEventTable consumer, re-proved by name on this build.
+
+    Proves, as ``direct`` call claims, that the dialog entry method of the
+    consumer type resolves to one body that reads every authored lifecycle
+    array through its ``AudioDialogCustomEventData`` getter and hands the row to
+    the consumer's event-data setter. The shared cinematic phase handlers are
+    published individually, each only when its own call claims hold; a handler
+    that does not hold is withheld with the reason. Which handler consumes which
+    lifecycle array is not proved here: the handlers are shared by dialog,
+    cutscene, FMV and level-sequence contexts, so that mapping stays in the
+    contract's ``pendingReview``. Without the entry the whole route is withheld.
+    """
+    index = build.index
+    consumer = str(spec["consumer"]["type"])
+    entry = spec["entry"]
+    entry_full = _full(consumer, str(entry["method"]))
+    getters = [str(phase["getter"]) for phase in spec["phases"].values()]
+    claims = dict(entry.get("claims") or {})
+    claims["calls"] = [*getters, *(claims.get("calls") or ())]
+    reason = _anchor_failure(build, entry_full, claims)
+    if reason:
+        return None, "entry-" + reason
+    handlers: list[dict[str, Any]] = []
+    withheld: list[dict[str, str]] = []
+    for handler in spec.get("sharedHandlers") or ():
+        full = _full(consumer, str(handler["method"]))
+        failure = _anchor_failure(build, full, handler.get("claims") or {})
+        if failure:
+            withheld.append({"role": str(handler["role"]), "method": full, "reason": failure})
+            continue
+        handlers.append({**handler, "methodIndex": _method_index(index, full), "token": _token(index, full),
+                         "virtualAddress": _address(index, full), "evidence": "rederivedByNameOnInstalledBuild"})
+    return {
+        "consumer": {**spec["consumer"], "typeToken": _type_token(index, consumer)},
+        "entry": {**entry, "methodIndex": _method_index(index, entry_full), "token": _token(index, entry_full),
+                  "virtualAddress": _address(index, entry_full), "evidence": "rederivedByNameOnInstalledBuild"},
+        "phases": copy.deepcopy(dict(spec["phases"])),
+        "sharedHandlers": handlers,
+        "withheldHandlers": withheld,
+        "evidenceBoundary": spec.get("evidenceBoundary"),
+    }, "verified"
+
+
 ROUTE_VERIFIERS = {
     "musicTransitions": verify_music_transitions,
     "modelViewState": verify_model_view_route,
@@ -1179,6 +1288,8 @@ ROUTE_VERIFIERS = {
     "enemyVoiceAction": verify_enemy_voice_action,
     "aiBark": _verify_ai_bark,
     "animationVoiceTrigger": verify_overloads_call,
+    "runtimeAnchors": verify_runtime_anchors,
+    "dialogLifecycle": verify_dialog_lifecycle,
 }
 
 
@@ -1271,40 +1382,75 @@ def _positioned_recipe(path: Path = CONTRACTS_DIR / "audio_model_view_consumers.
             "directCalls": [{"targetType": _split(name)[0], "targetMethod": _split(name)[1]} for name in calls]}
 
 
+def _carried_build_fields(value: Any, rule: Mapping[str, Any], path: str = "") -> list[str]:
+    """Paths of build fields that carry a value; the contract records none."""
+    found: list[str] = []
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            here = f"{path}.{key}" if path else str(key)
+            if (key.endswith(tuple(rule["suffixes"])) or key in rule["keys"]) and item is not None:
+                found.append(here)
+            else:
+                found.extend(_carried_build_fields(item, rule, here))
+    elif isinstance(value, list):
+        for position, item in enumerate(value):
+            found.extend(_carried_build_fields(item, rule, f"{path}[{position}]"))
+    return found
+
+
+_CONTRACT_KEYS = frozenset({"schema", "status", "evidenceBoundary", "notes", "buildFieldRule",
+                            "catalogs", "routes", "runtimeAnchors", "pendingReview"})
+
+
+@functools.lru_cache(maxsize=4)
+def _contract(path: Path) -> dict[str, Any]:
+    fact = json.loads(Path(path).read_bytes())
+    if set(fact) != _CONTRACT_KEYS or (fact["schema"], fact["status"]) != (CATALOG_SCHEMA, "reviewed"):
+        raise ValueError("audioNativeCatalog.contract:unsupported-schema-or-status")
+    rule = fact["buildFieldRule"]
+    # The code's own rule is the floor; the contract may only widen it.
+    if not (set(_BUILD_KEY_SUFFIXES) <= set(rule["suffixes"]) and _BUILD_KEYS <= set(rule["keys"])):
+        raise ValueError("audioNativeCatalog.contract:build-field-rule-narrower-than-code")
+    carried = _carried_build_fields(
+        {name: fact[name] for name in ("catalogs", "routes", "runtimeAnchors", "pendingReview")}, rule)
+    if carried:
+        raise ValueError("audioNativeCatalog.contract:build-field-carried:" + ",".join(carried[:5]))
+    unknown = sorted(set(fact["routes"]) - set(ROUTE_VERIFIERS) | set(fact["routes"]) & {"modelViewPositioned", "runtimeAnchors"})
+    if unknown:
+        raise ValueError("audioNativeCatalog.contract:unknown-route:" + ",".join(unknown))
+    for chain in fact["pendingReview"]["playbackCallChains"]["chains"].values():
+        if not chain.get("id") or not chain.get("systems"):
+            raise ValueError("audioNativeCatalog.contract:pending-chain-without-id-or-systems")
+    return fact
+
+
+def reviewed_contract(path: Path = CATALOG_CONTRACT) -> dict[str, Any]:
+    """The reviewed by-name catalog (``audio_native.json``), validated and copied."""
+    return copy.deepcopy(_contract(Path(path)))
+
+
 def reviewed_routes() -> dict[str, Mapping[str, Any]]:
     """The native routes and group catalogs this module re-derives, as reviewed."""
-    from scripts.webui.audio.semantics import build_contracts, entity_contexts, mono_behaviour, native_evidence
-
-    return {
-        "enemyVoiceAction": native_evidence.ENEMY_TRIGGER_VOICE_ACTION_NATIVE,
-        "aiBark": native_evidence.AI_BARK_NATIVE_RUNTIME,
-        "animationVoiceTrigger": native_evidence.ANIMATION_VOICE_TRIGGER_NATIVE,
-        "musicStateGroups": build_contracts.AUDIO_MUSIC_NATIVE_STATE_GROUPS,
-        "selectorGroups": build_contracts.AUDIO_RUNTIME_SELECTOR_GROUPS,
-        "timelineContracts": build_contracts.TIMELINE_AUDIO_RUNTIME_CONTRACTS,
-        "modelViewState": native_evidence.MODEL_VIEW_STATE_AUDIO_NATIVE_ROUTE,
-        "musicTransitions": mono_behaviour.AUDIO_MUSIC_NATIVE_TRANSITION_REGISTRATIONS,
-        "modelViewPositioned": _positioned_recipe(),
-        "customFootstep": {
-            "nativeAnchors": entity_contexts.CUSTOM_FOOTSTEP_NATIVE_ANCHORS,
-            "fieldAnchors": entity_contexts.CUSTOM_FOOTSTEP_FIELD_ANCHORS,
-        },
-    }
+    fact = _contract(CATALOG_CONTRACT)
+    routes = copy.deepcopy(fact["routes"])
+    routes["modelViewPositioned"] = _positioned_recipe()
+    routes["runtimeAnchors"] = copy.deepcopy(fact["runtimeAnchors"])
+    return routes
 
 
 def reviewed_catalogs() -> dict[str, Mapping[str, Mapping[str, Any]]]:
-    """Every callsite catalog this module re-derives, as reviewed.
+    """Every callsite catalog this module re-derives, as reviewed."""
+    return copy.deepcopy(_contract(CATALOG_CONTRACT)["catalogs"])
 
-    Imported here rather than at module load because the catalog owners import
-    this module.
-    """
-    from scripts.webui.audio.semantics import managed_literals, native_evidence
 
-    return {
-        "managed": managed_literals.MANAGED_AUDIO_CALLSITE_CONTEXTS,
-        "customState": managed_literals.NATIVE_CUSTOM_STATE_CALLSITE_CONTEXTS,
-        "voiceTrigger": native_evidence.NATIVE_VOICE_TRIGGER_ROWS,
-    }
+def reviewed_route(name: str) -> dict[str, Any]:
+    """One reviewed route by name: ids, labels and semantics, no build field."""
+    return copy.deepcopy(_contract(CATALOG_CONTRACT)["routes"][name])
+
+
+def pending_review() -> dict[str, Any]:
+    """Rows never published, each with the reason it cannot be re-proved."""
+    return copy.deepcopy(_contract(CATALOG_CONTRACT)["pendingReview"])
 
 
 def _source_inputs():
@@ -1334,7 +1480,7 @@ def current_catalogs_operation(native_context, *, report_path=DEFAULT_REPORT):
     """One explicit Audio owner; no saved success or cross-operation admission."""
     if getattr(native_context,"catalog_operation",None) is not None:
         raise ValueError("audioNativeCatalog.nested-or-leaked-operation")
-    if not(native_context.gate_verified and native_context.status in {"validated","mismatched"}):
+    if not(native_context.gate_verified and native_context.status=="validated"):
         yield native_context
         return
     catalogs=reviewed_catalogs();routes=reviewed_routes();source_inputs=_source_inputs()
@@ -1359,17 +1505,14 @@ def current_catalogs_operation(native_context, *, report_path=DEFAULT_REPORT):
 def current_catalogs(native_context: Any) -> dict[str, dict[str, Any]]:
     """The callsite rows to publish for the build ``native_context`` measured.
 
-    The reviewed rows on the build they were reviewed on; on another installed
-    build that the gate measured, the rows re-derived there; otherwise none.
-    All catalogs are evaluated once in an explicit Audio operation; standalone
+    The rows re-derived by name on the build the gate measured; otherwise
+    none. No reviewed row is published unverified. All catalogs are evaluated once in an explicit Audio operation; standalone
     callers re-prove them on every call.
     """
     catalogs = reviewed_catalogs()
     operation=getattr(native_context,"catalog_operation",None)
     if operation is not None:return {name:dict((operation.read(native_context).get("catalogs")or{}).get(name)or{})for name in catalogs}
-    if native_context.validated:
-        return {name: dict(rows) for name, rows in catalogs.items()}
-    if not (native_context.gate_verified and native_context.status == "mismatched"):
+    if not (native_context.gate_verified and native_context.validated):
         return {name: {} for name in catalogs}
     result = rederive_catalogs(catalogs, routes=reviewed_routes(),
                               gameassembly_path=native_context.gameassembly_path,
@@ -1385,9 +1528,7 @@ def current_routes(native_context: Any) -> dict[str, dict[str, Any] | None]:
     routes = reviewed_routes()
     operation=getattr(native_context,"catalog_operation",None)
     if operation is not None:return {name:(operation.read(native_context).get("routes")or{}).get(name)for name in routes}
-    if native_context.validated:
-        return {name: dict(spec) for name, spec in routes.items()}
-    if not (native_context.gate_verified and native_context.status == "mismatched"):
+    if not (native_context.gate_verified and native_context.validated):
         return {name: None for name in routes}
     result = rederive_catalogs(reviewed_catalogs(), routes=routes,
                               gameassembly_path=native_context.gameassembly_path,
@@ -1396,24 +1537,42 @@ def current_routes(native_context: Any) -> dict[str, dict[str, Any] | None]:
 
 
 def overlay_runtime_model(runtime_model: dict[str, Any], native_context: Any) -> dict[str, Any]:
-    """Attach the re-derived music groups and transitions to AudioMusicSystem.
+    """Attach the native rows re-derived on the measured build to the runtime model.
 
-    The runtime model publishes them only on the reviewed metadata; on another
-    measured build this adds the rows re-proved by name there.
+    The metadata runtime model carries no build field. Each declared system
+    gains its runtime anchors, and AudioMusicSystem its music state groups and
+    transitions, as re-proved by name; a system whose playback call chains are
+    pending review records that status and the chain ids instead of chains.
     """
-    if native_context is None or native_context.validated:
-        return runtime_model
-    routes = current_routes(native_context)
+    chain_systems: dict[str, list[str]] = defaultdict(list)
+    for chain in pending_review()["playbackCallChains"]["chains"].values():
+        for system_type in chain["systems"]:
+            chain_systems[system_type].append(chain["id"])
+    routes = current_routes(native_context) if native_context is not None else {}
+    anchors = routes.get("runtimeAnchors") or {}
     groups, transitions = routes.get("musicStateGroups"), routes.get("musicTransitions")
+    declared = _contract(CATALOG_CONTRACT)["runtimeAnchors"]
     for system in runtime_model.get("systems") or ():
-        if system.get("type") != "Beyond.Gameplay.Audio.AudioMusicSystem":
+        system_type = system.get("type")
+        if system_type in declared:
+            found = (anchors.get("systems") or {}).get(system_type)
+            if found:
+                system["nativeAnchors"] = found
+            system["nativeAnchorStatus"] = "rederivedByNameOnInstalledBuild" if found else "nativeAnchorsUnavailable"
+            if (anchors.get("withheld") or {}).get(system_type):
+                system["withheldNativeAnchors"] = anchors["withheld"][system_type]
+        if system_type in chain_systems:
+            system["nativeCallChainStatus"] = "pendingReview"
+            system["pendingNativeCallChains"] = sorted(chain_systems[system_type])
+        if system_type != "Beyond.Gameplay.Audio.AudioMusicSystem":
             continue
+        system["nativeStateGroupStatus"] = "rederivedByNameOnInstalledBuild" if groups else "nativeStateGroupsUnavailable"
+        system["nativeStateTransitionStatus"] = (
+            "rederivedByNameOnInstalledBuild" if transitions else "nativeStateTransitionsUnavailable")
         if groups:
             system["nativeStateGroups"] = groups
-            system["nativeStateGroupStatus"] = "rederivedByNameOnInstalledBuild"
         if transitions:
             system["nativeStateTransitions"] = transitions
-            system["nativeStateTransitionStatus"] = "rederivedByNameOnInstalledBuild"
     return runtime_model
 
 
@@ -1427,4 +1586,5 @@ def withheld_summary(result: Mapping[str, Any]) -> dict[str, dict[str, int]]:
     return summary
 
 
-__all__ = ["rederive_catalogs", "verify_row", "withheld_summary"]
+__all__ = ["pending_review", "rederive_catalogs", "reviewed_catalogs", "reviewed_contract",
+           "reviewed_route", "reviewed_routes", "verify_row", "withheld_summary"]

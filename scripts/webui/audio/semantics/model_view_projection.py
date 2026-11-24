@@ -58,7 +58,7 @@ def _context_event_hash(context_key: Any, row: dict[str, Any]) -> int | None:
 
 
 def native_route_status(route: dict[str, Any] | None, *, positioned: bool = False) -> str:
-    """A name/callsite recheck is narrower than the reviewed full route audit."""
+    """Routes are re-proved by name and callsite only; no full-body audit is published."""
     if not route:
         return "nativeRouteUnavailable"
     if route.get("nativeRederivation"):
@@ -87,9 +87,9 @@ def project_model_view_state_audio_trigger_contexts(
     ``authoredDefinition`` (serialized request and controller chain),
     ``wwiseMediaCandidates`` (all possible decoded leaves), ``runtimeBranch``
     (selection unresolved), and ``activation`` (behavior execution
-    unobserved).  A validated native route is attached only when the selected
-    metadata/GameAssembly pair passes the shared gate and the production PE
-    body/direct-call audit succeeds.
+    unobserved).  A native route is attached only when the shared gate measured
+    the selected metadata/GameAssembly pair and the route was re-proved by
+    type and method name on that build; otherwise the row records why not.
     """
 
     if not isinstance(model_view_semantics, dict):
@@ -99,22 +99,26 @@ def project_model_view_state_audio_trigger_contexts(
     positioned_route = None
     diagnostics: dict[str, dict[str, Any]] = {}
     if native_context is not None:
-        if getattr(native_context, "catalog_operation", None) is None or native_context.validated:
-            normal_route = native_evidence.model_view_state_audio_native_route(native_context)
-            positioned_route = native_evidence.model_view_positioned_audio_native_route(native_context)
-        if normal_route is None or positioned_route is None:
-            # On another measured build, the routes re-proved by name there.
-            from scripts.webui.audio.semantics import native_callsite_rederivation
+        from scripts.webui.audio.semantics import native_callsite_rederivation
 
-            rederived = native_callsite_rederivation.current_routes(native_context)
-            normal_route = normal_route or rederived.get("modelViewState")
-            positioned_route = positioned_route or rederived.get("modelViewPositioned")
+        rederived = native_callsite_rederivation.current_routes(native_context)
+        normal_route = rederived.get("modelViewState")
+        positioned_route = rederived.get("modelViewPositioned")
         if native_evidence.native_evidence_required() and (normal_route is None or positioned_route is None):
             raise RuntimeError("Audio requires both current ModelView routes")
-        if normal_route is None:
-            diagnostics["normal"] = native_evidence.audit_model_view_state_audio_native_route(native_context)
-        if positioned_route is None:
-            diagnostics["positioned"] = native_evidence.audit_model_view_positioned_audio_native_route(native_context)
+        if normal_route is None or positioned_route is None:
+            withheld = {
+                "status": "nativeRouteUnavailable",
+                "reason": (
+                    "route not re-proved by name on the measured build"
+                    if native_context.gate_verified and native_context.validated
+                    else f"native inputs {native_context.status}: {native_context.reason}"
+                ),
+            }
+            if normal_route is None:
+                diagnostics["normal"] = withheld
+            if positioned_route is None:
+                diagnostics["positioned"] = withheld
 
     contexts: list[dict[str, Any]] = []
     seen_trigger_ids: set[str] = set()

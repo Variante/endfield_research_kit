@@ -627,7 +627,7 @@ def selector_branch_projection(
     projection keeps that authored shape and exact catalog joins while refusing
     to infer nested container closure or a live selected branch.
 
-    Group and value ids join the selector catalog (``build_contracts``: the
+    Group and value ids join the selector catalog (``audio_native.json``: the
     native-backed voice identity, surface material and local/remote routing
     roles plus the current-metadata music State groups); unmatched ids stay
     numeric. Package child ids reach decoded media only through same-package,

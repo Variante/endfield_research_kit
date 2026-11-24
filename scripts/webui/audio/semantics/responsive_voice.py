@@ -16,10 +16,8 @@ from typing import Any
 from scripts.webui.audio.semantics.context_utils import append_context as _append_context
 from scripts.webui.audio.semantics.context_utils import load_json as _load_json
 from scripts.webui.audio.semantics.context_utils import normalize_posix as _normalize_posix
-from scripts.webui.audio.semantics.native_evidence import (
-    AI_BARK_NATIVE_RUNTIME,
-    NativeAudioEvidence,
-)
+from scripts.webui.audio.semantics import native_callsite_rederivation
+from scripts.webui.audio.semantics.native_evidence import NativeAudioEvidence
 from scripts.webui.audio.semantics import native_callsite_rederivation
 
 def collect_ai_bark_trigger_rows(
@@ -254,7 +252,7 @@ def build_ai_bark_catalog(
             ai_bark_route
             if ai_bark_route
             else native_context.unavailable_contract(
-                str(AI_BARK_NATIVE_RUNTIME["nativeMappingId"])
+                str(native_callsite_rederivation.reviewed_route("aiBark")["nativeMappingId"])
             )
         ),
         "evidenceBoundary": (

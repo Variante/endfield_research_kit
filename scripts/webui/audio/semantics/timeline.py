@@ -12,7 +12,6 @@ import re
 from scripts.game_data.extraction.animestudio_index_io import is_effective_row
 from scripts.game_data.extraction.unity_overlay import effective_chunk_slot_keys
 from scripts.webui.audio.semantics import identifiers
-from scripts.webui.audio.semantics import build_contracts
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -34,7 +33,6 @@ AUDIO_MUSIC_TRIGGER_ON_SKIP_LABELS = {
     1: "triggeredOnSkip",
 }
 
-TIMELINE_AUDIO_RUNTIME_CONTRACTS = build_contracts.TIMELINE_AUDIO_RUNTIME_CONTRACTS
 
 def _open_index_text(path: Path):
     """Open an object-index stream, compressed (published) or plain (fixtures)."""
@@ -963,5 +961,7 @@ def _timeline_audio_runtime_contract_id(playable_type: Any) -> str | None:
     """Return a stable static-contract id for a serialized playable type."""
 
     normalized = re.sub(r"(?:\(Clone\))+$", "", str(playable_type or "")).strip()
-    contract = TIMELINE_AUDIO_RUNTIME_CONTRACTS.get(normalized)
+    from scripts.webui.audio.semantics import native_callsite_rederivation
+
+    contract = native_callsite_rederivation.reviewed_route("timelineContracts").get(normalized)
     return str(contract.get("id")) if isinstance(contract, dict) else None

@@ -59,7 +59,7 @@ from scripts.webui.audio.semantics import package_catalog
 from scripts.webui.audio.semantics import native_callsite_rederivation
 from scripts.webui.audio.semantics.entity_contexts import build_custom_footstep_model, collect_char_interact_audio_semantics, collect_gameplay_contexts, collect_patrol_sub_action_audio_semantics, collect_spawner_pre_warn_semantics
 from scripts.webui.audio.semantics.levelsequence import build_levelsequence_audio_contexts
-from scripts.webui.audio.semantics.mono_behaviour import build_runtime_model, collect_metadata_event_symbol_aliases, collect_mono_behaviour_audio_id_contexts, AUDIO_MUSIC_NATIVE_TRANSITION_REGISTRATIONS
+from scripts.webui.audio.semantics.mono_behaviour import build_runtime_model, collect_metadata_event_symbol_aliases, collect_mono_behaviour_audio_id_contexts
 from scripts.webui.audio.semantics.timeline import build_timeline_audio_cue_contexts, collect_timeline_audio_ownership, enrich_timeline_audio_ownership_from_raw_json, merge_timeline_audio_ownership, normalize_levelsequence_audio_id
 from scripts.webui.audio.semantics.levelscript import attach_levelscript_radio_contexts, collect_levelscript_audio_semantics
 from scripts.webui.audio.semantics.media_rows import annotate_media_event_contexts, annotate_media_post_process_effect_chains, annotate_media_trigger_contexts, annotate_media_trigger_semantic_categories, build_media_rows, split_media_row
@@ -85,7 +85,6 @@ from scripts.webui.audio.semantics import (
     source_provider,
     source_owner_capture,
     table_contexts,
-    build_contracts,
     voice_requests,
 )
 from scripts.game_data.extraction.animestudio_index_io import (
@@ -95,8 +94,6 @@ from scripts.game_data.extraction.animestudio_index_io import (
 )
 
 
-AUDIO_MUSIC_NATIVE_STATE_GROUPS = build_contracts.AUDIO_MUSIC_NATIVE_STATE_GROUPS
-AUDIO_RUNTIME_SELECTOR_GROUPS = build_contracts.AUDIO_RUNTIME_SELECTOR_GROUPS
 
 AUDIO_SEMANTIC_SCHEMA_VERSION = context_utils.AUDIO_SEMANTIC_SCHEMA_VERSION
 
@@ -208,13 +205,14 @@ LEVEL_EVENT_AUDIO_CONDITION_DEFINITIONS = (
 
 
 def _without_native_fields(groups: Any) -> list[dict[str, Any]]:
-    """Group rows with every native setter field removed (names and hashes stay)."""
+    """Reviewed group rows with every native setter field removed (names and hashes stay)."""
     rows = []
     for group in groups:
         row = {
             key: value for key, value in dict(group).items()
             if key not in {"runtimeSetter", "valueResolver", "methodIndex", "token", "virtualAddress",
                            "staticValueCallsites", "runtimeValueCallsites", "binaryEvidence"}
+            and not (value is None and key.endswith(("Va", "MethodIndex", "Token", "Sha256", "Offset")))
         }
         if "runtimeSetter" in group or "virtualAddress" in group:
             row["nativeRederivation"] = {"status": "nativeInputsUnavailable"}
@@ -235,16 +233,15 @@ def wwise_selector_group_catalog(
     authored names.
     """
 
-    # Setter indexes, tokens and callsites were read on one build: publish the
-    # reviewed rows there, the rows re-proved by name on another measured build,
-    # and neither otherwise.
+    # Setter indexes, tokens and callsites are re-proved by name on the measured
+    # build; without that only the reviewed names and hashes are published.
     routes = native_callsite_rederivation.current_routes(native_context)
     selector_groups = routes["selectorGroups"]
     music_groups = routes["musicStateGroups"]
     if selector_groups is None:
-        selector_groups = _without_native_fields(AUDIO_RUNTIME_SELECTOR_GROUPS)
+        selector_groups = _without_native_fields(native_callsite_rederivation.reviewed_route("selectorGroups"))
     if music_groups is None:
-        music_groups = _without_native_fields(AUDIO_MUSIC_NATIVE_STATE_GROUPS)
+        music_groups = _without_native_fields(native_callsite_rederivation.reviewed_route("musicStateGroups"))
     rows: list[dict[str, Any]] = [dict(row) for row in selector_groups]
     for raw in music_groups:
         row = dict(raw)
@@ -846,7 +843,7 @@ def managed_literal_contexts(
     metadata_fingerprint = native_context.metadata_sha256
     gameassembly_fingerprint = native_context.gameassembly_sha256
     if native_context.validated:
-        callsite_contexts = managed_literals.MANAGED_AUDIO_CALLSITE_CONTEXTS
+        callsite_contexts = managed_literals.callsite_catalogs(native_context)[0]
     for name in names:
         event_hash = identifiers.audio_hash_generator_compute(name)
         if (
@@ -992,7 +989,6 @@ def build_audio_semantic_data(
     native_context = native_evidence.validate_native_audio_evidence(
         metadata_path,
         gameassembly_path,
-        rederive_current=True,
     )
     with native_callsite_rederivation.current_catalogs_operation(native_context) as native_context:
         # Several legacy projections read the broad HIRC summary with ``.get``.
@@ -1107,7 +1103,7 @@ def build_audio_semantic_data(
             # they carry no address of the reviewed build, so any measured build
             # supplies them.
             identifiers.collect_metadata_audio_literals(metadata_path)
-            if native_context.gate_verified and native_context.status in {"validated", "mismatched"}
+            if native_context.gate_verified and native_context.validated
             else []
         ) if identifiers.is_rtpc_parameter_name(name)]
         rtpc_names_by_hex: dict[str, str] = {}
@@ -2025,7 +2021,7 @@ def build_audio_semantic_data(
             "enemyTriggerVoiceAction": (
                 enemy_voice_action_route
                 or native_context.unavailable_contract(
-                    str(native_evidence.ENEMY_TRIGGER_VOICE_ACTION_NATIVE["nativeMappingId"])
+                    str(native_callsite_rederivation.reviewed_route("enemyVoiceAction")["nativeMappingId"])
                 )
             ),
             "spawnerPreWarnAudio": spawner_semantics.get("stats") or {},
@@ -2153,7 +2149,7 @@ def build_audio_semantic_data(
                 "wwiseSelectorGroupsWithRuntimeSetter": 2,
                 "wwiseSelectorGroupsWithSemanticInference": 3,
                 "wwiseSelectorGroupsPublished": len(wwise_selector_groups),
-                "wwiseMusicStateGroupsPublished": len(AUDIO_MUSIC_NATIVE_STATE_GROUPS),
+                "wwiseMusicStateGroupsPublished": len(native_callsite_rederivation.reviewed_route("musicStateGroups")),
                 "wwiseSelectorPackageValuesCensused": 234,
                 "wwiseSelectorValuesWithMetadataStringMatch": 67,
                 "wwiseSelectorValuesWithoutRecoveredString": 167,

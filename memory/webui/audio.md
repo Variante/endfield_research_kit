@@ -392,12 +392,14 @@ Inspect `--help` for non-CN or targeted maintenance options. Focused audits
   that owner.
 - Keep unsupported codecs, missing chunks and unobserved runtime branches
   visible.
-- The native callsite catalog (`contracts/audio_native.json`) was reviewed on a
-  previous build. On another build its rows -- callsites, selector setters,
-  music state groups, ModelView routes, music transition registrations -- are
-  re-derived by name and published only when every claim holds, with that
-  build's addresses; the rest are withheld with a reason, and playback call
-  chains stay withheld (`native_callsite_rederivation.py` owns the rules). A
+- The native callsite catalog (`contracts/audio_native.json`, v2) names its
+  rows by type and method only; no build is pinned and no reviewed row is
+  published unverified. On the measured build its rows -- callsites, selector
+  setters, music state groups, ModelView routes, music transition
+  registrations, runtime-system anchors -- are re-derived by name and published
+  only when every claim holds, with that build's addresses; the rest are
+  withheld with a reason, and playback call chains stay `pendingReview`
+  (`native_callsite_rederivation.py` owns the rules). A
   re-derived row proves the literal and playback path, not its reviewed trigger
   prose (`branchConditionStatus`). Authored and HIRC evidence is unaffected.
   Positioned ModelView uses the current reviewed call-interface recipe in

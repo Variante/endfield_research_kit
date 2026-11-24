@@ -34,10 +34,11 @@ Event object id. Tier: the spelling is ``exact`` (an exactly framed shipped
 string whose hash is the Event id); which payload member holds the pool index
 is not read, so the payload-to-Event relation stays ``structuralOnly``.
 Entries outside the grammar (``Play_au_*``/``Stop_au_*``, ``indie_*``,
-generic words such as ``Stop``) are counted in the audit but never promoted:
-the pool has ~2.8e5 entries, so an unprefixed sweep yields about one
-coincidental Event-id preimage per run and the prefix gate is what keeps the
-promotion exact.
+generic words such as ``Stop``) are never promoted here: the pool has ~2.8e5
+entries, so an unprefixed sweep yields about one coincidental Event-id
+preimage per run.  ``identifier_event_names`` promotes such an entry only with
+a structural second witness (a sibling entry whose Event shares a root-action
+object); a lone hash match stays unpromoted.
 """
 
 from __future__ import annotations

@@ -668,7 +668,8 @@ duplicate native catalogs, broad `ImportError` fallbacks, or a second scan:
 `table_contexts` (with the AudioCue expression AST), `audio_cue_native`,
 `rtpc_contract`, `rtpc_alignment`, `scene_backgrounds`, `media_ownership`,
 `name_recovery`, `authored_payload_event_names` (`gameplay_audio` keeps
-SkillData/BuffData), `decoded_payload_event_names`, `play_sound_actions`,
+SkillData/BuffData), `identifier_event_names` (montage clip and EnvTalk ids,
+sibling-proven StringPool entries), `decoded_payload_event_names`, `play_sound_actions`,
 `entity_contexts`, `conversation_sidecar`, and `event_projection`/`event_summary`.
 `wwise_effect_native` authenticates effect layouts and calls `wwise_effect_updates`
 for reviewed anonymous numeric update routes; its gate returns those routes only
@@ -937,10 +938,13 @@ Reviewed per-build native facts are tracked data in
 check the installed build against `nativeInputs` and native code against
 recorded hashes, never a contract's own bytes. Claims contracts
 (`dialog_finish_native.json`, `story_native_consumers.json`, `*_claims.json`)
-are re-proved by `il2cpp/body_claims.py` on whichever build is installed.
+are re-proved by `il2cpp/body_claims.py` on whichever build is installed;
+`contracts/audio_native.json` is the same shape for Audio (rows by type and
+method name, build fields `null`, re-proved by
+`webui/audio/semantics/native_callsite_rederivation.py`).
 Generated artifacts made on one build (the reverse-PPtr audit,
-`webui/story/dynamic_scene.json`, `contracts/audio_native.json` rows) are
-current only while their native hashes match. Read the native-contract rules
+`webui/story/dynamic_scene.json`) are current only while their native hashes
+match. Read the native-contract rules
 in `AGENTS.md` before adding or regenerating a contract.
 
 ### Shared invocation pattern

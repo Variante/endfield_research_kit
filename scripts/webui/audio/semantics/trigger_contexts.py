@@ -37,9 +37,8 @@ from scripts.webui.audio.semantics import table_contexts
 from scripts.webui.audio.semantics import conversation_sidecar
 from scripts.webui.audio.semantics.context_utils import load_json as load_json
 from scripts.webui.audio.semantics.context_utils import normalize_posix as normalize_posix
-from scripts.webui.audio.semantics.build_contracts import TIMELINE_AUDIO_RUNTIME_CONTRACTS as TIMELINE_AUDIO_RUNTIME_CONTRACTS
 
-TRIGGER_CONTEXT_SCHEMA_VERSION = 39
+TRIGGER_CONTEXT_SCHEMA_VERSION = 40
 
 def _trigger_media_ref(media: dict[str, Any] | None, *, fallback_id: str = "") -> dict[str, Any]:
     """Return a small media reference for the trigger-context shard.
@@ -83,65 +82,28 @@ DIALOG_LIFECYCLE_PATH_RE = re.compile(
     r"\[(?P<index>\d+)\]$"
 )
 
-DIALOG_LIFECYCLE_PHASES = {
-    "preloadEvents": {
-        "triggerRole": "DialogPreloadAudioEvent",
-        "runtimeMethod": "_StartDialogEventPreload",
-        "runtimeMethodToken": "0x060099ec",
-    },
-    "preEnterEvents": {
-        "triggerRole": "DialogPreEnterAudioEvent",
-        "runtimeMethod": "_OnPreEnterDialog",
-        "runtimeMethodToken": "0x060099e7",
-    },
-    "postEnterEvents": {
-        "triggerRole": "DialogPostEnterAudioEvent",
-        "runtimeMethod": "_OnPostEnterDialog",
-        "runtimeMethodToken": "0x060099e8",
-    },
-    "preExitEvents": {
-        "triggerRole": "DialogPreExitAudioEvent",
-        "runtimeMethod": "_OnPreExitDialog",
-        "runtimeMethodToken": "0x060099e9",
-    },
-    "postExitEvents": {
-        "triggerRole": "DialogPostExitAudioEvent",
-        "runtimeMethod": "_OnPostExitDialog",
-        "runtimeMethodToken": "0x060099ea",
-    },
-}
+def _dialog_lifecycle_runtime(native_context: Any) -> dict[str, Any]:
+    """The AudioDialogCustomEventTable consumer as re-proved on the measured build.
 
-DIALOG_LIFECYCLE_RUNTIME_CONSUMER = {
-    "type": "Beyond.Gameplay.Audio.AudioGameplayStatusSystem",
-    "image": "Gameplay.Beyond.dll",
-    "typeToken": "0x02001a6f",
-    "source": "webui/data/_build/story/recovery/options/option_flow_runtime_metadata.json",
-    "fields": [
-        "m_currentDialogId",
-        "m_dialogEventStatus",
-        "m_pendingDialogAudioEventIds",
-        "m_pinnedDialogAudioEventIds",
-    ],
-    "methods": {
-        "schedule": {
-            "name": "_ScheduleDialogAudioEvent",
-            "token": "0x060099eb",
-        },
-        "preload": {
-            "name": "_StartDialogEventPreload",
-            "token": "0x060099ec",
-        },
-        "preloadCompleted": {
-            "name": "_OnDialogEventPreloadCompleted",
-            "token": "0x060099ed",
-        },
-        "triggerPending": {
-            "name": "_TriggerAllPendingDialogAudioEvents",
-            "token": "0x060099ee",
-        },
-    },
-    "evidenceBoundary": "staticTypeAndMethodMetadataOnly",
-}
+    The type, entry method, phase getters and shared handlers are reviewed
+    names in ``audio_native.json`` (route ``dialogLifecycle``); tokens and
+    addresses come only from ``native_callsite_rederivation`` on the selected
+    pair. Without a measured build the reviewed names are published with
+    ``nativeStatus`` ``nativeUnavailable`` and no build field.
+    """
+    from scripts.webui.audio.semantics import native_callsite_rederivation
+
+    rederived = (
+        native_callsite_rederivation.current_routes(native_context)["dialogLifecycle"]
+        if native_context is not None else None
+    )
+    pending = native_callsite_rederivation.pending_review()["dialogLifecyclePhaseHandlers"]
+    if rederived:
+        return {**rederived, "nativeStatus": "rederivedByNameOnInstalledBuild",
+                "phaseHandlerStatus": "pendingReview", "phaseHandlerReason": pending["reason"]}
+    reviewed = native_callsite_rederivation.reviewed_route("dialogLifecycle")
+    return {**reviewed, "nativeStatus": "nativeUnavailable",
+            "phaseHandlerStatus": "pendingReview", "phaseHandlerReason": pending["reason"]}
 
 def _conversation_line_meanings(
     webui_root: Path,
@@ -822,16 +784,26 @@ def _build_dialog_timeline_trigger_contexts(
 
 def _build_dialog_lifecycle_trigger_contexts(
     event_rows: Iterable[dict[str, Any]],
+    runtime: dict[str, Any],
 ) -> list[dict[str, Any]]:
     """Expose exact AudioDialogCustomEventTable lifecycle hooks.
 
     The table binds a dialog id and a phase array slot to a uint32 Wwise Event
     id.  The event/media shards remain authoritative for Wwise traversal; this
-    catalog only adds the authored dialog-state situation and the static
-    ``AudioGameplayStatusSystem`` method shape.  It deliberately does not
-    claim that the dialog state transition or the Wwise event was executed.
+    catalog only adds the authored dialog-state situation and the consumer's
+    entry method from ``runtime`` (``_dialog_lifecycle_runtime``), with its
+    token only when re-proved on the measured build.  No row names a per-phase
+    handler: that mapping is pending review.  It deliberately does not claim
+    that the dialog state transition or the Wwise event was executed.
     """
 
+    entry = runtime["entry"]
+    entry_method = f"{runtime['consumer']['type']}.{entry['method']}"
+    entry_token = str(entry.get("token") or "") if runtime["nativeStatus"] == "rederivedByNameOnInstalledBuild" else ""
+    method_evidence = (
+        "dialogLifecycleConsumerRederivedOnInstalledBuild" if entry_token
+        else "dialogLifecycleConsumerNativeUnavailable"
+    )
     contexts: list[dict[str, Any]] = []
     for event in event_rows:
         if not isinstance(event, dict):
@@ -868,7 +840,7 @@ def _build_dialog_lifecycle_trigger_contexts(
             if not match:
                 continue
             phase = match.group("phase")
-            phase_info = DIALOG_LIFECYCLE_PHASES[phase]
+            phase_info = runtime["phases"][phase]
             dialog_id = match.group("dialogId")
             array_index = int(match.group("index"))
             event_hash = raw_context.get("eventHash")
@@ -913,8 +885,10 @@ def _build_dialog_lifecycle_trigger_contexts(
                 "action": {
                     "action": "DialogLifecycleAudioEvent",
                     "lifecyclePhase": phase,
-                    "runtimeMethod": phase_info["runtimeMethod"],
-                    "runtimeMethodToken": phase_info["runtimeMethodToken"],
+                    "runtimeMethod": entry_method,
+                    "runtimeMethodToken": entry_token,
+                    "phaseGetter": phase_info["getter"],
+                    "phaseHandlerStatus": runtime["phaseHandlerStatus"],
                     "runtimeActivationStatus": "dialogLifecycleRuntimeExecutionNotObserved",
                 },
                 "owner": {
@@ -936,7 +910,7 @@ def _build_dialog_lifecycle_trigger_contexts(
                     "runtimeExecution": "dialogLifecycleRuntimeExecutionNotObserved",
                     "requestEvidence": [
                         "exactAudioDialogCustomEventTableField",
-                        "exactDialogLifecycleRuntimeMethodMetadata",
+                        method_evidence,
                     ],
                 },
                 "runtimeActivationStatus": "dialogLifecycleRuntimeExecutionNotObserved",
@@ -2219,8 +2193,6 @@ def _build_native_custom_state_trigger_contexts(
 
 def _timeline_runtime_contracts(native_context: Any) -> dict[str, Any]:
     """Timeline playable contracts with tokens and addresses of the measured build only."""
-    if native_context is not None and native_context.validated:
-        return dict(TIMELINE_AUDIO_RUNTIME_CONTRACTS)
     from scripts.webui.audio.semantics import native_callsite_rederivation
 
     rederived = (
@@ -2235,7 +2207,7 @@ def _timeline_runtime_contracts(native_context: Any) -> dict[str, Any]:
             if name not in {"assetToken", "behaviourToken", "nativeEvidence"} and not name.endswith("Methods")
         } | {name: [{"name": method["name"]} for method in value]
              for name, value in contract.items() if name.endswith("Methods")}
-        for key, contract in TIMELINE_AUDIO_RUNTIME_CONTRACTS.items()
+        for key, contract in native_callsite_rederivation.reviewed_route("timelineContracts").items()
     }
 
 
@@ -2259,6 +2231,7 @@ def build_trigger_context_catalog(
 
     event_rows = list(event_rows)
     media_rows = list(media_rows)
+    dialog_lifecycle_runtime = _dialog_lifecycle_runtime(native_context)
     line_meanings = _conversation_line_meanings(
         webui_root,
         language,
@@ -2303,7 +2276,7 @@ def build_trigger_context_catalog(
             language,
             media_rows,
         ),
-        "dialogLifecycle": _build_dialog_lifecycle_trigger_contexts(event_rows),
+        "dialogLifecycle": _build_dialog_lifecycle_trigger_contexts(event_rows, dialog_lifecycle_runtime),
         "levelScriptVoice": _build_levelscript_voice_trigger_contexts(
             media_rows,
             (levelscript_semantics or {}).get("voiceInvocations") or [],
@@ -2523,7 +2496,7 @@ def build_trigger_context_catalog(
                 for row in grouped["dialogLifecycle"]
                 if isinstance(row, dict)
             ).items())),
-            "runtimeConsumer": DIALOG_LIFECYCLE_RUNTIME_CONSUMER,
+            "runtimeConsumer": dialog_lifecycle_runtime,
         },
         "levelScriptVoice": {
             "source": "LevelScript PlayVoice/PlayVoiceNarrative constant _voId",
