@@ -287,7 +287,7 @@ class _Resolver:
         if emissive and any(emissive[:3]):
             out["emissiveColor"] = emissive
         for key in ("_BaseColorBrighterScale", "_BaseColorTintCover", "_Metallic", "_RoughnessMin",
-                    "_RoughnessMax", "_NormalScale"):
+                    "_RoughnessMax", "_NormalScale", "_OcclusionStrength"):
             if isinstance(floats.get(key), (int, float)):
                 out[key.lstrip("_")] = round(float(floats[key]), 4)
         parallax = self._parallax(payload, tex_envs, floats, colors)

@@ -417,6 +417,7 @@
   uniform float uTintCover;
   uniform float uMetallic;
   uniform vec2 uRoughness;
+  uniform float uOcclusion; // _OcclusionStrength: map occlusion = mix(1, map, strength)
   uniform float uNormalScale;
   uniform float uClip;
   uniform int uClipChannel;
@@ -885,6 +886,8 @@ uniform vec4 uWetB;
       if ((uHas & 4) != 0) { roughTex = nmTex.b; ao = nmTex.a; }
       metal = uLayout == 1 ? base.a : uMetallic;
     }
+    // noclip mesh.wgsl: s.occlusion = mix(1, packed.a or mask.b, _OcclusionStrength)
+    ao = mix(1.0, ao, uOcclusion);
     float rough = clamp(mix(uRoughness.x, uRoughness.y, roughTex), 0.045, 1.0);
     if (dFade > 0.0) {
       rough = clamp(mix(mix(rough, dRough, dFade), 0.0, dWet), 0.045, 1.0);
@@ -1286,7 +1289,7 @@ uniform vec4 uWetB;
       "uVfRange", "uVfAlbedo", "uVfSun", "uVfSky", "uVfEmissive"];
     const main = link(gl, VS, FS, [
       ...env, "uView", "uProj", "uBase", "uMro", "uNormalMap", "uEmissive", "uHas", "uLook", "uLayout", "uBlend",
-      "uBaseColor", "uEmissiveColor", "uEmission", "uAlbedoAffect", "uParallaxMap", "uParallaxBright", "uParallaxDark", "uParallaxParams", "uST", "uBrighter", "uTintCover", "uMetallic", "uRoughness", "uNormalScale",
+      "uBaseColor", "uEmissiveColor", "uEmission", "uAlbedoAffect", "uParallaxMap", "uParallaxBright", "uParallaxDark", "uParallaxParams", "uST", "uBrighter", "uTintCover", "uMetallic", "uRoughness", "uOcclusion", "uNormalScale",
       "uClip", "uClipChannel", "uMist", "uMistFade", "uMistCard", "uMistWind", "uMistLight", "uMistIndirect", "uWaterA", "uWaterB", "uWaterC", "uWaterD", "uWaterE", "uWaterF", "uWaterG", "uWaterH", "uCloudLo", "uCloudHi", "uMistFresnel", "uMistNoiseST", "uMode", "uTierColor", "uEye", "uSunIlluminance", "uSkyL0", "uSkyL1", "uSh", "uIndirect", "uWetA", "uWetB", "uIvA", "uIvB", "uIvMin", "uIvDims", "uIvDef", "uIvF1A", "uIvF1B", "uIvF1Min", "uIvF1Dims", "uIvF0A", "uIvF0B", "uIvF0Min", "uIvF0Dims",
       "uShadowMap", "uShadowMat0", "uShadowMat1", "uShadowInfo", "uShadowPass",
       "uLayerAlb", "uLayerNrm", "uControl", "uTint", "uDetail", "uCells", "uTileMin",
@@ -2054,6 +2057,7 @@ self.onmessage = async (event) => {
     gl.uniform1f(u.uTintCover, num("BaseColorTintCover", 0));
     gl.uniform1f(u.uMetallic, num("Metallic", 0));
     gl.uniform2f(u.uRoughness, num("RoughnessMin", 0), num("RoughnessMax", 1));
+    gl.uniform1f(u.uOcclusion, num("OcclusionStrength", 1));
     gl.uniform1f(u.uNormalScale, num("NormalScale", 1));
     gl.uniform1f(u.uClip, num("clip", 0.5));
     gl.uniform1i(u.uClipChannel, num("clipChannel", 0));

@@ -116,7 +116,9 @@ sky-SH reflection term along noclip's roughness-bent vector, weighted by Karis'
 analytic environment BRDF x Lagarde specular occlusion x
 `indirectSpecularFactor` and scaled by noclip's `reflection_normalisation`
 (local irradiance against the sky-SH luminance); diffuse ambient uses noclip's
-multi-bounce occlusion fit (no reflection probes: the dung02 asset maps list
+multi-bounce occlusion fit on the map occlusion scaled by the material's
+`_OcclusionStrength` (`mix(1, map, strength)`, noclip mesh.wgsl; `exact` float,
+without it two-basemap stone with strength 0 lost all ambient and rendered black) (no reflection probes: the dung02 asset maps list
 no `reflectionprobedata`, and the phase's `skyConfig.reflectionMap` cubemap
 PathID is absent from both asset maps; the export has no Cubemap class), with a two-layer sun shadow map
 (80 m sharp + 800 m far, reduced from noclip's cascades; casters are
@@ -479,7 +481,7 @@ activation, current condition results, visible NPCs nor traversable paths.
   to their `EnvParse/Env_*` phases (only name-matched phase candidates exist;
   the volume -> phase refs sit in undecoded StreamingChunkData, so the viewer
   applies a name-matched phase's fog; the basin pink past the volumetric range
-  follows from that phase choice), froxel shadowing/local lights/directional inscatter, irradiance-volume scene-state bakes and lookup jitter, local reflection probes and the phase sky reflection cubemap (noclip `releasedata/reflectionprobedata/reflectionprobe-*.exr`; neither the dung02 asset-map rows nor the `skyConfig.reflectionMap` PathID resolve in this export, so covered pillars stay dark: their albedo is dark and the 0.5 m irradiance level is the finest GI shipped), an HDR target so mist cards composite
+  follows from that phase choice), froxel shadowing/local lights/directional inscatter, irradiance-volume scene-state bakes and lookup jitter, local reflection probes and the phase sky reflection cubemap (noclip `releasedata/reflectionprobedata/reflectionprobe-*.exr`; neither the dung02 asset-map rows nor the `skyConfig.reflectionMap` PathID resolve in this export; covered stone stays darker than a probe-lit view would show), an HDR target so mist cards composite
   before tonemapping, noclip's three sharp
   cascades, mist-card wind animation (frozen at time 0) and the soft blend
   against scene depth (the viewer has no depth texture), and
