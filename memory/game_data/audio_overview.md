@@ -489,8 +489,19 @@ runtime bus and leaf selection.
    search order, row layouts, highest-index tie-break and the admission,
    merge, language-remap and removal routines that fill them; package
    result (v2), read, transform (v5) and standard stream (v3) are rebased on
-   it. Host-execution cohorts in the prose below ran on the previous build
-   and are not repeated on the installed one. The `audio_native.json`
+   it. That re-proof pinned AkSoundEngine `3f16948e`, not the installed
+   build (AK `6983e9a0`, GameAssembly `92a1dc8d`, metadata `37c838f5`), so
+   every Wwise gate reported `mismatched`. The installed bytes of all
+   package-chain witnesses are identical; the twelve package/provider
+   contracts (codec factory, decoder provider, external package, owner
+   carrier, package read/result/transform, provider retention/storage,
+   source, source provider dispatch, standard stream) are re-pinned and
+   validate on the installed triple. The other Wwise contracts still pin the
+   old triple; effect lifecycle and room blend/history/input/wet also have
+   drifted witness bytes and need re-derivation, and source queue fails its
+   GameAssembly re-proof. Package media XOR, short reads and WEM→PCM are
+   host-run on the installed build (`wwise_package_read_host`); other
+   host-execution cohorts below ran on the previous build. The `audio_native.json`
    GameAssembly catalog (v2) is a by-name claims catalog with no pinned build:
    every callsite, route, selector/music group and runtime anchor is re-proved
    on the measured pair, so a client update re-derives rather than empties it.
