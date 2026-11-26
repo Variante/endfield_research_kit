@@ -33,8 +33,12 @@ raw BC7 mip chains from 512 down (the 1024 top mip is dropped to keep the
 download small) in ``terrain/layers/{D,N}_<t>.bin.gz`` for a WebGL
 ``EXT_texture_compression_bptc`` upload; ``layerData`` is repacked as noclip's
 extractor does (tiling = splatST.x / terrainSize per metre, height / occlusion
-/ roughness remaps from maskMapRemap z / y / w). Cliff projection (``_C``),
-deformation and weather wetness are absent.
+/ roughness remaps from maskMapRemap z / y / w). The ``_C`` cliff-index core
+(tile JSON ``cliff``: base64 of 32 x 32 layer ordinals over 2 m texels,
+rows along +Z; see pages.py)
+is published for the viewer's steep-face layer pick; its native weighting is
+not proven, so that use is ``conditional``. Deformation and weather wetness
+are absent.
 """
 
 from __future__ import annotations
@@ -51,6 +55,7 @@ from scripts.game_data.terrain.pages import (
     HEIGHT_SIZE,
     list_tiles,
     read_albedo_core,
+    read_cliff_core,
     read_control_core,
     read_heights,
     read_layer_mips,
@@ -230,10 +235,10 @@ def build_terrain(layout: ExportLayout, store: UnityObjectStore, level: str, lev
             if has_normal:
                 core, normal = read_normal_core(tile)
                 (out / f"{key}_n.png").write_bytes(encode_png_rgba(core, core, normal))
-            write_canonical_json(out / f"{key}.json", {
+            tile_doc = {
                 "key": key,
                 "heights": base64.b64encode(read_heights(tile)).decode("ascii"),
-            })
+            }
             x0 = origin[0] + tile.x * tile_size
             z0 = origin[2] + tile.z * tile_size
             row = {"key": key, "x": tile.x, "z": tile.z, "min": [round(x0, 3), round(z0, 3)]}
@@ -246,6 +251,11 @@ def build_terrain(layout: ExportLayout, store: UnityObjectStore, level: str, lev
                 (out / f"{key}_t.png").write_bytes(encode_png_rgba(core, core, tint))
                 row["detail"] = True
                 row["cells"] = tile_cells(x0, z0, tile_size)
+                if tile.page("C").is_file():
+                    _side, cliff = read_cliff_core(tile)
+                    tile_doc["cliff"] = base64.b64encode(bytes(v // 4 for v in cliff)).decode("ascii")
+                    row["cliff"] = True
+            write_canonical_json(out / f"{key}.json", tile_doc)
             rows.append(row)
         if not rows:
             return None

@@ -26,8 +26,16 @@ is ``conditional`` on that reading, not on a native consumer proved here:
   height) and BC7 UNorm packed normal/roughness/occlusion with a full mip
   chain; ``read_layer_mips`` returns the compressed mips for a GPU upload.
 
-Not covered: cliff pages (``_C``), deformation subdivision, decoding BC7 on
-the CPU.
+* ``_C``: noclip's ``_CliffIndexAtlas`` (terrain.ts, ``cliffIndexPageSize``
+  34): 34 x 34 raw R8G8 with a 1-texel border around a 32 x 32 core (2 m
+  texels), R == G everywhere. Checked here, not in noclip (which leaves it
+  unpacked): the value is a layer ordinal x 4 like ``splatindexmap``, and in
+  99.7 % of dung02 leaf texels (261284 / 262144) it is one of the 8 m cell's
+  four splat ordinals, the one the ``_S`` weights favour. ``read_cliff_core``
+  returns the core; how the native shader weighs it on steep faces is not
+  proven.
+
+Not covered: deformation subdivision, decoding BC7 on the CPU.
 """
 
 from __future__ import annotations
@@ -40,6 +48,8 @@ from scripts.game_data.terrain.tret import FIXED_BODY_PREFIX_SIZE, decode_terrai
 HEIGHT_SIZE = 65
 PAGE_SIZE = 132
 PAGE_BORDER = 2
+CLIFF_PAGE_SIZE = 34
+CLIFF_BORDER = 1
 HOLE_BIT = 0x8000
 
 
@@ -188,3 +198,17 @@ def read_layer_mips(path: Path) -> tuple[int, int, list[bytes]]:
     if offset != len(payload):
         raise ValueError(f"{path}: mip chain covers {offset} of {len(payload)} bytes")
     return width, fmt, out
+
+
+def read_cliff_core(tile: TerrainTile) -> tuple[int, bytes]:
+    """The 32 x 32 core of the raw R8G8 ``C`` cliff-index page as its R bytes
+    (layer ordinal x 4), rows along +Z like the other cores."""
+    payload = tret_payload(tile.page("C"))
+    if len(payload) < CLIFF_PAGE_SIZE * CLIFF_PAGE_SIZE * 2:
+        raise ValueError(f"{tile.page('C')}: cliff page has {len(payload)} bytes")
+    core = CLIFF_PAGE_SIZE - 2 * CLIFF_BORDER
+    out = bytearray(core * core)
+    for row in range(core):
+        for col in range(core):
+            out[row * core + col] = payload[((row + CLIFF_BORDER) * CLIFF_PAGE_SIZE + col + CLIFF_BORDER) * 2]
+    return core, bytes(out)

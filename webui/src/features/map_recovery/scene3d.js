@@ -368,6 +368,8 @@
   uniform highp sampler2DArray uLayerNrm;
   uniform sampler2D uControl;
   uniform sampler2D uTint;
+  uniform highp uvec4 uCliffIdx[64]; // _C cliff index: 32 x 32 layer ordinals (2 m), 4 per u32, rows along +Z
+  uniform int uHasCliff;
   uniform int uDetail;
   uniform highp uvec4 uCells[16];
   uniform vec4 uTileMin;
@@ -757,6 +759,23 @@ uniform vec4 uWetB;
         int ci = int(cellF.y) * 8 + int(cellF.x);
         uint packedOrd = uCells[ci / 4][ci % 4];
         vec4 w4 = vec4(control.rgb, clamp(1.0 - control.r - control.g - control.b, 0.0, 1.0));
+        // Cliff projection: the _S weights and cell ordinals are top-down 8 m /
+        // 0.5 m data that streak down steep faces, so there the blend collapses
+        // onto the one layer the _C cliff index names per 2 m texel (always one
+        // of the cell's four; native weighting unproven, conditional).
+        if (uHasCliff == 1) {
+          float cliffW = smoothstep(0.6, 0.85, length(nb.xz));
+          if (cliffW > 0.0) {
+            ivec2 ct = clamp(ivec2(local / 2.0), ivec2(0), ivec2(31));
+            int ti = ct.y * 32 + ct.x;
+            uint cOrd = (uCliffIdx[ti >> 4][(ti >> 2) & 3] >> uint(8 * (ti & 3))) & 255u;
+            vec4 one = vec4(0.0);
+            for (int i = 0; i < 4; i++) {
+              if (((packedOrd >> uint(8 * i)) & 255u) == cOrd) { one[i] = 1.0; break; }
+            }
+            if (one != vec4(0.0)) w4 = mix(w4, one, cliffW);
+          }
+        }
         vec4 dif[4];
         vec4 nrm[4];
         vec4 hts = vec4(0.0), brd = vec4(0.0);
@@ -1292,7 +1311,7 @@ uniform vec4 uWetB;
       "uBaseColor", "uEmissiveColor", "uEmission", "uAlbedoAffect", "uParallaxMap", "uParallaxBright", "uParallaxDark", "uParallaxParams", "uST", "uBrighter", "uTintCover", "uMetallic", "uRoughness", "uOcclusion", "uNormalScale",
       "uClip", "uClipChannel", "uMist", "uMistFade", "uMistCard", "uMistWind", "uMistLight", "uMistIndirect", "uWaterA", "uWaterB", "uWaterC", "uWaterD", "uWaterE", "uWaterF", "uWaterG", "uWaterH", "uCloudLo", "uCloudHi", "uMistFresnel", "uMistNoiseST", "uMode", "uTierColor", "uEye", "uSunIlluminance", "uSkyL0", "uSkyL1", "uSh", "uIndirect", "uWetA", "uWetB", "uIvA", "uIvB", "uIvMin", "uIvDims", "uIvDef", "uIvF1A", "uIvF1B", "uIvF1Min", "uIvF1Dims", "uIvF0A", "uIvF0B", "uIvF0Min", "uIvF0Dims",
       "uShadowMap", "uShadowMat0", "uShadowMat1", "uShadowInfo", "uShadowPass",
-      "uLayerAlb", "uLayerNrm", "uControl", "uTint", "uDetail", "uCells", "uTileMin",
+      "uLayerAlb", "uLayerNrm", "uControl", "uTint", "uCliffIdx", "uHasCliff", "uDetail", "uCells", "uTileMin",
       "uLayerA", "uLayerB", "uLayerC", "uLayerE",
     ]);
     gl.useProgram(main.program);
@@ -2521,6 +2540,8 @@ self.onmessage = async (event) => {
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
     gl.activeTexture(gl.TEXTURE0);
+    if (tile.cliffArray) gl.uniform4uiv(u.uCliffIdx, tile.cliffArray);
+    gl.uniform1i(u.uHasCliff, tile.cliffArray ? 1 : 0);
     gl.uniform4uiv(u.uCells, tile.cellArray);
     gl.uniform4f(u.uTileMin, row.min[0], row.min[1], tile.tileSize, L.cellMetres);
     gl.uniform4fv(u.uLayerA, L.pack.A);
@@ -2556,8 +2577,16 @@ self.onmessage = async (event) => {
       S.queue.push(async () => {
         const response = await fetch(`${DATA_ROOT}/${encodeURIComponent(levelId)}/terrain/${row.key}.json`);
         if (!response.ok) { tile.state = "missing"; throw new Error(row.key); }
-        const raw = atob((await response.json()).heights);
+        const doc = await response.json();
+        const raw = atob(doc.heights);
         if (generation !== S.generation || !S.gl) return;
+        if (doc.cliff) {
+          // _C cliff index: 32 x 32 layer ordinals, packed 4 per u32 for uCliffIdx.
+          const c = atob(doc.cliff);
+          const words = new Uint32Array(256);
+          for (let i = 0; i < 1024 && i < c.length; i += 1) words[i >> 2] |= c.charCodeAt(i) << (8 * (i & 3));
+          tile.cliffArray = words;
+        }
         const h = new Uint16Array(n * n);
         for (let i = 0; i < n * n; i += 1) h[i] = raw.charCodeAt(2 * i) | (raw.charCodeAt(2 * i + 1) << 8);
         const pos = new Float32Array(n * n * 3);

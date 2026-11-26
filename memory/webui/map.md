@@ -78,8 +78,16 @@ per-8 m-cell layer ordinals from `terrain/splatindexmap.tga` (row `cells`; the
 exported PNG is vertically flipped, checked against `sectorSplatInfo`, 244/256
 tiles), and the `Layers/LAYER_{D,N}_<t>` BC7 mip chains (512 down,
 `terrain/layers/*.bin.gz`, uploaded raw through `EXT_texture_compression_bptc`;
-triplanar, height-blended, tint, puddles, faded out 96-144 m; no cliff `_C`
-projection, which noclip's terrain.md also leaves open, and no deformation),
+triplanar, height-blended, tint, puddles, faded out 96-144 m; no deformation).
+Leaf tile JSON `cliff` carries the `_C` cliff-index core (noclip
+`_CliffIndexAtlas`, 34 x 34 R8G8 with a 1-texel border, unpacked by noclip;
+32 x 32 layer ordinals x 4 over 2 m texels, rows +Z, in 99.7 % of dung02
+texels one of the 8 m cell's four ordinals, the one `_S` favours): on faces
+steeper than ~37 deg (|n.xz| 0.6-0.85 ramp) the blend collapses onto that layer
+so top-down 0.5 m splat weights stop streaking down cliffs; native weighting
+and the `LAYER_C` cone-map parallax stay unproven/undrawn (`conditional`).
+Dark streaks on shaded cliffs in screenshots are sun-shadow-map leaks, not
+texture stretch (albedo mode shows the triplanar layers clean),
 the default phase's `rainConfig` wetness on every lit and terrain surface
 (index `environment.phases[].rain`, after noclip environment/wetness.ts and
 frame.wgsl `rain_wet_surface`: porosity darkening and smoother roughness
@@ -474,7 +482,7 @@ activation, current condition results, visible NPCs nor traversable paths.
   consumer (moves it from `structuralOnly`), and move the 2D streaming
   projection onto the draw-ref join.
 - 3D scene: HLOD cluster streaming itself (the viewer loads HLOD0 within
-  two cells of the detail ring and HLOD1 always), terrain cliff projection (`_C` pages, `LAYER_C_*`), the game's water shading (authored wave
+  two cells of the detail ring and HLOD1 always), terrain cliff native weighting and `LAYER_C_*` cone-map parallax, shadow-map streaks on steep terrain, the game's water shading (authored wave
   normal array (stand-in texture used) and sector flow tiles not exported, caustics on the ground under the water, animation,
   absorption depth, refraction; `plane.fbx` paddy pools have no exported mesh
   and are drawn as the 0.1 m water quad), join the level's environment volumes
