@@ -2,9 +2,9 @@
   "schema": "endfield.wwise-source-provider-dispatch-native.v2",
   "status": "reviewedCurrentBuild",
   "nativeInputs": {
-    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
-    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
-    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "gameAssemblySha256": "92a1dc8de00d43a18b62f4042f5d87df8a069d71ea9a71762c97677451a9e616",
+    "globalMetadataSha256": "37c838f5ec9f5bee914b2b88b0ea7684a1b61b87b1cf13d5fd5d86b9778d794f",
+    "akSoundEngineSha256": "6983e9a0fd9fc61d48daaa4c36dff9410e72ded39eaa87d42146a4f20e1243a1",
     "akSoundEngineFileSize": 3587560
   },
   "nativeGroups": [

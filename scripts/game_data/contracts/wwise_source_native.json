@@ -2,26 +2,26 @@
   "schema": "endfield.wwise-source-native.v4",
   "status": "reviewedCurrentBuild",
   "nativeInputs": {
-    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
-    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
-    "akSoundEngineSha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97",
+    "gameAssemblySha256": "92a1dc8de00d43a18b62f4042f5d87df8a069d71ea9a71762c97677451a9e616",
+    "globalMetadataSha256": "37c838f5ec9f5bee914b2b88b0ea7684a1b61b87b1cf13d5fd5d86b9778d794f",
+    "akSoundEngineSha256": "6983e9a0fd9fc61d48daaa4c36dff9410e72ded39eaa87d42146a4f20e1243a1",
     "akSoundEngineFileSize": 3587560
   },
   "captureFiles": {
     "gameAssembly": {
       "relativePath": "GameAssembly.dll",
       "bytes": 320407528,
-      "sha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c"
+      "sha256": "92a1dc8de00d43a18b62f4042f5d87df8a069d71ea9a71762c97677451a9e616"
     },
     "metadata": {
       "relativePath": "Endfield_Data/il2cpp_data/Metadata/global-metadata.dat",
       "bytes": 74424564,
-      "sha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca"
+      "sha256": "37c838f5ec9f5bee914b2b88b0ea7684a1b61b87b1cf13d5fd5d86b9778d794f"
     },
     "akSoundEngine": {
       "relativePath": "Endfield_Data/Plugins/x86_64/AkSoundEngine.dll",
       "bytes": 3587560,
-      "sha256": "3f16948eef310154e6819191f632649fdff83df971b598474f2c0ea425ce4b97"
+      "sha256": "6983e9a0fd9fc61d48daaa4c36dff9410e72ded39eaa87d42146a4f20e1243a1"
     },
     "executable": {
       "relativePath": "Endfield.exe",
