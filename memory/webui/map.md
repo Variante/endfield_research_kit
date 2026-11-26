@@ -104,7 +104,9 @@ caustics on the water body after noclip water.wgsl, frozen at time 0; paddy
 configs have zero foam/caustic opacity; wave normals follow noclip's two-layer
 wave_taps/reoriented blend with WaterConfig tiling/strength/distance fade, but
 both layers sample the one exported stand-in `T_water_normal02_WN` because the
-config's `normalMapArray` Texture2DArray is not exported, evidence
+config's `normalMapArray` Texture2DArray is not exported (rechecked
+2026-11-25: dung02's PathID 0x22C6CC24A6ACA7D0 resolves to no Texture2D and
+the export has no Texture2DArray class), evidence
 `waterWaves` conditional) and an
 endfield-noclip-style environment (details in the
 `build_map_scene3d.py`, `scene3d_materials.py` and `scene3d.js` headers);
