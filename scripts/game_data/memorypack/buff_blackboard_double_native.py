@@ -206,28 +206,35 @@ def derive(image: Any, inputs: dict[str, str]) -> dict[str, Any]:
     symbols = _symbols(image, fact)
     entries = [i for i, r in enumerate(rows) if i > count_at and r["text"].startswith("mov rax, [rip")
                and i + 1 < len(rows) and rows[i + 1]["text"] == "mov rcx, [rax+0xb8]"]
-    if not entries:
-        _fail("key-entry")
-    entry_va = int(rows[entries[0]]["va"], 16)
-    paths = {mode: _key_path(rows, entry_va, mode=mode, **symbols)
-             for mode in ("null", "empty", "lookup")}
-    joins = {at for at, _ in paths.values()}
-    if len(joins) != 1:
-        _fail("key-join")
-    g = _Path(rows)
-    g.at = joins.pop()
-    join_rva = g.at - base
-    g.take("test r14, r14")
-    g.branch(4, False)
-    g.take(f"mov r8, [r14+{instance:#x}]", "test r8, r8")
-    g.branch(4, False)
-    barrier = g.row()
-    if not bytes.fromhex(barrier["bytes"]).startswith(b"\x83\x3d"):
-        _fail("key-barrier-flag")
-    key_store = g.row()
-    if key_store["text"] != f"mov [r8+{offsets['blackboardKey']:#x}], rbx":
-        _fail("key-store")
-    key_index = rows.index(key_store)
+    key_path = "inline-pooled-lookup"
+    if entries:
+        entry_va = int(rows[entries[0]]["va"], 16)
+        paths = {mode: _key_path(rows, entry_va, mode=mode, **symbols)
+                 for mode in ("null", "empty", "lookup")}
+        joins = {at for at, _ in paths.values()}
+        if len(joins) != 1:
+            _fail("key-join")
+        g = _Path(rows)
+        g.at = joins.pop()
+        join_rva = g.at - base
+        g.take("test r14, r14")
+        g.branch(4, False)
+        g.take(f"mov r8, [r14+{instance:#x}]", "test r8, r8")
+        g.branch(4, False)
+        barrier = g.row()
+        if not bytes.fromhex(barrier["bytes"]).startswith(b"\x83\x3d"):
+            _fail("key-barrier-flag")
+        key_store = g.row()
+        if key_store["text"] != f"mov [r8+{offsets['blackboardKey']:#x}], rbx":
+            _fail("key-store")
+        key_index = rows.index(key_store)
+    else:
+        # Current codegen: the key is the RAX result of one call to the shared
+        # pooled-string reader (RCX = the saved reader), proved on this image
+        # by the pooled helper contract; the inlined base setter stores it.
+        entry_va, join_rva, key_index = _pooled_call_key(image, rows, count_at, instance,
+                                                          offsets["blackboardKey"], inputs)
+        key_path = "pooled-helper-call"
 
     bool_read = _unique(rows, "movzx r14d, byte [rax]", after=key_index)
     bool_store = _unique(rows, f"mov [rcx+{offsets['useBlackboardKey']:#x}], al", after=bool_read)
@@ -259,6 +266,7 @@ def derive(image: Any, inputs: dict[str, str]) -> dict[str, Any]:
         "memberCountInstruction": site(count_at),
         "keyPooledEntryRva": entry_va - base,
         "keyJoinRva": join_rva,
+        "keyPath": key_path,
         "stores": {"blackboardKey": site(key_index), "useBlackboardKey": site(bool_store),
                    "value": site(value_store)},
         "reads": {"useBlackboardKey": site(bool_read), "value": site(value_read)},
@@ -267,6 +275,36 @@ def derive(image: Any, inputs: dict[str, str]) -> dict[str, Any]:
                  {"name": "value", "encoding": "single-raw", "bytes": 4}],
         "evidenceBoundary": EVIDENCE,
     }
+
+
+def _pooled_call_key(image: Any, rows: list[dict[str, Any]], count_at: int, instance: int,
+                     key_offset: int, inputs: dict[str, str]) -> tuple[int, int, int]:
+    """(helper entry VA, call return RVA, key store row index) for the call-shaped key read."""
+    import re
+    from scripts.game_data.memorypack import pooled_source_helper
+    base = image.pe.image_base
+    reader = [m.group(1) for r in rows[:count_at]
+              for m in [re.fullmatch(r"mov (r(?:bx|bp|si|di|1[2-5])), rcx", r["text"])] if m]
+    if len(reader) != 1:
+        _fail("key-call:reader-register")
+    i = count_at + 1
+    while i < len(rows) and not rows[i]["text"].startswith("call "):
+        i += 1
+    if i >= len(rows) or f"mov rcx, {reader[0]}" not in [r["text"] for r in rows[count_at + 1:i]]:
+        _fail("key-call:first-read")
+    target = int(rows[i]["text"].split()[1], 16)
+    pooled_source_helper.validate_on_image(image, target, inputs)
+    store_re = re.compile(r"mov \[(r\w+)\+" + f"{key_offset:#x}" + r"\], rax")
+    store = next((j for j in range(i + 1, min(i + 16, len(rows))) if store_re.fullmatch(rows[j]["text"])), None)
+    if store is None:
+        _fail("key-call:store")
+    reg = store_re.fullmatch(rows[store]["text"]).group(1)
+    between = [r["text"] for r in rows[i + 1:store]]
+    # The holder is loaded from the wrapper instance field and RAX is not rewritten.
+    holder_re = re.compile(rf"mov {reg}, \[r\w+\+{instance:#x}\]")
+    if not any(holder_re.fullmatch(t) for t in between) or any(t.split(",")[0].endswith(" rax") for t in between):
+        _fail(f"key-call:holder-store={between}")
+    return target, int(rows[i + 1]["va"], 16) - base, store
 
 
 def _contract() -> dict[str, Any]:

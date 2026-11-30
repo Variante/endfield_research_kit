@@ -2,56 +2,56 @@
   "schema": "endfield.buff-frontier6-native-contract.v1",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "actions": [
     {
-      "unionTag": 166,
+      "unionTag": 167,
       "serializedMemberCount": 4,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_DisableRootMotionAction_DataForMemoryPack",
-      "wrapperTypeDefinition": 49982,
+      "wrapperTypeDefinition": 25353,
       "actualTypeName": "Beyond.Gameplay.Core.DisableRootMotionAction+Data",
-      "actualTypeDefinition": 9800,
-      "registeredTypeIndex": 100709,
-      "switchTableRva": 97297608,
-      "switchEntryCount": 447,
-      "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
-      "switchTargetRva": 97275886,
+      "actualTypeDefinition": 10273,
+      "registeredTypeIndex": 103298,
+      "switchTableRva": 80540304,
+      "switchEntryCount": 453,
+      "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
+      "switchTargetRva": 80518195,
       "routeWindow": {
-        "startRva": 97275886,
-        "endRva": 97275936,
-        "sha256": "3D8F0F3492C948A870C29B340D65E9C662741B46ED8D781C9F39C882A4B5C0B5"
+        "startRva": 80518195,
+        "endRva": 80518245,
+        "sha256": "0CA04853BDB419155B4F37975149AA593D9C05AE55FEC2651A47D2DD1BBCEC49"
       },
-      "usageCellRva": 274985024,
-      "usageRawHex": "CB12032000000000",
+      "usageCellRva": 252622856,
+      "usageRawHex": "0527032000000000",
       "methods": [
         [
-          261648,
+          189136,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_DisableRootMotionAction_DataForMemoryPack",
           "Deserialize",
-          108998976
+          92692432
         ],
         [
-          261649,
+          189137,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_DisableRootMotionAction_DataForMemoryPack+Beyond_Gameplay_Core_DisableRootMotionAction_DataForMemoryPackFormatter",
           "Deserialize",
-          108998880
+          92692336
         ]
       ],
       "setterMethods": [],
       "codeWindows": [
         {
-          "startRva": 108998976,
-          "endRva": 108999254,
-          "sha256": "FB54C443395F1503C8EAC573BF1B5CE3D6DD26027FEE12F2A8E8A095B317663A",
+          "startRva": 92692432,
+          "endRva": 92692710,
+          "sha256": "D4E820C95EC98DFB254DF9210E8E5B6B822BB0F2652FC46D5B8F3C9CCD15C0B7",
           "boundary": "complete normal-path reader through RET"
         },
         {
-          "startRva": 108998880,
-          "endRva": 108998945,
-          "sha256": "650E853308587D9A097A0E3B37FD5609B73F221F6C78EE37982A9F859D6865A7",
+          "startRva": 92692336,
+          "endRva": 92692401,
+          "sha256": "BBFA11B55BD49B3628DE31FDE9391A94B47A0C70088083008A4F6D35D681081C",
           "boundary": "complete formatter initialization and forwarding through tail JMP"
         }
       ],
@@ -69,38 +69,38 @@
       "unionTag": 44,
       "serializedMemberCount": 5,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_ChangePushBackDistanceFactor_DataForMemoryPack",
-      "wrapperTypeDefinition": 49884,
+      "wrapperTypeDefinition": 25253,
       "actualTypeName": "Beyond.Gameplay.Core.ChangePushBackDistanceFactor+Data",
-      "actualTypeDefinition": 9681,
-      "registeredTypeIndex": 100491,
-      "switchTableRva": 97297608,
-      "switchEntryCount": 447,
-      "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
-      "switchTargetRva": 97266492,
+      "actualTypeDefinition": 10152,
+      "registeredTypeIndex": 103078,
+      "switchTableRva": 80540304,
+      "switchEntryCount": 453,
+      "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
+      "switchTargetRva": 80508724,
       "routeWindow": {
-        "startRva": 97266492,
-        "endRva": 97266542,
-        "sha256": "095D1D88102EB1E39B85E4414393EF3AA3C834AD9120AE442DF54B6D32A437A2"
+        "startRva": 80508724,
+        "endRva": 80508774,
+        "sha256": "891069C129F2F04D3D895FCD076E0DB3D7EFC9FF2FB71B06E7341C9531F7B476"
       },
-      "usageCellRva": 275658136,
-      "usageRawHex": "1711032000000000",
+      "usageCellRva": 252603160,
+      "usageRawHex": "4D25032000000000",
       "methods": [
         [
-          260891,
+          188367,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_ChangePushBackDistanceFactor_DataForMemoryPack",
           "Deserialize",
-          114093360
+          96141920
         ],
         [
-          260892,
+          188368,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_ChangePushBackDistanceFactor_DataForMemoryPack+Beyond_Gameplay_Core_ChangePushBackDistanceFactor_DataForMemoryPackFormatter",
           "Deserialize",
-          114093264
+          96141824
         ]
       ],
       "setterMethods": [
         [
-          260888,
+          188364,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_ChangePushBackDistanceFactor_DataForMemoryPack",
           "set___newFactor__",
           "Beyond.Blackboard+BlackboardDouble"
@@ -108,15 +108,15 @@
       ],
       "codeWindows": [
         {
-          "startRva": 114093360,
-          "endRva": 114093748,
-          "sha256": "B76015ACBF22BCA5AF7B7B907BC8479CB11822226D26E2C001F17DD094F0A285",
+          "startRva": 96141920,
+          "endRva": 96142308,
+          "sha256": "3888F5BB9520D6FF7B34656BBD8F2ED3F07AFCFAAB42471C6EAE43DF4EE2CB7A",
           "boundary": "complete normal-path reader through RET"
         },
         {
-          "startRva": 114093264,
-          "endRva": 114093353,
-          "sha256": "16FF7C3CB2D63678B2310CDD284DB28A34135072AD1B0BF1F741EB9F004B2D9D",
+          "startRva": 96141824,
+          "endRva": 96141913,
+          "sha256": "D510AB40923633F09536639F79CAF5CFF28442429AA615D9D9500C1595727E0A",
           "boundary": "complete formatter initialization and forwarding through tail JMP"
         }
       ],
@@ -134,41 +134,41 @@
       "reachedOffset": 66
     },
     {
-      "unionTag": 246,
+      "unionTag": 248,
       "serializedMemberCount": 5,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_LockMainCharacterToggleAction_DataForMemoryPack",
-      "wrapperTypeDefinition": 50156,
+      "wrapperTypeDefinition": 25529,
       "actualTypeName": "Beyond.Gameplay.Core.LockMainCharacterToggleAction+Data",
-      "actualTypeDefinition": 9975,
-      "registeredTypeIndex": 100967,
-      "switchTableRva": 97297608,
-      "switchEntryCount": 447,
-      "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
-      "switchTargetRva": 97282046,
+      "actualTypeDefinition": 10450,
+      "registeredTypeIndex": 103559,
+      "switchTableRva": 80540304,
+      "switchEntryCount": 453,
+      "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
+      "switchTargetRva": 80524432,
       "routeWindow": {
-        "startRva": 97282046,
-        "endRva": 97282096,
-        "sha256": "691C7F51C6061F038B10B499448275E10B151104DAB97977861E76DC698AC7F7"
+        "startRva": 80524432,
+        "endRva": 80524482,
+        "sha256": "DCE38C2F1AE87BE06874A7E213D7E131DB68514C807C54FBA20857E1A2931B1B"
       },
-      "usageCellRva": 275005064,
-      "usageRawHex": "CF14032000000000",
+      "usageCellRva": 252737912,
+      "usageRawHex": "0F29032000000000",
       "methods": [
         [
-          262967,
+          190472,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_LockMainCharacterToggleAction_DataForMemoryPack",
           "Deserialize",
-          112609968
+          94846864
         ],
         [
-          262968,
+          190473,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_LockMainCharacterToggleAction_DataForMemoryPack+Beyond_Gameplay_Core_LockMainCharacterToggleAction_DataForMemoryPackFormatter",
           "Deserialize",
-          112609872
+          94846768
         ]
       ],
       "setterMethods": [
         [
-          262963,
+          190468,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_LockMainCharacterToggleAction_DataForMemoryPack",
           "set___lockMainCharacter__",
           "System.Boolean"
@@ -176,15 +176,15 @@
       ],
       "codeWindows": [
         {
-          "startRva": 112609968,
-          "endRva": 112610280,
-          "sha256": "36D59382A65592A3B766A8483BF45CC42FAD08876D7F089AF5EA6731DD33E06F",
+          "startRva": 94846864,
+          "endRva": 94847176,
+          "sha256": "DAAC8922BE535E7AD66A1DF7906769EA3746F035721CF16D190B4499E59CFCE9",
           "boundary": "complete normal-path reader through RET"
         },
         {
-          "startRva": 112609872,
-          "endRva": 112609937,
-          "sha256": "829DEF1B714E69612654B25AAC1296EAA652C9ADBAEE75FBF282EE07D625AAC5",
+          "startRva": 94846768,
+          "endRva": 94846833,
+          "sha256": "74F295760D2D2E5F359D61E20387A5A4218F48D6579E1665F29D21620A0B3ABC",
           "boundary": "complete formatter initialization and forwarding through tail JMP"
         }
       ],
@@ -202,41 +202,41 @@
       "reachedOffset": 43
     },
     {
-      "unionTag": 324,
+      "unionTag": 326,
       "serializedMemberCount": 5,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_ReplaceAnimationShake_DataForMemoryPack",
-      "wrapperTypeDefinition": 50308,
+      "wrapperTypeDefinition": 25681,
       "actualTypeName": "Beyond.Gameplay.Core.ReplaceAnimationShake+Data",
-      "actualTypeDefinition": 10161,
-      "registeredTypeIndex": 101170,
-      "switchTableRva": 97297608,
-      "switchEntryCount": 447,
-      "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
-      "switchTargetRva": 97288052,
+      "actualTypeDefinition": 10636,
+      "registeredTypeIndex": 103767,
+      "switchTableRva": 80540304,
+      "switchEntryCount": 453,
+      "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
+      "switchTargetRva": 80530438,
       "routeWindow": {
-        "startRva": 97288052,
-        "endRva": 97288102,
-        "sha256": "73FD2BB9535F4EF3B982F9067AE402EC8BBA7EB78967A71F603A9584DB9D7CFD"
+        "startRva": 80530438,
+        "endRva": 80530488,
+        "sha256": "1FCD7CBEAE12CE5A9CB09ABE15C019F2A4572B745509F1D652DED840DEE19F2B"
       },
-      "usageCellRva": 275079600,
-      "usageRawHex": "6516032000000000",
+      "usageCellRva": 252769064,
+      "usageRawHex": "AF2A032000000000",
       "methods": [
         [
-          264229,
+          191734,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_ReplaceAnimationShake_DataForMemoryPack",
           "Deserialize",
-          114371472
+          96387184
         ],
         [
-          264230,
+          191735,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_ReplaceAnimationShake_DataForMemoryPack+Beyond_Gameplay_Core_ReplaceAnimationShake_DataForMemoryPackFormatter",
           "Deserialize",
-          114371376
+          96387088
         ]
       ],
       "setterMethods": [
         [
-          264226,
+          191731,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_ReplaceAnimationShake_DataForMemoryPack",
           "set___replacedAnimationShakeKey__",
           "System.String"
@@ -244,15 +244,15 @@
       ],
       "codeWindows": [
         {
-          "startRva": 114371472,
-          "endRva": 114371841,
-          "sha256": "F79EB37F5465841681ABC3E7BF92086AEDD107333A667D7B39E616274E3D9DF9",
+          "startRva": 96387184,
+          "endRva": 96387553,
+          "sha256": "00497B77C50170538A6AF59F42E8E4745BEB513322395BC1AC1F4404FFFAD1FE",
           "boundary": "complete normal-path reader through RET"
         },
         {
-          "startRva": 114371376,
-          "endRva": 114371465,
-          "sha256": "7BF14702B40CFBF397CC1D60EEC147047D2B343997184749D911B2D78264E58E",
+          "startRva": 96387088,
+          "endRva": 96387177,
+          "sha256": "A7F77EFD8ECF95C4BE8611D085FE6056336DF84888ECAE65F3351A7E11CDC68D",
           "boundary": "complete formatter initialization and forwarding through tail JMP"
         }
       ],
@@ -270,41 +270,41 @@
       "reachedOffset": 43
     },
     {
-      "unionTag": 428,
+      "unionTag": 434,
       "serializedMemberCount": 5,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_TyphoeaArcheryBrainToggleRegisterAction_DataForMemoryPack",
-      "wrapperTypeDefinition": 50512,
+      "wrapperTypeDefinition": 25893,
       "actualTypeName": "Beyond.Gameplay.Core.TyphoeaArcheryBrainToggleRegisterAction+Data",
-      "actualTypeDefinition": 10395,
-      "registeredTypeIndex": 101409,
-      "switchTableRva": 97297608,
-      "switchEntryCount": 447,
-      "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
-      "switchTargetRva": 97296060,
+      "actualTypeDefinition": 10879,
+      "registeredTypeIndex": 104019,
+      "switchTableRva": 80540304,
+      "switchEntryCount": 453,
+      "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
+      "switchTargetRva": 80538754,
       "routeWindow": {
-        "startRva": 97296060,
-        "endRva": 97296110,
-        "sha256": "766362B0E83C06CCC591194920983A4B8EB2360FC077BA5869F1CFC1A8395345"
+        "startRva": 80538754,
+        "endRva": 80538804,
+        "sha256": "9DAB05B8BAB39E0B964681EECB65FCB66433B1F5AB567B25BDE2ED463AA7F90C"
       },
-      "usageCellRva": 275197224,
-      "usageRawHex": "4318032000000000",
+      "usageCellRva": 253499368,
+      "usageRawHex": "A72C032000000000",
       "methods": [
         [
-          265797,
+          193364,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_TyphoeaArcheryBrainToggleRegisterAction_DataForMemoryPack",
           "Deserialize",
-          114385680
+          96391488
         ],
         [
-          265798,
+          193365,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_TyphoeaArcheryBrainToggleRegisterAction_DataForMemoryPack+Beyond_Gameplay_Core_TyphoeaArcheryBrainToggleRegisterAction_DataForMemoryPackFormatter",
           "Deserialize",
-          114385584
+          96391392
         ]
       ],
       "setterMethods": [
         [
-          265793,
+          193360,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_TyphoeaArcheryBrainToggleRegisterAction_DataForMemoryPack",
           "set___register__",
           "System.Boolean"
@@ -312,15 +312,15 @@
       ],
       "codeWindows": [
         {
-          "startRva": 114385680,
-          "endRva": 114386049,
-          "sha256": "85E164F5BDC137DB905301E9CEAF3F29F2165004E00EA1CC1BCE509EE8C65EF5",
+          "startRva": 96391488,
+          "endRva": 96391857,
+          "sha256": "8F020497CBA5C8A0A7316603C2E6553EFD25252C1FA00F0429396754FE8ED244",
           "boundary": "complete normal-path reader through RET"
         },
         {
-          "startRva": 114385584,
-          "endRva": 114385673,
-          "sha256": "6BA2C8A0E0CD83B41BE77316E1561D433BB652D09CBF26AF6083E83AFC4282FB",
+          "startRva": 96391392,
+          "endRva": 96391481,
+          "sha256": "069516D6E970E99EE4E2A8A65C335929EDB434EE86AC11170CC2EF51D8B0E481",
           "boundary": "complete formatter initialization and forwarding through tail JMP"
         }
       ],
@@ -338,41 +338,41 @@
       "reachedOffset": 3749
     },
     {
-      "unionTag": 231,
+      "unionTag": 233,
       "serializedMemberCount": 5,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_IntRollingStoneRepatriateAction_IntRollingStoneRepatriateActionDataForMemoryPack",
-      "wrapperTypeDefinition": 50118,
+      "wrapperTypeDefinition": 25491,
       "actualTypeName": "Beyond.Gameplay.Core.IntRollingStoneRepatriateAction+IntRollingStoneRepatriateActionData",
-      "actualTypeDefinition": 9937,
-      "registeredTypeIndex": 100852,
-      "switchTableRva": 97297608,
-      "switchEntryCount": 447,
-      "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
-      "switchTargetRva": 97280891,
+      "actualTypeDefinition": 10412,
+      "registeredTypeIndex": 103443,
+      "switchTableRva": 80540304,
+      "switchEntryCount": 453,
+      "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
+      "switchTargetRva": 80523277,
       "routeWindow": {
-        "startRva": 97280891,
-        "endRva": 97280941,
-        "sha256": "FE8888002534957224A1B3AEA871277B3586211643C932F8F72D916E618FAC7A"
+        "startRva": 80523277,
+        "endRva": 80523327,
+        "sha256": "D713694AD6F58B1A5AB5762A1EB4F788C572A1BB8956ACF9A3667A2352E6521A"
       },
-      "usageCellRva": 275007440,
-      "usageRawHex": "E913032000000000",
+      "usageCellRva": 252658640,
+      "usageRawHex": "2728032000000000",
       "methods": [
         [
-          262668,
+          190170,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_IntRollingStoneRepatriateAction_IntRollingStoneRepatriateActionDataForMemoryPack",
           "Deserialize",
-          114082464
+          96122528
         ],
         [
-          262669,
+          190171,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_IntRollingStoneRepatriateAction_IntRollingStoneRepatriateActionDataForMemoryPack+Beyond_Gameplay_Core_IntRollingStoneRepatriateAction_IntRollingStoneRepatriateActionDataForMemoryPackFormatter",
           "Deserialize",
-          114082368
+          96122432
         ]
       ],
       "setterMethods": [
         [
-          262665,
+          190167,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_IntRollingStoneRepatriateAction_IntRollingStoneRepatriateActionDataForMemoryPack",
           "set___defender__",
           "Beyond.Gameplay.Core.TargetSettings"
@@ -380,15 +380,15 @@
       ],
       "codeWindows": [
         {
-          "startRva": 114082464,
-          "endRva": 114082852,
-          "sha256": "4CDD5078F498197E6809ED23F6C9A4F8B57D4269DD1FF17BA9FD059D90FD965E",
+          "startRva": 96122528,
+          "endRva": 96122916,
+          "sha256": "F7801350D8D3215C16267788E7A7E3E9FDDB77124337C8F18A1D5446C39DF6EA",
           "boundary": "complete normal-path reader through RET"
         },
         {
-          "startRva": 114082368,
-          "endRva": 114082457,
-          "sha256": "F22F3D33B316645CD9C83930230BAF4117DABB41F1C952BF1EE922F39C100D90",
+          "startRva": 96122432,
+          "endRva": 96122521,
+          "sha256": "CCF62ABFF0B0A09D22736B3551546AF2EFB7DECD681C4FEFD50457D34A45D177",
           "boundary": "complete formatter initialization and forwarding through tail JMP"
         }
       ],
@@ -406,41 +406,41 @@
       "reachedOffset": 136
     },
     {
-      "unionTag": 292,
+      "unionTag": 294,
       "serializedMemberCount": 5,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_PausePoiseRecover_DataForMemoryPack",
-      "wrapperTypeDefinition": 50246,
+      "wrapperTypeDefinition": 25619,
       "actualTypeName": "Beyond.Gameplay.Core.PausePoiseRecover+Data",
-      "actualTypeDefinition": 10075,
-      "registeredTypeIndex": 101100,
-      "switchTableRva": 97297608,
-      "switchEntryCount": 447,
-      "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
-      "switchTargetRva": 97285588,
+      "actualTypeDefinition": 10550,
+      "registeredTypeIndex": 103695,
+      "switchTableRva": 80540304,
+      "switchEntryCount": 453,
+      "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
+      "switchTargetRva": 80527974,
       "routeWindow": {
-        "startRva": 97285588,
-        "endRva": 97285638,
-        "sha256": "BA473A6DB0F0EBE9084037B4045AA2A1A4200EA829BE2C7238C442594991170B"
+        "startRva": 80527974,
+        "endRva": 80528024,
+        "sha256": "4BF55E10C8F8184D7C06464A4D0B037A8E76957B7CBF4AB82938404C9C1E2623"
       },
-      "usageCellRva": 275056256,
-      "usageRawHex": "D915032000000000",
+      "usageCellRva": 252728592,
+      "usageRawHex": "1F2A032000000000",
       "methods": [
         [
-          263676,
+          191181,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_PausePoiseRecover_DataForMemoryPack",
           "Deserialize",
-          114081536
+          96121600
         ],
         [
-          263677,
+          191182,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_PausePoiseRecover_DataForMemoryPack+Beyond_Gameplay_Core_PausePoiseRecover_DataForMemoryPackFormatter",
           "Deserialize",
-          114081440
+          96121504
         ]
       ],
       "setterMethods": [
         [
-          263673,
+          191178,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_PausePoiseRecover_DataForMemoryPack",
           "set___target__",
           "Beyond.Gameplay.Core.TargetSettings"
@@ -448,15 +448,15 @@
       ],
       "codeWindows": [
         {
-          "startRva": 114081536,
-          "endRva": 114081924,
-          "sha256": "8ECFC63CBC9CC5EA0DE584C2D253B44982F77FC507A4B9567C0C7805530C61A8",
+          "startRva": 96121600,
+          "endRva": 96121988,
+          "sha256": "A0DCB9847E0F147B87789699B912C739715B65C57578CA1AAA8E5E36B8CCBB80",
           "boundary": "complete normal-path reader through RET"
         },
         {
-          "startRva": 114081440,
-          "endRva": 114081529,
-          "sha256": "550DF8B6B262196A519F8432D18F745F9692BCC4FBC4F52A7D4B8438F6A2DAFD",
+          "startRva": 96121504,
+          "endRva": 96121593,
+          "sha256": "88BD3145ED8C996B83916B1F375CFC06481E232121711AC1AB187784FCDB312E",
           "boundary": "complete formatter initialization and forwarding through tail JMP"
         }
       ],

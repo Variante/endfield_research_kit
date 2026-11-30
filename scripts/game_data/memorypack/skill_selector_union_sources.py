@@ -117,6 +117,145 @@ def finder_program(regions,entry,s,*,tag,count,table,selected,ff=False):
         condition='Actual metadata flag is warmed; current initialized union short header or FF; positive output initially null and exact nullable cast returns null, matching typed child/helper callbacks, normal disabled barrier and disjoint storage. Cold metadata effects, R13/R14 cold-only save/restore paths and runtime provider/default choice remain separate.')
 
 
+FRAMED_VALIDATOR_PROLOGUE=bytes.fromhex('488bc4'+'48895820'+'55'+'57'+'4154'+'4156'+'4157'+'488bec'+'4881ec80000000'+'4533e4')
+CURRENT_FINDER_PROLOGUE=bytes.fromhex('48895c2408'+'4889742410'+'48897c2418'+'4156'+'4883ec20')
+CURRENT_FINDER_RSI_PROLOGUE=bytes.fromhex('48895c2408'+'48896c2410'+'4889742418'+'57'+'4883ec20')
+
+
+def _entry_head(regions,entry,size):
+    for at,raw in regions:
+        if at<=entry and entry+size<=at+len(raw):return raw[entry-at:entry-at+size]
+    raise ValueError(LABEL+'.finder:unowned-entry')
+
+
+def is_framed_validator(regions,entry):
+    """Byte peek only: selects the framed R14/RDI warm dispatcher program."""
+    return _entry_head(regions,entry,len(FRAMED_VALIDATOR_PROLOGUE))==FRAMED_VALIDATOR_PROLOGUE
+
+
+def is_current_finder(regions,entry):
+    """Byte peek only: selects which exact program proves the dispatcher."""
+    return (_entry_head(regions,entry,len(CURRENT_FINDER_PROLOGUE))==CURRENT_FINDER_PROLOGUE
+        or _entry_head(regions,entry,len(CURRENT_FINDER_RSI_PROLOGUE))==CURRENT_FINDER_RSI_PROLOGUE)
+
+
+def _detect_inline_tag(regions):
+    for marker in(bytes.fromhex('0fb7fd0fb7c783f8'),bytes.fromhex('0fb7fe0fb7c783f8')):
+        for _,raw in regions:
+            pos=raw.find(marker)
+            if pos>=0 and pos+len(marker)+2<=len(raw)and raw[pos+len(marker)+1]==0x75:
+                return raw[pos+len(marker)]
+    return None
+
+
+def framed_validator_program(regions,entry,s,*,tag,count,table,selected,ff=False):
+    """Warm framed Validator source skips only the actual initialized cold arm."""
+    if type(ff)is not bool or type(tag)is not int or not 0<=tag<count<128:
+        raise ValueError(LABEL+'.framed-validator:mode-or-tag')
+    g=BytesPath(regions,entry)
+    g.take('488bc4','48895820','55','57','4154','4156','4157','488bec','4881ec80000000','4533e4')
+    if g.relative('4c8d3d')!=s['imageBase']:raise ValueError(LABEL+'.framed-validator:image-base')
+    flag=g.relative('443825');g.take('498bd8','4c8bf2');g.branch('0f85',True)
+    g.take('488d5538','6644896538','498bce');g.call(s['header'])
+    g.take('84c0');g.branch('0f84',ff)
+    child=cast_usage=None
+    if ff:g.take('4c8923')
+    else:
+        g.take('0fb77d38','83ff'+bytes((count-1,)).hex());g.branch('0f87',False)
+        rva=table-s['imageBase']
+        if not 0<rva<1<<32:raise ValueError(LABEL+'.framed-validator:table-rva')
+        g.take('418b8cbf'+rva.to_bytes(4,'little').hex(),'4903cf','ffe1')
+        if selected not in g.bytes:raise ValueError(LABEL+'.framed-validator:unowned-selected-case')
+        g.at=selected
+        if peek(g)==b'\xe9':jump(g)
+        site=g.at;cell=g.relative('488b15');cast_usage=dict(instruction=site,cell=cell)
+        g.take('488b0b');g.call(s['cast']);g.take('498bce','4885c0');g.branch('75',False,1)
+        if peek(g,3)==bytes.fromhex('488b15'):
+            site=g.at;cell=g.relative('488b15');child=dict(instruction=site,cell=cell)
+            g.call(s['packable'])
+        else:
+            g.call(s['closedPackable'])
+        g.take('488903');jump(g)
+    g.take('488bcb');g.call(s['barrier'])
+    g.take('488b9c24c8000000','4881c480000000','415f','415e','415c','5f','5d','c3')
+    return dict(selectedBytes=g.seen,initializedFlag=flag,tag=None if ff else tag,
+        canonicalFF=ff,childUsage=child,castUsage=cast_usage,headerTarget=s['header'],
+        childTarget=None if ff else s['packable']if child is not None else s['closedPackable'],barrierTarget=s['barrier'],
+        outputInitiallyNull=not ff,clearedOutputBytes=8 if ff else 0,
+        sameReader=True,sameOutput=True,normalReturn=True,entryRspRestored=True,
+        nonvolatilesRestored=['rbx','rbp','rdi','r12','r14','r15'],
+        condition='Actual metadata flag is warmed; current initialized union short header or FF; positive output initially null and exact nullable cast returns null, matching typed child/helper callbacks, normal disabled barrier and disjoint storage. Cold metadata effects, RSI/R13 cold-only save/restore paths and runtime provider/default choice remain separate.')
+
+
+def finder_program_current(regions,entry,s,*,tag,count,table,selected,offsets,ff=False,inline_tag=None):
+    """Current Finder layout of the same warm dispatcher.
+
+    The short union header is inlined against the selected MemoryPackReader field
+    offsets: one buffered byte is consumed (currentPtr += 1, advanced/consumed += 1,
+    remaining -= 1); 0xFA takes the u16 extended path (outside this program),
+    any other byte >= 0xFB clears the 8-byte output and reaches the same barrier
+    tail as a child read (canonical FF). One tag may be tested inline before the
+    bounded table. On a positive path the output must be initially null: the arm
+    branches straight to the typed ReadPackable call without executing the
+    existing-output isinst/merge alternative, then stores, barriers and returns.
+    Refill, short-buffer, metadata-cold and out-of-range throw paths are out of
+    line and not admitted.
+    """
+    if type(ff)is not bool or type(tag)is not int or not 0<=tag<count<128:
+        raise ValueError(LABEL+'.finder-current:mode-or-tag')
+    if inline_tag is not None and(type(inline_tag)is not int or not 0<=inline_tag<count):
+        raise ValueError(LABEL+'.finder-current:inline-tag')
+    rsi_mode=_entry_head(regions,entry,len(CURRENT_FINDER_RSI_PROLOGUE))==CURRENT_FINDER_RSI_PROLOGUE
+    cur,rem,adv,used=(bytes((offsets[k],)).hex()for k in('currentPtr','bufferLength','advancedCount','consumed'))
+    g=BytesPath(regions,entry)
+    if rsi_mode:g.take('48895c2408','48896c2410','4889742418','57','4883ec20')
+    else:g.take('48895c2408','4889742410','48897c2418','4156','4883ec20')
+    flag=g.relative('803d')+1;g.take('00','498bf0'if rsi_mode else'4d8bf0','488bda');g.branch('0f84',False)
+    flag2=g.relative('803d')+1;g.take('00');g.branch('0f84',False)
+    g.take('837b'+rem+'01');g.branch('0f8c',False)
+    g.take('488b43'+cur,'0fb628'if rsi_mode else'0fb630','8b7b'+rem,'83ef01');g.branch('0f88',False)
+    g.take('48ff43'+cur,'ff43'+adv,'ff43'+used,'897b'+rem,'4080fdfa'if rsi_mode else'4080fefa');g.branch('0f83',ff)
+    child=cast_usage=None
+    if ff:
+        g.branch('0f85',True);g.take('48c70600000000'if rsi_mode else'49c70600000000');jump(g)
+    else:
+        g.take('0fb7fd'if rsi_mode else'0fb7fe','0fb7c7')
+        if inline_tag is not None:
+            g.take('83f8'+bytes((inline_tag,)).hex());g.branch('75',tag!=inline_tag,1)
+        if inline_tag is None or tag!=inline_tag:
+            g.take('83f8'+bytes((count-1,)).hex());g.branch('0f87',False)
+            rva=table-s['imageBase']
+            if not 0<rva<1<<32:raise ValueError(LABEL+'.finder-current:table-rva')
+            if g.relative('488d15')!=s['imageBase']:raise ValueError(LABEL+'.finder-current:image-base')
+            g.take('8b8c82'+rva.to_bytes(4,'little').hex(),'4803ca','ffe1')
+            if selected not in g.bytes:raise ValueError(LABEL+'.finder-current:unowned-selected-case')
+            g.at=selected
+        elif g.at!=selected:raise ValueError(LABEL+'.finder-current:inline-selected-case')
+        g.take('488b0e'if rsi_mode else'498b0e','4885c9')
+        short=peek(g)==b'\x74';after=g.at+(2 if short else 6)
+        if bytes(g.bytes.get(after+i,0)for i in range(3))!=bytes.fromhex('488b15'):
+            raise ValueError(LABEL+'.finder-current:cast-cell-after-null-test')
+        cell=after+7+int.from_bytes(bytes(g.bytes.get(after+3+i,0)for i in range(4)),'little',signed=True)
+        cast_usage=dict(instruction=after,cell=cell,executedOnSelectedPath=False)
+        if short:g.branch('74',True,1)
+        else:g.branch('0f84',True)
+        site=g.at;cell=g.relative('488b15');child=dict(instruction=site,cell=cell)
+        if peek(g)in(b'\xeb',b'\xe9'):jump(g)
+        g.take('488bcb');g.call(s['packable'])
+        g.take('488906'if rsi_mode else'498906')
+    g.take('488bce'if rsi_mode else'498bce');g.call(s['barrier']);jump(g)
+    if rsi_mode:g.take('488b5c2430','488b6c2438','488b742440','4883c420','5f','c3')
+    else:g.take('488b5c2430','488b742438','488b7c2440','4883c420','415e','c3')
+    return dict(selectedBytes=g.seen,initializedFlag=flag,secondInitializedFlag=flag2,tag=None if ff else tag,
+        canonicalFF=ff,childUsage=child,castUsage=cast_usage,headerTarget=None,inlineHeader=dict(readerOffsets=dict(offsets),
+            shortTagBytes=1,extendedMarker=0xFA,nullMarkersFrom=0xFB),inlineTag=inline_tag,
+        childTarget=None if ff else s['packable'],barrierTarget=s['barrier'],
+        outputInitiallyNull=not ff,clearedOutputBytes=8 if ff else 0,
+        sameReader=True,sameOutput=True,normalReturn=True,entryRspRestored=True,
+        nonvolatilesRestored=['rbx','rbp','rsi','rdi']if rsi_mode else['rbx','rsi','rdi','r14'],
+        condition='Actual metadata flags are warmed; buffered inline short header or FF; positive output initially null so the existing-output merge is not executed, matching typed child callback, normal disabled barrier and disjoint storage. Cold metadata, refill, extended-tag and throw paths are not admitted.')
+
+
 def closed_packable_thunk_program(raw,entry,target):
     """Exact closed MethodInfo load and tail; RCX/source and RSP are untouched."""
     if not isinstance(raw,bytes)or len(raw)!=12:raise ValueError(LABEL+'.closed-thunk:extent')
@@ -168,30 +307,37 @@ def derive_dispatches(image,pins,*,include_nonzero=False):
             raw=image.pe.bytes_at_va(ctx.type_pointer(parameter.type_index),16)
             need('owned-union-byrefs',(type_name,bytes((kind,32))),(ctx.type_name(parameter.type_index),raw[10:12]))
         finder=family=='SelectorFinder'
-        pattern=bytes.fromhex('488d55386644896538488bcfe8'if finder else'488d542438488bcb6689742438e8')
-        candidates=[]
-        for at,raw in body['regions']:
-            pos=raw.find(pattern)
-            while pos>=0:
-                call=at+pos+len(pattern)-1
-                candidates.append(call+5+int.from_bytes(image.pe.bytes_at_va(call+1,4),'little',signed=True))
-                pos=raw.find(pattern,pos+1)
-        need('one-actual-union-header',1,len(candidates));header=candidates[0]
-        header_source=pointer.owned(image,header)
-        headers={marker:enclosing_header(header_source['regions'],header,offsets,marker=marker)
-            for marker in('short','false')}
+        inline_finder=finder and is_current_finder(body['regions'],entry)
+        framed_validator=(not finder)and is_framed_validator(body['regions'],entry)
+        has_cast=(finder and not inline_finder)or framed_validator
+        if inline_finder:
+            header=header_source=headers=None
+        else:
+            pattern=bytes.fromhex('488d55386644896538488bcfe8'if finder else('488d55386644896538498bcee8'if framed_validator else'488d542438488bcb6689742438e8'))
+            candidates=[]
+            for at,raw in body['regions']:
+                pos=raw.find(pattern)
+                while pos>=0:
+                    call=at+pos+len(pattern)-1
+                    candidates.append(call+5+int.from_bytes(image.pe.bytes_at_va(call+1,4),'little',signed=True))
+                    pos=raw.find(pattern,pos+1)
+            need('one-actual-union-header',1,len(candidates));header=candidates[0]
+            header_source=pointer.owned(image,header)
+            headers={marker:enclosing_header(header_source['regions'],header,offsets,marker=marker)
+                for marker in('short','false')}
         # Recover the actual output barrier from the FF selected source, then
         # let the exact caller program own the whole path to it and RET.
         rows=body['rows'];barriers=[]
+        barrier_prefixes=(b'\x48\x8b\xce',b'\x49\x8b\xce')if inline_finder else(b'\x48\x8b\xcb',b'\x48\x8b\xcf')
         for index,row in enumerate(rows):
             raw=bytes.fromhex(row['bytes']);site=int(row['va'],16)
-            if len(raw)==5 and raw[0]==0xe8 and index and bytes.fromhex(rows[index-1]['bytes'])in(b'\x48\x8b\xcb',b'\x48\x8b\xcf'):
+            if len(raw)==5 and raw[0]==0xe8 and index and bytes.fromhex(rows[index-1]['bytes'])in barrier_prefixes:
                 target=site+5+int.from_bytes(raw[1:],'little',signed=True)
                 if image.pe.bytes_at_va(target,2)in(b'\x83\x3d',b'\xe9\x00')or image.pe.bytes_at_va(target,1)==b'\xe9':barriers.append(target)
         barriers=list(dict.fromkeys(barriers));need('one-actual-union-output-barrier',1,len(barriers));barrier=barriers[0]
         symbols=dict(imageBase=base,header=header,packable=packable,barrier=barrier)
         cast_source=cast_program=None
-        if finder:
+        if has_cast:
             first=int(switch['entries'][0]['bodyVa'],16)
             # Exact common first-case prefix owns this E8 position. Each
             # selected case model below checks the same direct call target.
@@ -201,17 +347,25 @@ def derive_dispatches(image,pins,*,include_nonzero=False):
             cast_source=pointer.owned(image,cast)
             cast_program=compatible_list_cast(cast_source['regions'],cast,0,null=True)
         programs=[]
-        function=finder_program if finder else small_program
+        if inline_finder:
+            inline_tag=_detect_inline_tag(body['regions'])
+            function=lambda regions,entry_va,syms,**kw:finder_program_current(regions,entry_va,syms,offsets=offsets,inline_tag=inline_tag,**kw)
+        elif framed_validator:
+            function=framed_validator_program
+        elif finder:
+            function=finder_program
+        else:
+            function=small_program
         for selected in switch['entries']:
             child=by_name[selected['wrapperName']]
             if child.members and not include_nonzero:continue
             slot=table+4*selected['tag'];word=image.pe.u32_at_va(slot)
             need('current-indexed-tag-case',base+word,int(selected['targetVa'],16))
             selected_symbols=dict(symbols);thunk=None
-            if finder:
+            if has_cast:
                 first=int(selected['bodyVa'],16)
                 case=image.pe.bytes_at_va(first,24)
-                if case[:3]==bytes.fromhex('488b15')and case[7:11]==bytes.fromhex('488b0be8')and case[15:24]==bytes.fromhex('488bcf4885c0750de8'):
+                if case[:3]==bytes.fromhex('488b15')and case[7:11]==bytes.fromhex('488b0be8')and case[15:24]in(bytes.fromhex('488bcf4885c0750de8'),bytes.fromhex('498bce4885c0750de8')):
                     site=first+23;raw=image.pe.bytes_at_va(site,5)
                     actual=site+5+int.from_bytes(raw[1:],'little',signed=True)
                     selected_symbols['closedPackable']=actual
@@ -223,7 +377,7 @@ def derive_dispatches(image,pins,*,include_nonzero=False):
             typed=bind_typed_read(image,usage,method_name='ReadPackable',argument=child.name,kind=18,reference=True)
             need('same-owned-packable-definition',reference['packableContext']['packableDefinition'],typed['methodDefinition'])
             cast_usage=None
-            if finder:
+            if finder or framed_validator:
                 cast_usage=derive_typed_usage_context(image,program['castUsage']['instruction']-base,label=LABEL)
                 need('finder-same-concrete-wrapper-cast',(1,child.name),(cast_usage['tag'],cast_usage['typeName']))
             item=dict(family=family,tag=selected['tag'],wrapperName=child.name,wrappedType=child.wrapped_type,
@@ -236,8 +390,8 @@ def derive_dispatches(image,pins,*,include_nonzero=False):
             selected=int(selected['bodyVa'],16),ff=True)
         results[family]=dict(switch=switch,slot5Method=[method.index,formatter_name,'Deserialize',entry-base],
             wrapperName=name,wrappedType=wrapper.wrapped_type,ownedWindows=body['windows'],programs=programs,
-            canonicalFF=null,headerWindows=header_source['windows'],headerPrograms=headers,barrier=_barrier(image,barrier),
-            nullableCast=dict(windows=cast_source['windows'],program=cast_program)if finder else None)
+            canonicalFF=null,headerWindows=None if header_source is None else header_source['windows'],headerPrograms=headers,barrier=_barrier(image,barrier),
+            nullableCast=dict(windows=cast_source['windows'],program=cast_program)if has_cast else None)
     _publication_gate(image,pins)
     return json.loads(json.dumps(dict(status='validated-all-selector-dispatches'if include_nonzero else'validated-zero-selector-dispatches',nativeInputs=pins,
         families=results,referencePackable=reference,concreteChildGrammarAdmitted=False,

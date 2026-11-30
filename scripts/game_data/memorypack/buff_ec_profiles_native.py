@@ -520,7 +520,12 @@ def profile_events(image, claim, path, context_rows, reader, offsets, targets, a
 def finder_null_role(image, method, offsets):
     """Reprove the current high-byte role, without claiming an old cold owner."""
     base = image.pe.image_base
-    selected, windows, rows = family(image, method[3])
+    try:
+        selected, windows, rows = family(image, method[3])
+    except (ValueError, IndexError):
+        # Current codegen inlines the union header and dispatches through a
+        # jump table the strict decoder does not admit; prove the header only.
+        return finder_inline_null_role(image, method, offsets)
     prologue = [one(rows, lambda r: r["text"] == text, "finder." + text)
                 for text in ("xor r12d, r12d", "mov rbx, r8", "mov rdi, rdx")]
     candidates = []
@@ -591,6 +596,72 @@ def finder_null_role(image, method, offsets):
             "helperFalseReturn": [site(r, base) for r in tail], "falseFirstByteRange": [251, 255]}, windows + hw
 
 
+def finder_inline_null_role(image, method, offsets):
+    """Inlined union header: first byte >= 0xFA and != 0xFA clears the output.
+
+    Proves the prologue ABI (reader RDX, output R8), the fast inline one-byte
+    cursor program, the unsigned ``cmp <b>, 0xFA`` / ``jae`` decision, the
+    ``jne`` edge to ``mov qword [output], 0`` and the equal edge to the inline
+    two-byte wide-tag read. Tag dispatch after the header is not claimed.
+    """
+    base = image.pe.image_base
+    selected, windows = family_windows(image, method[3])
+    start, end = selected["ranges"][0]["runtimeTriple"][:2]
+    probe = image.mapper.decode_x64_subset(image.pe.bytes_at_va(base + start, end - start), base + start,
+                                           stop_offset=end - start)
+    # Decode each run between undecodable dispatch bytes separately; the
+    # jump-table dispatch itself is not claimed.
+    rows, run = [], []
+    for r in probe + [{"text": "db end", "va": hex(base + end)}]:
+        if r["text"].startswith("db "):
+            if len(run) > 1:
+                first, last = va(run[0]), va(run[-2])
+                try:
+                    rows.extend(decode_string_source_instructions(
+                        image.mapper, image.pe.bytes_at_va(first, last - first), first))
+                except (ValueError, IndexError):
+                    pass
+            run = []
+        else:
+            run.append(r)
+    texts = [r["text"] for r in rows]
+    reader = [m.group(1) for t in texts[:12] for m in [re.fullmatch(r"mov (r\w+), rdx", t)] if m]
+    output = [m.group(1) for t in texts[:12] for m in [re.fullmatch(r"mov (r\w+), r8", t)] if m]
+    need("finderInline.abi", len(reader) == 1 and len(output) == 1, texts[:12])
+    reader, output = reader[0], output[0]
+    loads = [i for i, r in enumerate(rows) if r["text"] == f"mov rax, [{reader}+{offsets['currentPtr']:#x}]"]
+    need("finderInline.first-load", len(loads) >= 2, loads)
+    width, program = inline_read(rows, loads[0], reader, offsets)
+    need("finderInline.header-width", width == 1)
+    match = re.fullmatch(r"movzx (\w+), (?:byte )?\[rax\]", rows[loads[0] + 1]["text"])
+    need("finderInline.byte-load", match is not None, rows[loads[0] + 1])
+    value = match.group(1)
+    low = {"ebp": "bpl", "esi": "sil", "edi": "dil", "ebx": "bl"}.get(value, value.replace("d", "b") if value.startswith("r") else None)
+    k = loads[0] + 9
+    need("finderInline.fa-compare", rows[k]["text"] == f"cmp {low}, -0x6", rows[k])
+    ae = control_transfer(rows[k + 1])
+    need("finderInline.unsigned-compare", ae["kind"] == "conditional" and ae["conditionCode"] == 3)
+    by_at = {va(r): r for r in rows}
+    need("finderInline.high-row", ae["target"] in by_at)
+    hi = rows.index(by_at[ae["target"]])
+    ne = control_transfer(rows[hi])
+    need("finderInline.high-not-equal", ne["kind"] == "conditional" and ne["conditionCode"] == 5)
+    clear = image.mapper.decode_x64_subset(image.pe.bytes_at_va(ne["target"], 16), ne["target"], stop_offset=16)[:2]
+    # REX.W C7 /0 imm32 0: a full 8-byte null store to [output].
+    need("finderInline.output-clear", raw(clear[0])[:2] == bytes.fromhex("48C7")
+         and raw(clear[0])[-4:] == b"\0\0\0\0" and clear[0]["text"] == f"mov [{output}], 0x0"
+         and control_transfer(clear[1])["kind"] == "jump", [c["text"] for c in clear])
+    need("finderInline.wide-load", rows[hi + 3]["text"] == f"mov rax, [{reader}+{offsets['currentPtr']:#x}]"
+         and rows[hi + 4]["text"].startswith("movzx ") and raw(rows[hi + 4])[:2] == bytes.fromhex("0FB7"), rows[hi + 3:hi + 5])
+    return {"variant": "inline-union-header", "callerMethod": method, "callerFamily": selected,
+            "readerRegister": reader, "outputRegister": output,
+            "headerSourceProgram": [site(r, base) for r in program],
+            "highByteDecision": [site(r, base) for r in (rows[k], rows[k + 1], rows[hi])],
+            "outputClear": [site(c, base) for c in clear],
+            "wideTagLoad": [site(r, base) for r in rows[hi + 3:hi + 5]],
+            "falseFirstByteRange": [251, 255]}, windows
+
+
 def derive(image, inputs, reviewed, projection):
     """Derive all current native facts from stable reviewed role declarations."""
     need("schema", reviewed.get("schema") == SCHEMA and reviewed.get("projection") == PROJECTION_PATH.name)
@@ -628,8 +699,11 @@ def derive(image, inputs, reviewed, projection):
         header = one(rows, lambda r: r["text"].startswith("cmp ") and r["text"].endswith(", " + hex(len(actual)))
                      and raw(r)[-1] == len(actual), "profile.header")
         register = one(rows, lambda r: r["text"] in ("mov rbx, rcx", "mov rdi, rcx"), "profile.reader-save")["text"].split()[1].rstrip(",")
-        path, decisions = fast_path(rows, header, register, offsets)
         header_proof = wrapper_header(image, rows, header, register, offsets)
+        # Current codegen may end the normal path with a tail jump to the same
+        # write barrier the header proof binds (inlined final reference setter).
+        path, decisions = fast_path(rows, header, register, offsets,
+                                    terminal_target=base + header_proof["referenceBarrierTargetRva"])
         loaded = contexts(image, rows)
         events = profile_events(image, claim, path, loaded, register, offsets, targets, aliases)
         all_contexts.extend(c for c in loaded if c["methodName"] != "ReadUnmanaged")
@@ -641,7 +715,7 @@ def derive(image, inputs, reviewed, projection):
                               "condition": d["condition"], "taken": d["taken"]} for d in decisions]})
     need("headers.shared-reference-barrier", len({p['headerProof']['referenceBarrierTargetRva'] for p in profiles}) == 1)
     for method in methods:
-        all_windows.extend(family(image, method[3])[1])
+        all_windows.extend(family_windows(image, method[3])[1])
     finder = one(methods, lambda m: m[1:3] == reviewed["finderRole"], "finder.method")
     null, windows = finder_null_role(image, finder, offsets)
     all_windows.extend(windows)

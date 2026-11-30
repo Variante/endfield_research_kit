@@ -2,233 +2,223 @@
   "schemaVersion": 1,
   "methods": [
     [
-      120551,
+      189859,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_HealAction_DataForMemoryPack+Beyond_Gameplay_Core_HealAction_DataForMemoryPackFormatter",
       "Deserialize",
-      66081248
+      80868656
     ],
     [
-      120550,
+      189858,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_HealAction_DataForMemoryPack",
       "Deserialize",
-      66081344
+      80869616
     ],
     [
-      104358,
+      171694,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_GameplayTagListForMemoryPack+Beyond_Gameplay_Core_GameplayTagListForMemoryPackFormatter",
       "Deserialize",
-      58586656
+      80874864
     ],
     [
-      104357,
+      171693,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_GameplayTagListForMemoryPack",
       "Deserialize",
-      58586752
+      80874960
     ],
     [
-      104468,
+      171791,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_GameplayTagForMemoryPack+Beyond_Gameplay_Core_GameplayTagForMemoryPackFormatter",
       "Deserialize",
-      68090832
+      90106432
     ],
     [
-      104467,
+      171790,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_GameplayTagForMemoryPack",
       "Deserialize",
-      68090928
+      90106528
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 66081248,
-      "endRva": 66081341,
-      "sha256": "E87A5F80406EE1ED607FED8459044121E0067B3820CC70A5D3B3DACE2FEC18CD",
+      "startRva": 80868656,
+      "endRva": 80868749,
+      "sha256": "23C3FEA37B71FD763097C6600BA8E71440D534D644420A85FF0996499AFD8A3B",
       "boundary": "action formatter forwarding"
     },
     {
-      "startRva": 66081344,
-      "endRva": 66082086,
-      "sha256": "F6A3ECCA8EF5EFC54FEA3365E6D80FA5BF4C395F947C6AF29C2E27D24C40F66A",
+      "startRva": 80869616,
+      "endRva": 80869683,
+      "sha256": "44A934CDEFD5BCA27BEF3159FF0DCFDC24B12B0FE6D398806FF669D321CA62BC",
       "boundary": "member16 normal source read order through RET"
     },
     {
-      "startRva": 66082086,
-      "endRva": 66082218,
-      "sha256": "0C5056CA1076E9D98B95EEA7120B36312ACAFAA537BFA76127A73E1568402624",
-      "boundary": "action lazy initialization and complete rejoin"
+      "startRva": 80869683,
+      "endRva": 80870331,
+      "sha256": "51F4AD98582AF415433F7F9AD08435DBE0F0594CC203A0D359C8167C89518632",
+      "boundary": "member16 normal source read order through RET"
     },
     {
-      "startRva": 83113809,
-      "endRva": 83113830,
-      "sha256": "A8792277670D648F4710186B6FBA65DD1C20456DCA11901762E1DB774574E46C",
-      "boundary": "action FF clear and epilogue rejoin"
+      "startRva": 80870331,
+      "endRva": 80870342,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "member16 normal source read order through RET"
     },
     {
-      "startRva": 58586656,
-      "endRva": 58586749,
-      "sha256": "6901FC137F0D874FDFBDED47658B6B8BFA718E0BF2AE7EFD480EF8152DEEE72A",
+      "startRva": 80870342,
+      "endRva": 80870348,
+      "sha256": "07D0C572BC8CC0093D368493EBCDF79CBCC955E517F600A6C8E1DC7D6D7EBBF8",
+      "boundary": "member16 normal source read order through RET"
+    },
+    {
+      "startRva": 80870348,
+      "endRva": 80870480,
+      "sha256": "C773176381FA5B34DCADE6DD6359E5E023F0527605E28B1B4F72EB4E049A6B28",
+      "boundary": "member16 normal source read order through RET"
+    },
+    {
+      "startRva": 106005148,
+      "endRva": 106005161,
+      "sha256": "2A45553B313F07BAAFEF2BE2F981DF6FF87BC7E21D2018FF2AB956EE743BC9F8",
+      "boundary": "member16 normal source read order through RET"
+    },
+    {
+      "startRva": 106005161,
+      "endRva": 106005217,
+      "sha256": "34938B9E64578B20C489540909E660FCD9686963DAC19B142F8C3C0FBE848F86",
+      "boundary": "member16 normal source read order through RET"
+    },
+    {
+      "startRva": 106005217,
+      "endRva": 106005238,
+      "sha256": "F2B4A430A75E4356E8344F1E6B7B3018E266C32139A7453CA77B4B947E92BCCD",
+      "boundary": "member16 normal source read order through RET"
+    },
+    {
+      "startRva": 80874864,
+      "endRva": 80874957,
+      "sha256": "D518E338AA16964AADEA0B95D7E97A87237B2BAC0746698A874608EDA3A09BD7",
       "boundary": "tag-list wrapper formatter forwarding"
     },
     {
-      "startRva": 58586752,
-      "endRva": 58586938,
-      "sha256": "06DFE8CA07C39AED45DB91A79AE8EF47D838CEDE091C146A4D07A772DDBA085F",
+      "startRva": 80874960,
+      "endRva": 80875210,
+      "sha256": "88A331995B945704C61008FF68C960C0B9688C9144FBF6DA0CD9F9DDB29E8401",
       "boundary": "tag-list member1 and FF paths through tail write barrier"
     },
     {
-      "startRva": 58586938,
-      "endRva": 58586998,
-      "sha256": "D01D9C7A6EC8C945211ED7B0CEF815FE883E9A89CB34474431C6E478EFDC9CAF",
-      "boundary": "tag-list lazy initialization and rejoin"
+      "startRva": 106005920,
+      "endRva": 106006075,
+      "sha256": "85BE63B3D9C2F692AC68DBAB53C635829E1E9CA759900CD280D29AAAE780D2A6",
+      "boundary": "tag-list member1 and FF paths through tail write barrier"
     },
     {
-      "startRva": 68090832,
-      "endRva": 68090925,
-      "sha256": "219722A10140EA295369B5F20C69B5CF1AC367240CF62871D73E7EF7A3623220",
+      "startRva": 90106432,
+      "endRva": 90106525,
+      "sha256": "16748DAE26C99174422907EF50031B3C5C4CE64B6ECA0C4AD360501D59EC57F1",
       "boundary": "tag element wrapper formatter forwarding"
     },
     {
-      "startRva": 68090928,
-      "endRva": 68091030,
-      "sha256": "20E91A6A12C8F0744F68C6B10AF26032F7030FA75C62AD17CDCFDF986A18EF89",
+      "startRva": 90106528,
+      "endRva": 90106681,
+      "sha256": "EB9034FEA5E4AE22438BB424FED148423828F40977BBF8F0CF8F8344BB1E8F89",
       "boundary": "tag element member1 scalar32 through RET"
     },
     {
-      "startRva": 68091030,
-      "endRva": 68091075,
-      "sha256": "E55F8B8BB7B7A7753CE258C6F02BAC5B6632C21991C5D8E772D7E3E8D6A15C7A",
-      "boundary": "tag element lazy initialization and rejoin"
-    },
-    {
-      "startRva": 83339671,
-      "endRva": 83339692,
-      "sha256": "4EC312E1E27326CDF3C784EEEB1AAF29813BB7F7113F16975AC6E9397BD977A1",
-      "boundary": "tag element FF clear and epilogue rejoin"
+      "startRva": 107074968,
+      "endRva": 107075090,
+      "sha256": "C1B5B75A66CF3788D3182B2295D65117F6D25978C0D571F7A2A8F60C4E240E8F",
+      "boundary": "tag element member1 scalar32 through RET"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 66081690,
-      "instructionHex": "488B1527E71C09",
-      "cellVa": 6661421768,
-      "usageRawHex": "D3EA12C000000000",
-      "methodSpecIndex": 619881,
+      "instructionRva": 80869962,
+      "instructionHex": "488B15F715490A",
+      "cellVa": 6695882824,
+      "usageRawHex": "3D6214C000000000",
+      "methodSpecIndex": 667934,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        14443
+        13925
       ],
-      "argumentRawHex": "200E0000000000000000120000000000",
-      "typeDefinition": 3616,
+      "argumentRawHex": "7F0F0000000000000000120000000000",
+      "typeDefinition": 3967,
       "typeName": "Beyond.Gameplay.EffectActionCfg",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 66081731,
-      "instructionHex": "488B1566BA1509",
-      "cellVa": 6660951600,
-      "usageRawHex": "B1EA12C000000000",
-      "methodSpecIndex": 619864,
+      "instructionRva": 80870003,
+      "instructionHex": "488B154EFB400A",
+      "cellVa": 6695351752,
+      "usageRawHex": "196214C000000000",
+      "methodSpecIndex": 667916,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        13995
+        13438
       ],
-      "argumentRawHex": "60270000000000000000120000000000",
-      "typeDefinition": 10080,
+      "argumentRawHex": "012B0000000000000000120000000000",
+      "typeDefinition": 11009,
       "typeName": "Beyond.Gameplay.Core.CalculationBase",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 66081772,
-      "instructionHex": "488B15ADD61809",
-      "cellVa": 6661155488,
-      "usageRawHex": "CBE412C000000000",
-      "methodSpecIndex": 619109,
+      "instructionRva": 80870084,
+      "instructionHex": "488B150DBE450A",
+      "cellVa": 6695663832,
+      "usageRawHex": "4F6214C000000000",
+      "methodSpecIndex": 667943,
       "methodSpec": [
-        428448,
+        458091,
         -1,
-        42208
+        14182
       ],
-      "argumentRawHex": "7E050000000000000000118000000000",
-      "typeDefinition": 1406,
-      "typeName": "Beyond.Gameplay.ActionTargetType",
-      "generic": null,
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 66081812,
-      "instructionHex": "488B152DFA0E09",
-      "cellVa": 6660509256,
-      "usageRawHex": "E3EA12C000000000",
-      "methodSpecIndex": 619889,
-      "methodSpec": [
-        428464,
-        -1,
-        14693
-      ],
-      "argumentRawHex": "B02D0000000000000000120000000000",
-      "typeDefinition": 11696,
+      "argumentRawHex": "EA310000000000000000120000000000",
+      "typeDefinition": 12778,
       "typeName": "Beyond.Gameplay.Core.GameplayTagList",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 66081853,
-      "instructionHex": "488B15D4A61909",
-      "cellVa": 6661208856,
-      "usageRawHex": "F5E512C000000000",
-      "methodSpecIndex": 619258,
+      "instructionRva": 80870259,
+      "instructionHex": "488B15AE0B410A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428448,
+        458091,
         -1,
-        42307
+        16398
       ],
-      "argumentRawHex": "66050000000000000000118000000000",
-      "typeDefinition": 1382,
-      "typeName": "Beyond.Gameplay.HealType",
-      "generic": null,
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 66081995,
-      "instructionHex": "488B1536C21509",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
-      "methodSpec": [
-        428464,
-        -1,
-        16792
-      ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 58586860,
-      "instructionHex": "488B157D498109",
-      "cellVa": 6660505712,
-      "usageRawHex": "55A312C000000000",
-      "methodSpecIndex": 610730,
+      "instructionRva": 80875067,
+      "instructionHex": "488B1566A7450A",
+      "cellVa": 6695663016,
+      "usageRawHex": "C11614C000000000",
+      "methodSpecIndex": 658272,
       "methodSpec": [
-        428462,
+        458089,
         -1,
-        8486
+        9457
       ],
-      "argumentRawHex": "28B6258D010000000000150000000000",
-      "typeDefinition": 37521,
+      "argumentRawHex": "006D4A8F010000000000150000000000",
+      "typeDefinition": 41935,
       "typeName": "System.Collections.Generic.List`1",
       "generic": {
-        "carrierRawHex": "3878288D01000000D03CFE8A0100000000000000000000000000000000000000",
-        "baseRawHex": "91920000000000000000120000000000",
-        "elementInstantiationIndex": 816,
+        "carrierRawHex": "B0F2318F01000000D849D68C0100000000000000000000000000000000000000",
+        "baseRawHex": "CFA30000000000000000120000000000",
+        "elementInstantiationIndex": 848,
         "elementArguments": [
-          "A22D0000000000000000118000000000"
+          "DC310000000000000000118000000000"
         ]
       },
       "typeKind": 21
@@ -263,5 +253,5 @@
       "scalar32"
     ]
   },
-  "boundary": "Exact static registration/module/token joins under the selected GameAssembly+metadata hash gate. Direct selected source order supports structural-only finite framing through the final byte. Four nested instances retain their distinct EffectActionCfg, CalculationBase, GameplayTagList and TargetSettings contexts; scalar enum contexts add no nested members. Effect/configuration and calculation profiles reuse the separately pinned finite consumers. GameplayTagList uses a member-one wrapper and signed-length list, with separately pinned member-one scalar32 element reader. Count/null/loop evidence remains conditional on the existing selectedListFormatterCandidate and element dispatch contracts; static identity does not prove the live provider or adapter selection. Null wrapper, null list, empty list and null element remain distinct. The selected normal element reads four scalar bytes; its four-byte output slot alone would not prove wire width. Names, healing behavior, tag meanings, byte decoding, complete allocation/refill/error parity, and whole-BuffData EOF remain unresolved; Skill terminal candidates remain ambiguous."
+  "boundary": "Exact static registration/module/token joins under the selected GameAssembly+metadata hash gate. Direct selected source order supports structural-only finite framing through the final byte. Four nested instances retain their distinct EffectActionCfg, CalculationBase, GameplayTagList and TargetSettings contexts; scalar enum contexts add no nested members. Effect/configuration and calculation profiles reuse the separately pinned finite consumers. GameplayTagList uses a member-one wrapper and signed-length list, with separately pinned member-one scalar32 element reader. Count/null/loop evidence remains conditional on the existing selectedListFormatterCandidate and element dispatch contracts; static identity does not prove the live provider or adapter selection. Null wrapper, null list, empty list and null element remain distinct. The selected normal element reads four scalar bytes; its four-byte output slot alone would not prove wire width. Names, healing behavior, tag meanings, byte decoding, complete allocation/refill/error parity, and whole-BuffData EOF remain unresolved; Skill terminal candidates remain ambiguous. Selected build: no generic formatter call remains for the value-type members ['Beyond.Gameplay.ActionTargetType', 'Beyond.Gameplay.HealType']; their reviewed contexts were dropped, not re-proved."
 }

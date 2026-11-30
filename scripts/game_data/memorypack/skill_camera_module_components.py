@@ -53,12 +53,20 @@ DEFINITIONS={
  'ParamTween':('param-tween',(('applyRuntimeFOVOffset','bool'),('applyZoomScale','bool'),('duration','float'),('targetRuntimeFOVOffset','float'),('targetZoomScale','float'))),
  'OneTimeRotate':('one-time-rotate',(('blendStyle',STYLE),('customCurve',CURVE),('duration','float'),
     ('inputConflictStrategy',PREFIX+'OneTimeRotateConfig+InputConflictStrategy'),('totalAngle','float'))),
+ 'SweetPieFollow':('sweet-pie-follow',(('cameraOffset','UnityEngine.Vector3'),('lateralOffsetFollowSpeed','float'),('maxLateralOffset','float'),
+    ('positionFollowSpeed','float'),('rotFollowSpeed','float'),('verticalOffsetMax','float'),('verticalOffsetMin','float'))),
 }
+SWEET_PIE=PREFIX+'SweetPieFollowConfig'
 RECORDS={PREFIX+short+'Config':dict(capability='skill-camera-module-'+key,wrapperName='Beyond.MemoryPack.Beyond_Gameplay_View_CameraControl'+short+'ConfigForMemoryPack',
     cacheOffset=32 if short=='LockEnemy'else 24,members=BASE+fields)for short,(key,fields)in DEFINITIONS.items()}
 REFERENCES={CURVE:('curve-profile','curve-profile','curve-profile')}
-KINDS={'bool':'bool-byte','float':'float32-bits',CURVE:'curve-profile',STYLE:'scalar32',TIME:'scalar32',
+KINDS={'bool':'bool-byte','float':'float32-bits','UnityEngine.Vector3':'unity-vector3-raw12',CURVE:'curve-profile',STYLE:'scalar32',TIME:'scalar32',
     'Beyond.Gameplay.MountPoint':'scalar32',PREFIX+'OneTimeRotateConfig+InputConflictStrategy':'scalar32'}
+
+
+def records_for_count(route_count):
+    need('supported-route-count',type(route_count)is int and route_count in(13,14))
+    return {k:v for k,v in RECORDS.items()if route_count==14 or k!=SWEET_PIE}
 
 
 def need(check,condition):
@@ -71,9 +79,10 @@ def ordered_reads(name):
         for i,(field,typ)in enumerate(RECORDS[name]['members'])]
 
 
-def bind_child(route,source,compiled,pins):
-    name=route.get('wrappedType');need('finite-actual-route',name in RECORDS and type(route.get('tag'))is int and 0<=route['tag']<13)
-    spec=RECORDS[name]
+def bind_child(route,source,compiled,pins,*,route_count=len(RECORDS)):
+    expected_records=records_for_count(route_count)
+    name=route.get('wrappedType');need('finite-actual-route',name in expected_records and type(route.get('tag'))is int and 0<=route['tag']<route_count)
+    spec=expected_records[name]
     need('actual-closed-wrapper',route.get('wrapperName')==spec['wrapperName']and route.get('typedRequest',{}).get('methodArguments')==[spec['wrapperName']])
     need('own-complete-concrete-source',source.get('schema')=='endfield.generated-concrete-reader-source.v1'
         and source.get('nativeInputs')==pins and(source.get('wrappedType'),source.get('wrapperName'))==(name,spec['wrapperName'])
@@ -121,8 +130,9 @@ def _derive_on_curve(image,pins,curve):
     need('complete-source-union',union.get('nativeInputs')==pins and union.get('schema')==union_source.SCHEMA
         and union.get('status')=='validated-conditional-camera-module-source'and union.get('baseGetterSemanticsAdmitted')is True
         and all(union.get(k)is False for k in('concreteGetterSemanticsAdmitted','concreteFactorySemanticsAdmitted','concreteChildGrammarAdmitted','wholeUnionAdmitted','wholeOwnerAdmitted')))
-    routes=union['programs'];need('complete-actual-thirteen-route-domain',len(routes)==13 and[r['tag']for r in routes]==list(range(13))
-        and{r['wrappedType']for r in routes}==set(RECORDS)and len({r['wrapperName']for r in routes})==13)
+    routes=union['programs'];route_count=len(routes);expected_records=records_for_count(route_count)
+    need('complete-actual-thirteen-route-domain',route_count in(13,14)and[r['tag']for r in routes]==list(range(route_count))
+        and{r['wrappedType']for r in routes}==set(expected_records)and len({r['wrapperName']for r in routes})==route_count)
     generated=derive_many(image,pins,[r['wrapperName']for r in routes]);need('same-selected-concrete-source',generated['nativeInputs']==pins)
     caps={};proofs={};required=set();joins=[]
     for route,result in zip(routes,generated['owners'],strict=True):
@@ -132,14 +142,14 @@ def _derive_on_curve(image,pins,curve):
         compiled,pending=compile_member_program(source,pins,wrapper_name=route['wrapperName'],type_name=route['wrappedType'],value4={},
             references=REFERENCES,reference_children={CURVE:curve},typed_requests=requests)
         need('all-independent-member-children:'+route['wrappedType'],pending==[])
-        cap=bind_child(route,source,compiled,pins);key=RECORDS[route['wrappedType']]['capability'];caps[key]=cap
+        cap=bind_child(route,source,compiled,pins,route_count=route_count);key=expected_records[route['wrappedType']]['capability'];caps[key]=cap
         required.update(compiled['requiredCapabilities']);proofs[route['wrappedType']]=dict(source=source,compiled=compiled,typedRequests=requests)
         joins.append(dict(tag=route['tag'],wrappedType=route['wrappedType'],wrapperName=route['wrapperName'],childCapability=key))
     reader=reference_reader_abi(image,pins)
     need('same-ordinary-union-reader-definition',reader['referenceReaderMethodDefinition']==union['proof']['referencePackable']['valueContext']['readerMethodDefinition'])
     caps[CAPABILITY]=dict(typeName=TYPE,wrapperName=WRAPPER,nullable=True,nullMarker=255,nullAdmitted=True,wholeGrammarAdmitted=True,
         ordinaryOriginalReadValueAdmitted=True,baseGetterSemanticsProved=True,concreteChildGrammarsProved=True,allConcreteFactoriesProved=True,
-        supportedShortTags=list(range(13)),extendedTagsAdmitted=False,reservedMarkersAdmitted=False,routes=joins,
+        supportedShortTags=list(range(route_count)),extendedTagsAdmitted=False,reservedMarkersAdmitted=False,routes=joins,
         **{k:reader[k]for k in('referenceReaderMethodDefinition','referenceReaderTargetRva')},callbackSelectionConditional=True,wholeOwnerAdmitted=False)
     identity={k:curve['capabilities']['curve-profile'][k]for k in('typeName','referenceReaderMethodDefinition','referenceReaderTargetRva')}
     _publication_gate(image,pins)

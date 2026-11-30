@@ -2,180 +2,187 @@
   "schemaVersion": 1,
   "methods": [
     [
-      123171,
+      192780,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_SpawnAbilityEntity_DataForMemoryPack+Beyond_Gameplay_Core_SpawnAbilityEntity_DataForMemoryPackFormatter",
       "Deserialize",
-      52461168
+      75584096
     ],
     [
-      123170,
+      192779,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_SpawnAbilityEntity_DataForMemoryPack",
       "Deserialize",
-      52465104
+      75578640
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 52461168,
-      "endRva": 52461261,
-      "sha256": "574779862FF1D87E21F05CAA94812BFC4FB6520B5F5229D881E96823B7B25D03",
+      "startRva": 75584096,
+      "endRva": 75584189,
+      "sha256": "11C745128C1A80FB46A66516B219FA29D8AC513875D8B153E2A07E69F3107929",
       "boundary": "formatter forwarding and initialization rejoin"
     },
     {
-      "startRva": 52465104,
-      "endRva": 52466750,
-      "sha256": "4C48E93F48A71BF17EF542EECEB3ED6F56C1ED3E770941E91EA99AAF1B07B74E",
+      "startRva": 75578640,
+      "endRva": 75578707,
+      "sha256": "D80C23BBD45F7F4E57AFB2C3A1D3AE7221EE0931CE890CCF8B471F8494D1F981",
       "boundary": "member38 normal source order through RET including inline raw16"
     },
     {
-      "startRva": 52466750,
-      "endRva": 52466767,
-      "sha256": "39A4DC4DCAD8C4900001B88169C34053CF0DEC9B6DBB5158FE98A85FCC2EE748",
-      "boundary": "FF output clear and complete epilogue rejoin"
+      "startRva": 75578707,
+      "endRva": 75580441,
+      "sha256": "4AB09AF9C824C86108AE8E557CDC99FBB4ECF0478B49AF17F48DD237A2BFC54C",
+      "boundary": "member38 normal source order through RET including inline raw16"
     },
     {
-      "startRva": 52466767,
-      "endRva": 52466947,
-      "sha256": "19B1ED240D78A41BC861F86C440B410189AAF97C5D40AD8FE8A53B934CA40242",
-      "boundary": "lazy initialization and complete rejoin"
+      "startRva": 75580441,
+      "endRva": 75580452,
+      "sha256": "036EA2B84AA465695DA1C7E6D61B70EEA91754445FC83EF49EE9390BACA62AEA",
+      "boundary": "member38 normal source order through RET including inline raw16"
     },
     {
-      "startRva": 60610928,
-      "endRva": 60611024,
-      "sha256": "1ED1A00F806038CBF5D9D3A9A582505A31CBA91355AB3A7E0D77D270F333CC52",
-      "boundary": "direct raw12 helper source reads, advance and RET"
+      "startRva": 75580452,
+      "endRva": 75580458,
+      "sha256": "C1E2ADE5692F9D653EBBDC1A703DE31BB13DFB79BE03810EAAC4C139483FC6C2",
+      "boundary": "member38 normal source order through RET including inline raw16"
+    },
+    {
+      "startRva": 75580458,
+      "endRva": 75580650,
+      "sha256": "5F58745CE3CC9338DEDAC31B66B1A7F2CB0223841B309EBB7D7EDE1DDC91F2F0",
+      "boundary": "member38 normal source order through RET including inline raw16"
+    },
+    {
+      "startRva": 105158346,
+      "endRva": 105158359,
+      "sha256": "247082388C0D72550916F4D31E3F63E7246A0C9B4938C449B132B805CECD868D",
+      "boundary": "member38 normal source order through RET including inline raw16"
+    },
+    {
+      "startRva": 105158359,
+      "endRva": 105158415,
+      "sha256": "6345E7B0DA791DAD8A239B7BC45CA7C3B7652BFE5DABE1A0247B4260D8CF2764",
+      "boundary": "member38 normal source order through RET including inline raw16"
+    },
+    {
+      "startRva": 105158415,
+      "endRva": 105158436,
+      "sha256": "B5B202E800EE7D09EACF912288B5FEE8D87FDB8269D593FFF68A1970874BCC49",
+      "boundary": "member38 normal source order through RET including inline raw16"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 52465561,
-      "instructionHex": "488B156887E509",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
+      "instructionRva": 75579071,
+      "instructionHex": "488B1562C8910A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        16792
+        16398
       ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 52465602,
-      "instructionHex": "488B151F0CE809",
-      "cellVa": 6661118952,
-      "usageRawHex": "D1EA12C000000000",
-      "methodSpecIndex": 619880,
+      "instructionRva": 75579112,
+      "instructionHex": "488B1519A58C0A",
+      "cellVa": 6695019528,
+      "usageRawHex": "3B6214C000000000",
+      "methodSpecIndex": 667933,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        14417
+        13898
       ],
-      "argumentRawHex": "2A280000000000000000120000000000",
-      "typeDefinition": 10282,
+      "argumentRawHex": "DA2B0000000000000000120000000000",
+      "typeDefinition": 11226,
       "typeName": "Beyond.Gameplay.Core.DirectionSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 52465779,
-      "instructionHex": "488B155689E509",
-      "cellVa": 6660954576,
-      "usageRawHex": "79A412C000000000",
-      "methodSpecIndex": 610876,
+      "instructionRva": 75579289,
+      "instructionHex": "488B15A8CA910A",
+      "cellVa": 6695357000,
+      "usageRawHex": "FB1714C000000000",
+      "methodSpecIndex": 658429,
       "methodSpec": [
-        428462,
+        458089,
         -1,
-        62662
+        66617
       ],
-      "argumentRawHex": "9836258D010000000000150000000000",
-      "typeDefinition": 37521,
+      "argumentRawHex": "C0E6498F010000000000150000000000",
+      "typeDefinition": 41935,
       "typeName": "System.Collections.Generic.List`1",
       "generic": {
-        "carrierRawHex": "3878288D01000000B044F08A0100000000000000000000000000000000000000",
-        "baseRawHex": "91920000000000000000120000000000",
-        "elementInstantiationIndex": 17003,
+        "carrierRawHex": "B0F2318F01000000F8BFE48C0100000000000000000000000000000000000000",
+        "baseRawHex": "CFA30000000000000000120000000000",
+        "elementInstantiationIndex": 16609,
         "elementArguments": [
-          "AA000000000000000000118000000000"
+          "CC000000000000000000118000000000"
         ]
       },
       "typeKind": 21
     },
     {
-      "instructionRva": 52465854,
-      "instructionHex": "488B154386E509",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
+      "instructionRva": 75579398,
+      "instructionHex": "488B151BC7910A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        16792
+        16398
       ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 52465935,
-      "instructionHex": "4C8B05DAD3DE09",
-      "cellVa": 6660515056,
-      "usageRawHex": "D1CA0FC000000000",
-      "methodSpecIndex": 517480,
+      "instructionRva": 75579929,
+      "instructionHex": "488B151871960A",
+      "cellVa": 6695662392,
+      "usageRawHex": "476314C000000000",
+      "methodSpecIndex": 668067,
       "methodSpec": [
-        428448,
+        458091,
         -1,
-        908
+        16611
       ],
-      "argumentRawHex": "C5AA0000000000000000118000000000",
-      "typeDefinition": 43717,
-      "typeName": "UnityEngine.Vector3",
-      "generic": null,
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 52466341,
-      "instructionHex": "488B1574B3DE09",
-      "cellVa": 6660507168,
-      "usageRawHex": "C9EB12C000000000",
-      "methodSpecIndex": 620004,
-      "methodSpec": [
-        428464,
-        -1,
-        17005
-      ],
-      "argumentRawHex": "AD000000000000000000120000000000",
-      "typeDefinition": 173,
+      "argumentRawHex": "CF000000000000000000120000000000",
+      "typeDefinition": 207,
       "typeName": "Beyond.Blackboard+BlackboardDouble",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 52466382,
-      "instructionHex": "488B15A3ADDE09",
-      "cellVa": 6660505720,
-      "usageRawHex": "33A412C000000000",
-      "methodSpecIndex": 610841,
+      "instructionRva": 75579970,
+      "instructionHex": "488B156F73960A",
+      "cellVa": 6695663032,
+      "usageRawHex": "B11714C000000000",
+      "methodSpecIndex": 658392,
       "methodSpec": [
-        428462,
+        458089,
         -1,
-        1828
+        1916
       ],
-      "argumentRawHex": "387F258D010000000000150000000000",
-      "typeDefinition": 37521,
+      "argumentRawHex": "20134A8F010000000000150000000000",
+      "typeDefinition": 41935,
       "typeName": "System.Collections.Generic.List`1",
       "generic": {
-        "carrierRawHex": "3878288D01000000C039FE8A0100000000000000000000000000000000000000",
-        "baseRawHex": "91920000000000000000120000000000",
-        "elementInstantiationIndex": 891,
+        "carrierRawHex": "B0F2318F01000000E838D68C0100000000000000000000000000000000000000",
+        "baseRawHex": "CFA30000000000000000120000000000",
+        "elementInstantiationIndex": 924,
         "elementArguments": [
-          "C78C00000000000000000E0000000000"
+          "FD9D00000000000000000E0000000000"
         ]
       },
       "typeKind": 21
@@ -223,5 +230,5 @@
       "byte"
     ]
   },
-  "boundary": "Exact static registration/module/token and seven MethodSpec/type joins under the selected GameAssembly+metadata hash gate. Direct selected normal/null source order supports structural-only finite framing. Two TargetSettings, DirectionSettings and BlackboardDouble profiles reuse buff_ec_native.json with finite selector extensions in buff_b2_native.json. List<AssignPair> uses the identical value-type instantiation and member6 element proof in buff_92_native.json; List<String> uses the conditional shared count/loop and byte-length element proof in buff_b4_native.json. These are finite structural profiles, not proof of live provider selection. The Vector3-context helper reads and advances exactly twelve source bytes; the separate inline span reads and advances sixteen. Neither is a variable-width BlackboardVector3 profile. Source operations, including inline advances, establish order independently of output setters and destination widths. Preserve byte payloads and scalar bits. Unknown nested shapes, deeper target recursion, string decoding, active formatter selection, allocation/refill/error parity, field/gameplay meaning and whole-BuffData EOF remain unresolved."
+  "boundary": "Exact static registration/module/token and seven MethodSpec/type joins under the selected GameAssembly+metadata hash gate. Direct selected normal/null source order supports structural-only finite framing. Two TargetSettings, DirectionSettings and BlackboardDouble profiles reuse buff_ec_native.json with finite selector extensions in buff_b2_native.json. List<AssignPair> uses the identical value-type instantiation and member6 element proof in buff_92_native.json; List<String> uses the conditional shared count/loop and byte-length element proof in buff_b4_native.json. These are finite structural profiles, not proof of live provider selection. The Vector3-context helper reads and advances exactly twelve source bytes; the separate inline span reads and advances sixteen. Neither is a variable-width BlackboardVector3 profile. Source operations, including inline advances, establish order independently of output setters and destination widths. Preserve byte payloads and scalar bits. Unknown nested shapes, deeper target recursion, string decoding, active formatter selection, allocation/refill/error parity, field/gameplay meaning and whole-BuffData EOF remain unresolved. Selected build: no generic formatter call remains for the value-type members ['UnityEngine.Vector3']; their reviewed contexts were dropped, not re-proved."
 }

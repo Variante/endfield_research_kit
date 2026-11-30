@@ -2,58 +2,88 @@
   "schemaVersion": 1,
   "methods": [
     [
-      123737,
+      193391,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_TyphoeaArcheryChipDataAction_DataForMemoryPack+Beyond_Gameplay_Core_TyphoeaArcheryChipDataAction_DataForMemoryPackFormatter",
       "Deserialize",
-      70501984
+      92586832
     ],
     [
-      123736,
+      193390,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_TyphoeaArcheryChipDataAction_DataForMemoryPack",
       "Deserialize",
-      70502080
+      92586928
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 70501984,
-      "endRva": 70502077,
-      "sha256": "F8EF5DAD0A7A6CBC461A2CC7B05FDA9EFF8AC17142D8212B9502E1C2FF2B5CEB",
+      "startRva": 92586832,
+      "endRva": 92586925,
+      "sha256": "E82BCC0FDC21A2A751A7F03AFE324091AC62B25B466E17EF283216D0D1648BCD",
       "boundary": "formatter initialization and forwarding"
     },
     {
-      "startRva": 70502080,
-      "endRva": 70502902,
-      "sha256": "E704CD146D4B1E012A6D24FCFB2DD0BCB6A2225B0C39A23D1B4CE7B8586699A8",
+      "startRva": 92586928,
+      "endRva": 92586995,
+      "sha256": "D8B6A57EBF06326FC86DB1883028A4E345BA0D02542851CF7817509D6AC92D38",
       "boundary": "header18 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83557644,
-      "endRva": 83557657,
-      "sha256": "447C4B995764121B75D7F4637AE1FEE5928069EF604F52E355FF67EA17CEAA88",
-      "boundary": "existing output rejoin"
+      "startRva": 92586995,
+      "endRva": 92587671,
+      "sha256": "BAFCDD9AC75825FA9450AF2745964E95A414E431FB8BE66CD435E057F52A3467",
+      "boundary": "header18 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83557713,
-      "endRva": 83557734,
-      "sha256": "B5855BCB6ADB932E8412FBACAB6F610ADA8AB086792F9171E75079AB9793D53D",
-      "boundary": "FF clear and epilogue rejoin"
+      "startRva": 92587671,
+      "endRva": 92587682,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "header18 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 92587682,
+      "endRva": 92587688,
+      "sha256": "AEAB15B77ED6D83EF2EAF5C12E046F55B9CB826BE9CB644889740911AAB18EFE",
+      "boundary": "header18 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 92587688,
+      "endRva": 92587748,
+      "sha256": "E475736359A3CC708E2F08818EC50CD3F5AA4ED0C43C555CDCE002FA52E45B99",
+      "boundary": "header18 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107272562,
+      "endRva": 107272575,
+      "sha256": "1AFB6F1FD628FD115A8C00C9BF97FA666835C762D74F8B9000867207EF621324",
+      "boundary": "header18 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107272575,
+      "endRva": 107272631,
+      "sha256": "D8A4F15ED50A4998E401478470C2E74896D710D54DA966579A0C4A12C54E8DDC",
+      "boundary": "header18 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107272631,
+      "endRva": 107272652,
+      "sha256": "3144DE64034B2BE7BADF59D3EBA51FC47A613B02FCD6D811297F5ECDEB231675",
+      "boundary": "header18 normal source reads and initialization through rejoin"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 70502252,
-      "instructionHex": "488B15B5D6D408",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 92587100,
+      "instructionHex": "488B1575218909",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17

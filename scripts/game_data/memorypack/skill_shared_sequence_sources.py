@@ -139,7 +139,7 @@ def primitive_sources(image, facts):
             cls = ('bool' if kind in ('bool-byte', 'anonymous-nonzero-byte') else
                    'int32' if kind in ('int32', 'scalar32', 'enum32', 'enum-int32') else
                    'float32' if kind in ('float32-bits', 'raw-float32-bits') else None)
-            if cls:
+            if cls and read.get('sourceTargetRva') is not None:
                 targets.setdefault(cls, set()).add(read['sourceTargetRva'])
     for cls, pointers in targets.items():
         scalar.need(LABEL, 'onePrimitiveTarget:' + cls, 1, len(pointers))
@@ -321,7 +321,51 @@ def _header_helper(image, rows, header, reader, offsets):
         normalResult=True, wrapperNullAdmitted=False)
 
 
-def _inline_base_transfers(image, rows, reads, wrapper, path):
+def _ifelse_inline_priority(image, rows, path, start_index, reader, offsets, declaring, offset, holder, base):
+    """Prove IfElse member 1 (`priorityLevel`) when its 4-byte enum read is inlined."""
+    from scripts.game_data.memorypack import buff_ec_profiles_native as ec
+    scalar.need(LABEL, 'ifElseInlinePriorityReader', ('rbx', 80, 48, 64, 68),
+        (reader, offsets['currentPtr'], offsets['bufferLength'], offsets['advancedCount'], offsets['consumed']))
+    part = path[start_index:start_index + 18]
+    scalar.need(LABEL, 'ifElseInlinePriorityLength', 18, len(part))
+    tail = {ec.va(r): r for r in rows}
+    spec = [
+        (b'\x83\x7b\x30\x04', None),
+        (b'\x48\x8b\x37', None),
+        (None, (12, False)),
+        (b'\x48\x8b\x43\x50', None),
+        (b'\x44\x8b\x30', None),
+        (b'\x8b\x6b\x30', None),
+        (b'\x83\xc5\xfc', None),
+        (None, (8, False)),
+        (b'\x48\x83\x43\x50\x04', None),
+        (b'\x83\x43\x40\x04', None),
+        (b'\x83\x43\x44\x04', None),
+        (b'\x89\x6b\x30', None),
+        (b'\x48\x85\xf6', None),
+        (None, (4, True)),
+        (b'\x48\x8b\x46\x10', None),
+        (b'\x48\x85\xc0', None),
+        (None, (4, True)),
+        (bytes((0x44, 0x89, 0x70, offset)), None),
+    ]
+    for row, (raw_want, cond_want) in zip(part, spec, strict=True):
+        if raw_want is not None:
+            scalar.need(LABEL, 'ifElseInlinePriorityBytes', raw_want, ec.raw(row))
+        else:
+            code, must_throw = cond_want
+            edge = control_transfer(row)
+            scalar.need(LABEL, 'ifElseInlinePriorityBranch', ('conditional', code), (edge['kind'], edge.get('conditionCode')))
+            if must_throw:
+                terminal = tail.get(edge['target'] + 5)
+                scalar.need(LABEL, 'ifElseInlineException', True,
+                    edge['target'] in tail and control_transfer(tail[edge['target']])['kind'] == 'call'
+                    and terminal is not None and ec.raw(terminal) == b'\xcc')
+    return dict(memberIndex=1, originalFieldOffset=offset, declaringOwner=declaring, holder=holder,
+        inlinedWireRead=True, wireBytes=4, program=[ec.site(row, base) for row in part])
+
+
+def _inline_base_transfers(image, rows, reads, wrapper, path, *, reader='rbx', offsets=None):
     """IfElse's inherited fields are inline stores, not generated setter calls."""
     from scripts.game_data.memorypack import buff_ec_profiles_native as ec
     ctx = NativeReferenceContext(image); base = image.pe.image_base
@@ -331,6 +375,10 @@ def _inline_base_transfers(image, rows, reads, wrapper, path):
     for index, read in enumerate(reads[:4]):
         declaring, field_type, offset = _inherited_field(ctx,image,wrapper.wrapped_type,read['fieldName'])
         scalar.need(LABEL, 'ifElseBaseType', BASE_MEMBERS[index][1], field_type)
+        if index == 1 and read.get('sourceCallsiteRva') is None:
+            prev_end = by[base + reads[0]['sourceCallsiteRva']] + 7
+            proof.append(_ifelse_inline_priority(image, rows, path, prev_end, reader, offsets, declaring, offset, holder, base))
+            continue
         at = base + read['sourceCallsiteRva']; part = path[by[at] + 1:by[at] + 8]
         expected = ['test rsi, rsi', None, 'mov rcx, [rsi+0x10]', 'test rcx, rcx', None,
             f'mov [rcx+{offset:#x}], {"al" if index == 0 else "eax"}']
@@ -382,9 +430,19 @@ def derive_own_families(image, pins):
         header = ec.one(candidates, lambda _: True, 'shared.member-count')
         path, decisions = ec.fast_path(rows, header, reader, offsets)
         selected = uniform.reader_calls([dict(row,va=ec.va(row)) for row in path], reader)
-        scalar.need(LABEL, 'ownReadCount:' + name, len(declared), len(selected))
+        inline = name.endswith('IfElseActionDataForMemoryPack')
+        if inline and len(selected) == len(declared) - 1:
+            call_slots = [selected[0], None, *selected[1:]]
+        else:
+            scalar.need(LABEL, 'ownReadCount:' + name, len(declared), len(selected))
+            call_slots = selected
         reads=[]; contexts=[]
-        for index, ((field, typename, kind), call) in enumerate(zip(declared, selected, strict=True)):
+        for index, ((field, typename, kind), call) in enumerate(zip(declared, call_slots, strict=True)):
+            if call is None:
+                scalar.need(LABEL, 'ownInlineEnumSlot', (1, 'priorityLevel', 'enum32'), (index, field, kind))
+                reads.append(dict(memberIndex=index, fieldName=field, readKind=kind,
+                    inlinedWireRead=True, wireBytes=4, sourceCallsiteRva=None, sourceCallHex=None, sourceTargetRva=None))
+                continue
             target = int(call['text'].split()[1], 16) - base
             read = dict(memberIndex=index, fieldName=field, readKind=kind,
                 sourceCallsiteRva=ec.va(call)-base, sourceCallHex=ec.raw(call).hex().upper(), sourceTargetRva=target)
@@ -406,14 +464,13 @@ def derive_own_families(image, pins):
                 scalar.need(LABEL, 'ownReferenceReadClone', clones['ReadValue']['targetRva'], target)
                 contexts.append(dict(memberIndex=index, usage=usage))
         # Each ordinary generated setter receives the unmodified read result.
-        inline = name.endswith('IfElseActionDataForMemoryPack')
-        inline_proof = _inline_base_transfers(image, rows, reads, wrapper, path) if inline else []
+        inline_proof = _inline_base_transfers(image, rows, reads, wrapper, path, reader=reader, offsets=offsets) if inline else []
         start = 4 if inline else 0
         uniform.check_read_setter_transfers(simple_rows, reads[start:],
             [image.method_pointer_va(image.metadata.methods[m.method_index]) for m in wrapper.members[start:]],base=base)
         # No other reader calls, indirect calls or unreviewed inline byte loads
         # may hide an extra member in the selected positive return path.
-        expected_calls = {base+r['sourceCallsiteRva'] for r in reads} | {
+        expected_calls = {base+r['sourceCallsiteRva'] for r in reads if r.get('sourceCallsiteRva') is not None} | {
             image.method_pointer_va(image.metadata.methods[m.method_index]) for m in wrapper.members[start:]}
         for row in path:
             flow=control_transfer(row)

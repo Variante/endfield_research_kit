@@ -55,16 +55,42 @@ def _definition(image,owner,name):
 
 
 def _owned(image,pointer):
-    base=image.pe.image_base;family,windows,rows=ec.family(image,pointer-base)
+    base=image.pe.image_base
+    try:family,windows,rows=ec.family(image,pointer-base)
+    except (ValueError,IndexError):
+        # A cold path holds an instruction the strict decoder does not admit;
+        # own/hash the complete family and decode only selected prefixes (_call).
+        (family,windows),rows=ec.family_windows(image,pointer-base),None
     regions=[(base+w['startRva'],image.pe.bytes_at_va(base+w['startRva'],w['endRva']-w['startRva']))for w in windows]
     # Full families own/hash all bytes. Only selected programs are decoded by
     # the strict byte walkers below; unselected positive/cold paths may hold
     # unsupported decoder instructions and acquire no semantic admission.
-    return dict(entryRva=pointer-base,family=family,codeWindows=windows,regions=regions,rows=rows)
+    return dict(entryRva=pointer-base,family=family,codeWindows=windows,regions=regions,rows=rows,image=image)
+
+
+def _read_value_events(image,entry_rva):
+    from scripts.game_data.il2cpp.ordered_events import normal_events
+    from scripts.game_data.memorypack.levelscript_interactive_sources import read_value_reference_events_program
+    calls=[e[1]for e in normal_events(image,entry_rva)if e[0]=='call']
+    if len(calls)<7:raise ValueError(LABEL+'.readValueEvents.call-count:'+str(len(calls)))
+    # classFromType, hash, equals x1..2, backend, context, assignable, dispatch
+    symbols=dict(classFromType=calls[0],hash=calls[1],compare=calls[2],backend=calls[-4],indexed=calls[-3],
+        assignable=calls[-2],dispatch=calls[-1])
+    program=read_value_reference_events_program(image,entry_rva,dict(classFromType=symbols['classFromType'],
+        classHash=symbols['hash'],classEquals=symbols['compare'],backend=symbols['backend'],context=symbols['indexed'],
+        assignable=symbols['assignable'],referenceDispatcher=symbols['dispatch']))
+    return symbols,program
 
 
 def _call(source,offset):
-    row,=[r for r in source['rows']if ec.va(r)==source['entryRva']+source['base']+offset]
+    rows=source['rows']
+    if rows is None:
+        # Linear decode of exactly the entry prefix through this call: the call
+        # must end on the prefix boundary, so instruction alignment is proved.
+        from scripts.game_data.il2cpp.string_source_instructions import decode_string_source_instructions
+        start=source['entryRva']+source['base'];image=source['image']
+        rows=decode_string_source_instructions(image.mapper,image.pe.bytes_at_va(start,offset+5),start)
+    row,=[r for r in rows if ec.va(r)==source['entryRva']+source['base']+offset]
     flow=control_transfer(row);need('directCall',('call',5),(flow['kind'],len(ec.raw(row))))
     return flow['target']
 
@@ -127,11 +153,17 @@ def derive_reference_null(image,pins,original_type,wrapper_name=None):
     context,context_proof=_adapter_context(image,entries)
     clones=ec.clone_facts(image,pins);clone=clones['ReadValue']
     source=_owned(image,base+clone['targetRva']);source['base']=base
-    symbols={role:_call(source,offset)for role,offset in (
-        ('classFromType',142),('hash',199),('compare',246),('backend',438),
-        ('indexed',455),('assignable',471),('dispatch',499))}
-    need('actualReaderDispatch',clones['dispatchTarget'],symbols['dispatch'])
-    reader_program=read_value(source['regions'],base+source['entryRva'],symbols)
+    try:
+        symbols={role:_call(source,offset)for role,offset in (
+            ('classFromType',142),('hash',199),('compare',246),('backend',438),
+            ('indexed',455),('assignable',471),('dispatch',499))}
+        need('actualReaderDispatch',clones['dispatchTarget'],symbols['dispatch'])
+        reader_program=read_value(source['regions'],base+source['entryRva'],symbols)
+    except ValueError:
+        # Current codegen moved the helper calls; bind them by normal-path
+        # event order and prove the whole ordered event sequence instead.
+        symbols,reader_program=_read_value_events(image,clone['targetRva'])
+        need('actualReaderDispatch',clones['dispatchTarget'],symbols['dispatch'])
     reader_method=image.metadata.methods[clone['equivalentMethod'][0]]
     reader_context=ContextSymbols(image).context(reader_method.index,is_method=True)
     provider=image.metadata.methods[reader_context['entries'][0]['methodSpec'][0]]

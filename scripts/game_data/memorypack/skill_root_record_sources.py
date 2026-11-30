@@ -61,6 +61,7 @@ def _store(kind,slot):
 
 
 def _field_address(slot):
+    if slot==128:return '4883e980'
     return '4883c1'+bytes((slot,)).hex()if slot<128 else'4881c1'+struct.pack('<i',slot).hex()
 
 

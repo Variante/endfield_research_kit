@@ -83,9 +83,115 @@ BOUNDARY=dict(
 def need(check,expected,actual):scalar.need(LABEL,check,expected,actual)
 
 
-def tail_program(regions,entry,slots,offsets):
+def declarations_for(member_count=49):
+    need('supported-root-member-count',True,type(member_count)is int and member_count in(48,49))
+    if member_count==49:return DECLARATIONS
+    return tuple((i if i<47 else i-1,n,t,k)for i,n,t,k in DECLARATIONS if n!='uiRangeHints')
+
+
+def _tail_program_current(regions,entry,slots,offsets,declarations):
+    widths={name:1 if kind=='boolean'else 12 if kind=='vector3-inline'else 16 if kind=='hidden16-inline'
+        else 8 if kind in('list','reference','string')else 4 for _,name,_,kind in declarations}
+    occupied=[p for name,slot in slots.items()for p in range(slot,slot+widths[name])]
+    need('disjoint-owned-fields',len(occupied),len(set(occupied)))
+    need('bounded-owned-fields',True,all(type(v)is int and 16<=v<4096 for v in slots.values()))
+    g=BytesPath(regions,entry);events=[];failures=[];barriers=[];preloaded=set()
+    cur,rem,adv,used=(bytes((offsets[n],)).hex()for n in('currentPtr','bufferLength','advancedCount','consumed'))
+    last_index=declarations[-1][0]
+    def peek(n):
+        try:return bytes(g.bytes[g.at+i]for i in range(n)).hex()
+        except KeyError as error:raise ValueError(LABEL+'.unowned-source-byte')from error
+    def fail_jump():
+        target=g.relative('74',1)if g.bytes.get(g.at)==0x74 else g.relative('0f84')
+        need('owned-null-failure',True,target in g.bytes);failures.append(target)
+    def context(register='rdx'):
+        at=g.at;cell=g.relative('488b15'if register=='rdx'else'4c8b05')
+        return dict(instruction=at,cell=cell,register=register)
+    def source_setup(kind,final=False):
+        setup=set(preloaded);preloaded.clear();usage=None;start=len(g.seen)
+        holder_op='488b3f'if final else'488b37'
+        for _ in range(3):
+            opcode=peek(3)
+            if opcode==holder_op:
+                need('duplicate-root-holder-load',False,'holder'in setup);setup.add('holder');g.take(opcode)
+            elif opcode=='488bcb':
+                need('duplicate-reader-argument',False,'reader'in setup);setup.add('reader');g.take(opcode)
+            elif opcode=='488b15':
+                need('duplicate-method-context',None,usage);usage=context()
+            else:break
+        need('reader-and-holder-setup',{'reader','holder'},setup)
+        need('typed-context-presence',kind in('enum32','reference','list'),usage is not None)
+        return usage,g.seen[start:]
+    def source_call():
+        at=g.at;target=g.relative('e8');return dict(instruction=at,target=target)
+    def guards(original='rcx',wrapper='rsi'):
+        g.take('4885f6'if wrapper=='rsi'else'4885ff');fail_jump()
+        load=('488b4e10'if original=='rcx'else'488b4610')if wrapper=='rsi'else'488b4f10'
+        g.take(load,'4885c9'if original=='rcx'else'4885c0');fail_jump()
+    def displacement(slot):return bytes((slot,)).hex()if slot<128 else slot.to_bytes(4,'little').hex()
+    def store(kind,slot):
+        if kind=='boolean':g.take(('8841'if slot<128 else'8881')+displacement(slot))
+        elif kind in('enum32','int32'):g.take(('8941'if slot<128 else'8981')+displacement(slot))
+        elif kind in('reference','list','string'):
+            g.take(('488941'if slot<128 else'488981')+displacement(slot),
+                ('4883c1'if slot<128 else'4881c1')+displacement(slot))
+            barrier=source_call();barriers.append(barrier['target']);return barrier
+        else:raise ValueError(LABEL+'.unreviewed-store-kind:'+kind)
+        return None
+    for index,name,typename,kind in declarations:
+        before=len(g.seen);slot=slots[name];event=dict(memberIndex=index,fieldName=name,typeName=typename,kind=kind)
+        try:
+            if kind=='vector3-inline':
+                g.take('837b'+rem+'0c','488b37');g.branch('0f8c',False)
+                g.take('488b43'+cur,'f20f1030','448b7008','8b6b'+rem,'83c5f4');g.branch('0f88',False)
+                g.take('488343'+cur+'0c','8343'+adv+'0c','8343'+used+'0c','896b'+rem)
+                guards('rax')
+                g.take('f20f11b0'+slot.to_bytes(4,'little').hex(),'488bcb',
+                    '4489b0'+(slot+8).to_bytes(4,'little').hex())
+                preloaded.add('reader');event.update(wireBytes=12,advanceArgument=12,managedBytes=12,inlineAdvance12=True)
+            elif kind=='hidden16-inline':
+                g.take('488bd3');usage=context('r8');g.take('488d4c2420','488b37')
+                callback=source_call();guards('rcx')
+                g.take('0f10442420',('0f1141'if slot<128 else'0f1181')+displacement(slot))
+                need('hidden16-contained-reference-small-offset',True,slot+8==128)
+                g.take('4883e980');barrier=source_call();barriers.append(barrier['target'])
+                event.update(typedContext=usage,managedBytes=16,wireBytes=None,hiddenReadMode='direct-nominal-read',
+                    sourceCall=callback,callbackAbi=dict(output='rcx',reader='rdx',methodInfo='r8'),
+                    referenceBarrier=barrier,childSourceAbiAdmitted=False)
+            else:
+                final=index==last_index
+                usage,setup=source_setup(kind,final=final);event.update(typedContext=usage,setupProgram=setup)
+                event['sourceCall']=source_call()
+                guards('rax'if kind=='single'else'rcx',wrapper='rdi'if final else'rsi')
+                if kind=='single':
+                    g.take('488b37','488bcb','f30f1180'+slot.to_bytes(4,'little').hex())
+                    preloaded.update(('reader','holder'));event['resultRegister']='xmm0'
+                else:
+                    if final:g.take('4c8b742450','0f28742430')
+                    event['referenceBarrier']=store(kind,slot)
+                event['managedBytes']=widths[name]
+            event['fieldOffset']=slot;event['selectedBytes']=g.seen[before:];events.append(event)
+        except ValueError as error:
+            at,actual=g.seen[-1]if g.seen else(g.at,'unowned')
+            raise ValueError(f'{LABEL}.member{index}:{name}:at={at:#x}:actual={actual}:{error}')from error
+    need('no-unconsumed-argument-preloads',set(),preloaded)
+    need('one-shared-null-failure',1,len(set(failures)))
+    need('one-shared-reference-barrier',1,len(set(barriers)))
+    epilogue_start=len(g.seen)
+    g.take('488b5c2458','488b6c2460','488b742468','4883c440','5f','c3')
+    return dict(entry=entry,end=g.at,selectedBytes=g.seen,orderedFields=events,
+        epilogue=g.seen[epilogue_start:],completeSelectedReturnProved=True,
+        restoredNonvolatileRegisters=['rbx','rbp','rsi','rdi','r14','xmm6'],
+        entryRspRestored=True,referenceBarrierTarget=barriers[0],nullFailureTarget=failures[0],
+        childGrammarsAdmitted=False,wholeSkillDataAdmitted=False)
+
+
+def tail_program(regions,entry,slots,offsets,*,declarations=DECLARATIONS):
     """Caller bytes only; delegated cursor effects acquire no admission here."""
-    need('field-slot-inventory',{name for _,name,_,_ in DECLARATIONS},set(slots))
+    need('field-slot-inventory',{name for _,name,_,_ in declarations},set(slots))
+    probe=BytesPath(regions,entry)
+    if all(entry+7+i in probe.bytes for i in range(3))and bytes(probe.bytes[entry+7+i]for i in range(3))==bytes.fromhex('488bcb'):
+        return _tail_program_current(regions,entry,slots,offsets,declarations)
     widths={name:1 if kind=='boolean'else 12 if kind=='vector3-inline'else 16 if kind=='hidden16-inline'
         else 8 if kind in('list','reference','string')else 4 for _,name,_,kind in DECLARATIONS}
     occupied=[p for name,slot in slots.items()for p in range(slot,slot+widths[name])]
@@ -205,18 +311,20 @@ def derive(image,pins,prefix=None):
     need('prefix-selected-inputs',selected_inputs(pins),selected_inputs(prefix['nativeInputs']))
     need('prefix-complete-member',4,prefix['lastCompleteMember'])
     base=image.pe.image_base;ctx=NativeReferenceContext(image);wrapper=_selected_wrapper(image,WRAPPER)
-    need('root-identity',ROOT,wrapper.wrapped_type);need('root49-count',49,len(wrapper.members))
-    need('exact-tail-member-inventory',[(name,kind)for _,name,kind,_ in DECLARATIONS],
+    member_count=prefix['proof']['rootPrefix']['memberCount']
+    declarations=declarations_for(member_count)
+    need('root-identity',ROOT,wrapper.wrapped_type);need('root49-count',member_count,len(wrapper.members))
+    need('exact-tail-member-inventory',[(name,kind)for _,name,kind,_ in declarations],
         [(m.name,m.declared_type)for m in wrapper.members[5:]])
     method=methods(image,wrapper)['Deserialize'];primitive_param.reader_abi(image,ctx,method,wrapper)
-    source=owned(image,image.method_pointer_va(method));slots={name:ctx.field(ROOT+'::'+name)[2]for _,name,_,_ in DECLARATIONS}
+    source=owned(image,image.method_pointer_va(method));slots={name:ctx.field(ROOT+'::'+name)[2]for _,name,_,_ in declarations}
     need('same-root-source',prefix['proof']['rootPrefix']['readerMethod'][3],source['pointer']-base)
     offsets=scalar.reader_offsets(image,LABEL)
-    program=tail_program(source['regions'],prefix['proof']['program']['end'],slots,offsets)
+    program=tail_program(source['regions'],prefix['proof']['program']['end'],slots,offsets,declarations=declarations)
     need('same-root-prefix-barrier',prefix['proof']['rootPrefix']['program']['barrierTarget'],program['referenceBarrierTarget'])
     contexts={};requirements=[];field_abi=[]
     root_td=ctx.index.types[ROOT]
-    for index,name,typename,kind in DECLARATIONS:
+    for index,name,typename,kind in declarations:
         original_field=ctx.field(ROOT+'::'+name)
         need('owned-declared-field:'+name,(ROOT,typename),original_field[:2])
         declared,=[f for f in image.metadata.fields_for(root_td)if image.metadata.string(f.name_index)==name]
@@ -231,7 +339,8 @@ def derive(image,pins,prefix=None):
     clones=ec.clone_facts(image,pins);record=vector_recorder(image);primitives={};enum_proofs={}
     build=Build(image,pins)
     for event in program['orderedFields']:
-        kind=event['kind'];name=event['fieldName'];typename=event['typeName'];target=event['sourceCall']['target']
+        kind=event['kind'];name=event['fieldName'];typename=event['typeName']
+        target=event['sourceCall']['target']if 'sourceCall'in event else None
         if event.get('typedContext'):
             usage=derive_typed_usage_context(image,event['typedContext']['instruction']-base,label=LABEL+'.'+name)
             method_name='ReadUnmanaged'if kind=='enum32'else'ReadPackable'if kind=='list'else'ReadValue'
@@ -253,8 +362,9 @@ def derive(image,pins,prefix=None):
             actual=pooled_source_helper.validate_on_image(image,target,pins)
             primitives.setdefault('string',actual)
         elif kind=='vector3-inline':
-            advance=record(target-base,fragments=True);scalar.advance_source(image,advance,offsets,LABEL+'.Advance12')
-            primitives['vector3Advance']=advance
+            if not event.get('inlineAdvance12'):
+                advance=record(target-base,fragments=True);scalar.advance_source(image,advance,offsets,LABEL+'.Advance12')
+                primitives['vector3Advance']=advance
             from scripts.game_data.memorypack.wrapper_members import unmanaged_value_sizes_from_image
             need('vector3-unmanaged-width',12,unmanaged_value_sizes_from_image(image).get(typename))
             need('vector3-value-type',True,ctx.is_value_type(typename))
@@ -278,8 +388,8 @@ def derive(image,pins,prefix=None):
         else:raise ValueError(LABEL+'.unreviewed-event:'+kind)
     barrier,barrier_proof,_=_fast_barrier(image,program['referenceBarrierTarget'])
     return json.loads(json.dumps(dict(schema=SCHEMA,status='proved-caller-program-requires-child-joins',nativeInputs=pins,
-        prefixLastCompleteMember=4,parentLastSourceMember=48,program=program,sourceWindows=source['windows'],
-        fields=[dict(memberIndex=i,fieldName=n,typeName=t,kind=k,fieldOffset=slots[n])for i,n,t,k in DECLARATIONS],
+        prefixLastCompleteMember=4,parentLastSourceMember=member_count-1,program=program,sourceWindows=source['windows'],
+        fields=[dict(memberIndex=i,fieldName=n,typeName=t,kind=k,fieldOffset=slots[n])for i,n,t,k in declarations],
         contexts=contexts,fieldAbi=field_abi,primitiveSources=primitives,enumBacking=enum_proofs,barrier=barrier,barrierProof=barrier_proof,
         requiredChildJoins=requirements,completeSelectedReturnProved=True,childGrammarsAdmitted=False,
         wholeSkillDataAdmitted=False,evidenceBoundary=BOUNDARY)))

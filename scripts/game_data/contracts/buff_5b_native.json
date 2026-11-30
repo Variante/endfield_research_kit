@@ -2,42 +2,72 @@
   "schemaVersion": 1,
   "methods": [
     [
-      124116,
+      193770,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Conditions_CheckDamageDecorateMask_DataForMemoryPack",
       "Deserialize",
-      66391056
+      88020816
     ],
     [
-      124117,
+      193771,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Conditions_CheckDamageDecorateMask_DataForMemoryPack+Beyond_Gameplay_Core_Conditions_CheckDamageDecorateMask_DataForMemoryPackFormatter",
       "Deserialize",
-      66390960
+      88020720
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 66390960,
-      "endRva": 66391053,
-      "sha256": "40314CC9AEF509EC16A26B1E8B16402B83530B99B5C03EB3F10AA49C2EF9B768",
-      "boundary": "action formatter forwarding"
-    },
-    {
-      "startRva": 66391056,
-      "endRva": 66391420,
-      "sha256": "D3CF710F904EF96D57BDA25A8C593E405EE8EDDE115982CEB35257876998233C",
+      "startRva": 88020816,
+      "endRva": 88020883,
+      "sha256": "537BC550A691C64D8F665FD218DA8A86865C82B6A6D6FB9FF3A953033D1952D1",
       "boundary": "member6 normal read order through RET"
     },
     {
-      "startRva": 83163173,
-      "endRva": 83163194,
-      "sha256": "DA46CF63552B67DC4281D0AFE3646A7BC544A31B3C58596CE0D6629A62D8DBEC",
-      "boundary": "action FF clear and rejoin normal epilogue"
+      "startRva": 88020883,
+      "endRva": 88021157,
+      "sha256": "E46F17F3A602D578CE499DCDA0843DA74871EFB784EE94B0B2B819F7370E442F",
+      "boundary": "member6 normal read order through RET"
     },
     {
-      "startRva": 53265792,
-      "endRva": 53265874,
-      "sha256": "D82CB6F0C10A8A6BBE8DD93D7E31F3304D124097C9C97E97EC93FCF276ED7436",
-      "boundary": "bounded QWORD source load, cursor/counters advance by eight and RET"
+      "startRva": 88021157,
+      "endRva": 88021168,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "member6 normal read order through RET"
+    },
+    {
+      "startRva": 88021168,
+      "endRva": 88021174,
+      "sha256": "8915E888FF2EBD1B103238042F8BC29BF5F8653803D52A85F92568B31DF9AAD5",
+      "boundary": "member6 normal read order through RET"
+    },
+    {
+      "startRva": 88021174,
+      "endRva": 88021246,
+      "sha256": "812472CBBFCA7EFA7FF84E16FCAAAAE74F349A6D9831121353E7A54047502ABE",
+      "boundary": "member6 normal read order through RET"
+    },
+    {
+      "startRva": 106846234,
+      "endRva": 106846247,
+      "sha256": "99771546F5D567D12F65296874E5037F4F2EE07931D70EBCD8E3424CF3C6E4D9",
+      "boundary": "member6 normal read order through RET"
+    },
+    {
+      "startRva": 106846247,
+      "endRva": 106846303,
+      "sha256": "0268006C101C153887EEF23DE5AC5031ACE4796E20A16D08BC67CB6124B7AF2C",
+      "boundary": "member6 normal read order through RET"
+    },
+    {
+      "startRva": 106846303,
+      "endRva": 106846324,
+      "sha256": "636FAA29B2E336D4723EFC8DA3E73401AB3E10B227562B1A655B8A16AE64F8D2",
+      "boundary": "member6 normal read order through RET"
+    },
+    {
+      "startRva": 88020720,
+      "endRva": 88020813,
+      "sha256": "04C547D740DCEEED4F0B3235521E6C20832A219CED7948E74795C97ADA1598AC",
+      "boundary": "action formatter forwarding"
     }
   ],
   "nestedContexts": [],

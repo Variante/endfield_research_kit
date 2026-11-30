@@ -100,6 +100,63 @@ def list8_program(regions,entry,offsets,s,*,count=1,new=True):
         addContextSlot=6,normalReturn=True,entryRspRestored=True)
 
 
+def collection_header_program(regions,entry,offsets):
+    """Exact TryReadCollectionHeader: 4-byte signed count out, AL=(count!=-1)."""
+    g=BytesPath(regions,entry)
+    cur,rem,adv,used,total=(bytes((offsets[n],)).hex()for n in('currentPtr','bufferLength','advancedCount','consumed','totalLength'))
+    g.take('48895c2408','4889742410','57','4883ec20','8379'+rem+'04','488bfa','488bd9');g.branch('0f8c',False)
+    g.take('488b43'+cur,'8b08','890f','8b73'+rem,'83c6fc');g.branch('0f88',False)
+    g.take('488343'+cur+'04','8343'+adv+'04','8343'+used+'04','8973'+rem,
+        '486343'+used,'488b4b'+total,'448b07','482bc8','4963c0','483bc8');g.branch('0f8c',False)
+    g.take('488b5c2430','4183f8ff','488b742438','0f95c0','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,wireBytes=4,signedCountBits=32,reader='incoming RCX preserved RBX',
+        countOut='incoming RDX preserved RDI',nullCount=-1,returnsFalseIffNull=True,normalReturn=True,entryRspRestored=True)
+
+
+def list8_program_current(regions,entry,s,*,count=1,new=True):
+    need('literal-list-witness',True,type(count)is int and count in(-1,0,1,2,3)and type(new)is bool)
+    g=BytesPath(regions,entry)
+    g.take('4056','57','4154','4155','4883ec38','4c8be2','4533ed','498bcc','44896c2468',
+        '488d542468','4c896c2420','498bf9','498bf0');g.call(s['collectionHeader'])
+    g.take('84c0');g.branch('0f84',count==-1)
+    loop=None;parts=[];callbacks=[];provider=None
+    if count==-1:g.take('488bce','4c892e');g.call(s['barrier']);g.take('90');g.jump('e9')
+    else:
+        g.take('48896c2470','48895c2460','4c89742478','4c897c2430','8b6c2468','4c392e');g.branch('0f85',not new)
+        if new:
+            g.take('488b4f20','33d2','488b89c0000000');g.call(s['context'])
+            g.take('488bc8');g.call(s['allocate']);g.take('488bd8','4885c0');g.branch('0f84',False)
+            g.take('488b4f20','488b91c0000000','488b4a08','4c396920');g.branch('0f84',False)
+            g.take('488b4720','8bd5','488bcb','4c8b80c0000000','4d8b4008');g.call(s['constructor'])
+            g.take('488bce','48891e');g.call(s['barrier'])
+        else:
+            g.take('488b4720','488b1e','488b90c0000000','488b4210','4c396820');g.branch('75',True,1)
+            g.take('488b4720','488bcb','488b90c0000000','488b5210');g.call(s['clear']);g.take('90');g.jump('e9')
+        provider=g.relative('488b0d');g.take('4439a9e0000000');g.branch('0f84',False)
+        g.take('488b4720','488b88c0000000','488b4918');g.call(s['provider'])
+        g.take('4c8bf0','458bfd','85ed');g.branch('7f',count>0,1)
+        if count:
+            loop=g.at
+            for i in range(count):
+                need('same-list-loop-entry',loop,g.at);before=len(g.seen)
+                g.take('4c896c2420','4d85f6');g.branch('74',False,1)
+                g.take('4c8d4c2420','4d8bc4','498bd6');callbacks.append(g.at);g.call(s['dispatch'])
+                g.take('4c8b2e','488b5c2420','4d85ed');g.branch('74',False,1)
+                g.take('488b4720','488b90c0000000','488b4230','4883782000');g.branch('0f84',False)
+                g.take('488b4720','488bd3','498bcd','4c8b80c0000000','4d8b4030');g.call(s['add'])
+                g.take('41ffc7','41bd00000000','443bfd');g.branch('0f8d',i+1==count)
+                if i+1<count:g.jump('eb',1)
+                parts.append(g.seen[before:])
+        g.take('4c8b742478','488b5c2460','4c8b7c2430','488b6c2470')
+    g.take('4883c438','415d','415c','5f','5e','c3')
+    return dict(selectedBytes=g.seen,countWitness=count,newList=new,headerBytes=4,managedElementBytes=8,
+        elementWireBytes=None,loopEntry=loop,loopBodies=parts,callbackSites=callbacks,
+        providerClassCell=provider,index='r15d initialized from zero r13d, incremented once',
+        savedCount='signed32 count loaded into ebp, unchanged',
+        callbackOutput='zero8 frame+32',addArguments=dict(rcx='same list',rdx='same complete QWORD',r8='owned closed Add MethodInfo'),
+        addContextSlot=6,normalReturn=True,entryRspRestored=True)
+
+
 def capacity_program(regions,entry,s,*,positive):
     need('literal-capacity-mode',True,type(positive)is bool)
     g=BytesPath(regions,entry)
@@ -138,8 +195,12 @@ def array_set8_program(regions,entry,barrier):
         exactUnchangedQwordStore=True,checkedNonnegativeIndexRequired=True,entryRspRestored=True,elementWireBytes=None)
 
 
-def induction(programs,*,count_limit):
+def induction(programs,*,count_limit,current=False):
     need('bounded-list-count-limit',True,type(count_limit)is int and 3<=count_limit<=10000)
+    inc_hex='41ffc7'if current else'41ffc4'
+    cmp_hex='443bfd'if current else'443be6'
+    counter='r15d'if current else'r12d'
+    saved='ebp signed32'if current else'rsi signed32'
     modes=[]
     for new in(True,False):
         rows={n:next(p for p in programs if p['newList']is new and p['countWitness']==n)for n in range(4)}
@@ -149,12 +210,12 @@ def induction(programs,*,count_limit):
         need('same-three-iteration-bodies',[continued,continued,final],rows[3]['loopBodies'])
         need('identical-body-before-selected-exit',final,continued[:-2])
         need('actual-continue-jump','eb',continued[-2][1])
-        need('one-counter-increment',1,sum(h=='41ffc4'for a,h in final))
-        need('one-unchanged-count-comparison',1,sum(h=='443be6'for a,h in final))
+        need('one-counter-increment',1,sum(h==inc_hex for a,h in final))
+        need('one-unchanged-count-comparison',1,sum(h==cmp_hex for a,h in final))
         modes.append(dict(newList=new,loopEntry=rows[1]['loopEntry'],continuedBody=continued,finalBody=final))
-    return dict(countRange=[0,count_limit],counter='r12d',savedCount='rsi signed32',profiles=modes,
+    return dict(countRange=[0,count_limit],counter=counter,savedCount=saved,profiles=modes,
         noSignedCounterOverflow=True,
-        invariant='At entry r12d=i, 0<=i<count. One exact child/Add preserves nonvolatiles and increments once; signed comparison exits iff i+1>=count, otherwise the exact EB returns to the identical body. R13 resets to zero before each comparison.',
+        invariant=f'At entry {counter}=i, 0<=i<count. One exact child/Add preserves nonvolatiles and increments once; signed comparison exits iff i+1>=count, otherwise the exact EB returns to the identical body. R13 resets to zero before each comparison.',
         childABIAndTypedSpareCapacityRequired=True)
 
 
@@ -177,10 +238,16 @@ def derive(image,pins,*,typed_request,call_target,count_limit=4096):
         rows=[r for r in source['rows']if int(r['va'],16)==at]
         need('one-source-call',1,len(rows));raw=bytes.fromhex(rows[0]['bytes'])
         need('exact-owned-E8',(5,232),(len(raw),raw[0]));return control_transfer(rows[0])['target']
-    s={k:call(body,body['pointer']+off)for k,off in dict(context=139,allocate=147,constructor=209,
-        barrier=220,provider=260,dispatch=329,add=394).items()}
-    # Actual reused-empty Clear lies in its owned cold fragment.
-    branch=BytesPath(body['regions'],body['pointer']+120).relative('0f85')
+    try:
+        s={k:call(body,body['pointer']+off)for k,off in dict(context=139,allocate=147,constructor=209,
+            barrier=220,provider=260,dispatch=329,add=394).items()}
+        branch=BytesPath(body['regions'],body['pointer']+120).relative('0f85')
+        current=False
+    except ValueError:
+        s={k:call(body,body['pointer']+off)for k,off in dict(collectionHeader=41,context=100,allocate=108,
+            constructor=170,barrier=181,provider=221,dispatch=293,add=358).items()}
+        branch=BytesPath(body['regions'],body['pointer']+81).relative('0f85')
+        current=True
     s['clear']=call(body,branch+59)
     slots={r['relativeSlot']:r for r in context['context']['entries']}
     clear=ge.resolve(slots[2]['methodSpec'][0],[VALUE],[]);need('actual-closed-Clear',clear['pointer'],s['clear'])
@@ -196,8 +263,14 @@ def derive(image,pins,*,typed_request,call_target,count_limit=4096):
     add_program=add8_program(add['regions'],s['add'],array_set);set_program=array_set8_program(setter['regions'],array_set,s['barrier'])
     add_registration=ge.resolve(slots[6]['methodSpec'][0],[VALUE],[]);add_abi=bind_list_add_abi(image,slots[6]['methodSpec'][0])
     offsets=scalar.reader_offsets(image,'buffIdList');offsets['totalLength']=NativeReferenceContext(image).field('MemoryPack.MemoryPackReader::totalLength')[2]-16
-    paths=[list8_program(body['regions'],body['pointer'],offsets,s,count=n,new=new)for n in range(-1,4)for new in(True,False)]
-    certificate=induction(paths,count_limit=count_limit)
+    if current:
+        header_body=owned(image,s['collectionHeader'])
+        header_program=collection_header_program(header_body['regions'],s['collectionHeader'],offsets)
+        paths=[list8_program_current(body['regions'],body['pointer'],s,count=n,new=new)for n in range(-1,4)for new in(True,False)]
+    else:
+        header_body=header_program=None
+        paths=[list8_program(body['regions'],body['pointer'],offsets,s,count=n,new=new)for n in range(-1,4)for new in(True,False)]
+    certificate=induction(paths,count_limit=count_limit,current=current)
     child=child_source(image,pins);transfer=transfer_source(image,pins,child)
     need('same-selected-list-registration',context['registration'],transfer['registrations']['list'])
     for role in('provider','dispatch','barrier'):need('same-child-transfer:'+role,s[role]-base,transfer['symbolRvas'][role])
@@ -213,7 +286,8 @@ def derive(image,pins,*,typed_request,call_target,count_limit=4096):
             clearRegistration=clear,clearProgram=clear_program,clearWindows=clear_windows,
             addRegistration=add_registration,addABI=add_abi,addProgram=add_program,addWindows=add['windows'],
             actualAddSourceIndependentlyProved=True,canonicalAddBodySemanticsUsed=False,
-            arraySetProgram=set_program,arraySetWindows=setter['windows'],child=child,transfer=transfer,barrier=barrier,barrierProof=barrier_proof),
+            arraySetProgram=set_program,arraySetWindows=setter['windows'],child=child,transfer=transfer,barrier=barrier,barrierProof=barrier_proof,
+            **(dict(collectionHeaderProgram=header_program,collectionHeaderWindows=header_body['windows'])if current else{})),
         evidenceBoundary=dict(exact='Current typed BuffId value-list count/null/empty/positive source, typed capacity, complete unchanged managed8 callback/Add/checked array store and bounded loop induction, independent MC1/pool4 child.',
             conditional=__doc__,structuralOnly='Stored buff identifier sequence.',
             unresolved=['enclosing field/owner framing','growth/nonempty existing Clear','runtime selection','physical EOF']))))

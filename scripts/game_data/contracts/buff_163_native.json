@@ -2,92 +2,105 @@
   "schemaVersion": 1,
   "methods": [
     [
-      123055,
+      192657,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_SimpleCalcBBAction_DataForMemoryPack+Beyond_Gameplay_Core_SimpleCalcBBAction_DataForMemoryPackFormatter",
       "Deserialize",
-      63627264
+      87369056
     ],
     [
-      123054,
+      192656,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_SimpleCalcBBAction_DataForMemoryPack",
       "Deserialize",
-      63627360
+      87369152
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 63627264,
-      "endRva": 63627357,
-      "sha256": "91D32A01805B0CD79835E8E11812950754FEBDD0CD5F2EA78D79CEB98B610631",
+      "startRva": 87369056,
+      "endRva": 87369149,
+      "sha256": "352A14469166E2AC318C89D5C84579D4739E015A1980796AB4E83E4B94919AA4",
       "boundary": "formatter forwarding and initialization rejoin"
     },
     {
-      "startRva": 63627360,
-      "endRva": 63627806,
-      "sha256": "AD5AC724B65D9F7BF9F54BA5FE1EAB79FC0D3E23CF70862AFEC71EDC38A3F959",
+      "startRva": 87369152,
+      "endRva": 87369219,
+      "sha256": "DA3916958DFBB1B54E4A3E19466B6DDD093CADDDB49210B8EAE80076A777BE56",
       "boundary": "member8 normal source read order through RET"
     },
     {
-      "startRva": 63627806,
-      "endRva": 63627890,
-      "sha256": "60B196EC2991AD2350C4206FD6020A7F1E19534328E8B0D6351E5B0692339FD1",
-      "boundary": "lazy initialization and complete rejoin"
+      "startRva": 87369219,
+      "endRva": 87369579,
+      "sha256": "167B4D7E2695670B025D207C43F81A2DEF6CB3BE824969B8302EE2370549C5A1",
+      "boundary": "member8 normal source read order through RET"
     },
     {
-      "startRva": 82772847,
-      "endRva": 82772868,
-      "sha256": "1ABBDB89706C2FC1085F7C3D2140643130DCFE400785FD3E1B1FFEC33CAEC1D6",
-      "boundary": "FF output clear and complete epilogue rejoin"
+      "startRva": 87369579,
+      "endRva": 87369590,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "member8 normal source read order through RET"
+    },
+    {
+      "startRva": 87369590,
+      "endRva": 87369596,
+      "sha256": "50BB8A55923DB1092F904BEA39E38A947C28DB353298A7A046F483B9803BBA1F",
+      "boundary": "member8 normal source read order through RET"
+    },
+    {
+      "startRva": 87369596,
+      "endRva": 87369680,
+      "sha256": "ACDCBE29541A3F66F1C60854220ADF4108375222B568485F962271358963AB84",
+      "boundary": "member8 normal source read order through RET"
+    },
+    {
+      "startRva": 106764228,
+      "endRva": 106764241,
+      "sha256": "69A565AB44389CE9489ABD2A6D8C5D6559B1219A1E01D49D33C6A7AE8AD3BA0C",
+      "boundary": "member8 normal source read order through RET"
+    },
+    {
+      "startRva": 106764241,
+      "endRva": 106764297,
+      "sha256": "BF4A37D5839CDCC2CE396CB67F2FDA1827575CAD27DF96848759F37B65D9F0D1",
+      "boundary": "member8 normal source read order through RET"
+    },
+    {
+      "startRva": 106764297,
+      "endRva": 106764318,
+      "sha256": "715BCFCEE997BAC38266182C439D69D1E7E9EA8BB7F95FD77D745FD90C54C84E",
+      "boundary": "member8 normal source read order through RET"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 63627672,
-      "instructionHex": "488B15E98E3509",
-      "cellVa": 6660583560,
-      "usageRawHex": "A7E812C000000000",
-      "methodSpecIndex": 619603,
+      "instructionRva": 87369500,
+      "instructionHex": "488B15158CE209",
+      "cellVa": 6695662392,
+      "usageRawHex": "476314C000000000",
+      "methodSpecIndex": 668067,
       "methodSpec": [
-        428448,
+        458091,
         -1,
-        42566
+        16611
       ],
-      "argumentRawHex": "6A250000000000000000118000000000",
-      "typeDefinition": 9578,
-      "typeName": "Beyond.Gameplay.Core.ModifyDynamicBlackboard+Data+OperationType",
-      "generic": null,
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 63627712,
-      "instructionHex": "488B1559643409",
-      "cellVa": 6660507168,
-      "usageRawHex": "C9EB12C000000000",
-      "methodSpecIndex": 620004,
-      "methodSpec": [
-        428464,
-        -1,
-        17005
-      ],
-      "argumentRawHex": "AD000000000000000000120000000000",
-      "typeDefinition": 173,
+      "argumentRawHex": "CF000000000000000000120000000000",
+      "typeDefinition": 207,
       "typeName": "Beyond.Blackboard+BlackboardDouble",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 63627753,
-      "instructionHex": "488B1530643409",
-      "cellVa": 6660507168,
-      "usageRawHex": "C9EB12C000000000",
-      "methodSpecIndex": 620004,
+      "instructionRva": 87369537,
+      "instructionHex": "488B15F08BE209",
+      "cellVa": 6695662392,
+      "usageRawHex": "476314C000000000",
+      "methodSpecIndex": 668067,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        17005
+        16611
       ],
-      "argumentRawHex": "AD000000000000000000120000000000",
-      "typeDefinition": 173,
+      "argumentRawHex": "CF000000000000000000120000000000",
+      "typeDefinition": 207,
       "typeName": "Beyond.Blackboard+BlackboardDouble",
       "generic": null,
       "typeKind": 18
@@ -105,5 +118,5 @@
       "scalar-payload"
     ]
   },
-  "boundary": "Exact static registration/module/token and three MethodSpec-type callsites (one scalar enum context and two identical nested contexts) under the selected GameAssembly+metadata hash gate. Direct selected normal/null source order supports structural-only framing: member-eight header, nonzero-normalized byte, three scalar32 values, signed-length byte payload, scalar32 and two successive scalar payloads. The nested contexts both join BlackboardDouble and reuse the independently pinned EC member-three byte-payload/byte/four-raw-byte reader. Its managed Double name does not establish an eight-byte wire scalar or numeric meaning. The interposed scalar enum adds no nested member. Output setters and lazy construction add no source members; there is no trailing source byte after the second payload. Null and empty byte spans remain distinct. Field names, byte decoding, operation semantics, live provider selection, allocation/refill/error parity and whole-BuffData EOF remain unresolved."
+  "boundary": "Exact static registration/module/token and three MethodSpec-type callsites (one scalar enum context and two identical nested contexts) under the selected GameAssembly+metadata hash gate. Direct selected normal/null source order supports structural-only framing: member-eight header, nonzero-normalized byte, three scalar32 values, signed-length byte payload, scalar32 and two successive scalar payloads. The nested contexts both join BlackboardDouble and reuse the independently pinned EC member-three byte-payload/byte/four-raw-byte reader. Its managed Double name does not establish an eight-byte wire scalar or numeric meaning. The interposed scalar enum adds no nested member. Output setters and lazy construction add no source members; there is no trailing source byte after the second payload. Null and empty byte spans remain distinct. Field names, byte decoding, operation semantics, live provider selection, allocation/refill/error parity and whole-BuffData EOF remain unresolved. Selected build: no generic formatter call remains for the value-type members ['Beyond.Gameplay.Core.ModifyDynamicBlackboard+Data+OperationType']; their reviewed contexts were dropped, not re-proved."
 }

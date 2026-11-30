@@ -49,16 +49,26 @@ def source_program(regions,entry,offsets,fields,*,count=1,ff=False,count_limit=1
     g.take('4c89642430');collector_base=g.relative('4c8d25')
     g.take('83fdff');g.branch('0f84',count==-1)
     if count==-1:
-        collectors.append(g.relative('3935'));g.take('4889742460');g.branch('74',True,1)
+        if g.bytes.get(g.at)==0x48 and g.bytes.get(g.at+1)==0x8d:
+            g.take('488d4c2460','4889742460');call('barrier')
+        else:
+            collectors.append(g.relative('3935'));g.take('4889742460');g.branch('74',True,1)
     else:
         g.take('85ed');g.branch('0f84',count==0)
         if count==0:
             g.take('488b4738','488b7808','48397738');g.branch('75',True,1)
-            g.take('488b4738','488b00','f6803801000001');g.branch('75',True,1)
-            g.take('39b0e0000000');g.branch('75',True,1)
-            g.take('488b4738','488b00','f6803801000001');g.branch('75',True,1)
-            collectors.append(g.relative('3935'))
-            g.take('488b80b8000000','488b08','48894c2460');g.branch('0f84',True)
+            if g.bytes.get(g.at)==0x48 and g.bytes.get(g.at+2)==0x4f:
+                g.take('488b4f38','33d2');call('indexedType')
+                g.take('39b0e0000000');g.branch('75',True,1)
+                g.take('488b4f38','33d2');call('indexedType')
+                collectors.append(g.relative('3935'))
+                g.take('488b88b8000000','488b01','4889442460');g.branch('74',True,1)
+            else:
+                g.take('488b4738','488b00','f6803801000001');g.branch('75',True,1)
+                g.take('39b0e0000000');g.branch('75',True,1)
+                g.take('488b4738','488b00','f6803801000001');g.branch('75',True,1)
+                collectors.append(g.relative('3935'))
+                g.take('488b80b8000000','488b08','48894c2460');g.branch('0f84',True)
         else:
             g.take('488b442460','4885c0');g.branch('74',True,1)
             g.take('488b4738','488b4010','f6803801000001');g.branch('75',True,1)
@@ -142,9 +152,17 @@ def derive(image,pins,list_component):
     programs={str(n):source_program(source['regions'],entry,offsets,fields,count=n)for n in range(-1,18)}
     ff=source_program(source['regions'],entry,offsets,fields,ff=True)
     barrier,barrier_proof,_=_fast_barrier(image,ff['barrierTarget'])
+    from scripts.game_data.memorypack import int_list_sources
     for n,program in programs.items():
         scalar.need(LABEL,'sequenceSameCollector',barrier_proof['disabledFlagRva']+base,program['collectorCell'])
         scalar.need(LABEL,'sequenceExactCallbackCount',max(0,int(n)),len(program['elementCallbackSites']))
+        if 'barrier'in program['calls']:
+            scalar.need(LABEL,'sequenceNullBarrier',ff['barrierTarget'],program['calls']['barrier'])
+        if 'indexedType'in program['calls']:
+            indexed=program['calls']['indexedType'];stub=image.pe.bytes_at_va(indexed,15)
+            scalar.need(LABEL,'sequenceIndexedTail',0xe9,stub[10])
+            leaf=indexed+15+int.from_bytes(stub[11:15],'little',signed=True)
+            int_list_sources.initialized_class([(leaf,image.pe.bytes_at_va(leaf,20)),(indexed,stub)],indexed,indexed=True)
         for key,owner in(('provider','provider'),('prepare','prepare'),('arrayAllocate','arrayAllocate')):
             if key in program['calls']:
                 scalar.need(LABEL,'sequenceActual'+key,base+list_component['symbols'][owner],program['calls'][key])

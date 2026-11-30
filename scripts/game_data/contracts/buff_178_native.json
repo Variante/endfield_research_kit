@@ -2,58 +2,88 @@
   "schemaVersion": 1,
   "methods": [
     [
-      123392,
+      193016,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_SwitchModeAction_DataForMemoryPack+Beyond_Gameplay_Core_SwitchModeAction_DataForMemoryPackFormatter",
       "Deserialize",
-      68405344
+      90199488
     ],
     [
-      123391,
+      193015,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_SwitchModeAction_DataForMemoryPack",
       "Deserialize",
-      68405440
+      90199584
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 68405344,
-      "endRva": 68405437,
-      "sha256": "22A670B8BEC3164504ECFE02D4009CEADE10D511A044D9B55D3E9BDC6D338685",
+      "startRva": 90199488,
+      "endRva": 90199581,
+      "sha256": "BFE2B4A0F8E3BB171265D333DF16CD1AF662EA91B53CF4809B81784897982DEF",
       "boundary": "formatter initialization and forwarding"
     },
     {
-      "startRva": 68405440,
-      "endRva": 68405922,
-      "sha256": "04B50889C79AE594780D229BD3128D19424709F62398A1CCAC82BED9E4330E38",
+      "startRva": 90199584,
+      "endRva": 90199651,
+      "sha256": "BAA05D9126207B695B81F408480C05FAF45CFC731F59F0A79CEC8D2276001327",
       "boundary": "header8 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83373704,
-      "endRva": 83373717,
-      "sha256": "D944C8BD9B14D0EFD84E71FA239CEE3BA9755B1B3F6CC26B0A374A9693632941",
-      "boundary": "existing output rejoin"
+      "startRva": 90199651,
+      "endRva": 90199987,
+      "sha256": "ECF31FD1E571BF5BD4062DD83F73F05EA1715ADAC8A31F18C990DC863FC28195",
+      "boundary": "header8 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83373773,
-      "endRva": 83373794,
-      "sha256": "DB71C0C3FB815D7323D1E9F01A3EA11C70AFEB5C046393D3D199090E50DE6B61",
-      "boundary": "FF clear and epilogue rejoin"
+      "startRva": 90199987,
+      "endRva": 90199998,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "header8 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 90199998,
+      "endRva": 90200004,
+      "sha256": "4B0E8696C3EC8D1E8B2A1A85A1DBC497F1923CC7AEC89A057E74DFF11AEB9ADA",
+      "boundary": "header8 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 90200004,
+      "endRva": 90200064,
+      "sha256": "7CC5FC2145B32494619B5A190F55F41FBDA36296C376BFD4603579BC00E7933E",
+      "boundary": "header8 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107081212,
+      "endRva": 107081225,
+      "sha256": "050920636D05F1E21BA8A675AEAA77A0E16AC5B6BA6CAD09E0F72A8727DA3D95",
+      "boundary": "header8 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107081225,
+      "endRva": 107081281,
+      "sha256": "819BA15B39AD4A5AA0D4B34F2695CBB511DBBD153AFAF723560A455B217F29C8",
+      "boundary": "header8 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107081281,
+      "endRva": 107081302,
+      "sha256": "B56F6DC185AD12FF88018BCD94D9771EC67425B0C96F1F32677CFB81909F5A2B",
+      "boundary": "header8 normal source reads and initialization through rejoin"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 68405612,
-      "instructionHex": "488B15B5D4F408",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 90199756,
+      "instructionHex": "488B15058FAD09",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17

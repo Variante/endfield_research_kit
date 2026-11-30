@@ -2,108 +2,90 @@
   "schemaVersion": 1,
   "methods": [
     [
-      123408,
+      193032,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_TagQueryListenerAction_DataForMemoryPack+Beyond_Gameplay_Core_TagQueryListenerAction_DataForMemoryPackFormatter",
       "Deserialize",
-      58138064
+      92631888
     ],
     [
-      123407,
+      193031,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_TagQueryListenerAction_DataForMemoryPack",
       "Deserialize",
-      58138160
+      92631984
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 58138064,
-      "endRva": 58138157,
-      "sha256": "E855B7C3F67A45C923570D9A8E56153ACB04711938275536218600CD18A2A213",
+      "startRva": 92631888,
+      "endRva": 92631981,
+      "sha256": "7780740F6CC86042952F3B21114FC47D46684F316CBED235B692FBE8CDE4FE66",
       "boundary": "formatter initialization and forwarding"
     },
     {
-      "startRva": 58138160,
-      "endRva": 58138786,
-      "sha256": "0A93557AE19DC9A81A3F51A8DDB0BD106ECECA673BF42AD9EC72F0277091407F",
+      "startRva": 92631984,
+      "endRva": 92632051,
+      "sha256": "22642968154646CF4AFA355704A67092F1D395018552C82656D011E65C99694C",
       "boundary": "header-nine source reads, initialization and return"
     },
     {
-      "startRva": 81975408,
-      "endRva": 81975421,
-      "sha256": "4A3ADBEED2936C213EEC37A6596C2B063F54E0181A28ABB0EA0BDD769C8F26F3",
-      "boundary": "existing-output branch"
+      "startRva": 92632051,
+      "endRva": 92632479,
+      "sha256": "4DBEBAFC940500A09994DC50D2DC7EBB583154935DBD9084E77670C04AA7B217",
+      "boundary": "header-nine source reads, initialization and return"
     },
     {
-      "startRva": 81975477,
-      "endRva": 81975498,
-      "sha256": "2872C1B30F9D26754D08229632754BF9E290CD6AE9B0AE959C16C8A7A42E364F",
-      "boundary": "FF-clear branch and rejoin"
+      "startRva": 92632479,
+      "endRva": 92632490,
+      "sha256": "036EA2B84AA465695DA1C7E6D61B70EEA91754445FC83EF49EE9390BACA62AEA",
+      "boundary": "header-nine source reads, initialization and return"
+    },
+    {
+      "startRva": 92632490,
+      "endRva": 92632496,
+      "sha256": "D1F9FB6A72044528EDBE24DCF45737F5FBFD906186F8A4B2BE320B29BD91F066",
+      "boundary": "header-nine source reads, initialization and return"
+    },
+    {
+      "startRva": 92632496,
+      "endRva": 92632604,
+      "sha256": "279878680221609DD96551D7D7067E0BAD715905572EA96727A9BA051C2C3627",
+      "boundary": "header-nine source reads, initialization and return"
+    },
+    {
+      "startRva": 107276234,
+      "endRva": 107276247,
+      "sha256": "599B5BEE0C569936E754656AD15B555F3AA0E7228D7B80C268F5B4E4CC505690",
+      "boundary": "header-nine source reads, initialization and return"
+    },
+    {
+      "startRva": 107276247,
+      "endRva": 107276303,
+      "sha256": "3981C7BFEA7D995F2AAC776BBD4E1BC082429C888F9EEAA00714325C61F5226E",
+      "boundary": "header-nine source reads, initialization and return"
+    },
+    {
+      "startRva": 107276303,
+      "endRva": 107276324,
+      "sha256": "D6DAA0BB20EA8CB30F704610F30A97C9DCD0D4320853E87FA5F89C97D85DB431",
+      "boundary": "header-nine source reads, initialization and return"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 58138438,
-      "instructionHex": "4C8B050B2F8809",
-      "cellVa": 6660509272,
-      "usageRawHex": "37CC0FC000000000",
-      "methodSpecIndex": 517659,
+      "instructionRva": 92632331,
+      "instructionHex": "488B15B6439209",
+      "cellVa": 6695663816,
+      "usageRawHex": "F36214C000000000",
+      "methodSpecIndex": 668025,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        12732
+        15988
       ],
-      "argumentRawHex": "AA2D0000000000000000118000000000",
-      "typeDefinition": 11690,
-      "typeName": "Beyond.Gameplay.Core.GameplayTagQuery",
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 58138507,
-      "instructionHex": "488B15D62E8809",
-      "cellVa": 6660509288,
-      "usageRawHex": "75EB12C000000000",
-      "methodSpecIndex": 619962,
-      "methodSpec": [
-        428464,
-        -1,
-        16408
-      ],
-      "argumentRawHex": "F2230000000000000000120000000000",
-      "typeDefinition": 9202,
+      "argumentRawHex": "42270000000000000000120000000000",
+      "typeDefinition": 10050,
       "typeName": "Beyond.Gameplay.Core.SequenceActionData",
       "typeKind": 18
-    },
-    {
-      "instructionRva": 58138582,
-      "instructionHex": "488B155B4C8B09",
-      "cellVa": 6660713528,
-      "usageRawHex": "6DE812C000000000",
-      "methodSpecIndex": 619574,
-      "methodSpec": [
-        428448,
-        -1,
-        42540
-      ],
-      "argumentRawHex": "B5260000000000000000118000000000",
-      "typeDefinition": 9909,
-      "typeName": "Beyond.Gameplay.Core.TagQueryListenerAction+TagQueryListenerType",
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 58138622,
-      "instructionHex": "488B15434C8B09",
-      "cellVa": 6660713544,
-      "usageRawHex": "7FE612C000000000",
-      "methodSpecIndex": 619327,
-      "methodSpec": [
-        428448,
-        -1,
-        12752
-      ],
-      "argumentRawHex": "79050000000000000000118000000000",
-      "typeDefinition": 1401,
-      "typeName": "Beyond.Gameplay.PredefinedQuery",
-      "typeKind": 17
     }
   ],
   "anonymousReadOrder": {
@@ -119,5 +101,5 @@
       "scalar32"
     ]
   },
-  "boundary": "Tag 0x179 routes to the registered TagQueryListenerAction reader. The header-nine selected source order is byte, three DWORD reads, GameplayTagQuery, SequenceActionData, byte, TagQueryListenerType DWORD, and PredefinedQuery DWORD. The direct tail values remain anonymous: matching MethodSpec contexts identify input types but do not establish enum value meanings or gameplay behavior. The maintained profile reuses separately bounded query and sequence readers; live generic-provider selection, successful runtime allocation/reuse, enclosing ownership, and whole-BuffData EOF remain unresolved."
+  "boundary": "Tag 0x179 routes to the registered TagQueryListenerAction reader. The header-nine selected source order is byte, three DWORD reads, GameplayTagQuery, SequenceActionData, byte, TagQueryListenerType DWORD, and PredefinedQuery DWORD. The direct tail values remain anonymous: matching MethodSpec contexts identify input types but do not establish enum value meanings or gameplay behavior. The maintained profile reuses separately bounded query and sequence readers; live generic-provider selection, successful runtime allocation/reuse, enclosing ownership, and whole-BuffData EOF remain unresolved. Selected build: no generic formatter call remains for the value-type members ['Beyond.Gameplay.Core.GameplayTagQuery', 'Beyond.Gameplay.Core.TagQueryListenerAction+TagQueryListenerType', 'Beyond.Gameplay.PredefinedQuery']; their reviewed contexts were dropped, not re-proved."
 }

@@ -83,8 +83,15 @@ def derive(image,pins,*,typed_request,call_target,element_type,count_limit=10000
         need('one-selected-E8-row',1,len(rows));row=rows[0];raw=bytes.fromhex(row['bytes'])
         need('actual-source-direct-call',(5,232),(len(raw),raw[0]));return control_transfer(row)['target']
     s={name:call(body,offset)for name,offset in dict(arrayAllocate=247,provider=373,prepare=435).items()}
+    # The independently reviewed collector component supplies the actual entry;
+    # its disabled leaf is re-proved, and every array flag cell joins that leaf.
+    from scripts.game_data.memorypack.skill_passive_map_sources import _barrier,sequence_array_current_symbols
+    from scripts.game_data.memorypack.skill_cost_data_list_sources import _load
+    model=_load('model_view_state_controller_native.json',pins);barrier_target=model['collector']['entryRva']+base
+    barrier=_barrier(image,barrier_target)
+    ps_array=sequence_array_current_symbols(image,body,s,barrier['result'])
     offsets=scalar.reader_offsets(image,LABEL);offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
-    programs=[array_program(body['regions'],call_target,offsets,s,count=n,count_limit=min(count_limit,3))
+    programs=[array_program(body['regions'],call_target,offsets,ps_array,count=n,count_limit=min(count_limit,3))
         for n in range(-1,min(count_limit,3)+1)]
     certificate=induction(programs,count_limit=count_limit)if count_limit>=3 else None
     nominal=derive_reference_null(image,pins,element_type)
@@ -96,9 +103,11 @@ def derive(image,pins,*,typed_request,call_target,element_type,count_limit=10000
     provider=owned(image,s['provider'])
     ps={name:call(provider,offset)for name,offset in dict(classFromType=88,hash=145,compare=238,
         backend=376,indexedType=393,assignable=409).items()}
+    if 'indexedType'in ps_array:need('same-indexed-type-helper',ps['indexedType'],ps_array['indexedType'])
     provider_proof=provider_program(provider['regions'],s['provider'],ps)
+    rp=nominal['readerProgram'];cache_cell=rp['cacheCell']if 'cacheCell'in rp else rp['classKeyCacheCell']
     need('same-reference-reader-provider-and-cache',
-        (nominal['readerProgram']['providerClassCell'],nominal['readerProgram']['cacheCell']),
+        (rp['providerClassCell'],cache_cell),
         (provider_proof['providerClassCell'],provider_proof['cache']['cacheGlobalCell']))
     source_provider=None
     for program in programs:
@@ -107,12 +116,6 @@ def derive(image,pins,*,typed_request,call_target,element_type,count_limit=10000
         u=derive_typed_usage_context(image,at-base,label=LABEL+'.provider')
         need('actual-array-provider-class',(1,'MemoryPack.MemoryPackFormatterProvider'),(u['tag'],u['typeName']))
         need('same-actual-provider-class-cell',base+u['usageCellRva'],provider_proof['providerClassCell']);source_provider=u
-    # The independently reviewed collector component supplies the actual entry;
-    # its disabled leaf is re-proved, and every array flag cell joins that leaf.
-    from scripts.game_data.memorypack.skill_passive_map_sources import _barrier
-    from scripts.game_data.memorypack.skill_cost_data_list_sources import _load
-    model=_load('model_view_state_controller_native.json',pins);barrier_target=model['collector']['entryRva']+base
-    barrier=_barrier(image,barrier_target)
     for program in programs:need('same-disabled-collector',base+barrier['result']['disabledFlagRva'],program['collectorFlag'])
     _publication_gate(image,pins)
     return json.loads(json.dumps(dict(schema='endfield.skill-reference-array-component.v1',nativeInputs=pins,

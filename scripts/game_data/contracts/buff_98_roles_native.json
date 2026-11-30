@@ -76,29 +76,29 @@
     "unresolved": "Live formatter/provider selection, refill/error parity, pool selection, curve evaluation, blackboard behavior, action execution or whole-BuffData EOF."
   },
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "proof": {
     "profiles": [
       {
         "profile": "member9",
         "method": [
-          261530,
+          189006,
           "Beyond.MemoryPack.Beyond_Gameplay_Core_CurveEvaluateFloat_DataForMemoryPack",
           "Deserialize",
-          106805952
+          90787616
         ],
         "family": {
           "schema": "endfield.amd64-unwind-chain-family.v1",
-          "selectedPrimaryRva": 106805952,
-          "tableRva": 313733120,
-          "tableBytes": 9860400,
-          "tableSha256": "97C1B9B338B9CB1C7F5F87A2C8BE31C9085AFDECEA7FAA5F293BC68EEE344CC3",
-          "tableRowsChecked": 821700,
+          "selectedPrimaryRva": 90787616,
+          "tableRva": 288206848,
+          "tableBytes": 8764476,
+          "tableSha256": "E749B45ADB80EFDA8D61E4CE16B8DE579928CA7471ED5FC07173B1891D4A35DF",
+          "tableRowsChecked": 730373,
           "unwindVersionRows": {
-            "1": 821697,
+            "1": 730370,
             "2": 3
           },
           "completeParentTriplesChecked": true,
@@ -107,12 +107,12 @@
           "ranges": [
             {
               "runtimeTriple": [
-                106805952,
-                106806019,
-                269749472
+                90787616,
+                90787683,
+                248087748
               ],
-              "tableRowRva": 317206964,
-              "runtimeTripleRawHex": "C0BA5D0603BB5D06E00C1410",
+              "tableRowRva": 290876536,
+              "runtimeTripleRawHex": "204F6905634F6905C484C90E",
               "codeBytes": 67,
               "unwindRawHex": "010A04000A3408000A320670",
               "unwindVersion": 1,
@@ -122,220 +122,220 @@
             },
             {
               "runtimeTriple": [
-                106806019,
-                106806403,
-                269749484
+                90787683,
+                90788067,
+                248087760
               ],
-              "tableRowRva": 317206976,
-              "runtimeTripleRawHex": "03BB5D0683BC5D06EC0C1410",
+              "tableRowRva": 290876548,
+              "runtimeTripleRawHex": "634F6905E3506905D084C90E",
               "codeBytes": 384,
-              "unwindRawHex": "2105020005640600C0BA5D0603BB5D06E00C1410",
+              "unwindRawHex": "2105020005640600204F6905634F6905C484C90E",
               "unwindVersion": 1,
               "unwindFlags": 4,
               "frameByte": 0,
               "parentChain": [
                 {
                   "child": [
-                    106806019,
-                    106806403,
-                    269749484
+                    90787683,
+                    90788067,
+                    248087760
                   ],
                   "parent": [
-                    106805952,
-                    106806019,
-                    269749472
+                    90787616,
+                    90787683,
+                    248087748
                   ]
                 }
               ]
             },
             {
               "runtimeTriple": [
-                106806403,
-                106806414,
-                269749504
+                90788067,
+                90788078,
+                248087780
               ],
-              "tableRowRva": 317206988,
-              "runtimeTripleRawHex": "83BC5D068EBC5D06000D1410",
+              "tableRowRva": 290876560,
+              "runtimeTripleRawHex": "E3506905EE506905E484C90E",
               "codeBytes": 11,
-              "unwindRawHex": "21000000C0BA5D0603BB5D06E00C1410",
+              "unwindRawHex": "21000000204F6905634F6905C484C90E",
               "unwindVersion": 1,
               "unwindFlags": 4,
               "frameByte": 0,
               "parentChain": [
                 {
                   "child": [
-                    106806403,
-                    106806414,
-                    269749504
+                    90788067,
+                    90788078,
+                    248087780
                   ],
                   "parent": [
-                    106805952,
-                    106806019,
-                    269749472
+                    90787616,
+                    90787683,
+                    248087748
                   ]
                 }
               ]
             },
             {
               "runtimeTriple": [
-                106806414,
-                106806420,
-                269749520
+                90788078,
+                90788084,
+                248087796
               ],
-              "tableRowRva": 317207000,
-              "runtimeTripleRawHex": "8EBC5D0694BC5D06100D1410",
+              "tableRowRva": 290876572,
+              "runtimeTripleRawHex": "EE506905F4506905F484C90E",
               "codeBytes": 6,
-              "unwindRawHex": "2100020000640600C0BA5D0603BB5D06E00C1410",
+              "unwindRawHex": "2100020000640600204F6905634F6905C484C90E",
               "unwindVersion": 1,
               "unwindFlags": 4,
               "frameByte": 0,
               "parentChain": [
                 {
                   "child": [
-                    106806414,
-                    106806420,
-                    269749520
+                    90788078,
+                    90788084,
+                    248087796
                   ],
                   "parent": [
-                    106805952,
-                    106806019,
-                    269749472
+                    90787616,
+                    90787683,
+                    248087748
                   ]
                 }
               ]
             },
             {
               "runtimeTriple": [
-                106806420,
-                106806504,
-                269749540
+                90788084,
+                90788168,
+                248087816
               ],
-              "tableRowRva": 317207012,
-              "runtimeTripleRawHex": "94BC5D06E8BC5D06240D1410",
+              "tableRowRva": 290876584,
+              "runtimeTripleRawHex": "F4506905485169050885C90E",
               "codeBytes": 84,
-              "unwindRawHex": "21000000C0BA5D0603BB5D06E00C1410",
+              "unwindRawHex": "21000000204F6905634F6905C484C90E",
               "unwindVersion": 1,
               "unwindFlags": 4,
               "frameByte": 0,
               "parentChain": [
                 {
                   "child": [
-                    106806420,
-                    106806504,
-                    269749540
+                    90788084,
+                    90788168,
+                    248087816
                   ],
                   "parent": [
-                    106805952,
-                    106806019,
-                    269749472
+                    90787616,
+                    90787683,
+                    248087748
                   ]
                 }
               ]
             },
             {
               "runtimeTriple": [
-                124812072,
-                124812085,
-                269749556
+                107137722,
+                107137735,
+                248087832
               ],
-              "tableRowRva": 318501236,
-              "runtimeTripleRawHex": "287B7007357B7007340D1410",
+              "tableRowRva": 292188172,
+              "runtimeTripleRawHex": "BACA6206C7CA62061885C90E",
               "codeBytes": 13,
-              "unwindRawHex": "21000000C0BA5D0603BB5D06E00C1410",
+              "unwindRawHex": "21000000204F6905634F6905C484C90E",
               "unwindVersion": 1,
               "unwindFlags": 4,
               "frameByte": 0,
               "parentChain": [
                 {
                   "child": [
-                    124812072,
-                    124812085,
-                    269749556
+                    107137722,
+                    107137735,
+                    248087832
                   ],
                   "parent": [
-                    106805952,
-                    106806019,
-                    269749472
+                    90787616,
+                    90787683,
+                    248087748
                   ]
                 }
               ]
             },
             {
               "runtimeTriple": [
-                124812085,
-                124812141,
-                269749572
+                107137735,
+                107137791,
+                248087848
               ],
-              "tableRowRva": 318501248,
-              "runtimeTripleRawHex": "357B70076D7B7007440D1410",
+              "tableRowRva": 292188184,
+              "runtimeTripleRawHex": "C7CA6206FFCA62062885C90E",
               "codeBytes": 56,
-              "unwindRawHex": "2100020000640600287B7007357B7007340D1410",
+              "unwindRawHex": "2100020000640600BACA6206C7CA62061885C90E",
               "unwindVersion": 1,
               "unwindFlags": 4,
               "frameByte": 0,
               "parentChain": [
                 {
                   "child": [
-                    124812085,
-                    124812141,
-                    269749572
+                    107137735,
+                    107137791,
+                    248087848
                   ],
                   "parent": [
-                    124812072,
-                    124812085,
-                    269749556
+                    107137722,
+                    107137735,
+                    248087832
                   ]
                 },
                 {
                   "child": [
-                    124812072,
-                    124812085,
-                    269749556
+                    107137722,
+                    107137735,
+                    248087832
                   ],
                   "parent": [
-                    106805952,
-                    106806019,
-                    269749472
+                    90787616,
+                    90787683,
+                    248087748
                   ]
                 }
               ]
             },
             {
               "runtimeTriple": [
-                124812141,
-                124812162,
-                269749592
+                107137791,
+                107137812,
+                248087868
               ],
-              "tableRowRva": 318501260,
-              "runtimeTripleRawHex": "6D7B7007827B7007580D1410",
+              "tableRowRva": 292188196,
+              "runtimeTripleRawHex": "FFCA620614CB62063C85C90E",
               "codeBytes": 21,
-              "unwindRawHex": "21000000287B7007357B7007340D1410",
+              "unwindRawHex": "21000000BACA6206C7CA62061885C90E",
               "unwindVersion": 1,
               "unwindFlags": 4,
               "frameByte": 0,
               "parentChain": [
                 {
                   "child": [
-                    124812141,
-                    124812162,
-                    269749592
+                    107137791,
+                    107137812,
+                    248087868
                   ],
                   "parent": [
-                    124812072,
-                    124812085,
-                    269749556
+                    107137722,
+                    107137735,
+                    248087832
                   ]
                 },
                 {
                   "child": [
-                    124812072,
-                    124812085,
-                    269749556
+                    107137722,
+                    107137735,
+                    248087832
                   ],
                   "parent": [
-                    106805952,
-                    106806019,
-                    269749472
+                    90787616,
+                    90787683,
+                    248087748
                   ]
                 }
               ]
@@ -349,122 +349,122 @@
         },
         "codeWindows": [
           {
-            "startRva": 106805952,
-            "endRva": 106806019,
-            "sha256": "B587C89C67B6074088BF19716EFD9FF0867EA3BB470E3CAAE61F7D4FFE59D5C6",
+            "startRva": 90787616,
+            "endRva": 90787683,
+            "sha256": "48D18CB689A943165BDA4F4E6DA4F91D1CF2B1D89DF7A4ABD7B3B4BAEF3BA46A",
             "boundary": "complete current role unwind range"
           },
           {
-            "startRva": 106806019,
-            "endRva": 106806403,
-            "sha256": "B0876E9EECEA56855A558F2BC4E3C84B2C3836687408ED1F1297E603D85027B7",
+            "startRva": 90787683,
+            "endRva": 90788067,
+            "sha256": "FF8AF66B755E36C0EBEE01F8B824F185DD6836CF1F01D42D5616D62A0F72746E",
             "boundary": "complete current role unwind range"
           },
           {
-            "startRva": 106806403,
-            "endRva": 106806414,
+            "startRva": 90788067,
+            "endRva": 90788078,
             "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
             "boundary": "complete current role unwind range"
           },
           {
-            "startRva": 106806414,
-            "endRva": 106806420,
-            "sha256": "E36DAD07C15CCAA5D2065A929D3E0319D6DEC8B950A72312FB1A45F181374ABC",
+            "startRva": 90788078,
+            "endRva": 90788084,
+            "sha256": "CFC6F2EF2BBF0EEC98130A5E0578DE79632A2FF3089067C2C0BAB7F4B19F24AB",
             "boundary": "complete current role unwind range"
           },
           {
-            "startRva": 106806420,
-            "endRva": 106806504,
-            "sha256": "6FC6D99FB626257EFFE86684B90975AF62B1D37EF17D40146777E32EB35B17C0",
+            "startRva": 90788084,
+            "endRva": 90788168,
+            "sha256": "7AA9DDE24DD03A4F8A6902357CABAE2167447E93A6394FAD5E05132CC1A56EB4",
             "boundary": "complete current role unwind range"
           },
           {
-            "startRva": 124812072,
-            "endRva": 124812085,
-            "sha256": "06D8C8492164A08B33B322F510A21B5A392F38CF5CD889A6E2878E25D0BEE0B6",
+            "startRva": 107137722,
+            "endRva": 107137735,
+            "sha256": "D599160C2A273C924B464281CE2C9EC5838E545DA800540509DBD259EE45D347",
             "boundary": "complete current role unwind range"
           },
           {
-            "startRva": 124812085,
-            "endRva": 124812141,
-            "sha256": "B3C3910F7A44AFA2CAC360813843F7E9C400CB720FDD5507BAD38877EA5A2B89",
+            "startRva": 107137735,
+            "endRva": 107137791,
+            "sha256": "2E7FAE433AA464EE1E108B9DB75F7C13D5A01C6C0BEE62BB9CE493436515529C",
             "boundary": "complete current role unwind range"
           },
           {
-            "startRva": 124812141,
-            "endRva": 124812162,
-            "sha256": "1273C810631B6433D52787D3B394DF266AB5999D14328F937A8A1DED890931CC",
+            "startRva": 107137791,
+            "endRva": 107137812,
+            "sha256": "30BDA32C32A4209BA6ADB82C959FAC3B05D99DA794C831990D9EBC0EABF5E99E",
             "boundary": "complete current role unwind range"
           }
         ],
         "header": [
-          106806080,
+          90787744,
           "4080FE09"
         ],
         "headerProof": {
           "call": [
-            106806006,
-            "E87542A0FE"
+            90787670,
+            "E8A557D5FE"
           ],
           "resultLoad": [
-            106806075,
+            90787739,
             "0FB6742438"
           ],
           "outputSave": [
-            106805969,
+            90787633,
             "488BDA"
           ],
           "falseEdge": [
-            106806013,
-            "0F846AC01201"
+            90787677,
+            "0F849C7BF900"
           ],
           "falseProgram": [
             [
-              124812141,
+              107137791,
               "488BCB"
             ],
             [
-              124812144,
+              107137794,
               "48C70300000000"
             ],
             [
-              124812151,
-              "E8E4C79FF8"
+              107137801,
+              "E8827C9EF9"
             ],
             [
-              124812156,
+              107137806,
               "90"
             ],
             [
-              124812157,
-              "E90141EDFE"
+              107137807,
+              "E9CF8506FF"
             ],
             [
-              106806403,
+              90788067,
               "488B5C2440"
             ],
             [
-              106806408,
+              90788072,
               "4883C420"
             ],
             [
-              106806412,
+              90788076,
               "5F"
             ],
             [
-              106806413,
+              90788077,
               "C3"
             ]
           ],
           "helperFamily": {
             "schema": "endfield.amd64-unwind-chain-family.v1",
-            "selectedPrimaryRva": 83754352,
-            "tableRva": 313733120,
-            "tableBytes": 9860400,
-            "tableSha256": "97C1B9B338B9CB1C7F5F87A2C8BE31C9085AFDECEA7FAA5F293BC68EEE344CC3",
-            "tableRowsChecked": 821700,
+            "selectedPrimaryRva": 71214848,
+            "tableRva": 288206848,
+            "tableBytes": 8764476,
+            "tableSha256": "E749B45ADB80EFDA8D61E4CE16B8DE579928CA7471ED5FC07173B1891D4A35DF",
+            "tableRowsChecked": 730373,
             "unwindVersionRows": {
-              "1": 821697,
+              "1": 730370,
               "2": 3
             },
             "completeParentTriplesChecked": true,
@@ -473,12 +473,12 @@
             "ranges": [
               {
                 "runtimeTriple": [
-                  83754352,
-                  83754439,
-                  267225008
+                  71214848,
+                  71214935,
+                  245471040
                 ],
-                "tableRowRva": 316077896,
-                "runtimeTripleRawHex": "70FDFD04C7FDFD04B087ED0F",
+                "tableRowRva": 289883032,
+                "runtimeTripleRawHex": "00A73E0457A73E044097A10E",
                 "codeBytes": 87,
                 "unwindRawHex": "010F06000F6407000F3406000F320B70",
                 "unwindVersion": 1,
@@ -488,28 +488,28 @@
               },
               {
                 "runtimeTriple": [
-                  120410862,
-                  120410907,
-                  267285224
+                  102563700,
+                  102563745,
+                  245948960
                 ],
-                "tableRowRva": 317996660,
-                "runtimeTripleRawHex": "EE522D071B532D07E872EE0F",
+                "tableRowRva": 291666652,
+                "runtimeTripleRawHex": "74FF1C06A1FF1C0620E2A80E",
                 "codeBytes": 45,
-                "unwindRawHex": "2100000070FDFD04C7FDFD04B087ED0F",
+                "unwindRawHex": "2100000000A73E0457A73E044097A10E",
                 "unwindVersion": 1,
                 "unwindFlags": 4,
                 "frameByte": 0,
                 "parentChain": [
                   {
                     "child": [
-                      120410862,
-                      120410907,
-                      267285224
+                      102563700,
+                      102563745,
+                      245948960
                     ],
                     "parent": [
-                      83754352,
-                      83754439,
-                      267225008
+                      71214848,
+                      71214935,
+                      245471040
                     ]
                   }
                 ]
@@ -523,117 +523,117 @@
           },
           "helperWindows": [
             {
-              "startRva": 83754352,
-              "endRva": 83754439,
-              "sha256": "F5D54185CAD8DFD22FDB3C92312594556C9ADB3126526D28898ECD14CC96159E",
+              "startRva": 71214848,
+              "endRva": 71214935,
+              "sha256": "3AF2F20AF3B4E554410F869DB240144F8C53D351C37A84D2A575397B8FC0DAD4",
               "boundary": "complete current role unwind range"
             },
             {
-              "startRva": 120410862,
-              "endRva": 120410907,
-              "sha256": "ABFE56BA791497AF8176F8B0188567201629E2F468137ACA102AE2980BD50CF9",
+              "startRva": 102563700,
+              "endRva": 102563745,
+              "sha256": "3237BB193946D8E3E03B6350E65703C9C5202C8DEEFC679E4A540E71833461E6",
               "boundary": "complete current role unwind range"
             }
           ],
           "helperProgram": [
             [
-              83754352,
+              71214848,
               "48895C2408"
             ],
             [
-              83754357,
+              71214853,
               "4889742410"
             ],
             [
-              83754362,
+              71214858,
               "57"
             ],
             [
-              83754363,
+              71214859,
               "4883EC20"
             ],
             [
-              83754367,
+              71214863,
               "83793001"
             ],
             [
-              83754371,
+              71214867,
               "488BFA"
             ],
             [
-              83754374,
+              71214870,
               "488BD9"
             ],
             [
-              83754377,
-              "0F8C5F552F02"
+              71214873,
+              "0F8C5558DE01"
             ],
             [
-              83754383,
+              71214879,
               "488B4350"
             ],
             [
-              83754387,
+              71214883,
               "0FB608"
             ],
             [
-              83754390,
+              71214886,
               "880F"
             ],
             [
-              83754392,
+              71214888,
               "8B7330"
             ],
             [
-              83754395,
+              71214891,
               "83EE01"
             ],
             [
-              83754398,
-              "0F885D552F02"
+              71214894,
+              "0F885358DE01"
             ],
             [
-              83754404,
+              71214900,
               "48FF4350"
             ],
             [
-              83754408,
+              71214904,
               "FF4340"
             ],
             [
-              83754411,
+              71214907,
               "FF4344"
             ],
             [
-              83754414,
+              71214910,
               "897330"
             ],
             [
-              83754417,
+              71214913,
               "803FFF"
             ],
             [
-              83754420,
+              71214916,
               "488B5C2430"
             ],
             [
-              83754425,
+              71214921,
               "488B742438"
             ],
             [
-              83754430,
+              71214926,
               "0F95C0"
             ],
             [
-              83754433,
+              71214929,
               "4883C420"
             ],
             [
-              83754437,
+              71214933,
               "5F"
             ],
             [
-              83754438,
+              71214934,
               "C3"
             ]
           ],
@@ -642,18 +642,18 @@
         "readerRegister": "rdi",
         "contexts": [
           {
-            "instructionRva": 106806124,
-            "instructionHex": "488B15350A100A",
-            "cellVa": 6718080424,
-            "usageRawHex": "EBB613C000000000",
-            "methodSpecIndex": 646005,
+            "instructionRva": 90787788,
+            "instructionHex": "488B150596A409",
+            "cellVa": 6695019992,
+            "usageRawHex": "B35F14C000000000",
+            "methodSpecIndex": 667609,
             "methodSpec": [
-              550332,
+              458075,
               -1,
-              42893
+              44035
             ],
-            "argumentRawHex": "64250000000000000000118000000000",
-            "typeDefinition": 9572,
+            "argumentRawHex": "3A270000000000000000118000000000",
+            "typeDefinition": 10042,
             "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
             "generic": null,
             "typeKind": 17,
@@ -663,18 +663,18 @@
             "register": "rdx"
           },
           {
-            "instructionRva": 106806264,
-            "instructionHex": "488B15D1BA160A",
-            "cellVa": 6718518992,
-            "usageRawHex": "13B913C000000000",
-            "methodSpecIndex": 646281,
+            "instructionRva": 90787928,
+            "instructionHex": "488B1569D5B109",
+            "cellVa": 6695888328,
+            "usageRawHex": "F56114C000000000",
+            "methodSpecIndex": 667898,
             "methodSpec": [
-              550348,
+              458091,
               -1,
-              1891
+              1920
             ],
-            "argumentRawHex": "4B260100000000000000120000000000",
-            "typeDefinition": 75339,
+            "argumentRawHex": "A9B80000000000000000120000000000",
+            "typeDefinition": 47273,
             "typeName": "UnityEngine.AnimationCurve",
             "generic": null,
             "typeKind": 18,
@@ -684,18 +684,18 @@
             "register": "rdx"
           },
           {
-            "instructionRva": 106806301,
-            "instructionHex": "488B15C476190A",
-            "cellVa": 6718698216,
-            "usageRawHex": "5DBA13C000000000",
-            "methodSpecIndex": 646446,
+            "instructionRva": 90787965,
+            "instructionHex": "488B15B462AE09",
+            "cellVa": 6695662392,
+            "usageRawHex": "476314C000000000",
+            "methodSpecIndex": 668067,
             "methodSpec": [
-              550348,
+              458091,
               -1,
-              16184
+              16611
             ],
-            "argumentRawHex": "CA000000000000000000120000000000",
-            "typeDefinition": 202,
+            "argumentRawHex": "CF000000000000000000120000000000",
+            "typeDefinition": 207,
             "typeName": "Beyond.Blackboard+BlackboardDouble",
             "generic": null,
             "typeKind": 18,
@@ -710,8 +710,8 @@
             "kind": "byte",
             "wireBytes": 1,
             "instruction": [
-              106806096,
-              "E87B42A0FE"
+              90787760,
+              "E8AB57D5FE"
             ],
             "mode": "proved-primitive"
           },
@@ -719,23 +719,23 @@
             "kind": "scalar32",
             "wireBytes": 4,
             "instruction": [
-              106806137,
-              "E8D23AA0FE"
+              90787801,
+              "E80250D5FE"
             ],
             "mode": "proved-primitive",
             "context": {
-              "instructionRva": 106806124,
-              "instructionHex": "488B15350A100A",
-              "cellVa": 6718080424,
-              "usageRawHex": "EBB613C000000000",
-              "methodSpecIndex": 646005,
+              "instructionRva": 90787788,
+              "instructionHex": "488B150596A409",
+              "cellVa": 6695019992,
+              "usageRawHex": "B35F14C000000000",
+              "methodSpecIndex": 667609,
               "methodSpec": [
-                550332,
+                458075,
                 -1,
-                42893
+                44035
               ],
-              "argumentRawHex": "64250000000000000000118000000000",
-              "typeDefinition": 9572,
+              "argumentRawHex": "3A270000000000000000118000000000",
+              "typeDefinition": 10042,
               "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
               "generic": null,
               "typeKind": 17,
@@ -749,8 +749,8 @@
             "kind": "scalar32",
             "wireBytes": 4,
             "instruction": [
-              106806170,
-              "E8B13AA0FE"
+              90787834,
+              "E8E14FD5FE"
             ],
             "mode": "proved-primitive"
           },
@@ -758,8 +758,8 @@
             "kind": "scalar32",
             "wireBytes": 4,
             "instruction": [
-              106806203,
-              "E8903AA0FE"
+              90787867,
+              "E8C04FD5FE"
             ],
             "mode": "proved-primitive"
           },
@@ -767,26 +767,26 @@
             "kind": "byte-payload",
             "wireBytes": 4,
             "instruction": [
-              106806236,
-              "E8DF71C1FE"
+              90787900,
+              "E82F26D5FE"
             ],
             "mode": "proved-pooled-string"
           },
           {
             "kind": "curve",
             "context": {
-              "instructionRva": 106806264,
-              "instructionHex": "488B15D1BA160A",
-              "cellVa": 6718518992,
-              "usageRawHex": "13B913C000000000",
-              "methodSpecIndex": 646281,
+              "instructionRva": 90787928,
+              "instructionHex": "488B1569D5B109",
+              "cellVa": 6695888328,
+              "usageRawHex": "F56114C000000000",
+              "methodSpecIndex": 667898,
               "methodSpec": [
-                550348,
+                458091,
                 -1,
-                1891
+                1920
               ],
-              "argumentRawHex": "4B260100000000000000120000000000",
-              "typeDefinition": 75339,
+              "argumentRawHex": "A9B80000000000000000120000000000",
+              "typeDefinition": 47273,
               "typeName": "UnityEngine.AnimationCurve",
               "generic": null,
               "typeKind": 18,
@@ -796,26 +796,26 @@
               "register": "rdx"
             },
             "instruction": [
-              106806277,
-              "E8B67CA2FE"
+              90787941,
+              "E8E6949EFE"
             ],
             "mode": "proved-reference-clone"
           },
           {
             "kind": "scalar-payload",
             "context": {
-              "instructionRva": 106806301,
-              "instructionHex": "488B15C476190A",
-              "cellVa": 6718698216,
-              "usageRawHex": "5DBA13C000000000",
-              "methodSpecIndex": 646446,
+              "instructionRva": 90787965,
+              "instructionHex": "488B15B462AE09",
+              "cellVa": 6695662392,
+              "usageRawHex": "476314C000000000",
+              "methodSpecIndex": 668067,
               "methodSpec": [
-                550348,
+                458091,
                 -1,
-                16184
+                16611
               ],
-              "argumentRawHex": "CA000000000000000000120000000000",
-              "typeDefinition": 202,
+              "argumentRawHex": "CF000000000000000000120000000000",
+              "typeDefinition": 207,
               "typeName": "Beyond.Blackboard+BlackboardDouble",
               "generic": null,
               "typeKind": 18,
@@ -825,8 +825,8 @@
               "register": "rdx"
             },
             "instruction": [
-              106806314,
-              "E8917CA2FE"
+              90787978,
+              "E8C1949EFE"
             ],
             "mode": "proved-reference-clone"
           },
@@ -834,8 +834,8 @@
             "kind": "byte-payload",
             "wireBytes": 4,
             "instruction": [
-              106806344,
-              "E87371C1FE"
+              90788008,
+              "E8C325D5FE"
             ],
             "mode": "proved-pooled-string"
           },
@@ -843,417 +843,417 @@
             "kind": "byte",
             "wireBytes": 1,
             "instruction": [
-              106806374,
-              "E86541A0FE"
+              90788038,
+              "E89556D5FE"
             ],
             "mode": "proved-primitive"
           }
         ],
         "setterMethods": [
           [
-            261523,
+            188999,
             "set___curveTemplate__",
             "System.String"
           ],
           [
-            261524,
+            189000,
             "set___customCurve__",
             "UnityEngine.AnimationCurve"
           ],
           [
-            261525,
+            189001,
             "set___inputValue__",
             "Beyond.Blackboard+BlackboardDouble"
           ],
           [
-            261526,
+            189002,
             "set___key__",
             "System.String"
           ],
           [
-            261527,
+            189003,
             "set___useCustomCurve__",
             "System.Boolean"
           ]
         ],
         "selectedProgram": [
           [
-            106806080,
+            90787744,
             "4080FE09"
           ],
           [
-            106806084,
-            "0F85EBBF1201"
+            90787748,
+            "0F851D7BF900"
           ],
           [
-            106806090,
+            90787754,
             "488B33"
           ],
           [
-            106806093,
+            90787757,
             "488BCF"
           ],
           [
-            106806096,
-            "E87B42A0FE"
+            90787760,
+            "E8AB57D5FE"
           ],
           [
-            106806101,
+            90787765,
             "4885F6"
           ],
           [
-            106806104,
+            90787768,
             "0F8430010000"
           ],
           [
-            106806110,
+            90787774,
             "4533C0"
           ],
           [
-            106806113,
+            90787777,
             "0FB6D0"
           ],
           [
-            106806116,
+            90787780,
             "488BCE"
           ],
           [
-            106806119,
-            "E8B460C1FE"
+            90787783,
+            "E87413D5FE"
           ],
           [
-            106806124,
-            "488B15350A100A"
+            90787788,
+            "488B150596A409"
           ],
           [
-            106806131,
+            90787795,
             "488BCF"
           ],
           [
-            106806134,
+            90787798,
             "488B33"
           ],
           [
-            106806137,
-            "E8D23AA0FE"
+            90787801,
+            "E80250D5FE"
           ],
           [
-            106806142,
+            90787806,
             "4885F6"
           ],
           [
-            106806145,
+            90787809,
             "0F8407010000"
           ],
           [
-            106806151,
+            90787815,
             "4533C0"
           ],
           [
-            106806154,
+            90787818,
             "8BD0"
           ],
           [
-            106806156,
+            90787820,
             "488BCE"
           ],
           [
-            106806159,
-            "E83C4034FF"
+            90787823,
+            "E88CBF17FF"
           ],
           [
-            106806164,
+            90787828,
             "488B33"
           ],
           [
-            106806167,
+            90787831,
             "488BCF"
           ],
           [
-            106806170,
-            "E8B13AA0FE"
+            90787834,
+            "E8E14FD5FE"
           ],
           [
-            106806175,
+            90787839,
             "4885F6"
           ],
           [
-            106806178,
+            90787842,
             "0F84E6000000"
           ],
           [
-            106806184,
+            90787848,
             "4533C0"
           ],
           [
-            106806187,
+            90787851,
             "8BD0"
           ],
           [
-            106806189,
+            90787853,
             "488BCE"
           ],
           [
-            106806192,
-            "E8FB3F34FF"
+            90787856,
+            "E88BBF17FF"
           ],
           [
-            106806197,
+            90787861,
             "488B33"
           ],
           [
-            106806200,
+            90787864,
             "488BCF"
           ],
           [
-            106806203,
-            "E8903AA0FE"
+            90787867,
+            "E8C04FD5FE"
           ],
           [
-            106806208,
+            90787872,
             "4885F6"
           ],
           [
-            106806211,
+            90787875,
             "0F84C5000000"
           ],
           [
-            106806217,
+            90787881,
             "4533C0"
           ],
           [
-            106806220,
+            90787884,
             "8BD0"
           ],
           [
-            106806222,
+            90787886,
             "488BCE"
           ],
           [
-            106806225,
-            "E8BA3F34FF"
+            90787889,
+            "E88ABF17FF"
           ],
           [
-            106806230,
+            90787894,
             "488B33"
           ],
           [
-            106806233,
+            90787897,
             "488BCF"
           ],
           [
-            106806236,
-            "E8DF71C1FE"
+            90787900,
+            "E82F26D5FE"
           ],
           [
-            106806241,
+            90787905,
             "4885F6"
           ],
           [
-            106806244,
+            90787908,
             "0F84A4000000"
           ],
           [
-            106806250,
+            90787914,
             "4533C0"
           ],
           [
-            106806253,
+            90787917,
             "488BD0"
           ],
           [
-            106806256,
+            90787920,
             "488BCE"
           ],
           [
-            106806259,
+            90787923,
             "E8F8000000"
           ],
           [
-            106806264,
-            "488B15D1BA160A"
+            90787928,
+            "488B1569D5B109"
           ],
           [
-            106806271,
+            90787935,
             "488BCF"
           ],
           [
-            106806274,
+            90787938,
             "488B33"
           ],
           [
-            106806277,
-            "E8B67CA2FE"
+            90787941,
+            "E8E6949EFE"
           ],
           [
-            106806282,
+            90787946,
             "4885F6"
           ],
           [
-            106806285,
+            90787949,
             "747F"
           ],
           [
-            106806287,
+            90787951,
             "4533C0"
           ],
           [
-            106806290,
+            90787954,
             "488BD0"
           ],
           [
-            106806293,
+            90787957,
             "488BCE"
           ],
           [
-            106806296,
+            90787960,
             "E803010000"
           ],
           [
-            106806301,
-            "488B15C476190A"
+            90787965,
+            "488B15B462AE09"
           ],
           [
-            106806308,
+            90787972,
             "488BCF"
           ],
           [
-            106806311,
+            90787975,
             "488B33"
           ],
           [
-            106806314,
-            "E8917CA2FE"
+            90787978,
+            "E8C1949EFE"
           ],
           [
-            106806319,
+            90787983,
             "4885F6"
           ],
           [
-            106806322,
+            90787986,
             "745A"
           ],
           [
-            106806324,
+            90787988,
             "4533C0"
           ],
           [
-            106806327,
+            90787991,
             "488BD0"
           ],
           [
-            106806330,
+            90787994,
             "488BCE"
           ],
           [
-            106806333,
+            90787997,
             "E80E010000"
           ],
           [
-            106806338,
+            90788002,
             "488B33"
           ],
           [
-            106806341,
+            90788005,
             "488BCF"
           ],
           [
-            106806344,
-            "E87371C1FE"
+            90788008,
+            "E8C325D5FE"
           ],
           [
-            106806349,
+            90788013,
             "4885F6"
           ],
           [
-            106806352,
+            90788016,
             "743C"
           ],
           [
-            106806354,
+            90788018,
             "4533C0"
           ],
           [
-            106806357,
+            90788021,
             "488BD0"
           ],
           [
-            106806360,
+            90788024,
             "488BCE"
           ],
           [
-            106806363,
+            90788027,
             "E820010000"
           ],
           [
-            106806368,
+            90788032,
             "488B1B"
           ],
           [
-            106806371,
+            90788035,
             "488BCF"
           ],
           [
-            106806374,
-            "E86541A0FE"
+            90788038,
+            "E89556D5FE"
           ],
           [
-            106806379,
+            90788043,
             "4885DB"
           ],
           [
-            106806382,
+            90788046,
             "741E"
           ],
           [
-            106806384,
+            90788048,
             "4533C0"
           ],
           [
-            106806387,
+            90788051,
             "0FB6D0"
           ],
           [
-            106806390,
+            90788054,
             "488BCB"
           ],
           [
-            106806393,
+            90788057,
             "E832010000"
           ],
           [
-            106806398,
+            90788062,
             "488B742430"
           ],
           [
-            106806403,
+            90788067,
             "488B5C2440"
           ],
           [
-            106806408,
+            90788072,
             "4883C420"
           ],
           [
-            106806412,
+            90788076,
             "5F"
           ],
           [
-            106806413,
+            90788077,
             "C3"
           ]
         ],
         "selectedConditions": [
           {
             "instruction": [
-              106806084,
-              "0F85EBBF1201"
+              90787748,
+              "0F851D7BF900"
             ],
             "condition": "member count equals reviewed count",
             "taken": false
           },
           {
             "instruction": [
-              106806104,
+              90787768,
               "0F8430010000"
             ],
             "condition": "selected reference/formatter is nonnull",
@@ -1261,7 +1261,7 @@
           },
           {
             "instruction": [
-              106806145,
+              90787809,
               "0F8407010000"
             ],
             "condition": "selected reference/formatter is nonnull",
@@ -1269,7 +1269,7 @@
           },
           {
             "instruction": [
-              106806178,
+              90787842,
               "0F84E6000000"
             ],
             "condition": "selected reference/formatter is nonnull",
@@ -1277,7 +1277,7 @@
           },
           {
             "instruction": [
-              106806211,
+              90787875,
               "0F84C5000000"
             ],
             "condition": "selected reference/formatter is nonnull",
@@ -1285,7 +1285,7 @@
           },
           {
             "instruction": [
-              106806244,
+              90787908,
               "0F84A4000000"
             ],
             "condition": "selected reference/formatter is nonnull",
@@ -1293,7 +1293,7 @@
           },
           {
             "instruction": [
-              106806285,
+              90787949,
               "747F"
             ],
             "condition": "selected reference/formatter is nonnull",
@@ -1301,7 +1301,7 @@
           },
           {
             "instruction": [
-              106806322,
+              90787986,
               "745A"
             ],
             "condition": "selected reference/formatter is nonnull",
@@ -1309,7 +1309,7 @@
           },
           {
             "instruction": [
-              106806352,
+              90788016,
               "743C"
             ],
             "condition": "selected reference/formatter is nonnull",
@@ -1317,7 +1317,7 @@
           },
           {
             "instruction": [
-              106806382,
+              90788046,
               "741E"
             ],
             "condition": "selected reference/formatter is nonnull",

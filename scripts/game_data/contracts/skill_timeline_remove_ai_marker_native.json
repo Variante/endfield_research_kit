@@ -3,68 +3,68 @@
   "status": "exact-current-build",
   "serializedMemberCount": 6,
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "dispatcher": {
-    "unionTag": 321,
-    "switchTargetRva": 97287821,
-    "usageCellRva": 275078248,
-    "usageRawHex": "5D16032000000000",
-    "registeredTypeIndex": 101166,
-    "wrapperTypeDefinition": 50302,
+    "unionTag": 323,
+    "switchTargetRva": 80530207,
+    "usageCellRva": 252770192,
+    "usageRawHex": "A72A032000000000",
+    "registeredTypeIndex": 103763,
+    "wrapperTypeDefinition": 25675,
     "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_RemoveAIMarkerAction_DataForMemoryPack",
-    "switchTableRva": 97297608,
-    "switchEntryCount": 447,
-    "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
+    "switchTableRva": 80540304,
+    "switchEntryCount": 453,
+    "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
     "routeWindow": {
-      "startRva": 97287821,
-      "endRva": 97287867,
-      "sha256": "F286EE8646D19C957CE0B009E76006DA3F71D75A873663A217B272568099A2E9",
-      "boundary": "selected 0x0141 type usage load, formatter route and rejoin"
+      "startRva": 80530207,
+      "endRva": 80530253,
+      "sha256": "6490A4D960511DDF90D6DBF45DA4E68EAE19546FD907C29C147D7548CD05AEDD",
+      "boundary": "selected 0x0143 type usage load, formatter route and rejoin"
     }
   },
   "methods": [
     [
-      264190,
+      191695,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_RemoveAIMarkerAction_DataForMemoryPack",
       "Deserialize",
-      206014468
+      188228740
     ],
     [
-      264191,
+      191696,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_RemoveAIMarkerAction_DataForMemoryPack+Beyond_Gameplay_Core_RemoveAIMarkerAction_DataForMemoryPackFormatter",
       "Deserialize",
-      206014236
+      188228508
     ]
   ],
   "memberCountInstruction": {
-    "rva": 206014669,
+    "rva": 188228941,
     "hex": "807C243806"
   },
   "codeWindows": [
     {
-      "startRva": 206014468,
-      "endRva": 206014971,
-      "sha256": "98B8C2479D2CCE80980D599B5233697CAA139E90B841B10D5A0DDAC2573BCDB8",
+      "startRva": 188228740,
+      "endRva": 188229243,
+      "sha256": "B1B4482908146914F9E6BDF93D3CE95D6A8C00024F617FE05ECF5CA916757E33",
       "boundary": "complete pdata function extent"
     },
     {
-      "startRva": 206014236,
-      "endRva": 206014325,
-      "sha256": "FC6EC6747DE553005C4BDBACFD153DED9FD3EC7F47FD9A0E5B05A9BBC3735ADC",
+      "startRva": 188228508,
+      "endRva": 188228597,
+      "sha256": "7ACD8FD91DB53B828ED522CFB41A9D3E665B78ECF599FADFCBC14DFBD3013EEE",
       "boundary": "complete pdata function extent"
     }
   ],
   "setterMethods": [
     [
-      264186,
+      191691,
       "set___marker__",
       "Beyond.Gameplay.Core.GameplayTag"
     ],
     [
-      264187,
+      191692,
       "set___markerOwner__",
       "Beyond.Gameplay.Core.TargetSettings"
     ]
@@ -74,101 +74,101 @@
       "memberIndex": 0,
       "fieldName": "isEnable",
       "readKind": "bool-byte",
-      "sourceCallsiteRva": 206014686,
-      "sourceCallHex": "E8ED74B6F8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 188228958,
+      "sourceCallHex": "E8FD8106F9",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 1,
       "fieldName": "priorityLevel",
       "readKind": "scalar32",
-      "sourceCallsiteRva": 206014726,
-      "sourceCallHex": "E8456DB6F8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 188228998,
+      "sourceCallHex": "E8557A06F9",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 2,
       "fieldName": "priorityOffset",
       "readKind": "scalar32",
-      "sourceCallsiteRva": 206014759,
-      "sourceCallHex": "E8246DB6F8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 188229031,
+      "sourceCallHex": "E8347A06F9",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 3,
       "fieldName": "serverActionIndex",
       "readKind": "scalar32",
-      "sourceCallsiteRva": 206014788,
-      "sourceCallHex": "E8076DB6F8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 188229060,
+      "sourceCallHex": "E8177A06F9",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 4,
       "fieldName": "marker",
       "readKind": "gameplay-tag32",
-      "sourceCallsiteRva": 206014824,
-      "sourceCallHex": "E8A3E6BEF9",
-      "sourceTargetRva": 101085200
+      "sourceCallsiteRva": 188229096,
+      "sourceCallHex": "E883ECDBF9",
+      "sourceTargetRva": 85201520
     },
     {
       "memberIndex": 5,
       "fieldName": "markerOwner",
       "readKind": "target-profile",
-      "sourceCallsiteRva": 206014860,
-      "sourceCallHex": "E82FAFB8F8",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 188229132,
+      "sourceCallHex": "E83FBFCFF8",
+      "sourceTargetRva": 67626320
     }
   ],
   "nestedContexts": [
     {
       "memberIndex": 1,
-      "instructionRva": 206014713,
-      "instructionHex": "488B15A83C2604",
-      "cellRva": 275629480,
-      "usageRawHex": "EBB613C000000000",
-      "methodSpecIndex": 646005,
+      "instructionRva": 188228985,
+      "instructionHex": "488B1558C0D503",
+      "cellRva": 252569048,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        550332,
+        458075,
         -1,
-        42893
+        44035
       ],
-      "argumentRawHex": "64250000000000000000118000000000",
+      "argumentRawHex": "3A270000000000000000118000000000",
       "typeKind": 17,
-      "typeDefinition": 9572,
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority"
     },
     {
       "memberIndex": 4,
-      "instructionRva": 206014811,
-      "instructionHex": "488B156EA62F04",
-      "cellRva": 276246480,
-      "usageRawHex": "7D5A10C000000000",
-      "methodSpecIndex": 535870,
+      "instructionRva": 188229083,
+      "instructionHex": "488B15E680DF03",
+      "cellRva": 253208264,
+      "usageRawHex": "EDE810C000000000",
+      "methodSpecIndex": 554102,
       "methodSpec": [
-        550332,
+        458075,
         -1,
-        839
+        848
       ],
-      "argumentRawHex": "C92F0000000000000000118000000000",
+      "argumentRawHex": "DC310000000000000000118000000000",
       "typeKind": 17,
-      "typeDefinition": 12233,
+      "typeDefinition": 12764,
       "typeName": "Beyond.Gameplay.Core.GameplayTag"
     },
     {
       "memberIndex": 5,
-      "instructionRva": 206014847,
-      "instructionHex": "488B157AAD2C04",
-      "cellRva": 276051712,
-      "usageRawHex": "27BA13C000000000",
-      "methodSpecIndex": 646419,
+      "instructionRva": 188229119,
+      "instructionHex": "488B1522E1DA03",
+      "cellRva": 252905256,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        15972
+        16398
       ],
-      "argumentRawHex": "EF290000000000000000120000000000",
+      "argumentRawHex": "D82B0000000000000000120000000000",
       "typeKind": 18,
-      "typeDefinition": 10735,
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings"
     }
   ],
@@ -183,7 +183,7 @@
     }
   ],
   "evidenceBoundary": {
-    "exact": "Selected 0x0141 dispatcher route and formatter lead to a header-six reader with four inherited scalar members, a GameplayTag DWORD, then a TargetSettings child profile.",
+    "exact": "Selected 0x0143 dispatcher route and formatter lead to a header-six reader with four inherited scalar members, a GameplayTag DWORD, then a TargetSettings child profile.",
     "direct": "Ordered callsites and generic contexts identify the two named action members and child types in the selected installed build.",
     "structuralOnly": "Stored marker bits and target fields are framed; no live marker-removal behavior, entity ownership or rule evaluation is observed.",
     "unresolved": "Live provider selection and all later SkillData action routes remain open."

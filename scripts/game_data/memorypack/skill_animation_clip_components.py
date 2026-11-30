@@ -125,13 +125,16 @@ def _compile_member(source,scope,read,pins):
                 for at,width in p['frame'].get('hiddenSourceLocalHomes',[]))for p in positive))
     else:
         macro=read.get('inlineSourceProgram',{});site,h=read['instruction'];base=macro.get('guardInstructionVa',0)-site
+        reader_reg=scope.get('headerProof',{}).get('readerRegister')
+        output_reg=scope.get('headerProof',{}).get('outputRegister')
         need('finite-actual-inline36',read.get('mode')=='buffered-called-advance-clip36'and read.get('context')is None
             and read.get('inlineNominalLayout')==layout and value.get('resultAbi')=='inline-bits-to-owned-field'
-            and(scope.get('headerProof',{}).get('readerRegister'),scope.get('headerProof',{}).get('outputRegister'))==('rbx','rdi')
-            and bytes.fromhex(h)==bytes((131,123,macro['readerOffsets']['bufferLength'],36))
+            and(reader_reg,output_reg)in(('rbx','rdi'),('rdi','rbx'))
+            and bytes.fromhex(h)==bytes((131,123 if reader_reg=='rbx'else 127,macro['readerOffsets']['bufferLength'],36))
             and value.get('sourceProgram')==macro)
         selected=scope.get('selectedProgram',[])
         replay=raw_source.capture_program([(base+a,bytes.fromhex(b))for a,b in selected],base+site,macro['readerOffsets'],
+            reader=reader_reg,output=output_reg,
             path_factory=lambda regions,entry:_owned_setter_trace(regions,entry,scope.get('codeWindows',[]),base))
         need('exact-inline36-capture-replayed',json.loads(json.dumps(replay))==macro)
         from scripts.game_data.memorypack.generated_called_advance_components import verify_advance
@@ -142,7 +145,8 @@ def _compile_member(source,scope,read,pins):
     setter=_setter(source,scope,read,layout,base);selected=scope.get('selectedProgram',[])
     if not typed:
         transfer=raw_source.inline_program([(base+a,bytes.fromhex(b))for a,b in selected],base+site,macro['readerOffsets'],
-            field=setter['fieldOffset'],path_factory=lambda regions,entry:_owned_setter_trace(regions,entry,scope.get('codeWindows',[]),base))
+            field=setter['fieldOffset'],reader=reader_reg,output=output_reg,
+            path_factory=lambda regions,entry:_owned_setter_trace(regions,entry,scope.get('codeWindows',[]),base))
         need('same-inline36-owned-getter-and-field',transfer.get('getterTargetVa')==base+setter['getter']['method'][3]
             and transfer.get('advanceTargetVa')==macro['advanceTargetVa']and transfer.get('completeSourceBitsStoredUnchanged')is True)
     owned={base+at+i:b for at,h in selected for i,b in enumerate(bytes.fromhex(h))}
@@ -153,13 +157,12 @@ def _compile_member(source,scope,read,pins):
         and sorted((s['sourceOffset'],s['storedBytes'])for s in stores)==[(0,16),(16,16),(32,4)])
     if not typed:need('same-inline36-helper-in-rich-flow',sources[0].get('program')==read['inlineSourceProgram']
         and sources[0].get('actualAdvanceSource')==read['inlineAdvanceSource'])
-    prefixes=('0f1181','0f1189','8981')if typed and setter.get('profile')=='direct-base-holder-setter' else\
-        ('0f1180','0f1188','8988')if typed else('0f11b0','0f11b8','89a8')
-    expected=[_displacement(prefix,setter['fieldOffset']+offset)for prefix,offset in zip(prefixes,(0,16,32),strict=True)]
-    for store,encoding in zip(sorted(stores,key=lambda s:s['sourceOffset']),expected,strict=True):
-        at,h=store['instruction'];raw=bytes.fromhex(h)
-        need('actual-named-36-byte-field-store',type(at)is int and raw.hex()==encoding
-            and all(owned.get(base+at+i)==b for i,b in enumerate(raw)))
+    candidate_prefixes=(('0f1181','0f1189','8981'),('0f1180','0f1188','8988'))if typed and setter.get('profile')=='direct-base-holder-setter' else\
+        (('0f1180','0f1188','8988'),)if typed else(('0f11b0','0f11b8','89a8'),)
+    ordered_stores=sorted(stores,key=lambda s:s['sourceOffset'])
+    expected_sets=[[_displacement(prefix,setter['fieldOffset']+offset)for prefix,offset in zip(prefixes,(0,16,32),strict=True)]for prefixes in candidate_prefixes]
+    need('actual-named-36-byte-field-store',[bytes.fromhex(s['instruction'][1]).hex()for s in ordered_stores]in expected_sets
+        and all(type(s['instruction'][0])is int and all(owned.get(base+s['instruction'][0]+i)==b for i,b in enumerate(bytes.fromhex(s['instruction'][1])))for s in ordered_stores))
     return 'animation-clip-raw36'
 
 

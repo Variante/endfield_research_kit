@@ -2,86 +2,75 @@
   "schemaVersion": 1,
   "methods": [
     [
-      124295,
+      193964,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Conditions_CheckHealTag_DataForMemoryPack+Beyond_Gameplay_Core_Conditions_CheckHealTag_DataForMemoryPackFormatter",
       "Deserialize",
-      72493872
+      95064944
     ],
     [
-      124294,
+      193963,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Conditions_CheckHealTag_DataForMemoryPack",
       "Deserialize",
-      72493968
+      95065040
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 72493872,
-      "endRva": 72493965,
-      "sha256": "74C4AA3C8E7F2A83FB0A9EF18DE22723AB6BCF7EC6CD8FB172429581CE2681DA",
+      "startRva": 95064944,
+      "endRva": 95065037,
+      "sha256": "ED1033BF0017B79E7C8E7BE5707945E2A49AC146DF5C4194DE0B2326ED3A8A32",
       "boundary": "formatter forwarding and complete initialization"
     },
     {
-      "startRva": 72493968,
-      "endRva": 72494323,
-      "sha256": "09BA3FA6A1AE726E0738B3619DFAFB02B8659F14B28099452100A0F3E5831A4C",
+      "startRva": 95065040,
+      "endRva": 95065107,
+      "sha256": "4FC69CCA7ACDF3451BC8400C172B33DFA298E9F3AE984DF7ACCB70CF6F74CF56",
       "boundary": "member5 source reads through normal RET"
     },
     {
-      "startRva": 72494323,
-      "endRva": 72494395,
-      "sha256": "4E7112BA8F3EA11AAD25FA90FDAEC83B83FDEF1AA78B79BC9CD2BF120DB7682C",
-      "boundary": "reader lazy initialization and complete rejoin"
+      "startRva": 95065107,
+      "endRva": 95065376,
+      "sha256": "EBA3B91EA9769B3C6F5B1A76625AA1FB1C386C2171B387E53BC57390651E4F9D",
+      "boundary": "member5 source reads through normal RET"
     },
     {
-      "startRva": 83796178,
-      "endRva": 83796191,
-      "sha256": "01E6C36CDD2B46794C507427BE0637A3957546F60999A34281A2E4AD8F20B88A",
-      "boundary": "existing-output preparation and header rejoin"
+      "startRva": 95065376,
+      "endRva": 95065387,
+      "sha256": "036EA2B84AA465695DA1C7E6D61B70EEA91754445FC83EF49EE9390BACA62AEA",
+      "boundary": "member5 source reads through normal RET"
     },
     {
-      "startRva": 83796247,
-      "endRva": 83796268,
-      "sha256": "6DB194D629C5C799F74459F8318FB5A9FDF842D9D4AF40C2E54A309C770026CB",
-      "boundary": "FF clear and complete epilogue rejoin"
+      "startRva": 95065387,
+      "endRva": 95065393,
+      "sha256": "25CBDE4CB3EE1560D2B4052380609E4B9EAD84B0F577906EA9989A6DE5E59845",
+      "boundary": "member5 source reads through normal RET"
+    },
+    {
+      "startRva": 95065393,
+      "endRva": 95065465,
+      "sha256": "EA5649CD04A68016FE35A1CFC09429DAF4F2C07ADAAB9F1B8F39E9172CBEA2E8",
+      "boundary": "member5 source reads through normal RET"
+    },
+    {
+      "startRva": 107544544,
+      "endRva": 107544557,
+      "sha256": "0C76ECD4842DA0B02C022C296835C084721B7E993493BFA9BDBDC4D67594DAC1",
+      "boundary": "member5 source reads through normal RET"
+    },
+    {
+      "startRva": 107544557,
+      "endRva": 107544613,
+      "sha256": "FE20BB67309576976DE8C65AADF4DF78BF7BF40DE019CA154D8E97479B59F26C",
+      "boundary": "member5 source reads through normal RET"
+    },
+    {
+      "startRva": 107544613,
+      "endRva": 107544634,
+      "sha256": "3CB1ECE4E88836AB7832810EB0D098ADC30FF5DD156CA8A337891400BF0CEAA1",
+      "boundary": "member5 source reads through normal RET"
     }
   ],
-  "nestedContexts": [
-    {
-      "instructionRva": 72494140,
-      "instructionHex": "488B15E571B608",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
-      "methodSpec": [
-        428448,
-        -1,
-        42547
-      ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
-      "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
-      "generic": null,
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 72494246,
-      "instructionHex": "4C8B05AB21AD08",
-      "cellVa": 6660509272,
-      "usageRawHex": "37CC0FC000000000",
-      "methodSpecIndex": 517659,
-      "methodSpec": [
-        428464,
-        -1,
-        12732
-      ],
-      "argumentRawHex": "AA2D0000000000000000118000000000",
-      "typeDefinition": 11690,
-      "typeName": "Beyond.Gameplay.Core.GameplayTagQuery",
-      "generic": null,
-      "typeKind": 17
-    }
-  ],
+  "nestedContexts": [],
   "anonymousReadOrder": {
     "member5": [
       "byte",
@@ -91,5 +80,5 @@
       "query-profile"
     ]
   },
-  "boundary": "Exact selected registration and module/token joins establish direct source order and structural-only framing. The member5 action ends in GameplayTagQuery directly after common byte/three DWORDs, with no byte payload or extra tail. The exact R8 MethodSpec517659 context and helper3D3C620 reuse the query profile pinned by buff_56_native.json and selectedBuffB4ReadOrder: FF or header2, DWORD, nullable signed count and count DWORDs. The helper takes an output pointer in RCX and reader in RDX; its sixteen-byte output carrier does not establish wire width. Null query, null array and empty array remain distinct, and every array count is bounded before consumption. Formatter initialization, normal RET, lazy rejoin, existing-output and FF windows retain complete instructions. Heal-tag meaning, live formatter choice, complete refill/error parity and whole-BuffData EOF remain unresolved."
+  "boundary": "Exact selected registration and module/token joins establish direct source order and structural-only framing. The member5 action ends in GameplayTagQuery directly after common byte/three DWORDs, with no byte payload or extra tail. The exact R8 MethodSpec517659 context and helper3D3C620 reuse the query profile pinned by buff_56_native.json and selectedBuffB4ReadOrder: FF or header2, DWORD, nullable signed count and count DWORDs. The helper takes an output pointer in RCX and reader in RDX; its sixteen-byte output carrier does not establish wire width. Null query, null array and empty array remain distinct, and every array count is bounded before consumption. Formatter initialization, normal RET, lazy rejoin, existing-output and FF windows retain complete instructions. Heal-tag meaning, live formatter choice, complete refill/error parity and whole-BuffData EOF remain unresolved. Selected build: no generic formatter call remains for the value-type members ['Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority', 'Beyond.Gameplay.Core.GameplayTagQuery']; their reviewed contexts were dropped, not re-proved."
 }

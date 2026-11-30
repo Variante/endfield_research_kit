@@ -2,75 +2,88 @@
   "schemaVersion": 1,
   "methods": [
     [
-      119862,
+      189073,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_DebugPrintAction_DataForMemoryPack+Beyond_Gameplay_Core_DebugPrintAction_DataForMemoryPackFormatter",
       "Deserialize",
-      65994224
+      87953488
     ],
     [
-      119861,
+      189072,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_DebugPrintAction_DataForMemoryPack",
       "Deserialize",
-      65994320
+      87953584
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 65994224,
-      "endRva": 65994317,
-      "sha256": "AEB110932963E72BE9527EB2286D1E9DBA537366AC2410DB3769B5793E67DB0A",
+      "startRva": 87953488,
+      "endRva": 87953581,
+      "sha256": "DB0722E7C551B473B74C8A46465D044210AF13D49306A206A1552F21F5DE515D",
       "boundary": "formatter forwarding and initialization rejoin"
     },
     {
-      "startRva": 65994320,
-      "endRva": 65994834,
-      "sha256": "A7471D91972AE28A74017DF2F9029C4E393332950E5F6AB1D91FD6E29C51C1C2",
+      "startRva": 87953584,
+      "endRva": 87953651,
+      "sha256": "1BF9BC58401054AA9D23EDEEE6C19FB81BB69A1E5A9FC134344524DC217E3EAF",
       "boundary": "member9 normal source read order through RET"
     },
     {
-      "startRva": 65994834,
-      "endRva": 65994930,
-      "sha256": "DD44B4CA3499C50101ED24F05F1E198EBEBBB2E9FA1DB8066CEC77F93685B0FD",
-      "boundary": "lazy initialization and complete rejoin"
+      "startRva": 87953651,
+      "endRva": 87954079,
+      "sha256": "C254F089F5A8A0B24A7E8EC781013DE26D3DC6555156E4FC0C866A49365C8FA6",
+      "boundary": "member9 normal source read order through RET"
     },
     {
-      "startRva": 83107281,
-      "endRva": 83107302,
-      "sha256": "31A434C1405DCD67CC435F7E6FAA8B805326471E8967D2E299C3E730ADB074FC",
-      "boundary": "FF output clear and complete epilogue rejoin"
+      "startRva": 87954079,
+      "endRva": 87954090,
+      "sha256": "036EA2B84AA465695DA1C7E6D61B70EEA91754445FC83EF49EE9390BACA62AEA",
+      "boundary": "member9 normal source read order through RET"
+    },
+    {
+      "startRva": 87954090,
+      "endRva": 87954096,
+      "sha256": "6DC2BF2D612C821F1B2EBDCF1AB082E7D8C923D0E556C13276C23A1FADA1597E",
+      "boundary": "member9 normal source read order through RET"
+    },
+    {
+      "startRva": 87954096,
+      "endRva": 87954192,
+      "sha256": "B8C0BFA54C786FBCD5AF815F1CABD67F081BA6D946894679BB37DB935C8D0770",
+      "boundary": "member9 normal source read order through RET"
+    },
+    {
+      "startRva": 106837532,
+      "endRva": 106837545,
+      "sha256": "D87B649EAD9390B48E6311FFFED4AC0F242C72196B7AC1DC9B00D3B11314AE9F",
+      "boundary": "member9 normal source read order through RET"
+    },
+    {
+      "startRva": 106837545,
+      "endRva": 106837623,
+      "sha256": "C72ABAF343DFEE4F2539BF4F78CB08DA1D05A1EDBCB346C82E9116DABBC1D258",
+      "boundary": "member9 normal source read order through RET"
+    },
+    {
+      "startRva": 106837623,
+      "endRva": 106837644,
+      "sha256": "BF39DE2FCD85B032A789E9182720233DE2CF1A044F8362CC57ED213EC9134762",
+      "boundary": "member9 normal source read order through RET"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 65994741,
-      "instructionHex": "488B156C8C1A09",
-      "cellVa": 6661180520,
-      "usageRawHex": "99E812C000000000",
-      "methodSpecIndex": 619596,
+      "instructionRva": 87954037,
+      "instructionHex": "488B15ACF4D409",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428448,
+        458091,
         -1,
-        42559
+        16398
       ],
-      "argumentRawHex": "B8240000000000000000118000000000",
-      "typeDefinition": 9400,
-      "typeName": "Beyond.Gameplay.Core.DebugPrintAction+Data+LogType",
-      "generic": null,
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 65994781,
-      "instructionHex": "488B15E4161709",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
-      "methodSpec": [
-        428464,
-        -1,
-        16792
-      ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
@@ -89,5 +102,5 @@
       "target"
     ]
   },
-  "boundary": "Exact static registration/module/token joins under the selected GameAssembly+metadata hash gate. Direct selected normal/null source order supports structural-only framing: member-nine header, byte, three scalar32 values, signed-length byte payload, sixteen inline source bytes, second byte payload, scalar32 and finite TargetSettings profile. The inline source load and explicit advance of sixteen bytes establish wire extent independently of the output store. Preserve null and empty payloads and arbitrary raw bits. The scalar enum MethodSpec adds no nested member; the final TargetSettings context matches the separately pinned finite consumer, not a live formatter selection. Output setters and lazy construction add no source members. Field names, log or color meaning, runtime use, allocation/refill/error parity and whole-BuffData EOF remain unresolved."
+  "boundary": "Exact static registration/module/token joins under the selected GameAssembly+metadata hash gate. Direct selected normal/null source order supports structural-only framing: member-nine header, byte, three scalar32 values, signed-length byte payload, sixteen inline source bytes, second byte payload, scalar32 and finite TargetSettings profile. The inline source load and explicit advance of sixteen bytes establish wire extent independently of the output store. Preserve null and empty payloads and arbitrary raw bits. The scalar enum MethodSpec adds no nested member; the final TargetSettings context matches the separately pinned finite consumer, not a live formatter selection. Output setters and lazy construction add no source members. Field names, log or color meaning, runtime use, allocation/refill/error parity and whole-BuffData EOF remain unresolved. Selected build: no generic formatter call remains for the value-type members ['Beyond.Gameplay.Core.DebugPrintAction+Data+LogType']; their reviewed contexts were dropped, not re-proved."
 }

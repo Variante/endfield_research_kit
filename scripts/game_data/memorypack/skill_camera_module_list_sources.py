@@ -28,10 +28,12 @@ def compose(collection,union,pins):
         and collection.get('reusedListsRequireCapacityAtLeastCount')is True)
     counts=collection.get('countRange',[])
     need('literal-bounded-count-domain',len(counts)==2 and all(type(n)is int for n in counts)and counts[0]==-1 and counts[1]==10000)
+    cap=require_union(union['capabilities'].get(source.CAPABILITY,{}))
+    expected_records=source.records_for_count(len(cap['routes']))
     need('own-finite-module-grammar',union.get('schema')==source.SCHEMA and union.get('status')=='validated-conditional-camera-module-components'
         and union.get('wholeOwnerAdmitted')is False
-        and set(union.get('capabilities',{}))=={source.CAPABILITY,*[r['capability']for r in source.RECORDS.values()]})
-    cap=require_union(union['capabilities'][source.CAPABILITY]);witness=collection['witnessComponent'];usage=witness['typedRequest']
+        and set(union.get('capabilities',{}))=={source.CAPABILITY,*[r['capability']for r in expected_records.values()]})
+    witness=collection['witnessComponent'];usage=witness['typedRequest']
     nominal='System.Collections.Generic.List`1<'+source.TYPE+'>'
     need('actual-closed-nominal-parent',(6,'MemoryPack.MemoryPackReader','ReadPackable',[],[nominal])==
         tuple(usage.get(k)for k in('tag','typeName','methodName','classArguments','methodArguments')))

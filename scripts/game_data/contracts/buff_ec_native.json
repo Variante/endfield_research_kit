@@ -2,510 +2,454 @@
   "schemaVersion": 2,
   "methods": [
     [
-      263074,
+      190579,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_ModifyDynamicBlackboard_DataForMemoryPack",
       "Deserialize",
-      101306096
+      75556704
     ],
     [
-      263075,
+      190580,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_ModifyDynamicBlackboard_DataForMemoryPack+Beyond_Gameplay_Core_ModifyDynamicBlackboard_DataForMemoryPackFormatter",
       "Deserialize",
-      101306000
+      75556608
     ],
     [
-      248375,
+      175406,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_TargetSettingsForMemoryPack",
       "Deserialize",
-      85927488
+      71200496
     ],
     [
-      248376,
+      175407,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_TargetSettingsForMemoryPack+Beyond_Gameplay_Core_TargetSettingsForMemoryPackFormatter",
       "Deserialize",
-      85920784
+      71197280
     ],
     [
-      267025,
+      194593,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_DirectionSettingsForMemoryPack",
       "Deserialize",
-      93456656
+      75565584
     ],
     [
-      267026,
+      194594,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_DirectionSettingsForMemoryPack+Beyond_Gameplay_Core_DirectionSettingsForMemoryPackFormatter",
       "Deserialize",
-      93456560
+      75565488
     ],
     [
-      267038,
+      194606,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Selector_SelectorDataForMemoryPack",
       "Deserialize",
-      95689056
+      79099936
     ],
     [
-      267039,
+      194607,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Selector_SelectorDataForMemoryPack+Beyond_Gameplay_Core_Selector_SelectorDataForMemoryPackFormatter",
       "Deserialize",
-      95688144
+      79099024
     ],
     [
-      244907,
+      171779,
       "Beyond.MemoryPack.Beyond_Blackboard_BlackboardDoubleForMemoryPack",
       "Deserialize",
-      85924928
+      71198336
     ],
     [
-      244908,
+      171780,
       "Beyond.MemoryPack.Beyond_Blackboard_BlackboardDoubleForMemoryPack+Beyond_Blackboard_BlackboardDoubleForMemoryPackFormatter",
       "Deserialize",
-      85923808
+      71197536
     ],
     [
-      305884,
+      233962,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Selector_Finder_DataForMemoryPack+Beyond_Gameplay_Core_Selector_Finder_DataForMemoryPackFormatter",
       "Deserialize",
-      102470176
+      80483568
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 101306096,
-      "endRva": 101306815,
-      "sha256": "6C8D16DBD5BE2CFEEB056CDBD6A65DB83AF985997B9281A4F2D14ABE446667C4",
+      "startRva": 75556704,
+      "endRva": 75557476,
+      "sha256": "4DAE7E0B7493CB65A65B4534375D4089A3B6B37A85547F0C4F714E89C5A17D81",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 124206862,
-      "endRva": 124206979,
-      "sha256": "84B9DB9F3C677F5378450E84016566A3E597A73E33BC446392F886E3D5C1A4FB",
+      "startRva": 105154470,
+      "endRva": 105154587,
+      "sha256": "91292D5D0E76B773B4B490BDC90B9165F712D2B7157E9BF7A2A62637FCB7893B",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 101306000,
-      "endRva": 101306093,
-      "sha256": "150DE9328F0F74A38E03655062C4529B24F75C9891460AD41C49D82AB4F080B8",
+      "startRva": 75556608,
+      "endRva": 75556701,
+      "sha256": "8CCE10A74CB70CAA34B270BCACD8C724BA70240B5D8A1F9C48F592492939044A",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85927488,
-      "endRva": 85927902,
-      "sha256": "EFB6D56DAC0587432601EACBDADEE680A6A2E8E898987F074362FBA45CBBB9C4",
+      "startRva": 71200496,
+      "endRva": 71200910,
+      "sha256": "507FCC472DA4D2612D5DC2AD563A2395B45FAD11B28D39313AA1EBB8774C8ACC",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85927902,
-      "endRva": 85929289,
-      "sha256": "0599C4B93A3996651F5FFC414528A4D25C8A6B6A3F8F401F3CD2329421F0960D",
+      "startRva": 71200910,
+      "endRva": 71202297,
+      "sha256": "EA5A1D96D7617F5BA81504BF37EC8A03DE54D16CC07735B54AFC49375E2A7570",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85929289,
-      "endRva": 85929328,
-      "sha256": "97F67EB18353AC424333B7D0D6BBEEA2B21BE98A05055832EB5FC01A1D75B0BB",
+      "startRva": 71202297,
+      "endRva": 71202336,
+      "sha256": "D79F918A0EE22756D4EF7F50615D8EFECE4779B79A223B67943ED995545C6B27",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85929328,
-      "endRva": 85929334,
-      "sha256": "4D3550E31CE1875F6ED94AA72F6AC449E9E4451A843B0870EF9A54D73C7597C8",
+      "startRva": 71202336,
+      "endRva": 71202342,
+      "sha256": "8B5890629E9E26744C736547209CC84A7B1502105DA140B10642CBB888D7497E",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85929334,
-      "endRva": 85929396,
-      "sha256": "A9D06DBF3A2FCA048617E089BE789B7510D1CFF437BB00F1512800C452509E6F",
+      "startRva": 71202342,
+      "endRva": 71202404,
+      "sha256": "82A23B345C864ED279F93E3EA861EB9274F80E58DF8DCD4E8514B2554BBD2851",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85920784,
-      "endRva": 85920877,
-      "sha256": "5B0566057A7821EBC6A9CC3E6B6BC02BAECAA1FC21FD8C6D45B3C6F1E2A44102",
+      "startRva": 71197280,
+      "endRva": 71197373,
+      "sha256": "E344826BB9992242711F47CE86608D79225F812A170FA03EC20E4DD7B346A555",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93456656,
-      "endRva": 93456900,
-      "sha256": "8062F90117FDDEAD9D79A99E6E8D7669FFC3893CC8E1B6FE19B42D9C6B713E64",
+      "startRva": 75565584,
+      "endRva": 75565828,
+      "sha256": "F5A14BFC4EC6EFDE02F51F4470F1B1CCC3D0CDFB9F9213624F3B8CAAF3D0708B",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93456900,
-      "endRva": 93457462,
-      "sha256": "46467D495F051A8C3DE0542801AD310C9930F3974CEC760F76CFA3AC7231AF2B",
+      "startRva": 75565828,
+      "endRva": 75566390,
+      "sha256": "D0275ACEC3980D033929EFBF4FDFF6DCE635E3BEB2A71E0356673A9D92730B9B",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93457462,
-      "endRva": 93457881,
-      "sha256": "A772501A1B2E7716ACA73097E61162DB8681CEF743042F710D69DD5B6DFC6E3E",
+      "startRva": 75566390,
+      "endRva": 75566809,
+      "sha256": "D1ADBB5C43B7A465F6488D4E881E10262A8A227900CC39679510F572A8D01F76",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93457881,
-      "endRva": 93457914,
-      "sha256": "34AC55327E08079A6540526F6B2FDD65CD6BC98CD093DFEFF2C07B301110C4E5",
+      "startRva": 75566809,
+      "endRva": 75566842,
+      "sha256": "DCE780E5E855BE2810CDAB9600F88E890C970E3C874F8E6A614A3F2A9317225C",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93457914,
-      "endRva": 93457968,
-      "sha256": "8BCFDB1B9A3EC6AF93BBB2B6C5A0C6DB72ADB478DE65F5163946D1DACEC6F9EB",
+      "startRva": 75566842,
+      "endRva": 75566896,
+      "sha256": "AFFC8364044CE077CB155E82B709A6127717EEE4D6CDE81379095E7D5104441B",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93457968,
-      "endRva": 93457974,
-      "sha256": "EE49E5E0287A8073F27E3EC45709885B080BBB38FDD2EA20E91B30A7FF226B88",
+      "startRva": 75566896,
+      "endRva": 75566902,
+      "sha256": "06110F720541A865F8CFB73617279091BFABBC060A0842EA82936037CB72BF21",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93457974,
-      "endRva": 93457980,
-      "sha256": "8F4ABB9DF7EF84460B682E470CED6FF7044680042053AB8A188A96644A0F9642",
+      "startRva": 75566902,
+      "endRva": 75566908,
+      "sha256": "8A749D27C6AACA0FEBDDF9EAD19CC430963478033F6C389DF04FC141EED7FD03",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93457980,
-      "endRva": 93458036,
-      "sha256": "3751232EB593BAE1DEDBCBEB53E671CAFBF151FDF59F40CF9A5589F237429E4A",
+      "startRva": 75566908,
+      "endRva": 75566964,
+      "sha256": "40FAB244A1EA5147E0DC5F16647C014F759BA1752621C32F9BEBBC6CEFF6A86D",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 93456560,
-      "endRva": 93456653,
-      "sha256": "A2F33B949F2169063B783D66CBFA88AC644E5BF9FF19FA3C1452B2CF20C9DABF",
+      "startRva": 75565488,
+      "endRva": 75565581,
+      "sha256": "FA70E0660AD3807A178B3CCB2D9BC82174BEDCEA40593430C01F6F4D988BF330",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 95689056,
-      "endRva": 95689919,
-      "sha256": "291FA539E524601171CB0EBFBF698522CC90BCF262BB959D9A14910E86752FBD",
+      "startRva": 79099936,
+      "endRva": 79100799,
+      "sha256": "B56FDD869348D48C2FDE7EE734118DEAEFEEFF3728F4738F76A26466ACC2C231",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 95688144,
-      "endRva": 95689043,
-      "sha256": "C82932EB9D7C0A212333EB41283BAE65CD222BDBD9C2DB0063EDA88EA48170B6",
+      "startRva": 79099024,
+      "endRva": 79099923,
+      "sha256": "8C9C5A951B7160AC7D999C400BC321E2A304395F05B422B8102DBE7B6FC495EA",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85924928,
-      "endRva": 85925233,
-      "sha256": "092AC4D26B1BB10D7B302C5598F54F3B58E26DC94BBBA8A5F19F4EC774609335",
+      "startRva": 71198336,
+      "endRva": 71198681,
+      "sha256": "61F57A29E795B66B925AB412CBAC0365A638E654D18BCD60BD264DFD837BBC44",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85925233,
-      "endRva": 85925626,
-      "sha256": "B7E09FE0E0CCC33756358E4A3BB2698BCF87763B1CF23CCF6233F20ED9BC9A87",
+      "startRva": 71198681,
+      "endRva": 71198978,
+      "sha256": "325F360A0076E7A35D81B926E8F9347C4388CB16A707FAB73E57C92CE661A982",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85925626,
-      "endRva": 85925778,
-      "sha256": "00ED89B38405E02233E863D9E9B4299AF91F24FF063153335E6D9C37531751D6",
+      "startRva": 71198978,
+      "endRva": 71199017,
+      "sha256": "E1DB26937BDC86E7CCB340DDDDD892D5686206D30E7FB1046C7E7B462D734D33",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85925778,
-      "endRva": 85925809,
-      "sha256": "005044CA7B5DD6C60CC6DA4B328820F0C4BB1B6D0BA6089A719BCA13B03AA5E5",
+      "startRva": 71199017,
+      "endRva": 71199023,
+      "sha256": "4435A29C7FCF8102913C337412E2A45E5A9C5C9561B450EF4DBEEE5489C0C72F",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85925809,
-      "endRva": 85925821,
-      "sha256": "B17011F639ED08EA7452E8018399A2D565D4D2885BD8D12771E865695CF9619D",
+      "startRva": 71199023,
+      "endRva": 71199085,
+      "sha256": "1A2E3DB914CB72378448CC35E23E8B655E4ABE27FE7D40D5A5F7A037A0BD7E2B",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85925821,
-      "endRva": 85925827,
-      "sha256": "F07568FC3D09F9916F8A0EFF8BCA83AA89129C4A974445A5BFC4388688763868",
+      "startRva": 71197536,
+      "endRva": 71197930,
+      "sha256": "B54332A066F507F510B11A7DA4E453E47812419AC480DFF27593148DB99D99BC",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85925827,
-      "endRva": 85925833,
-      "sha256": "AA5901B4BE6E9B58EC795A2750A13C40C02B17FF4D12D563CBE34285368A2759",
+      "startRva": 71197930,
+      "endRva": 71198226,
+      "sha256": "583B23A175B5737DAA02FC63FB0BA96F548EF5E18436DDCA6527CFA0A1CA4E5F",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85925833,
-      "endRva": 85925889,
-      "sha256": "3697245632E26F389C097DA01BC9183E81BDDBF010DB92A6A4CF310FCF56C1F7",
+      "startRva": 71198226,
+      "endRva": 71198253,
+      "sha256": "4D556FBD654297335698254B53050753B92D9BE93FC48968A542CB28FC46F876",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85923808,
-      "endRva": 85924101,
-      "sha256": "E769F0ED902D6B825F5DEBDA446889E11DC49CCB0009C6BC4AF991551DFF8035",
+      "startRva": 71198253,
+      "endRva": 71198259,
+      "sha256": "A14F93AC185C2BEA2B726C9CFBC5D0F9D8883146962FDD173E27F6CD271F9D54",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85924101,
-      "endRva": 85924554,
-      "sha256": "49A5984FA7A1BAD8221AD4CB7CCFA670FEFD8F8CD24B475D97588FA6F7077168",
+      "startRva": 71198259,
+      "endRva": 71198321,
+      "sha256": "413CA6C0C4D8F19FE9F00CE5B82FEC123AC7608516A7C24E021BD26FEB8D128C",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85924554,
-      "endRva": 85924706,
-      "sha256": "A0901FC8E265B6458BF0A9AE8BB707108F7540DAC99051D605FCD75E4BA320FE",
+      "startRva": 80483568,
+      "endRva": 80486012,
+      "sha256": "C0E8B9FF1126095C79F3B5CB4BD12E19698B71772FA22A2098DF3C1E828D5522",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     },
     {
-      "startRva": 85924706,
-      "endRva": 85924731,
-      "sha256": "42798B72C3D8831787159548A19D19A6559487EE750DFA381348EBFA4400F044",
-      "boundary": "complete current role unwind range",
-      "requiredRoleContract": "buff_ec_profiles_native.json"
-    },
-    {
-      "startRva": 85924731,
-      "endRva": 85924737,
-      "sha256": "06610520DF3B1D2273D091DD8EE6DA40FBCB73F5A4EA415115383BE515BFE1F8",
-      "boundary": "complete current role unwind range",
-      "requiredRoleContract": "buff_ec_profiles_native.json"
-    },
-    {
-      "startRva": 85924737,
-      "endRva": 85924799,
-      "sha256": "6941B54C1ACF12233258C2360B1DE843F8FB9DC0D1750E0B5DFE1B33A7ADD43C",
-      "boundary": "complete current role unwind range",
-      "requiredRoleContract": "buff_ec_profiles_native.json"
-    },
-    {
-      "startRva": 102470176,
-      "endRva": 102470226,
-      "sha256": "904C4F7A56DDB1DE6E75491557FD2357A268DF850C5DCA1BA54F24462E1A5342",
-      "boundary": "complete current role unwind range",
-      "requiredRoleContract": "buff_ec_profiles_native.json"
-    },
-    {
-      "startRva": 102470226,
-      "endRva": 102472852,
-      "sha256": "30AE8553CEDAF673925F83EE6795696468FE362543F315FF2222AFBBFE3929DE",
-      "boundary": "complete current role unwind range",
-      "requiredRoleContract": "buff_ec_profiles_native.json"
-    },
-    {
-      "startRva": 102472852,
-      "endRva": 102473253,
-      "sha256": "1C26AFEB54A2670324B9E14A267023B2D570AED7B4E2D0968A21DC064D91DD71",
-      "boundary": "complete current role unwind range",
-      "requiredRoleContract": "buff_ec_profiles_native.json"
-    },
-    {
-      "startRva": 102473253,
-      "endRva": 102483936,
-      "sha256": "61F71B041D7533E11E13D0677FBFF7E882BA67B4B0884095FCC6A1383E388195",
-      "boundary": "complete current role unwind range",
-      "requiredRoleContract": "buff_ec_profiles_native.json"
-    },
-    {
-      "startRva": 97246672,
-      "endRva": 97246873,
-      "sha256": "5B5A5208FF92C430FD7CBB83FE72D39CDC638B66952892352D5FB912A97CA20F",
-      "boundary": "complete current role unwind range",
-      "requiredRoleContract": "buff_ec_profiles_native.json"
-    },
-    {
-      "startRva": 123746022,
-      "endRva": 123746118,
-      "sha256": "8F0511CD0CCF90D6AF04B3F81D73FA3190245ED14AED628CE3668E45AE4215C9",
+      "startRva": 105939380,
+      "endRva": 105939898,
+      "sha256": "63D28CD8F950526DAD53EC28EA8411128CA0D02BFDE49473E7729838692E86F2",
       "boundary": "complete current role unwind range",
       "requiredRoleContract": "buff_ec_profiles_native.json"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 101306465,
-      "instructionHex": "488B1598666A0A",
-      "cellVa": 6718502656,
-      "usageRawHex": "27BA13C000000000",
-      "methodSpecIndex": 646419,
+      "instructionRva": 75557073,
+      "instructionHex": "488B15501E920A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        15972
+        16398
       ],
-      "argumentRawHex": "EF290000000000000000120000000000",
-      "typeDefinition": 10735,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null
     },
     {
-      "instructionRva": 101306629,
-      "instructionHex": "488B15DC616D0A",
-      "cellVa": 6718698216,
-      "usageRawHex": "5DBA13C000000000",
-      "methodSpecIndex": 646446,
+      "instructionRva": 75557279,
+      "instructionHex": "488B1592C9960A",
+      "cellVa": 6695662392,
+      "usageRawHex": "476314C000000000",
+      "methodSpecIndex": 668067,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        16184
+        16611
       ],
-      "argumentRawHex": "CA000000000000000000120000000000",
-      "typeDefinition": 202,
+      "argumentRawHex": "CF000000000000000000120000000000",
+      "typeDefinition": 207,
       "typeName": "Beyond.Blackboard+BlackboardDouble",
       "generic": null
     },
     {
-      "instructionRva": 85927756,
-      "instructionHex": "488B35DD904E0B",
-      "cellVa": 6718076976,
-      "usageRawHex": "59B913C000000000",
-      "methodSpecIndex": 646316,
+      "instructionRva": 71200764,
+      "instructionHex": "488B350574CF0A",
+      "cellVa": 6695019528,
+      "usageRawHex": "3B6214C000000000",
+      "methodSpecIndex": 667933,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        13538
+        13898
       ],
-      "argumentRawHex": "F1290000000000000000120000000000",
-      "typeDefinition": 10737,
+      "argumentRawHex": "DA2B0000000000000000120000000000",
+      "typeDefinition": 11226,
       "typeName": "Beyond.Gameplay.Core.DirectionSettings",
       "generic": null
     },
     {
-      "instructionRva": 85928521,
-      "instructionHex": "488B15A0F14E0B",
-      "cellVa": 6718102512,
-      "usageRawHex": "9DBA13C000000000",
-      "methodSpecIndex": 646478,
+      "instructionRva": 71201529,
+      "instructionHex": "488B153059D00A",
+      "cellVa": 6695078960,
+      "usageRawHex": "876314C000000000",
+      "methodSpecIndex": 668099,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        16303
+        16733
       ],
-      "argumentRawHex": "C4290000000000000000120000000000",
-      "typeDefinition": 10692,
+      "argumentRawHex": "AB2B0000000000000000120000000000",
+      "typeDefinition": 11179,
       "typeName": "Beyond.Gameplay.Core.Selector+SelectorData",
       "generic": null
     },
     {
-      "instructionRva": 93457316,
-      "instructionHex": "488B35552BE20A",
-      "cellVa": 6718502656,
-      "usageRawHex": "27BA13C000000000",
-      "methodSpecIndex": 646419,
+      "instructionRva": 75566244,
+      "instructionHex": "488B357DFA910A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        15972
+        16398
       ],
-      "argumentRawHex": "EF290000000000000000120000000000",
-      "typeDefinition": 10735,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null
     },
     {
-      "instructionRva": 93457647,
-      "instructionHex": "488B150A2AE20A",
-      "cellVa": 6718502656,
-      "usageRawHex": "27BA13C000000000",
-      "methodSpecIndex": 646419,
+      "instructionRva": 75566575,
+      "instructionHex": "488B1532F9910A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        15972
+        16398
       ],
-      "argumentRawHex": "EF290000000000000000120000000000",
-      "typeDefinition": 10735,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null
     },
     {
-      "instructionRva": 95689308,
-      "instructionHex": "488B35A54BB40A",
-      "cellVa": 6717728264,
-      "usageRawHex": "A9BA13C000000000",
-      "methodSpecIndex": 646484,
+      "instructionRva": 79100188,
+      "instructionHex": "488B35059F650A",
+      "cellVa": 6695983144,
+      "usageRawHex": "936314C000000000",
+      "methodSpecIndex": 668105,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        16352
+        16783
       ],
-      "argumentRawHex": "6C290000000000000000120000000000",
-      "typeDefinition": 10604,
+      "argumentRawHex": "532B0000000000000000120000000000",
+      "typeDefinition": 11091,
       "typeName": "Beyond.Gameplay.Core.Selector+Finder+Data",
       "generic": null
     },
     {
-      "instructionRva": 95689545,
-      "instructionHex": "488B1580C3B10A",
-      "cellVa": 6717562576,
-      "usageRawHex": "E57013C000000000",
-      "methodSpecIndex": 637042,
+      "instructionRva": 79100425,
+      "instructionHex": "488B15685F5A0A",
+      "cellVa": 6695246200,
+      "usageRawHex": "5F1814C000000000",
+      "methodSpecIndex": 658479,
       "methodSpec": [
-        550346,
+        458089,
         -1,
-        64841
+        66661
       ],
-      "argumentRawHex": "E0859090010000000000150000000000",
-      "typeDefinition": 68941,
+      "argumentRawHex": "308C498F010000000000150000000000",
+      "typeDefinition": 41935,
       "typeName": "System.Collections.Generic.List`1",
       "generic": {
-        "carrierRawHex": "C0AD859001000000A8C42F8E0100000000000000000000000000000000000000",
-        "baseRawHex": "4D0D0100000000000000120000000000",
-        "elementInstantiationIndex": 16375,
+        "carrierRawHex": "B0F2318F01000000E8ADE48C0100000000000000000000000000000000000000",
+        "baseRawHex": "CFA30000000000000000120000000000",
+        "elementInstantiationIndex": 16806,
         "elementArguments": [
-          "BA290000000000000000120000000000"
+          "A12B0000000000000000120000000000"
         ]
       }
     },
     {
-      "instructionRva": 95689673,
-      "instructionHex": "488B1518C3B10A",
-      "cellVa": 6717562600,
-      "usageRawHex": "E77013C000000000",
-      "methodSpecIndex": 637043,
+      "instructionRva": 79100553,
+      "instructionHex": "488B15F05E5A0A",
+      "cellVa": 6695246208,
+      "usageRawHex": "611814C000000000",
+      "methodSpecIndex": 658480,
       "methodSpec": [
-        550346,
+        458089,
         -1,
-        64842
+        66662
       ],
-      "argumentRawHex": "10869090010000000000150000000000",
-      "typeDefinition": 68941,
+      "argumentRawHex": "608C498F010000000000150000000000",
+      "typeDefinition": 41935,
       "typeName": "System.Collections.Generic.List`1",
       "generic": {
-        "carrierRawHex": "C0AD85900100000048C42F8E0100000000000000000000000000000000000000",
-        "baseRawHex": "4D0D0100000000000000120000000000",
-        "elementInstantiationIndex": 16392,
+        "carrierRawHex": "B0F2318F01000000E8A4E48C0100000000000000000000000000000000000000",
+        "baseRawHex": "CFA30000000000000000120000000000",
+        "elementInstantiationIndex": 16823,
         "elementArguments": [
-          "C5290000000000000000120000000000"
+          "AC2B0000000000000000120000000000"
         ]
       }
     }

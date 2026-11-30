@@ -67,7 +67,8 @@ def nonnull16_program(regions,entry,s,*,ordinal,wrapper_null=False):
     g.take('b905000000','4889742440','4c8d4c2450','4c8bc7','488bd0');g.call(s['wrapperInvoke'])
     g.take('488b742450','4885f6');g.branch('0f84',wrapper_null);getter=None
     if wrapper_null:
-        g.take('0f57c0','0f114500');g.jump('eb',1)
+        g.take('0f57c0','0f114500')
+        g.jump('e9')if g.bytes.get(g.at)==0xe9 else g.jump('eb',1)
     else:
         g.take('488b4b20');g.call(s['resolve']);g.take('ba08000000','488b88c0000000');g.call(s['indexed'])
         g.take('488b3e','488bd8','488bcf');g.call(s['prepare'])

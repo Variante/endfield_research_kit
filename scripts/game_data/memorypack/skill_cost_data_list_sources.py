@@ -65,7 +65,9 @@ def reference_clear_zero(regions, entry, *, canonical=False):
     """The actual reference Clear path when its initial count is exactly zero."""
     g = BytesPath(regions,entry)
     g.take('4057','4883ec30','8b7918','33d2','ff411c','895118','85ff')
-    if canonical:g.branch('0f8e',True)
+    # Count<=0 exit: canonical clones used a taken long JLE; current codegen
+    # shares the actual body's not-taken short JG. Both reach the same epilogue.
+    if canonical and bytes(g.bytes.get(g.at+i,0) for i in range(2))==bytes.fromhex('0f8e'):g.branch('0f8e',True)
     else:g.branch('7f',False,1)
     g.take('4883c430','5f','c3')
     return dict(selectedBytes=g.seen,initialCount=0,countSlot=24,versionSlot=28,
@@ -189,7 +191,7 @@ def derive_reference_list_component(image, pins, *, typed_request, call_target,
     provider_symbols = {k:base+v for k,v in generic['referenceProviderSymbols'].items()}
     need('same-hot-reference-provider', routes['symbolRvas']['hotProvider'], fact['listSymbols']['provider'])
     provider_source = owned(image, symbols['provider'])
-    provider_program = lang_key_list_sources.wrapper_provider_program(provider_source['regions'], symbols['provider'], provider_symbols)
+    provider_program = lang_key_list_sources.wrapper_provider_any(image, provider_source['regions'], symbols['provider'], provider_symbols)
     provider_factory = lang_key_list_sources.generic_provider_factory(image, pins, provider_symbols, need)
     need('provider-same-Type-key-dictionary', provider_program['providerClassCell'], provider_factory['providerClassCell'])
 
@@ -288,7 +290,8 @@ def _damage_field(image):
     wrapper, = [w for w in derive_from_image(image).values() if w.wrapped_type == PARENT]
     need('parent-holder', (wrapper.name, PARENT, 16), ctx.field(wrapper.name+'::__instance'))
     need('parent-original-reference', False, ctx.is_value_type(PARENT))
-    need('current-parent-member-count', 34, len(wrapper.members))
+    member_count = len(wrapper.members)
+    need('current-parent-member-count', True, member_count in (34, 35))
     member = wrapper.members[5]
     need('parent-sixth-declaration', ('costDataList', LIST, 'list'), (member.name, member.declared_type, member.kind))
     field = ctx.field(PARENT+'::'+member.name)
@@ -306,7 +309,7 @@ def _damage_field(image):
     carrier = closed_generic_reference_extent(ctx, declared.type_index)
     need('declared-element', [VALUE], carrier['argumentTypes'])
     return dict(typedRead=usage, valueReadTargetRva=transfer['targetRva'], memberName=member.name,
-                memberIndex=5), dict(wrapper=wrapper.name, memberCount=34, transfer=transfer,
+                memberIndex=5), dict(wrapper=wrapper.name, memberCount=member_count, transfer=transfer,
                 closedCarrier=carrier, windows=source['windows'],
                 barrierRva=control_transfer(following[1])['target']-base,
                 wholeOwnerAdmitted=False)

@@ -2,177 +2,181 @@
   "schema": "endfield.buff-icon-config-native-contract.v1",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
-  "codeRegistrationVa": 6671430448,
+  "codeRegistrationVa": 6650727312,
   "methods": [
     [
-      245014,
+      171904,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_BuffIconConfigForMemoryPack+Beyond_Gameplay_Core_BuffIconConfigForMemoryPackFormatter",
       "Deserialize",
-      88438080
+      80875216
     ],
     [
-      245013,
+      171903,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_BuffIconConfigForMemoryPack",
       "Deserialize",
-      88438176
+      80875312
     ],
     [
-      248451,
+      175451,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_BuffIconConfig_OrderPriorityConfigForMemoryPack+Beyond_Gameplay_Core_BuffIconConfig_OrderPriorityConfigForMemoryPackFormatter",
       "Deserialize",
-      208863220
+      191066860
     ],
     [
-      248450,
+      175450,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_BuffIconConfig_OrderPriorityConfigForMemoryPack",
       "Deserialize",
-      208863352
+      191066992
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 88438080,
-      "endRva": 88438173,
-      "sha256": "0040BB766FC509F9B42977816DF983B824336A67A5AED124A932CF9C9C166015",
+      "startRva": 80875216,
+      "endRva": 80875309,
+      "sha256": "EB8A27947924089E0DD19AF4CAA9CD21364808D1334FA1A20CF5B62A76EDB891",
       "boundary": "complete formatter method unwind-chain family"
     },
     {
-      "startRva": 88438176,
-      "endRva": 88443952,
-      "sha256": "F72EDE8A5E6BFC0FFCE22D9FC904587C64EFB0333ADF98727F5CCA21E4ED2537",
-      "boundary": "complete 20-member reader unwind-chain family (contiguous primary plus chained ranges)"
+      "startRva": 80875312,
+      "endRva": 106006429,
+      "sha256": "026C115F812222737353694308FB00343C3012B04188BDAB3269926C9852DC64",
+      "boundary": "complete 21-member reader unwind-chain family (contiguous primary plus chained ranges)"
     },
     {
-      "startRva": 208863220,
-      "endRva": 208863309,
-      "sha256": "3BE71A98382E7B98F88CA293CB894D90B9E07A3C2FCDDB18003194A029657E1C",
+      "startRva": 191066860,
+      "endRva": 191066949,
+      "sha256": "589A4C78A96BBBFC259867D2C3297E19E01428BB76E7C61DE6FF344064E7BE05",
       "boundary": "complete priority formatter method unwind-chain family"
     },
     {
-      "startRva": 208863352,
-      "endRva": 208863664,
-      "sha256": "D52D2F4B55DA81B3DAC0941EAF1EF643E3D8D7B2B5DEF6F4188AC7BDBD5F16FF",
+      "startRva": 191066992,
+      "endRva": 191067304,
+      "sha256": "760B8EE1E1B12495366A3160D2E244FE7EB9FC54F218B7D3BB9D2CCAF767B8C7",
       "boundary": "complete three-member priority reader unwind-chain family"
     }
   ],
   "memberCountInstruction": {
-    "rva": 88442689,
-    "hex": "4180FE14",
-    "memberCount": 20,
-    "role": "reader compares the read member-count byte with 20 before the fixed-order body"
+    "rva": 80875410,
+    "hex": "4080FE15",
+    "memberCount": 21,
+    "role": "reader compares the read member-count byte with 21 before the fixed-order body"
   },
   "spritePathReadCall": {
-    "rva": 88442802,
-    "hex": "E809A6D9FF",
-    "targetRva": 85929408,
+    "rva": 80875516,
+    "hex": "E86F666CFF",
+    "targetRva": 71202416,
     "wireEncoding": "int32-pool-index",
     "role": "spritePath is read by the independently proved pooled BeyondReadString helper (memorypack_pooled_string_reader_native.json)"
   },
   "wrappers": [
     {
-      "typeDefinition": 47628,
+      "typeDefinition": 22911,
       "typeName": "Beyond.MemoryPack.Beyond_Gameplay_Core_BuffIconConfigForMemoryPack",
       "setterMethods": [
         [
-          244991,
+          171880,
           "set____orderPriorityConfig__"
         ],
         [
-          244992,
+          171881,
           "set____spritePath__"
         ],
         [
-          244993,
+          171882,
           "set___abnormalColorType__"
         ],
         [
-          244994,
+          171883,
           "set___blinkInMainCharHpBar__"
         ],
         [
-          244995,
+          171884,
           "set___charHpBarVfxType__"
         ],
         [
-          244996,
+          171885,
           "set___forceRaiseIconEvent__"
         ],
         [
-          244997,
+          171886,
           "set___hasCharHpBarVfxType__"
         ],
         [
-          244998,
+          171887,
           "set___iconStyleInSquad__"
         ],
         [
-          244999,
+          171888,
           "set___onlyShowForMainCharacter__"
         ],
         [
-          245000,
+          171889,
           "set___playStrongInAnimation__"
         ],
         [
-          245001,
+          171890,
           "set___showDirectlyInHeadBuff__"
         ],
         [
-          245002,
+          171891,
           "set___showInHeadBarAttached__"
         ],
         [
-          245003,
+          171892,
           "set___showInHeadBarCommon__"
         ],
         [
-          245004,
+          171893,
           "set___showInSquadIcon__"
         ],
         [
-          245005,
+          171894,
           "set___showProgressInEnemyHeadBar__"
         ],
         [
-          245006,
+          171895,
           "set___showProgressInHpBar__"
         ],
         [
-          245007,
+          171896,
           "set___showProgressInNormalSkillButton__"
         ],
         [
-          245008,
+          171897,
           "set___showProgressInUltimateSkillButton__"
         ],
         [
-          245009,
+          171898,
+          "set___showStackCountInMainCharHpBar__"
+        ],
+        [
+          171899,
           "set___showWarningBackground__"
         ],
         [
-          245010,
+          171900,
           "set___useWeakProgressInNormalSkillButton__"
         ]
       ]
     },
     {
-      "typeDefinition": 48066,
+      "typeDefinition": 23365,
       "typeName": "Beyond.MemoryPack.Beyond_Gameplay_Core_BuffIconConfig_OrderPriorityConfigForMemoryPack",
       "setterMethods": [
         [
-          248444,
+          175444,
           "set___priorityEnum__"
         ],
         [
-          248445,
+          175445,
           "set___priorityValue__"
         ],
         [
-          248446,
+          175446,
           "set___useDirectoryValue__"
         ]
       ]
@@ -197,6 +201,7 @@
     "showProgressInHpBar",
     "showProgressInNormalSkillButton",
     "showProgressInUltimateSkillButton",
+    "showStackCountInMainCharHpBar",
     "showWarningBackground",
     "useWeakProgressInNormalSkillButton"
   ],
@@ -215,7 +220,7 @@
     ]
   },
   "evidenceBoundary": {
-    "exact": "The pinned generated setters name all 20 icon members and the nested priority fields. The selected current reader gates a 20-member wrapper, reads the direct raw12 native-value priority layout, a signed StringPool index for spritePath through the proved pooled string helper, enum-like DWORDs, and booleans in the recorded order. Exact cursors must end at the independently selected following id field.",
+    "exact": "The pinned generated setters name all 21 icon members and the nested priority fields. The selected current reader gates a 21-member wrapper, reads the direct raw12 native-value priority layout, a signed StringPool index for spritePath through the proved pooled string helper, enum-like DWORDs, and booleans in the recorded order. Exact cursors must end at the independently selected following id field.",
     "structuralOnly": "Enum numeric meanings, icon presentation behavior, and the three reserved priority bytes are not inferred from their values.",
     "unresolved": "This contract does not close unsupported Buff action unions or assign runtime UI ownership.",
     "conditional": "Resolving a spritePath index to text requires the export's own authenticated StringPool; -1 is empty and -2 is null."

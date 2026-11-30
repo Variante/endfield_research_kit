@@ -77,14 +77,16 @@ def program(regions,entry,offsets,*,path_factory=None):
         independentAdvanceSourceRequired=True,boolBytesNormalized=False,paddingBytesCopied=True)
 
 
-def _capture(g,entry,offsets):
+def _capture(g,entry,offsets,*,reader='rbx',output='rdi'):
+    need('explicit-clip36-reader-output',(reader,output)in(('rbx','rdi'),('rdi','rbx')))
     keys=('currentPtr','bufferLength','advancedCount','consumed')
     need('distinct-owned-reader-slots',set(offsets)>=set(keys)and len({offsets[k]for k in keys})==4
         and all(type(offsets[k])is int and 0<=offsets[k]<128 for k in keys))
     rem=bytes((offsets['bufferLength'],)).hex();cur=bytes((offsets['currentPtr'],)).hex()
-    g.take('837b'+rem+'24');wrapper=g.at;g.take('488b37');guard=g.at
+    rbx_reader=(reader,output)==('rbx','rdi')
+    g.take(('837b'if rbx_reader else'837f')+rem+'24');wrapper=g.at;g.take('488b37'if rbx_reader else'488b33');guard=g.at
     cold=guard+6+int.from_bytes(bytes(g.bytes.get(guard+i,0)for i in range(2,6)),'little',signed=True)
-    g.branch('0f8c',False);pointer=g.at;g.take('488b43'+cur,'ba24000000','488bcb')
+    g.branch('0f8c',False);pointer=g.at;g.take(('488b43'if rbx_reader else'488b47')+cur,'ba24000000','488bcb'if rbx_reader else'488bcf')
     low=g.at;g.take('0f1030');last=g.at;g.take('8b6820');high=g.at;g.take('0f107810')
     call=g.at;advance=g.relative('e8')
     need('refill-outside-capture',not entry<=cold<g.at)
@@ -93,33 +95,33 @@ def _capture(g,entry,offsets):
         capturedSourceSlices=[dict(register='xmm6',sourceOffset=0,bytes=16,loadInstructionVa=low,kind='sse'),
             dict(register='rbp',sourceOffset=32,bytes=4,loadInstructionVa=last,kind='integer'),
             dict(register='xmm7',sourceOffset=16,bytes=16,loadInstructionVa=high,kind='sse')],
-        sourceLocalValues=[],wrapperLoad=dict(instructionVa=wrapper,register='rsi',outputRegister='rdi'),remainingRegister=None,
+        sourceLocalValues=[],wrapperLoad=dict(instructionVa=wrapper,register='rsi',outputRegister=output),remainingRegister=None,
         readerOffsets={k:offsets[k]for k in keys},advanceCallInstructionVa=call,advanceTargetVa=advance,
-        actualReaderArgument='rbx',actualSignedCountArgument=36,independentAdvanceSourceRequired=True,
+        actualReaderArgument=reader,actualSignedCountArgument=36,independentAdvanceSourceRequired=True,
         completeSourceBitsCaptured=True,preservedCaptureRegistersRequired=['xmm6','rbp','xmm7'],
         managedLayoutUsedForWidth=False,typedReadUnmanagedClaimed=False,fieldTransferProved=False,callerFrameProved=False,
         boolBytesNormalized=False,paddingBytesCopied=True)
 
 
-def capture_program(regions,entry,offsets,*,path_factory=None):
+def capture_program(regions,entry,offsets,*,reader='rbx',output='rdi',path_factory=None):
     """Literal buffered capture through Advance36; parent effects stay closed."""
     need('callable-capture-path',path_factory is None or callable(path_factory))
     g=(BytesPath if path_factory is None else path_factory)(regions,entry)
-    return _capture(g,entry,offsets)
+    return _capture(g,entry,offsets,reader=reader,output=output)
 
 
-def inline_program(regions,entry,offsets,*,field,path_factory=None):
+def inline_program(regions,entry,offsets,*,field,reader='rbx',output='rdi',path_factory=None):
     """Own one actual buffered/cached-getter field segment, not its parent."""
     need('literal-inline-field',type(field)is int and 16<=field<(1<<31)-36)
     need('callable-inline-path',path_factory is None or callable(path_factory))
     from scripts.game_data.memorypack.generated_member_sources import _displacement
-    g=(BytesPath if path_factory is None else path_factory)(regions,entry);capture=_capture(g,entry,offsets)
+    g=(BytesPath if path_factory is None else path_factory)(regions,entry);capture=_capture(g,entry,offsets,reader=reader,output=output)
     g.take('4885f6');null=g.relative('0f84')
     g.take('33d2','488bce');getter_site=g.at;getter=g.relative('e8');g.take('4885c0')
     need('same-inline-null-guard',g.relative('0f84')==null)
-    g.take(_displacement('0f11b0',field),'488bcb',_displacement('0f11b8',field+16),_displacement('89a8',field+32))
+    g.take(_displacement('0f11b0',field),'488bcb'if(reader,output)==('rbx','rdi')else'488bcf',_displacement('0f11b8',field+16),_displacement('89a8',field+32))
     need('inline-guards-outside-normal-segment',not entry<=capture['refillTargetVa']<g.at and not entry<=null<g.at)
-    return dict(selectedBytes=g.seen,wireBytes=36,storedBytes=36,readerRegister='rbx',wrapperHolderRegister='rdi',
+    return dict(selectedBytes=g.seen,wireBytes=36,storedBytes=36,readerRegister=reader,wrapperHolderRegister=output,
         capturedSourceSlices=[[0,16,'xmm6'],[32,4,'ebp'],[16,16,'xmm7']],
         storedOutputSlices=[[0,16,'xmm6'],[16,16,'xmm7'],[32,4,'ebp']],fieldOffset=field,
         advanceCallInstructionVa=capture['advanceCallInstructionVa'],advanceTargetVa=capture['advanceTargetVa'],actualSignedAdvanceCount=36,

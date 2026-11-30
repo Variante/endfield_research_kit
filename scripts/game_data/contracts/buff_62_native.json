@@ -2,64 +2,88 @@
   "schemaVersion": 1,
   "methods": [
     [
-      124283,
+      193952,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Conditions_CheckHasDamageSkillCastId_DataForMemoryPack+Beyond_Gameplay_Core_Conditions_CheckHasDamageSkillCastId_DataForMemoryPackFormatter",
       "Deserialize",
-      72471648
+      93173984
     ],
     [
-      124282,
+      193951,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Conditions_CheckHasDamageSkillCastId_DataForMemoryPack",
       "Deserialize",
-      72471744
+      93174080
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 72471648,
-      "endRva": 72471741,
-      "sha256": "F059D7A71CB9DC1FD1E01D8CC14CB6ABE9AA3DF7F6F66978498541107B24F0ED",
+      "startRva": 93173984,
+      "endRva": 93174077,
+      "sha256": "4154C56E0A642B5CE5CF87D7259F3AFA6F49F6932BAA1A4040E13F1929DF3C9F",
       "boundary": "formatter forwarding and complete initialization"
     },
     {
-      "startRva": 72471744,
-      "endRva": 72472030,
-      "sha256": "27499014C3B0202EC6D6A3DC6EE39E3C620C77CA5D4559DBC8473FD2197CCF72",
+      "startRva": 93174080,
+      "endRva": 93174147,
+      "sha256": "B6B8B92BA91FD8D9C4655419E923D7DB46C9E69152AFA4D68BFBC8ACFF00FA3E",
       "boundary": "member4 source reads through normal RET"
     },
     {
-      "startRva": 72472030,
-      "endRva": 72472090,
-      "sha256": "F3AFDAE8B689D48B6B398C907CDB21BBA2B23B813D31E1EE7E753E667E928751",
-      "boundary": "lazy initialization and complete rejoin"
+      "startRva": 93174147,
+      "endRva": 93174347,
+      "sha256": "874739B606792D0207AC42E45CFAACADD271DEAD1AF346AD44A6E74EC1C3F02B",
+      "boundary": "member4 source reads through normal RET"
     },
     {
-      "startRva": 83792802,
-      "endRva": 83792815,
-      "sha256": "F0AE84D2A8541E382B87DD22836BCC64E6012ED0EEF5AA3ACB23D3FD2188AEB4",
-      "boundary": "existing-output preparation and header rejoin"
+      "startRva": 93174347,
+      "endRva": 93174358,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "member4 source reads through normal RET"
     },
     {
-      "startRva": 83792871,
-      "endRva": 83792892,
-      "sha256": "646F637BC093335C90635C9B452F455B7A017C38B9F24AE671AF4718EDE155F8",
-      "boundary": "FF clear and complete epilogue rejoin"
+      "startRva": 93174358,
+      "endRva": 93174364,
+      "sha256": "F453EF50BCACDC556BDAC228C250289FA44C14BB85D1BAA2BD9DA37AEDB8225B",
+      "boundary": "member4 source reads through normal RET"
+    },
+    {
+      "startRva": 93174364,
+      "endRva": 93174424,
+      "sha256": "DE3BBD0F1F78A113ABE6BC9865A5B314CC9E699FE82B219263EA3882E3CB41FC",
+      "boundary": "member4 source reads through normal RET"
+    },
+    {
+      "startRva": 107328834,
+      "endRva": 107328847,
+      "sha256": "3CDCDEC565B5F20CF4AC8AB72D7D9BFACEE12D613F202EBAEAF86DB65EE1321F",
+      "boundary": "member4 source reads through normal RET"
+    },
+    {
+      "startRva": 107328847,
+      "endRva": 107328903,
+      "sha256": "10A15FF08265567AB00DE325EC6BADF0DA5D177635F4BB9E68AFB286BF26035F",
+      "boundary": "member4 source reads through normal RET"
+    },
+    {
+      "startRva": 107328903,
+      "endRva": 107328924,
+      "sha256": "0F2D8A740893C766ABD03AE771C5257F27E0F3D199F3A3AB9AD8816F1310B671",
+      "boundary": "member4 source reads through normal RET"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 72471916,
-      "instructionHex": "488B15B5C8B608",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 93174248,
+      "instructionHex": "488B15E92B8009",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17

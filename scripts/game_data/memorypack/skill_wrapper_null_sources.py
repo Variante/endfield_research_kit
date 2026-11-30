@@ -69,6 +69,37 @@ def custom_inline_ff_program(regions,entry,offsets,*,image_base):
         entryRspRestored=True,restoredRegisters=['rbx','rbp','rsi','rdi','r13','r14','r15'])
 
 
+def inline_barrier_ff_program(regions,entry,offsets,barrier):
+    cur,rem,adv,used=(bytes((offsets[n],)).hex()for n in
+        ('currentPtr','bufferLength','advancedCount','consumed'))
+    g=BytesPath(regions,entry)
+    g.take('48895c2408','48896c2410','4889742418','57','4883ec20')
+    flag=g.relative('803d')+1;g.take('00','488bf2','488bf9');initialized(g)
+    g.take('488b0e','4885c9')
+    if peek(g,2)==b'\x0f\x85':g.branch('0f85',False)
+    else:g.branch('74',True,1)
+    g.take('837f'+rem+'01')
+    if peek(g,2)==b'\x0f\x8c':g.branch('0f8c',False)
+    else:g.branch('7d',True,1)
+    g.take('488b47'+cur,'0fb628','8b5f'+rem,'83eb01')
+    if peek(g,2)==b'\x0f\x88':g.branch('0f88',False)
+    else:g.branch('79',True,1)
+    g.take('48ff47'+cur,'ff47'+adv,'ff47'+used,'895f'+rem,'4080fdff')
+    if peek(g,2)==b'\x0f\x84':g.branch('0f84',True)
+    else:g.branch('74',True,1)
+    g.take('488bce','48c70600000000');g.call(barrier)
+    if peek(g)==b'\x90':g.take('90')
+    if peek(g)==b'\xe9':g.jump('e9')
+    elif peek(g)==b'\xeb':g.jump('eb',1)
+    g.take('488b5c2430','488b6c2438','488b742440','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,initializedFlag=flag,
+        headerBytes=1,marker=255,clearedReferenceBytes=8,initialOutputNull=True,
+        prehookCalls=0,allocationCalls=0,barrierTarget=barrier,normalReturn=True,
+        sameReader=True,sameOutput=True,
+        readerEffects=dict(currentPtr=1,bufferLength=-1,advancedCount=1,consumed=1),
+        entryRspRestored=True,restoredRegisters=['rbx','rbp','rsi','rdi'])
+
+
 def derive(image,pins,programs):
     """Join only current finite AbilityActionData routes supplied by the owner."""
     from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
@@ -99,6 +130,17 @@ def derive(image,pins,programs):
             need('same-actual-inline-disabled-collector',collector['result']['disabledFlagRva'],
                 program['collectorFlag']-base)
             helper=None
+        elif image.pe.bytes_at_va(entry,15)==bytes.fromhex('48895c240848896c24104889742418'):
+            rows=body['rows'];barriers=[]
+            for index,row in enumerate(rows):
+                raw=bytes.fromhex(row['bytes']);site=int(row['va'],16)
+                if len(raw)!=5 or raw[0]!=0xe8:continue
+                target=site+5+int.from_bytes(raw[1:],'little',signed=True)
+                if index and bytes.fromhex(rows[index-1]['bytes'])==bytes.fromhex('48c70600000000'):
+                    barriers.append(target)
+            need('one-null-output-barrier',1,len(set(barriers)));barrier=barriers[0]
+            program=inline_barrier_ff_program(body['regions'],entry,offsets,barrier)
+            collector=_barrier(image,barrier);helper=None
         else:
             rows=body['rows'];headers=[];barriers=[]
             for index,row in enumerate(rows):

@@ -2,28 +2,28 @@
   "schema": "endfield.buff-dispel-config-native-contract.v2",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "reviewedDependencies": [
     "buff_root_no_positive_native.json"
   ],
   "rootMethod": [
-    242990,
+    169741,
     "Beyond.MemoryPack.Beyond_Gameplay_Core_BuffDataForMemoryPack",
     "Deserialize",
-    93466160
+    75499504
   ],
   "setterMethod": [
-    242965,
+    169716,
     "Beyond.MemoryPack.Beyond_Gameplay_Core_BuffDataForMemoryPack",
     "set___dispelConfig__"
   ],
-  "wrapperSetterParameterTypeIndex": 109377,
+  "wrapperSetterParameterTypeIndex": 112338,
   "ownerField": "Beyond.Gameplay.Core.BuffData::dispelConfig",
   "valueType": "Beyond.Gameplay.Core.DispelConfig",
-  "valueTypeDefinition": 10495,
+  "valueTypeDefinition": 10979,
   "valueTypeBoxedSize": 24,
   "valueTypeRawSize": 8,
   "valueFields": [
@@ -44,38 +44,38 @@
   "enumUnderlyingType": "int",
   "sourceToFieldInstructions": [
     [
-      93466665,
+      75500062,
       "837F3008",
       "require eight available source bytes"
     ],
     [
-      93466678,
+      75500075,
       "488B5F50",
       "load current source pointer"
     ],
     [
-      93466682,
+      75500079,
       "488B1B",
       "load raw eight-byte value"
     ],
     [
-      93466699,
+      75500096,
       "4883475008",
       "advance source pointer by eight"
     ],
     [
-      93466704,
+      75500101,
       "83474008",
       "advance consumed byte count by eight"
     ],
     [
-      93466708,
+      75500105,
       "83474408",
       "advance secondary byte count by eight"
     ],
     [
-      93466738,
-      "488998A8000000",
+      75500135,
+      "488998B0000000",
       "store value into BuffData.dispelConfig"
     ]
   ],

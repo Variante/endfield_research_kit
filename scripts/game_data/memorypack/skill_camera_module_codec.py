@@ -36,12 +36,13 @@ def require_union(cap):
         and cap.get('extendedTagsAdmitted')is False and cap.get('reservedMarkersAdmitted')is False
         and type(cap.get('referenceReaderMethodDefinition'))is int and cap['referenceReaderMethodDefinition']>0
         and type(cap.get('referenceReaderTargetRva'))is int and cap['referenceReaderTargetRva']>0)
-    tags=cap.get('supportedShortTags',[]);routes=cap.get('routes',[])
-    need('literal-thirteen-route-domain',tags==list(range(13))and all(type(t)is int for t in tags)
-        and len(routes)==13 and[r.get('tag')for r in routes]==tags and all(type(r.get('tag'))is int for r in routes))
-    need('exact-finite-nominal-routes',{r.get('wrappedType')for r in routes}==set(source.RECORDS)
-        and all((r.get('wrapperName'),r.get('childCapability'))==(source.RECORDS[r['wrappedType']]['wrapperName'],
-            source.RECORDS[r['wrappedType']]['capability'])for r in routes))
+    tags=cap.get('supportedShortTags',[]);routes=cap.get('routes',[]);route_count=len(routes)
+    expected_records=source.records_for_count(route_count)if route_count in(13,14)else{}
+    need('literal-thirteen-route-domain',route_count in(13,14)and tags==list(range(route_count))and all(type(t)is int for t in tags)
+        and[r.get('tag')for r in routes]==tags and all(type(r.get('tag'))is int for r in routes))
+    need('exact-finite-nominal-routes',{r.get('wrappedType')for r in routes}==set(expected_records)
+        and all((r.get('wrapperName'),r.get('childCapability'))==(expected_records[r['wrappedType']]['wrapperName'],
+            expected_records[r['wrappedType']]['capability'])for r in routes))
     return cap
 
 
@@ -72,7 +73,7 @@ class CameraModuleReader:
                     need('curve-depth',depth+1<=64)
                     from scripts.game_data.memorypack.skill_animation_curve_codec import require_capability
                     require_capability(r.operation.child('curve-profile'));r._profile('curve_profile','curve-profile',depth+1)
-                else:r.take(1 if typ=='bool'else 4,name+'.'+field)
+                else:r.take(1 if typ=='bool'else(12 if typ=='UnityEngine.Vector3'else 4),name+'.'+field)
                 fields.append(dict(fieldName=field,start=at,end=r.pos))
         result=dict(kind=name,start=start,end=r.pos,isNull=null,fields=fields);r.records.append(result);return result
 
@@ -81,7 +82,7 @@ class CameraModuleReader:
         tag=r.peek()
         if tag==255:r.take(1,source.CAPABILITY+'.null');result=dict(kind=source.CAPABILITY,start=start,end=r.pos,isNull=True)
         else:
-            need('literal-supported-short-tag',0<=tag<13);need('child-depth',depth+1<=64);route=cap['routes'][tag]
+            need('literal-supported-short-tag',0<=tag<len(cap['routes']));need('child-depth',depth+1<=64);route=cap['routes'][tag]
             require_record(r.operation.child(route['childCapability']),route['childCapability'])
             r.take(1,source.CAPABILITY+'.tag');child=self.record(route['childCapability'],depth+1)
             result=dict(kind=source.CAPABILITY,start=start,end=r.pos,isNull=False,tag=tag,child=child)

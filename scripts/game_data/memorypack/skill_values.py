@@ -43,8 +43,10 @@ class SkillValueSchema:
     def __init__(self, *, operation, registry, image):
         self.operation = prepared_current_sequence(operation)
         proof = self.operation.proof
+        self.root_count = self.operation.child('SkillDataContinuation')['memberCount']
         self.registry = registry
         self.orders = dict(FINITE_ORDERS)
+        self.orders[PREFIX+'SkillData'] = ['actionGroupData', *[r['fieldName'] for r in root_reads(self.root_count)]]
         self.unions = {}
         self.layouts = StoredValueLayouts(image)
         self.types = set()
@@ -78,10 +80,10 @@ class SkillValueSchema:
                                   strings=self.operation.strings, schema=self)
         value = reader.read_record(definition)
         need('physical-EOF', reader.pos == len(raw), source)
-        need('complete-root-field-count', isinstance(value, dict) and len(value) == self.ROOT_COUNT, source)
+        need('complete-root-field-count', isinstance(value, dict) and len(value) == self.root_count, source)
         need('native-root-field-extents', reader.objects[(0, len(raw))]['fields'] == [
             {k:r[k] for k in ('fieldName','start','end')} for r in receipt['rootFields']], source)
-        checked = self.ROOT_COUNT
+        checked = self.root_count
         for record in receipt['records']:
             fields = record.get('fields')
             if not fields: continue

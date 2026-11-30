@@ -2,58 +2,88 @@
   "schemaVersion": 1,
   "methods": [
     [
-      123860,
+      193514,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_VoiceInterruptAction_VoiceInterruptActionDataForMemoryPack+Beyond_Gameplay_Core_VoiceInterruptAction_VoiceInterruptActionDataForMemoryPackFormatter",
       "Deserialize",
-      72343600
+      94605456
     ],
     [
-      123859,
+      193513,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_VoiceInterruptAction_VoiceInterruptActionDataForMemoryPack",
       "Deserialize",
-      72343696
+      94605552
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 72343600,
-      "endRva": 72343693,
-      "sha256": "2B772D48D797303E9D6782C51E43E59763CD5D4917D2AA6C291EF466F1D09FF8",
+      "startRva": 94605456,
+      "endRva": 94605549,
+      "sha256": "466B635B0F007032BD0AF7F2BF2AA3DF46954AC5FF79E7A8A2ADAA2698A8AFBE",
       "boundary": "formatter initialization and forwarding"
     },
     {
-      "startRva": 72343696,
-      "endRva": 72344109,
-      "sha256": "AA77BE1275A6134D7DDC1659EE11DB3438315B278BB52CC1E2DF29846C0C46C3",
+      "startRva": 94605552,
+      "endRva": 94605619,
+      "sha256": "2A56AD43800BB1A89D3BDB2F3B560D0FCBB2A0CB2BA127C6D9BCB7EB0E4EF7C2",
       "boundary": "header6 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83773448,
-      "endRva": 83773461,
-      "sha256": "289C3D3FD3022175889ED3182164592E65D5726D34CB03D074132B5E52BEE5B6",
-      "boundary": "existing output rejoin"
+      "startRva": 94605619,
+      "endRva": 94605886,
+      "sha256": "018A3622DC083F94AC03698E70831853EABB4BE9AC5285C9525FD2B3DA5C3A34",
+      "boundary": "header6 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83773517,
-      "endRva": 83773538,
-      "sha256": "FC00FE35327545B9F034DC3282ECB3B5E8910995C913D312705F876EDBFC7CBF",
-      "boundary": "FF clear and epilogue rejoin"
+      "startRva": 94605886,
+      "endRva": 94605897,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 94605897,
+      "endRva": 94605903,
+      "sha256": "65CFCCDCD18C3224351909B2E4DC860C2ED9D9618E69F994A4E0C689EDDEA9B3",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 94605903,
+      "endRva": 94605963,
+      "sha256": "D989134752C10AF1F203CA5296339E64BA80BCF83F9B00DBB863AA467862E63E",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107485824,
+      "endRva": 107485837,
+      "sha256": "2FCE580801E091E2572447B4DE7671F34C2ADD8CD09EBD523297CA4635350201",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107485837,
+      "endRva": 107485893,
+      "sha256": "209D832528C74CC947F3833BD3652BD2830CA7DC1713F9A23BD8B511F9A8CFF5",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107485893,
+      "endRva": 107485914,
+      "sha256": "224575926D15CF5EAF962306657E20CB72073577B79C88C8E0AAF7FD36CC8487",
+      "boundary": "header6 normal source reads and initialization through rejoin"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 72343868,
-      "instructionHex": "488B15E5BCB808",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 94605724,
+      "instructionHex": "488B1535546A09",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17

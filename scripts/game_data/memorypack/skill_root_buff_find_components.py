@@ -46,7 +46,7 @@ def derive(image,pins):
     from scripts.game_data.memorypack.skill_root_buff_find_sources import derive as parent_source
     from scripts.game_data.memorypack.skill_pooled_string_list_sources import derive as string_source
     from scripts.game_data.memorypack.skill_root_tag_query_components import derive as query_source
-    from scripts.game_data.memorypack.skill_root_value_dispatch import provider_inline_cast_program
+    from scripts.game_data.memorypack.skill_root_value_dispatch import PROVIDER_CALL_OFFSETS,provider_inline_cast_program
     parent=parent_source(image,pins);base=image.pe.image_base
     strings=string_source(image,pins,typed_request=parent['contexts']['buffIdList'],call_target=base+parent['symbolRvas']['list'])
     query=query_source(image,pins,typed_request=parent['contexts']['tagQuery'],dispatcher_target=base+parent['symbolRvas']['dispatch'])
@@ -56,8 +56,11 @@ def derive(image,pins):
         row,=[r for r in provider['rows']if int(r['va'],16)==provider['pointer']+offset]
         raw=bytes.fromhex(row['bytes']);need('BuffFind-owned-provider-E8',(5,232),(len(raw),raw[0]))
         return control_transfer(row)['target']
-    s={n:call(off)for n,off in dict(typeHandle=52,backend=79,indexed=96,assignable=116).items()}
-    program=provider_inline_cast_program(provider['regions'],provider['pointer'],s)
+    try:
+        s={n:call(off)for n,off in PROVIDER_CALL_OFFSETS[False].items()};near=False
+    except ValueError:
+        s={n:call(off)for n,off in PROVIDER_CALL_OFFSETS[True].items()};near=True
+    program=provider_inline_cast_program(provider['regions'],provider['pointer'],s,near=near)
     need('BuffFind-same-provider-static-class',parent['programs'][0]['providerClassCell'],program['providerClassCell'])
     need('BuffFind-named-TypeFromHandle',base+parent['registeredPair']['registration']['helperMethods']['typeFromHandle'][3],s['typeHandle'])
     transfer=query['proof']['transfer']

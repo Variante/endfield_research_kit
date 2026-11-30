@@ -122,7 +122,8 @@ def derive(image,pins,child=None):
     s.update({name:call(sources['nonnull'],off)for name,off in
         dict(resolve=66,wrapperProvider=82,wrapperInvoke=112,indexed=148,conversion=159,barrier=170).items()})
     need('same-context-resolver',s['resolve'],call(sources['nonnull'],131))
-    s['provider']=call(sources['list'],260);s['dispatch']=call(sources['list'],329)
+    try:s['provider']=call(sources['list'],260);s['dispatch']=call(sources['list'],329)
+    except ValueError:s['provider']=call(sources['list'],221);s['dispatch']=call(sources['list'],293)
     for role in('provider','dispatch','conversion','wrapperInvoke'):sources[role]=pointer.owned(image,s[role])
     s['prepare']=call(sources['dispatch'],33);need('same-interface-prepare',s['prepare'],call(sources['conversion'],27))
     s['peek']=call(sources['readNull'],14)
@@ -134,9 +135,15 @@ def derive(image,pins,child=None):
     paths['nonnull']=[nonnull8_program(sources['nonnull']['regions'],s['nonnull'],s,null=n)for n in(False,True)]
     paths['conversion']=programs.conversion_program(sources['conversion']['regions'],s['conversion'],s,ordinal=ordinal)
     paths['readNull']=[programs.read_null_program(sources['readNull']['regions'],s['readNull'],s,null=n)for n in(False,True)]
-    ps={name:call(sources['provider'],off)for name,off in dict(typeHandle=56,backend=87,indexed=104,assignable=120).items()}
-    need('same-provider-TypeFromHandle',s['typeHandle'],ps['typeHandle']);need('same-indexed-context',s['indexed'],ps['indexed'])
-    provider=provider_program(sources['provider']['regions'],s['provider'],ps)
+    try:
+        ps={name:call(sources['provider'],off)for name,off in dict(typeHandle=56,backend=87,indexed=104,assignable=120).items()}
+        need('same-provider-TypeFromHandle',s['typeHandle'],ps['typeHandle']);need('same-indexed-context',s['indexed'],ps['indexed'])
+        provider=provider_program(sources['provider']['regions'],s['provider'],ps)
+    except ValueError:
+        from scripts.game_data.memorypack.skill_root_value_dispatch import PROVIDER_CALL_OFFSETS,provider_inline_cast_program
+        ps={name:call(sources['provider'],off)for name,off in PROVIDER_CALL_OFFSETS[False].items()}
+        need('same-provider-TypeFromHandle',s['typeHandle'],ps['typeHandle']);need('same-indexed-context',s['indexed'],ps['indexed'])
+        provider=provider_inline_cast_program(sources['provider']['regions'],s['provider'],ps,near=False)
     need('same-type-static-cell',provider['typeClassCell'],paths['adapter'][0]['typeClassCell'])
     nonnull_provider_cell=BytesPath(sources['nonnull']['regions'],s['nonnull']+42).relative('488b0d')
     need('same-provider-static-cell',provider['providerClassCell'],nonnull_provider_cell)

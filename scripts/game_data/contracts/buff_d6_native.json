@@ -2,34 +2,34 @@
   "schemaVersion": 1,
   "methods": [
     [
-      262656,
+      190158,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_IntResourceOnHpZeroAction_DataForMemoryPack",
       "Deserialize",
-      205922372
+      188134176
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 205922372,
-      "endRva": 205922770,
-      "sha256": "EB97DB89C304C6EB3CC6B51C7DDD531A4BC65E2E65069EEC5BAB98F291B23B90",
+      "startRva": 188134176,
+      "endRva": 188134574,
+      "sha256": "12F80883D3218A1C0B37E9D4439F1B3118362D4A7DD358376F5A9BA2CD86D431",
       "boundary": "member4 direct source-read body through its normal RET"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 205922589,
-      "instructionHex": "488B1584A42704",
-      "cellVa": 6718080424,
-      "usageRawHex": "EBB613C000000000",
-      "methodSpecIndex": 646005,
+      "instructionRva": 188134393,
+      "instructionHex": "488B15D831D703",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        550332,
+        458075,
         -1,
-        42893
+        44035
       ],
-      "argumentRawHex": "64250000000000000000118000000000",
-      "typeDefinition": 9572,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "typeKind": 17
     }

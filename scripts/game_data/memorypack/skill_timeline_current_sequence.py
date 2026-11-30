@@ -72,9 +72,10 @@ ROOT_CONTINUATION_READS = (
 def validate_continuation(claim):
     """Accept a finite source-owned prefix, never infer the remaining root."""
     last = claim.get('lastMemberIndex')
-    if (type(claim.get('memberCount')) is not int or claim['memberCount'] != 49
+    member_count = claim.get('memberCount')
+    if (type(member_count) is not int or member_count not in (48, 49)
             or type(claim.get('startMemberIndex')) is not int or claim['startMemberIndex'] != 1
-            or type(last) is not int or not 1 <= last <= 48
+            or type(last) is not int or not 1 <= last <= member_count - 1
             or claim.get('wholeSkillDataAdmitted') is not False):
         raise ValueError(LABEL + '.root:unproved-continuation-scope')
     declared = claim.get('orderedReads')
@@ -86,7 +87,7 @@ def validate_continuation(claim):
     if last<=len(ROOT_CONTINUATION_READS)and declared==subset:expected=subset
     else:
         from scripts.game_data.memorypack.skill_root_components import root_reads
-        expected=root_reads()[:last]
+        expected=root_reads(member_count)[:last]
     if (declared != expected or not isinstance(declared, list)
             or any(type(r.get('memberIndex')) is not int for r in declared)):
         raise ValueError(LABEL + '.root:unproved-continuation-order')
@@ -573,16 +574,17 @@ def decode_current_skill_prefix(data,*,operation,source=LABEL):
     selected=prepared_current_sequence(operation);claim=selected.child('SkillDataPrefix')
     reader=CurrentSequenceReader(data,source,len(data),operation=selected)
     whole_group=False;whole_root=False;group=None;reason=None;fields=[]
+    member_count=claim.get('memberCount')
     try:
-        if claim.get('wholeGrammarAdmitted')is not True or claim.get('memberCount')!=49:
+        if claim.get('wholeGrammarAdmitted')is not True or type(member_count)is not int or member_count not in(48,49):
             raise ValueError(LABEL+'.root:unproved-current-root49')
-        reader.header(49);group=reader.action_group();whole_group=True
+        reader.header(member_count);group=reader.action_group();whole_group=True
         fields.append(dict(memberIndex=0,fieldName='actionGroupData',kind='ActionGroupData',
             start=1,end=reader.pos))
         reader.root_continuation(fields)
-        if len(fields)==49 and [field['memberIndex']for field in fields]==list(range(49)):
+        if len(fields)==member_count and [field['memberIndex']for field in fields]==list(range(member_count)):
             complete=selected.child('SkillDataComplete')
-            expected=dict(memberCount=49,firstMemberIndex=0,lastMemberIndex=48,
+            expected=dict(memberCount=member_count,firstMemberIndex=0,lastMemberIndex=member_count-1,
                 completeSelectedReturnProved=True,allRootChildSourceJoinsProved=True,
                 actionGroupUsesSelectedFinitePrograms=True,physicalEofRequired=True,
                 existingRootWrapperRequired=True,newOrNullRootAdmitted=False,
@@ -593,10 +595,10 @@ def decode_current_skill_prefix(data,*,operation,source=LABEL):
                 raise ValueError(f'{LABEL}.root:physical-EOF-required:offset={reader.pos}:remaining={reader.limit-reader.pos}:source={source}')
             whole_root=True
         else:
-            reason=LABEL+'.tail:unproved-current-SkillData-member'+str(fields[-1]['memberIndex']+1)+'-through48'
+            reason=LABEL+'.tail:unproved-current-SkillData-member'+str(fields[-1]['memberIndex']+1)+f'-through{member_count-1}'
     except ValueError as error:reason=str(error)
     return dict(status='exact-current-skill'if whole_root else('exact-current-prefix' if len(fields)>1 else 'exact-field0-prefix')if whole_group else'unsupported-current-prefix',
-        skillDataMemberCount=49,parserCursor=reader.pos,hardLimit=len(data),
+        skillDataMemberCount=member_count if type(member_count)is int else 49,parserCursor=reader.pos,hardLimit=len(data),
         byteRanges=reader.ranges,records=reader.records,actionGroup=group,
         rootFields=fields,lastCompleteMemberIndex=fields[-1]['memberIndex']if fields else None,
         timelineRecordsExact=sum(r['kind']=='timeline-record'for r in reader.records),

@@ -7,12 +7,13 @@ TYPES=frozenset(('Beyond.Gameplay.Core.TimelineAction+TimelineActionData',
 
 def program(regions,entry,s,*,constructor):
     if type(constructor)is not bool:raise ValueError('buffTimelineFactory.literal-profile')
-    g=BytesPath(regions,entry)
-    g.take('48895c2410','57','4883ec20')if constructor else g.take('4053','4883ec20')
-    ready=g.relative('803d')+1;g.take('00','488bf9'if constructor else'488bd9');g.branch('75',True,1)
+    g=BytesPath(regions,entry);barrier_tail=not constructor or g.bytes.get(entry)==0x40
+    g.take('4053','4883ec20')if barrier_tail else g.take('48895c2410','57','4883ec20')
+    ready=g.relative('803d')+1;g.take('00','488bd9'if barrier_tail else'488bf9')
+    j_ready=g.bytes.get(g.at)==0x75;g.branch('75'if j_ready else'74',j_ready,1)
     site=g.at;cell=g.relative('488b0d');g.call(s['allocate']);g.take('4885c0')
-    g.branch('74',False,1)if constructor else g.branch('75',True,1)
-    if constructor:
+    j_alloc=g.bytes.get(g.at)==0x75;g.branch('75'if j_alloc else'74',j_alloc,1)
+    if not barrier_tail:
         disabled=g.relative('833d')+1;g.take('00','48894710')
         if disabled!=s['disabled']:raise ValueError('buffTimelineFactory.same-disabled-collector')
         g.branch('74',True,1);g.take('488b5c2438','4883c420','5f','c3')
@@ -23,7 +24,7 @@ def program(regions,entry,s,*,constructor):
         allocationTarget=s['allocate'],baseHolderOffset=16,typedCacheOffset=None,
         sameAllocatedOriginalStored=True,inlineHolderWrites=[dict(offset=16,bytes=8,sameAllocatedReference=True)],
         entryRspRestored=True,allNonvolatilesRestored=True,
-        normalReturn=constructor,normalReturnViaBarrier=not constructor,
+        normalReturn=not barrier_tail,normalReturnViaBarrier=barrier_tail,
         originalConstructorCalled=False,allocationConditional='Normal fresh zeroed allocation of the exact typed Original; initialized metadata and disabled collector.')
 
 

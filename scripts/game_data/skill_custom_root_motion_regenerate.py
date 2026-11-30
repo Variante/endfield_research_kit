@@ -32,13 +32,37 @@ SCHEMA = 'endfield.skill-custom-root-motion-native-contract.v2'
 CONTRACT_PATH = CONTRACTS_DIR / 'skill_custom_root_motion_native.json'
 
 
-def select_reads(rows: list[dict[str, Any]], count: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Select calls whose RCX is the saved reader; retain the inline DWORD proof.
+_BYTE_REGS = r'(?:[a-d]l|sil|dil|bpl|r\d+b)'
 
-    The reviewed code generator saves the reader in RBP. A change in that
-    convention is a refusal, not a guessed register substitution.
+
+def reader_register(rows: list[dict[str, Any]]) -> str:
+    """The callee-saved register the prologue copies the incoming reader (RCX) into.
+
+    Exactly one ``mov REG, rcx`` must precede the first call; RCX is the
+    MemoryPackReader by the Deserialize ABI proved for the wrapper method.
     """
-    headers = [i for i, row in enumerate(rows) if re.fullmatch(r'cmp \w+b, 0x' + f'{count:x}', row['text'])]
+    found = []
+    for row in rows:
+        if row['text'].startswith('call '):
+            break
+        m = re.fullmatch(r'mov (r(?:bx|bp|si|di|1[2-5])), rcx', row['text'])
+        if m:
+            found.append(m.group(1))
+    if len(found) != 1:
+        raise RouteRefused(f'reader-register:matches={found}')
+    return found[0]
+
+
+def select_reads(rows: list[dict[str, Any]], count: int, *, image: Any = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Select calls whose RCX is the saved reader; retain the LayerMask DWORD proof.
+
+    The reader register comes from the prologue copy of RCX. LayerMask is
+    either read inline (EnsureRemaining(4) slow call, then DWORD load and
+    Advance(4)) or, in current codegen, by one helper whose body performs the
+    same check/load/Advance(4) sequence; any other shape refuses.
+    """
+    reader = reader_register(rows)
+    headers = [i for i, row in enumerate(rows) if re.fullmatch(r'cmp ' + _BYTE_REGS + r', 0x' + f'{count:x}', row['text'])]
     if len(headers) != 1:
         raise RouteRefused(f'header-count={count}:matches={len(headers)}')
     header = rows[headers[0]]
@@ -49,14 +73,18 @@ def select_reads(rows: list[dict[str, Any]], count: int) -> tuple[dict[str, Any]
             raise RouteRefused(f"normal-path-undecodable={row['va']}")
         pending.append(row)
         if text.startswith('mov rcx,'):
-            rcx_reader = text == 'mov rcx, rbp'
+            rcx_reader = text == f'mov rcx, {reader}'
         if text.startswith('call '):
             if rcx_reader:
                 selected.append({'call': row, 'setup': pending})
             pending, rcx_reader = [], False
-        # Exactly the reviewed count plus the raw4 EnsureRemaining slow path.
-        if len(selected) == count + 1:
+        if text == 'ret':
             break
+    if len(selected) == count and image is not None:
+        helper = selected[12]
+        helper['inline'] = layer_mask_helper(image, int(helper['call']['text'].split()[1], 16))
+        return header, selected
+    selected = selected[:count + 1]
     if len(selected) != count + 1:
         raise RouteRefused(f'reader-call-count:expected={count + 1}:actual={len(selected)}')
     # LayerMask is the sole inline primitive at member 12. Its preceding
@@ -65,12 +93,30 @@ def select_reads(rows: list[dict[str, Any]], count: int) -> tuple[dict[str, Any]
     if not any(r['text'] == 'mov edx, 0x4' for r in ensure['setup']):
         raise RouteRefused('layer-mask:missing-EnsureRemaining(4)')
     texts = [r['text'] for r in advance['setup']]
-    required = ['mov rbx, [rbp+0x50]', 'mov edx, 0x4', 'mov rcx, rbp', 'mov ebx, [rbx]']
+    required = [f'mov rbx, [{reader}+0x50]', 'mov edx, 0x4', f'mov rcx, {reader}', 'mov ebx, [rbx]']
     if not all(t in texts for t in required):
         raise RouteRefused(f'layer-mask:inline-DWORD-or-Advance(4):actual={texts}')
     advance['inline'] = [r for r in ensure['setup'] + advance['setup'] if r['text'] in required]
     del selected[12]
     return header, selected
+
+
+def layer_mask_helper(image: Any, target: int) -> list[dict[str, Any]]:
+    """Current LayerMask reader: check 4 remaining, load the DWORD, Advance(4), return it."""
+    rows = image.mapper.decode_x64_subset(image.pe.bytes_at_va(target, 96), target, stop_offset=96)
+    stop = next((i for i, r in enumerate(rows) if r['text'] == 'ret'), None)
+    if stop is None:
+        raise RouteRefused('layer-mask-helper:no-ret')
+    texts = [r['text'] for r in rows[:stop + 1]]
+    expected = ['mov [rsp+0x8], rbx', 'push rdi', 'sub rsp, 0x20', 'cmp [rcx+0x30], 0x4', 'mov rdi, rcx', None,
+                'mov rbx, [rdi+0x50]', 'mov edx, 0x4', 'mov rcx, rdi', 'mov ebx, [rbx]', None,
+                'mov eax, ebx', 'mov rbx, [rsp+0x30]', 'add rsp, 0x20', 'pop rdi', 'ret']
+    if len(texts) != len(expected) or any(e is not None and e != t for e, t in zip(expected, texts)):
+        raise RouteRefused(f'layer-mask-helper:unreviewed-body:{texts}')
+    if not texts[5].startswith('jcc ') or not texts[10].startswith('call 0x'):
+        raise RouteRefused('layer-mask-helper:branch-or-advance')
+    prove_primitive(image, int(texts[10].split()[1], 16), 'raw4')
+    return rows[:stop + 1]
 
 
 def check_members(plan: list[dict[str, Any]], members: Any) -> None:
@@ -105,14 +151,28 @@ def prove_primitive(image: Any, target: int, kind: str) -> None:
         # and both consumed counters. EDX=4 is proved at the parent callsite.
         required=(b'\x48\x63\xfa', b'\x2b\xf7', b'\x48\x01\x7b\x50', b'\x01\x7b\x40', b'\x01\x7b\x44')
         if not all(op in data for op in required):
-            raise RouteRefused('primitive-Advance:unreviewed-body')
+            # Current codegen: the member read calls the LayerMask helper,
+            # which itself calls the Advance primitive proved above.
+            layer_mask_helper(image, target)
         return
     rows=image.mapper.decode_x64_subset(data,target,stop_offset=len(data))
     stop=next((i for i,r in enumerate(rows) if r['text']=='ret'),None)
     if stop is None: raise RouteRefused(f'primitive={kind}:no-ret')
     texts=[r['text'] for r in rows[:stop+1]]
-    required=['mov esi, [rax]', 'add [rbx+0x50], 0x4', 'add [rbx+0x40], 0x4', 'add [rbx+0x44], 0x4']
-    if any(t.startswith('db ') for t in texts) or not all(t in texts for t in required):
+    # One unmanaged load of the kind's width from the cursor, the cursor and
+    # both consumed counters advanced by that width, and the loaded register
+    # returned in the ABI result register.
+    shapes={'int32':(4,'mov esi, [rax]','mov eax, esi'),'float':(4,'movss xmm6, [rax]','movaps xmm0, xmm6'),
+            'int64':(8,'mov rsi, [rax]','mov rax, rsi'),'uint64':(8,'mov rsi, [rax]','mov rax, rsi')}
+    if kind not in shapes: raise RouteRefused(f'primitive={kind}:unreviewed-kind')
+    width,load,result=shapes[kind]
+    required=[f'cmp [rcx+0x30], {width:#x}','mov rax, [rbx+0x50]',load,f'add edi, {-width:#x}',f'add [rbx+0x50], {width:#x}',
+              f'add [rbx+0x40], {width:#x}',f'add [rbx+0x44], {width:#x}','mov [rbx+0x30], edi',result]
+    legacy=['mov esi, [rax]','add [rbx+0x50], 0x4','add [rbx+0x40], 0x4','add [rbx+0x44], 0x4']
+    loads=[t for t in texts if t.endswith(', [rax]')]
+    ok=all(t in texts for t in required) and loads==[load]
+    if kind=='int32' and not ok: ok=all(t in texts for t in legacy)
+    if any(t.startswith('db ') for t in texts) or not ok:
         raise RouteRefused(f'primitive={kind}:unreviewed-body')
 
 
@@ -161,7 +221,7 @@ def regenerate(contract: dict[str, Any], *, opener: Any = open_selected_build) -
             out['codeWindows'].append(_window(image,fragment,fragment+size,'complete chained pdata fragment'))
     start=base+out['methods'][0][3]
     rows=image.mapper.decode_x64_subset(image.pe.bytes_at_va(start,extents[start]-start),start,stop_offset=extents[start]-start)
-    header, reads=select_reads(rows,len(plan))
+    header, reads=select_reads(rows,len(plan),image=image)
     out['memberCountInstruction']={'rva':int(header['va'],16)-base,'hex':header['bytes'].replace(' ','').upper()}
     owner=image.metadata.types[entry['typeDefinition']]
     setters=image.setter_methods(owner,parameter='typeName',label='skillCustomRootMotionRegenerate')
@@ -187,7 +247,18 @@ def regenerate(contract: dict[str, Any], *, opener: Any = open_selected_build) -
     normal=_window(image,int(header['va'],16),int(reads[-1]['call']['va'],16)+5,'reviewed normal-path reads')
     contexts=_nested_contexts(image,normal)
     expected=[c['typeName'] for c in contract['nestedContexts'] if c['typeName']!='UnityEngine.LayerMask']
-    if [c['typeName'] for c in contexts]!=expected:
+    # Current codegen reads LayerMask through a typed helper: exactly one
+    # LayerMask context, loaded inside the raw4 member's own call setup.
+    raw4=[i for i,r in enumerate(out['orderedSourceReads']) if r['kind']=='raw4']
+    masks=[c for c in contexts if c['typeName']=='UnityEngine.LayerMask']
+    if masks:
+        if len(masks)!=1 or len(raw4)!=1 or raw4[0]==0: raise RouteRefused('layer-mask-context:count')
+        lo=int(reads[raw4[0]-1]['call']['va'],16)-base; hi=int(reads[raw4[0]]['call']['va'],16)-base
+        if not lo<masks[0]['instructionRva']<hi: raise RouteRefused('layer-mask-context:not-raw4-setup')
+        contexts_checked=[c for c in contexts if c is not masks[0]]
+    else:
+        contexts_checked=contexts
+    if [c['typeName'] for c in contexts_checked]!=expected:
         raise RouteRefused(f'nested-contexts:expected={expected}:actual={[c["typeName"] for c in contexts]}')
     for c in contexts:
         out['nestedContexts'].append({k:c[k] for k in ('instructionRva','instructionHex','usageRawHex','methodSpecIndex','methodSpec','argumentRawHex','typeDefinition','typeName')} | {'cellRva':c['cellVa']-base})

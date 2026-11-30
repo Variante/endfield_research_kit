@@ -22,12 +22,15 @@ def _concrete_element(image,ctx,usage,*,element_type,profile):
     """Explicit nominal gates; none supplies an element wire width."""
     from scripts.game_data.memorypack.skill_root_prefix_sources import bind_typed_read
     primitives={'uint32':('uint',9),'int32':('int',8),'boolean':('bool',2)}
-    need('finite-element-profile',True,profile in('value-record',*primitives))
+    need('finite-element-profile',True,profile in('value-record','enum32',*primitives))
     if profile in primitives:need('explicit-primitive-name',primitives[profile][0],element_type)
     typed=bind_typed_read(image,usage,method_name='ReadUnmanagedArray',argument=element_type,kind=primitives[profile][1]if profile in primitives else 17)
     if profile in primitives:
         raw=image.pe.bytes_at_va(typed['argumentPointer'],16)
         need('exact-ordinary-primitive-record',bytes((primitives[profile][1],128)),raw[10:12])
+    elif profile=='enum32':
+        need('ordinary-int32-enum-element',True,ctx.is_value_type(element_type)and ctx.is_enum(element_type))
+        need('enum32-backing',(element_type,'int',16),ctx.field(element_type+'::value__'))
     else:need('ordinary-non-enum-element',True,ctx.is_value_type(element_type)and not ctx.is_enum(element_type))
     return typed
 
@@ -35,6 +38,11 @@ def _concrete_element(image,ctx,usage,*,element_type,profile):
 def derive(image,usage,*,element_type):
     """Existing ordinary17 non-enum value-record entry; unchanged scope."""
     return _derive_context(image,usage,element_type=element_type,profile='value-record')
+
+
+def derive_enum32(image,usage,*,element_type):
+    """Exact Int32-backed enum17/80 context; no width, count or parent admission."""
+    return _derive_context(image,usage,element_type=element_type,profile='enum32')
 
 
 def derive_uint32(image,usage):

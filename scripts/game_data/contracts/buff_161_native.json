@@ -2,58 +2,82 @@
   "schemaVersion": 1,
   "methods": [
     [
-      123026,
+      192628,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_ShowSquadTipsAction_DataForMemoryPack+Beyond_Gameplay_Core_ShowSquadTipsAction_DataForMemoryPackFormatter",
       "Deserialize",
-      73025472
+      95440864
     ],
     [
-      123025,
+      192627,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_ShowSquadTipsAction_DataForMemoryPack",
       "Deserialize",
-      73025568
+      95440960
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 73025472,
-      "endRva": 73025561,
-      "sha256": "A5E65501FCE2E5AAD9CB2C61465B47DFFE31B3C43D1717EAA06A956722E2D3BC",
+      "startRva": 95440864,
+      "endRva": 95440955,
+      "sha256": "0D5E979CDFECF3D94A60B61C19AB7748AFB731D2535829F71DA471CF4C6BB5B3",
       "boundary": "formatter initialization and forwarding"
     },
     {
-      "startRva": 73025568,
-      "endRva": 73025931,
-      "sha256": "3B0FC03EDB697DD8F63761BBE0E000B294B7330CF444510555819FA8FF559429",
+      "startRva": 95440960,
+      "endRva": 95441078,
+      "sha256": "FBB4EB072A3B3D33B21C05A6AAEE0DD43041CFEA5E8D95E7ED5CF04D6782F8E8",
       "boundary": "header5 initialization and normal return"
     },
     {
-      "startRva": 83864876,
-      "endRva": 83864889,
-      "sha256": "6F34E8F9B967FF5EC8A1EF540E3E79DDDA19512F15EEF0B685396C60BF1D5AA8",
-      "boundary": "existing output rejoin"
+      "startRva": 95441078,
+      "endRva": 95441312,
+      "sha256": "8910498FF0DBAA7CC61B16C3AD6A82CD95822C9E4E7E09D713610E5444CCE1EE",
+      "boundary": "header5 initialization and normal return"
     },
     {
-      "startRva": 83864945,
-      "endRva": 83864966,
-      "sha256": "DAB5DE8FA907A2953CD7A8366DD7F60FB27B94D29CFFC6C14EDC36173023FC8A",
-      "boundary": "FF clear and epilogue rejoin"
+      "startRva": 95441312,
+      "endRva": 95441323,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "header5 initialization and normal return"
+    },
+    {
+      "startRva": 95441323,
+      "endRva": 95441329,
+      "sha256": "414CE939ACF07963395ABF18BE6E18D7F1761AA4443B1E285CD1A126B2F76562",
+      "boundary": "header5 initialization and normal return"
+    },
+    {
+      "startRva": 107584204,
+      "endRva": 107584217,
+      "sha256": "72D70CF89DD24E10F41F97502D77FB41114A7ACFF9DF29C675C1EEA0A564999B",
+      "boundary": "header5 initialization and normal return"
+    },
+    {
+      "startRva": 107584217,
+      "endRva": 107584273,
+      "sha256": "1C63D292EDCDD1AC501890F317F027A53F601C563E1716C2F0B0FC457BAE88C0",
+      "boundary": "header5 initialization and normal return"
+    },
+    {
+      "startRva": 107584273,
+      "endRva": 107584294,
+      "sha256": "4CB6444FACE02EEB6704834F0284866A7D51F986135A9125E541B2620A08F8B0",
+      "boundary": "header5 initialization and normal return"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 73025791,
-      "instructionHex": "488B152255AE08",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 95441183,
+      "instructionHex": "488B15B2945D09",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17

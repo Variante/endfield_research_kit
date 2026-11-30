@@ -41,6 +41,7 @@ DECLARATIONS=(
  ('reduceDamageForGuard','bool','bool'),
  ('reduceDamageForGuardRatio','float','single'),
  ('simpleCalculation','bool','bool'),
+ ('snapshotBlackboardKey','string','pool'),
  ('takeAtkSnapshot','bool','bool'),
  ('updatePositionOnCoalition','bool','bool'),
 )
@@ -65,7 +66,7 @@ def derive_reference(image,pins):
         referenceReaderMethodDefinition=abi['referenceReaderMethodDefinition'],referenceReaderTargetRva=abi['referenceReaderTargetRva'],
         proof=dict(caller=caller,referenceABI=abi),childGrammarsAdmitted=False,actualParentJoinAdmitted=False,
         wholeDamageUnitAdmitted=False,wholeSkillDataAdmitted=False,
-        evidenceBoundary='Exact complete current DamageUnit34 caller/new/FF/return, own holder/getter/factory, eager canonical ordinary adapter and Reader ABI. Delegated reference/union/list/effect grammars, actual enclosing action/list and runtime selection remain separate obligations.')
+        evidenceBoundary='Exact complete current DamageUnit35 caller/new/FF/return, own holder/getter/factory, eager canonical ordinary adapter and Reader ABI. Delegated reference/union/list/effect grammars, actual enclosing action/list and runtime selection remain separate obligations.')
 
 
 def derive_hit_sound(image,pins):

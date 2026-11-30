@@ -87,6 +87,79 @@ def data_pair_positive_program(regions,entry,offsets,s,*,iterations=1,new=True):
         condition='Positive signed count within the declared cap, matching closed DataPair contexts, selected nominal value32 callback and normal helpers. New typed allocation is zeroed with capacity exactly the unchanged saved count; existing list has size0 and capacity at least that count. Sufficient buffered disjoint Reader/source/output/frame, valid arrays and disabled or compatible value barriers are required.')
 
 
+def data_pair_positive_program_current(regions,entry,offsets,s,*,iterations=1,new=True):
+    """Current codegen of the same closed list: identical semantics, new register plan.
+
+    The count is held in EDI (not EBP), the formatter self in RSI, the output in
+    R15, the provider result in R12 and the index in R14D; the existing-list
+    path calls Clear after a lazy RGCTX init instead of testing the size. A
+    missing ``arrayAllocate``/``dispatch`` symbol is read from its own exact
+    call site and then pinned for every later witness through ``s``.
+    """
+    need('explicit-loop-witness',True,type(iterations)is int and iterations in(1,2))
+    need('literal-new-path',True,type(new)is bool)
+    g=BytesPath(regions,entry)
+    def call(name):
+        if name in s:g.call(s[name])
+        else:s[name]=g.relative('e8')
+    cur,rem,adv,used,total=(bytes((offsets[n],)).hex()for n in('currentPtr','bufferLength','advancedCount','consumed','totalLength'))
+    g.take('4053','55','56','57','4157','4883ec70','837a'+rem+'04','0f57c0','0f11442450',
+        '498bf1','4d8bf8','0f11442460','488bda');g.branch('0f8c',False)
+    g.take('488b43'+cur,'8b38','8b6b'+rem,'83c5fc');g.branch('0f88',False)
+    g.take('488343'+cur+'04','8343'+adv+'04','8343'+used+'04','896b'+rem,
+        '486343'+used,'488b4b'+total,'482bc8','4863c7','483bc8');g.branch('0f8c',False)
+    g.take('4c89b424b0000000','83ffff');g.branch('0f84',False)
+    g.take('4c89a424a0000000','4c89ac24a8000000','49833f00');g.branch('0f85',not new)
+    if new:
+        g.take('488b4e20','33d2','488b89c0000000');g.call(s['context'])
+        g.take('488bc8');g.call(s['allocate']);g.take('488be8','4885c0');g.branch('0f84',False)
+        g.take('488b4e20','488b91c0000000','488b4a08','4883792000');g.branch('0f84',False)
+        g.take('85ff');g.branch('0f88',False)
+        g.take('488b4620','488b88c0000000','4c8b7108','498b4620','488b88c0000000');g.branch('0f85',True)
+        g.take('ba01000000');g.call(s['context'])
+        g.take('488bd7','488bc8');allocation=g.at;call('arrayAllocate');g.jump('e9')
+        g.take('488d4d10','48894510');g.call(s['barrier'])
+        g.take('498bcf','49892f');g.call(s['barrier'])
+    else:
+        allocation=None
+        g.take('488b4620','498b2f','488b88c0000000','488b4110','4883782000');g.branch('75',True,1)
+        g.take('488b4620','488bcd','488b90c0000000','488b5210');g.call(s['clear']);g.take('90');g.jump('e9')
+    provider_site=g.at;provider_cell=g.relative('488b0d')
+    g.take('83b9e000000000');g.branch('0f84',False)
+    g.take('488b4620','488b88c0000000','488b4918');g.call(s['provider'])
+    g.take('4533f6','4c8be0','85ff');g.branch('7f',True,1)
+    loop=g.at;prefix=list(g.seen);bodies=[];callbacks=[];backedge=None
+    for i in range(iterations):
+        need('same-owned-loop-entry',loop,g.at);before=len(g.seen)
+        g.take('0f57c0','0f11442450','0f11442460','4d85e4');g.branch('0f84',False)
+        g.take('4c8d4c2450','4c8bc3','498bd4');callbacks.append(g.at);call('dispatch')
+        g.take('0f10442450','498b2f','0f104c2460','0f11442420','0f114c2430','4885ed')
+        g.branch('0f84',False)
+        g.take('488b4620','488b88c0000000','488b4130','4883782000');g.branch('0f84',False)
+        g.take('488b4620','488b5510','488b88c0000000','4c8b6930','ff451c','4885d2');g.branch('0f84',False)
+        g.take('48634d18','3b4a18');g.branch('73',False,1)
+        g.take('8d4101','894518','3b4a18');g.branch('0f83',False)
+        g.take('488d4101','48ffc1','48c1e005','48c1e105','4803ca','0f110410','0f114c1010')
+        g.call(s['barrier']);g.take('41ffc6','443bf7');backedge=g.at;g.branch('0f8c',i+1<iterations)
+        bodies.append(g.seen[before:])
+    g.jump('e9')
+    g.take('4c8bac24a8000000','4c8ba424a0000000','4c8bb424b0000000',
+        '4883c470','415f','5f','5e','5d','5b','c3')
+    if iterations==2:need('identical-complete-second-loop',bodies[0],bodies[1])
+    return dict(selectedBytes=g.seen,prefix=prefix,loopBodies=bodies,loopEntry=loop,loopBackEdge=backedge,
+        newList=new,countWitness=iterations,headerBytes=4,signedCountBits=32,
+        savedCount='edi',index='r14d initialized zero; INC followed by signed compare to unchanged edi',
+        callbackSites=callbacks,callbackAbi=dict(rdx='same selected formatter',r8='same Reader',r9='local zero32 output'),
+        callbackManagedBytes=32,elementWireBytes=None,arrayDataOffset=32,arrayStride=32,
+        copiedChunkOffsets=[0,16],listOffsets=dict(items=16,count=24,version=28,arrayLength=24),
+        listCountIncrementEachIteration=True,versionIncrementEachIteration=True,
+        positiveAllocationSite=allocation,capacityPassedFromSavedCount=new,
+        arrayTypeContextSlot=1,providerSite=provider_site,providerCell=provider_cell,
+        normalReturn=True,entryRspRestored=True,positiveGrowthPathAdmitted=False,
+        existingListCleared=not new,
+        condition='Positive signed count within the declared cap, matching closed DataPair contexts, selected nominal value32 callback and normal helpers. New typed allocation is zeroed with capacity exactly the unchanged saved count; an existing list is cleared through the proved Clear and has capacity at least that count. Sufficient buffered disjoint Reader/source/output/frame, valid arrays and disabled or compatible value barriers are required.')
+
+
 def _derive_collection(image,pins,collection,*,count_limit=4096):
     """Compose a freshly source-proved selected list with its own child."""
     from scripts.game_data.il2cpp.generic_entries import GenericEntries
@@ -110,9 +183,13 @@ def _derive_collection(image,pins,collection,*,count_limit=4096):
         row=rows[source['pointer']+offset];raw=bytes.fromhex(row['bytes'])
         need('positive-list-direct-call',(5,232),(len(raw),raw[0]));return control_transfer(row)['target']
     s={k:base+v for k,v in collection['helperRvas'].items()}
-    s.update(arrayAllocate=call(631),dispatch=call(449))
     offsets=scalar.reader_offsets(image,LABEL);offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
-    programs=[data_pair_positive_program(source['regions'],source['pointer'],offsets,s,iterations=n,new=new)
+    try:
+        s.update(arrayAllocate=call(631),dispatch=call(449))
+        program=data_pair_positive_program
+    except (KeyError,ValueError):
+        program=data_pair_positive_program_current
+    programs=[program(source['regions'],source['pointer'],offsets,s,iterations=n,new=new)
         for new in(True,False)for n in(1,2)]
     child_component=derive_data_pair_child(image,pins)
     child=child_component['proof']['child'];transfer=child_component['proof']['transfer']

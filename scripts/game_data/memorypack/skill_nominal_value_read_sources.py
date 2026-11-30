@@ -39,10 +39,11 @@ def _provider(image,body,s,*,inline_only=False):
     from scripts.game_data.memorypack.skill_root_buff_id_transfer import provider_program
     from scripts.game_data.memorypack import pooled_global_buff_id_sources as value8
     candidates=[]
-    profiles=[('inline-short',dict(typeHandle=52,backend=79,indexed=96,assignable=116),hidden.provider_program)]
-    if not inline_only:profiles.extend((
-        ('inline-near',dict(typeHandle=56,backend=87,indexed=104,assignable=120),provider_program),
-        ('called-cast',dict(typeHandle=52,backend=79,indexed=96,cast=107),value8.compared_provider)))
+    profiles=[
+        ('inline-short',dict(typeHandle=52,backend=79,indexed=96,assignable=116),hidden.provider_program),
+        ('inline-near',dict(typeHandle=56,backend=87,indexed=104,assignable=120),provider_program)]
+    if not inline_only:profiles.append(
+        ('called-cast',dict(typeHandle=52,backend=79,indexed=96,cast=107),value8.compared_provider))
     errors=[]
     for name,offsets,program in profiles:
         try:

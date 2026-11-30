@@ -46,7 +46,7 @@ INT_WRAPPER = "Beyond.MemoryPack.Beyond_Blackboard_BlackboardIntForMemoryPack"
 INT_BASE = "Beyond.MemoryPack.Beyond_Blackboard_BlackboardParamBase_int_int_ForMemoryPack"
 STORE_KINDS = (
     "qword-rcx-disp8", "qword-rcx-disp32", "qword-rax-disp32",
-    "byte-rcx-disp8", "byte-rcx-disp32", "byte-rax-disp8",
+    "byte-rcx-disp8", "byte-rcx-disp32", "byte-rax-disp8", "byte-rax-disp32",
 )
 CONTEXT_KINDS = {"list", "object", "packed-gameplay-tag-array"}
 INLINE_SOURCE = {"raw8": "837F3008", "byte": "837F3001"}
@@ -66,6 +66,8 @@ def expected_store(kind: str, offset: int) -> bytes | None:
         return b"\x88\x81" + struct.pack("<I", offset)
     if kind == "byte-rax-disp8":
         return b"\x44\x88\x70" + bytes((offset,)) if 0 <= offset < 128 else None
+    if kind == "byte-rax-disp32":
+        return b"\x44\x88\xb0" + struct.pack("<I", offset)
     raise ValueError(f"store-kind={kind}")
 
 

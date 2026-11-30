@@ -2,58 +2,88 @@
   "schemaVersion": 1,
   "methods": [
     [
-      120484,
+      189764,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_GetAITransDataAction_DataForMemoryPack+Beyond_Gameplay_Core_GetAITransDataAction_DataForMemoryPackFormatter",
       "Deserialize",
-      67977120
+      89842096
     ],
     [
-      120483,
+      189763,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_GetAITransDataAction_DataForMemoryPack",
       "Deserialize",
-      67977216
+      89842192
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 67977120,
-      "endRva": 67977213,
-      "sha256": "5CB2A75B80AA23E5030CE8F02143647FD67453DA9DEBD0A01FC1F9307A75815D",
+      "startRva": 89842096,
+      "endRva": 89842189,
+      "sha256": "6500145C7341D0020F0C4779F874B117969FAA08A35172A78DD25B97F32E9B8F",
       "boundary": "formatter initialization and forwarding"
     },
     {
-      "startRva": 67977216,
-      "endRva": 67977630,
-      "sha256": "E588DFDE544403563EC7FC068203FAEAC8680EF7D0B78AD61C3BF2981DA19F8D",
+      "startRva": 89842192,
+      "endRva": 89842259,
+      "sha256": "FBAE6357CF02AC791879C348287B8A4F49EBEC4796E98BF4F5E2CCE76EA8B557",
       "boundary": "header6 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83328450,
-      "endRva": 83328463,
-      "sha256": "23D468E176BF6483CA787AE5300C6340DDF1F6B37A6193F6D6FD34E19F22F82D",
-      "boundary": "existing output rejoin"
+      "startRva": 89842259,
+      "endRva": 89842527,
+      "sha256": "836B0EA21FC74FA68D966DCD7E18FE1A89F3C57E49C0CE55F4174D9387E23CD8",
+      "boundary": "header6 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83328519,
-      "endRva": 83328540,
-      "sha256": "0832499900404E809F4EFDCE3B3D8C97763B9AEB671C076F8A89B673A2211E76",
-      "boundary": "FF clear and epilogue rejoin"
+      "startRva": 89842527,
+      "endRva": 89842538,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 89842538,
+      "endRva": 89842544,
+      "sha256": "C1D59A6938E199B5BD506D181839A28DB34785E62059466F46119210F9C47A36",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 89842544,
+      "endRva": 89842604,
+      "sha256": "2B1D81FB645CCFC390ED3DE89846C9265ED7FB6D182237861E91E8C4D8DB2A3E",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107053888,
+      "endRva": 107053901,
+      "sha256": "DDDA28E554A6AFFA861792F101FE593240741B3CCF0C8B42628CAC7623D0CC59",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107053901,
+      "endRva": 107053957,
+      "sha256": "0899F23189B13B3402E5FCCF5763BEE215ACA8688165D18A578452C28DC75CE9",
+      "boundary": "header6 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 107053957,
+      "endRva": 107053978,
+      "sha256": "1BE1B79674A8BA028FD896639E16002DEDDBC103C2F5C14A74EA427B96EB0009",
+      "boundary": "header6 normal source reads and initialization through rejoin"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 67977388,
-      "instructionHex": "488B15755DFB08",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 89842364,
+      "instructionHex": "488B151503B309",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17

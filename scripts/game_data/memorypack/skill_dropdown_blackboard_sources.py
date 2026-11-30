@@ -90,8 +90,8 @@ def instance_setter_program(regions,entry,barrier):
         normalReturnViaBarrier=True,entryRspRestored=True,inheritedCachesEquated=False)
 
 
-def dropdown_getter_program(regions,entry,predicate,barrier,*,cache='coherent',original_null=False,compatible=True):
-    """Own actual inverse cache32 branch and inline class predicate paths."""
+def dropdown_getter_program(regions,entry,predicate,barrier,*,cache='coherent',original_null=False,compatible=True,cast=None):
+    """Own actual inverse cache32 branch and inline or nullable-cast class predicate paths."""
     need('dropdown-cache32-path',True,cache in('coherent','empty','stale')
         and type(original_null)is bool and type(compatible)is bool and not(cache=='coherent'and original_null))
     g=BytesPath(regions,entry);g.take('4053','4883ec20');ready=flag(g)
@@ -101,17 +101,24 @@ def dropdown_getter_program(regions,entry,predicate,barrier,*,cache='coherent',o
         if cache=='stale':g.jump('e9')
     usages=[]
     if cache!='coherent':
-        g.take('48897c2430','488b7b10','4885ff');g.branch('74',original_null,1)
-        if original_null:
-            g.take('33c0','48894320');g.jump('eb',1)
-        else:
+        if cast is not None and g.bytes.get(g.at)==0x48 and g.bytes.get(g.at+1)==0x8b and g.bytes.get(g.at+2)==0x15:
             at=g.at;cell=g.relative('488b15');usages.append(dict(instruction=at,cell=cell))
-            g.take('488b0f');g.call(predicate);g.take('84c0');g.branch('74',not compatible,1)
-            if compatible:g.take('488bc7')
-            else:g.take('33c0');g.jump('eb',1)
-            g.take('48894320');at=g.at;again=g.relative('488b15');usages.append(dict(instruction=at,cell=again))
-            need('dropdown-cache32-same-class-cell',cell,again);g.take('488b0f');g.call(predicate)
-        g.take('488d4b20');g.call(barrier);g.take('488b7c2430')
+            g.take('48897c2430','488b7b10','488bcf');g.call(cast);g.take('48894320','488bcf')
+            at=g.at;again=g.relative('488b15');usages.append(dict(instruction=at,cell=again))
+            need('dropdown-cache32-same-class-cell',cell,again);g.call(cast)
+            g.take('488d4b20');g.call(barrier);g.take('488b7c2430')
+        else:
+            g.take('48897c2430','488b7b10','4885ff');g.branch('74',original_null,1)
+            if original_null:
+                g.take('33c0','48894320');g.jump('eb',1)
+            else:
+                at=g.at;cell=g.relative('488b15');usages.append(dict(instruction=at,cell=cell))
+                g.take('488b0f');g.call(predicate);g.take('84c0');g.branch('74',not compatible,1)
+                if compatible:g.take('488bc7')
+                else:g.take('33c0');g.jump('eb',1)
+                g.take('48894320');at=g.at;again=g.relative('488b15');usages.append(dict(instruction=at,cell=again))
+                need('dropdown-cache32-same-class-cell',cell,again);g.take('488b0f');g.call(predicate)
+            g.take('488d4b20');g.call(barrier);g.take('488b7c2430')
     g.take('488b4320','4883c420','5b','c3')
     return dict(selectedBytes=g.seen,metadataReadyFlag=ready,cacheState=cache,originalNull=original_null,
         compatible=compatible,originalHolderOffset=16,typedCacheOffset=32,concreteClassUsages=usages,
@@ -173,7 +180,8 @@ def _closed_setters(image,pins,wrapper,wrappers,base_source,barrier,cache):
                 (DROPDOWN,18,True),[],'dropdown.cache32Getter')
             getter_body=members._body(image,image.method_pointer_va(getter));body=members._body(image,image.method_pointer_va(method))
             predicate=base+base_source['proof']['sourceWindows']['assignable'][0]['startRva']
-            programs=[dropdown_getter_program(getter_body['regions'],getter_body['pointer'],predicate,base+barrier,**path)
+            cast_va=base+base_source['proof']['sourceWindows']['cast'][0]['startRva']
+            programs=[dropdown_getter_program(getter_body['regions'],getter_body['pointer'],predicate,base+barrier,cast=cast_va,**path)
                 for path in({},dict(cache='empty'),dict(cache='stale'),dict(cache='empty',original_null=True),dict(cache='empty',compatible=False))]
             typed=[]
             for program in programs:

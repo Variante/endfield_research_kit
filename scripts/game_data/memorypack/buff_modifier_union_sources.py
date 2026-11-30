@@ -18,24 +18,29 @@ def need(check,condition,actual=None):
 
 def program(regions,entry,s,*,profile,tag,ff=False):
     """Complete finite source paths; tag count never comes from payload bytes."""
-    heal=profile=='heal-pair-esi32'
+    heal=profile in('heal-pair-esi32','heal-pair-edi32')
+    esi=profile=='heal-pair-esi32'
     need('finite-profile',heal or profile=='poise-single-edi32')
     need('finite-tag',type(tag)is int and tag in((0,1)if heal else(0,)))
     need('literal-FF',type(ff)is bool)
     g=BytesPath(regions,entry)
     g.take('48895c2408','4889742418','57','4883ec20')
-    flag=g.relative('803d')+1;g.take('00','498bd8','488bfa'if heal else'488bf2')
-    g.branch('75',True,1)if heal else g.branch('0f84',False)
-    g.take('33f6'if heal else'33ff','488d542438','488bcf'if heal else'488bce','6689742438'if heal else'66897c2438')
+    flag=g.relative('803d')+1;g.take('00','498bd8','488bfa'if esi else'488bf2')
+    g.branch('75',True,1)if esi else g.branch('0f84',False)
+    g.take('33f6'if esi else'33ff','488d542438','488bcf'if esi else'488bce','6689742438'if esi else'66897c2438')
     g.call(s['header']);g.take('84c0');branch(g,4,ff)
     child=None
     if ff:
-        g.take('488933'if heal else'48893b')
+        g.take('488933'if esi else'48893b')
     else:
-        g.take('0fb7742438'if heal else'0fb77c2438','6685f6'if heal else'6685ff')
+        g.take('0fb7742438'if esi else'0fb77c2438','6685f6'if esi else'6685ff')
         if heal:
-            branch(g,5,tag!=0)
-            if tag==1:g.take('6683fe01');branch(g,5,False)
+            if esi:
+                branch(g,5,tag!=0)
+                if tag==1:g.take('6683fe01');branch(g,5,False)
+            else:
+                branch(g,4,tag==0)
+                if tag==1:g.take('6683ff01');branch(g,5,False)
         else:branch(g,5,False)
         g.take('488b0b','4885c9')
         # These two compiler branch layouts both select the just-tested null
@@ -43,7 +48,7 @@ def program(regions,entry,s,*,profile,tag,ff=False):
         if peek(g,2)==b'\x0f\x84'or peek(g)==b'\x74':branch(g,4,True)
         else:branch(g,5,False)
         site=g.at;cell=g.relative('488b15')
-        g.take('488bcf'if heal else'488bce');g.call(s['packable']);g.take('488903')
+        g.take('488bcf'if esi else'488bce');g.call(s['packable']);g.take('488903')
         child=dict(instruction=site,cell=cell)
     if peek(g)in(b'\xe9',b'\xeb'):jump(g)
     g.take('488bcb')

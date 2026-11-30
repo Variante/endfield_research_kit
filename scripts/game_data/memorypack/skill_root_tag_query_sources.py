@@ -44,9 +44,11 @@ def tag_query_program(regions,entry,offsets,s,*,new=False,null=False):
         g.take('4080fe02');g.branch('0f85',False)
         g.take('837b'+rem+'04','488b37');g.branch('0f8c',False)
         g.take('488b43'+cur,'448b30','8b6b'+rem,'83c5fc');g.branch('0f88',False)
-        g.take('488343'+cur+'04','8343'+adv+'04','8343'+used+'04','896b'+rem,'4885f6');g.branch('74',False,1)
+        g.take('488343'+cur+'04','8343'+adv+'04','8343'+used+'04','896b'+rem,'4885f6')
+        g.branch('0f84',False)if g.bytes.get(g.at)==0x0f else g.branch('74',False,1)
         g.take('44897610','488bcb');at=g.at;cell=g.relative('488b15');array_context=dict(instruction=at,cell=cell)
-        g.take('488b3f');g.call(s['array']);g.take('4885ff');g.branch('74',False,1)
+        g.take('488b3f');g.call(s['array']);g.take('4885ff')
+        g.branch('0f84',False)if g.bytes.get(g.at)==0x0f else g.branch('74',False,1)
         g.take('488d4f18','48894718');g.call(s['barrier']);g.take('4c8b742430')
     g.take('488b5c2438','488b6c2440','488b742448','4883c420','5f','c3')
     return dict(selectedBytes=g.seen,metadataReadyFlag=ready,newWrapper=new,ff=null,allocation=allocation,
@@ -82,7 +84,8 @@ def derive(image,pins):
     def call(at):
         row=rows[at];raw=bytes.fromhex(row['bytes']);need('actual-E8',(5,232),(len(raw),raw[0]));return control_transfer(row)['target']
     new=control_transfer(rows[entry+100])['target']
-    s=dict(array=call(entry+186),barrier=call(entry+204),allocate=call(new+7))
+    array_at,barrier_at=(entry+186,entry+204)if entry+186 in rows else(entry+190,entry+212)
+    s=dict(array=call(array_at),barrier=call(barrier_at),allocate=call(new+7))
     offsets=scalar.reader_offsets(image,LABEL)
     paths=[tag_query_program(body['regions'],entry,offsets,s,**options)for options in({},{'new':True},{'null':True})]
     allocation=derive_typed_usage_context(image,paths[1]['allocation']['instruction']-base,label=LABEL+'.allocation')

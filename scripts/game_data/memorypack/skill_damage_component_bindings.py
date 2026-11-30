@@ -60,17 +60,18 @@ def bind_list(join,cap,element):
 
 
 def compose(parent,pins,caps):
+    count=len(DECLARATIONS)
     need('current-parent-reference-scope',parent.get('schema')=='endfield.damage-unit-reference-source.v1'
         and parent.get('status')=='validated-DamageUnit-source-and-reference-adapter'
         and parent.get('nativeInputs')==pins and parent.get('typeName')==TYPE
-        and type(parent.get('memberCount'))is int and parent['memberCount']==34
+        and type(parent.get('memberCount'))is int and parent['memberCount']==count
         and all(parent.get(k)is False for k in('childGrammarsAdmitted','actualParentJoinAdmitted',
             'wholeDamageUnitAdmitted','wholeSkillDataAdmitted')))
     caller=parent['proof']['caller']
     need('complete-source-owned-parent-program',caller.get('typeName')==TYPE
-        and caller.get('wrapperName')==parent.get('wrapperName')and caller.get('memberCount')==34
+        and caller.get('wrapperName')==parent.get('wrapperName')and caller.get('memberCount')==count
         and [(r['fieldName'],r['typeName'],r['kind'])for r in caller['fields']]==list(DECLARATIONS)
-        and [p.get('memberCount')for p in caller['programs']]==[34,34,None]
+        and [p.get('memberCount')for p in caller['programs']]==[count,count,None]
         and all(p.get('normalReturn')is True for p in caller['programs'])and caller.get('wholeRecordAdmitted')is False)
     expected={field for field,_,kind in DECLARATIONS if kind in('reference','list')}
     joins={r['fieldName']:r for r in caller['requiredChildJoins']}
@@ -94,7 +95,7 @@ def compose(parent,pins,caps):
             bindings.append(bind_list(join,cap,caps[element]))
     for key in('referenceReaderMethodDefinition','referenceReaderTargetRva'):
         need('literal-parent-reference-reader:'+key,type(parent.get(key))is int and parent[key]>=0)
-    cap=dict(typeName=TYPE,wrapperName=parent['wrapperName'],memberCount=34,orderedReads=ordered_reads(),
+    cap=dict(typeName=TYPE,wrapperName=parent['wrapperName'],memberCount=count,orderedReads=ordered_reads(),
         nullMarker=255,nullAdmitted=True,wholeGrammarAdmitted=True,ordinaryOriginalReadValueAdmitted=True,
         ownConcreteGetterSemanticsProved=True,ownConcreteFactorySemanticsProved=True,completeSourceOwnedProgram=True,
         **{k:parent[k]for k in('referenceReaderMethodDefinition','referenceReaderTargetRva')})

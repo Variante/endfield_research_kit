@@ -78,6 +78,9 @@ def continuation_program(regions, entry, slots, *, through_member=4):
         occupied.extend(range(slot, slot+width))
     need('disjoint-field-slots', len(occupied), len(set(occupied)))
     g = BytesPath(regions, entry); events = []; failures = []
+    current = g.bytes.get(entry) == 0x48 and g.bytes.get(entry+1) == 0x8b and g.bytes.get(entry+2) == 0x37
+    holder_op = '488b37' if current else '498b1e'
+    reader_op = '488bcb' if current else '488bcf'
 
     def usage():
         at = g.at; cell = g.relative('488b15')
@@ -86,9 +89,9 @@ def continuation_program(regions, entry, slots, *, through_member=4):
     def transfer(index, context):
         name = DECLARATIONS[index][0]; before = len(g.seen)
         call = g.at; target = g.relative('e8')
-        g.take('4885db'); failures.append(g.relative('0f84'))
+        g.take('4885f6' if current else '4885db'); failures.append(g.relative('0f84'))
         need('owned-null-wrapper-target', True, failures[-1] in g.bytes)
-        g.take('488b4b10','4885c9'); failures.append(g.relative('0f84'))
+        g.take('488b4e10' if current else '488b4b10','4885c9'); failures.append(g.relative('0f84'))
         need('owned-null-original-target', True, failures[-1] in g.bytes)
         slot = slots[name]
         if index < 3:
@@ -106,9 +109,9 @@ def continuation_program(regions, entry, slots, *, through_member=4):
     for index in range(1,through_member+1):
         try:
             context = None
-            if index == 1:g.take('498b1e','488bcf')
-            elif index in (2,3):g.take('488bcf');context=usage();g.take('498b1e')
-            else:context=usage();g.take('488bcf','498b1e')
+            if index == 1:g.take(holder_op,reader_op)
+            elif index in (2,3):g.take(reader_op);context=usage();g.take(holder_op)
+            else:context=usage();g.take(reader_op,holder_op)
             transfer(index,context)
         except ValueError as error:
             at,actual = g.seen[-1] if g.seen else (g.at,'unowned')
@@ -119,7 +122,8 @@ def continuation_program(regions, entry, slots, *, through_member=4):
     need('same-owned-null-failure', 1, len(set(failures)))
     return dict(selectedBytes=g.seen, entry=entry, end=g.at,
         orderedFields=events, lastCompleteMember=through_member,
-        nullFailureTarget=failures[0], incomingReader='rdi', incomingRootByref='r14',
+        nullFailureTarget=failures[0], incomingReader='rbx' if current else 'rdi',
+        incomingRootByref='rdi' if current else 'r14',
         unchangedNamedStores=True, directReaderWrites=0,
         completeReturnProved=False, wholeSkillDataAdmitted=False)
 
@@ -162,8 +166,13 @@ def bind_list_component(pins, event, usage, component, *, base):
     need('list-actual-request', usage, component['typedRequest'])
     need('list-actual-target', event['sourceTarget']-base, component['callTargetRva'])
     need('list-only-null-empty', 0, component['countLimit'])
-    need('list-count-witnesses', [-1,0], sorted({p['countWitness'] for p in component['programs']}))
-    need('list-no-element-callbacks', True, all(not p['elementCallbackSites'] for p in component['programs']))
+    if len(component['programs'])==1 and component['programs'][0].get('kind')=='ordered-normal-events':
+        ev,=component['programs']
+        need('list-count-witnesses',['null','zero'],ev['countProfiles'])
+        need('list-no-element-callbacks',False,ev['elementWireAdmitted'])
+    else:
+        need('list-count-witnesses', [-1,0], sorted({p['countWitness'] for p in component['programs']}))
+        need('list-no-element-callbacks', True, all(not p['elementCallbackSites'] for p in component['programs']))
     need('list-no-element-grammar', False, component['elementGrammarAdmitted'])
     return dict(elementType=PAIR,closedListType=PAIR_LIST,collectionCounts=[-1,0],
         elementValueType=True,nullable=True,positiveCountsAdmitted=False,elementCapability=None,elementGrammarAdmitted=False,
@@ -279,12 +288,20 @@ def derive_data_pair_list(image,pins,typed_request,call_target):
     def call(offset):
         row=by_offset[offset];need('data-pair-direct-helper',b'\xe8',bytes.fromhex(row['bytes'])[:1])
         return control_transfer(row)['target']
-    symbols=dict(context=call(158),allocate=call(166),barrier=call(305),provider=call(357))
-    # The cold existing-list block is reached by the actual selected branch.
-    existing=control_transfer(by_offset[139])['target']
-    by_va={int(r['va'],16):r for r in source['rows']}
-    clear_row=by_va[existing+61];need('data-pair-existing-clear-call',b'\xe8',bytes.fromhex(clear_row['bytes'])[:1])
-    symbols['clear']=control_transfer(clear_row)['target']
+    events=None
+    try:
+        symbols=dict(context=call(158),allocate=call(166),barrier=call(305),provider=call(357))
+        # The cold existing-list block is reached by the actual selected branch.
+        existing=control_transfer(by_offset[139])['target']
+        by_va={int(r['va'],16):r for r in source['rows']}
+        clear_row=by_va[existing+61];need('data-pair-existing-clear-call',b'\xe8',bytes.fromhex(clear_row['bytes'])[:1])
+        symbols['clear']=control_transfer(clear_row)['target']
+    except (KeyError,ValueError):
+        # Current codegen inlines the count read and moves every helper call;
+        # prove the same null/empty paths by exact ordered events instead.
+        from scripts.game_data.memorypack.patrol_source_models import value32_empty_events
+        events=value32_empty_events(image,source['pointer']-base,scalar.reader_offsets(image,LABEL))
+        symbols={k:v for k,v in events['symbols'].items() if k!='providerClass'}
     clear_method=slots[2]['methodSpec'][0];clear_registration=entries.resolve(clear_method,[PAIR],[])
     need('data-pair-exact-closed-clear-target',clear_registration['pointer'],symbols['clear'])
     clear_method_row=md.methods[clear_method]
@@ -302,8 +319,9 @@ def derive_data_pair_list(image,pins,typed_request,call_target):
     clear_windows=[_window(image,clear_entry,clear_entry+19,'actual selected closed Clear raw prefix; no unwind/full extent claim'),
         _window(image,clear_return,clear_return+1,'actual selected zero-size Clear return; unselected tail excluded')]
     offsets=scalar.reader_offsets(image,LABEL);offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
-    programs=[data_pair_list_program(source['regions'],source['pointer'],offsets,symbols,count=n,new=new)
-        for n in(-1,0)for new in(True,False)]
+    programs=([events] if events is not None else
+        [data_pair_list_program(source['regions'],source['pointer'],offsets,symbols,count=n,new=new)
+        for n in(-1,0)for new in(True,False)])
     barrier,barrier_proof,_=_fast_barrier(image,symbols['barrier'])
     provider_program=next(p for p in programs if p['providerSite']is not None)
     provider_usage=derive_typed_usage_context(image,provider_program['providerSite']-base,label=LABEL+'.listProvider')
@@ -338,8 +356,9 @@ def derive(image, pins, *, through_member=4):
     prefix = derive_skill_prefix(image,pins)
     base = image.pe.image_base; ctx = NativeReferenceContext(image)
     wrapper = _selected_wrapper(image,WRAPPER)
+    member_count = prefix['memberCount']
     need('root-type', ROOT, wrapper.wrapped_type)
-    need('root-member-count', 49, len(wrapper.members))
+    need('root-member-count', member_count, len(wrapper.members))
     need('named-root-prefix', list(DECLARATIONS[:through_member+1]),
         [(m.name,m.declared_type) for m in wrapper.members[:through_member+1]])
     method = methods(image,wrapper)['Deserialize']
@@ -394,7 +413,7 @@ def derive(image, pins, *, through_member=4):
             referenceBarrier=barrier,referenceBarrierResult=barrier_result)
         reads += [dict(memberIndex=3,fieldName='blackboard',kind='null-empty-value-list',childCapability=LIST_CAPABILITY),
                   dict(memberIndex=4,fieldName='buffInputBase',kind='null-reference',childCapability=NULL_CAPABILITY)]
-    caps['SkillDataContinuation'] = dict(memberCount=49,startMemberIndex=1,lastMemberIndex=through_member,
+    caps['SkillDataContinuation'] = dict(memberCount=member_count,startMemberIndex=1,lastMemberIndex=through_member,
         orderedReads=reads,wholeSkillDataAdmitted=False)
     return json.loads(json.dumps(dict(schema=SCHEMA,status='validated-conditional-components',nativeInputs=pins,
         capabilities=caps,proof=proof,lastCompleteMember=through_member,nextMemberIndex=through_member+1,

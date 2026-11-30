@@ -2,135 +2,108 @@
   "schemaVersion": 1,
   "methods": [
     [
-      119916,
+      189153,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_DispelAction_DataForMemoryPack+Beyond_Gameplay_Core_DispelAction_DataForMemoryPackFormatter",
       "Deserialize",
-      71587504
+      94110016
     ],
     [
-      119915,
+      189152,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_DispelAction_DataForMemoryPack",
       "Deserialize",
-      71587600
+      94110112
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 71587504,
-      "endRva": 71587597,
-      "sha256": "BD564A4272515047D67B17A63F5DC5BD092F4E6AE7DF2B343E7AAA9A6EF90B9A",
+      "startRva": 94110016,
+      "endRva": 94110109,
+      "sha256": "D147148B469429A07516E6F1311CC0525FBBA69AD1F11AAC503EA3421B0394B3",
       "boundary": "formatter complete initialization and forwarding"
     },
     {
-      "startRva": 71587600,
-      "endRva": 71588119,
-      "sha256": "1D5A4DA48BEDA17B2C4CC5D224BC3F6C4E1FFECFEA74744F33CC3D6129B8BBA7",
+      "startRva": 94110112,
+      "endRva": 94110179,
+      "sha256": "566F1C68B17721DF3F2354C115BF9CA7E3BDAD6B965EBC45C4088F0398BAD56B",
       "boundary": "member9 normal source reads through RET"
     },
     {
-      "startRva": 71588119,
-      "endRva": 71588215,
-      "sha256": "BBBC2E55CD3DBFB666AE1395FAB112E4458FC03EE24C774F7490D37EC298F165",
-      "boundary": "complete lazy initialization and rejoin"
+      "startRva": 94110179,
+      "endRva": 94110608,
+      "sha256": "9549CC1C5F0AAD561C228F8AFA5274EE3CB7CD11D3875F497184293A61191EE5",
+      "boundary": "member9 normal source reads through RET"
     },
     {
-      "startRva": 83688796,
-      "endRva": 83688809,
-      "sha256": "95D61F0A1B90520066084FA473243134ACC6D2107C241556F55300A794BF8FA6",
-      "boundary": "existing output preparation and rejoin"
+      "startRva": 94110608,
+      "endRva": 94110619,
+      "sha256": "036EA2B84AA465695DA1C7E6D61B70EEA91754445FC83EF49EE9390BACA62AEA",
+      "boundary": "member9 normal source reads through RET"
     },
     {
-      "startRva": 83688865,
-      "endRva": 83688886,
-      "sha256": "C550255A0099BD75C23A72C4DE29DEA21D62048BF3E6C629DBE69E379A145350",
-      "boundary": "FF clear and epilogue rejoin"
+      "startRva": 94110619,
+      "endRva": 94110625,
+      "sha256": "5D6E30B73C62A533991F157BBA6E684CF2C8450CD4726ED6DCD9C9EB64BA56F6",
+      "boundary": "member9 normal source reads through RET"
+    },
+    {
+      "startRva": 94110625,
+      "endRva": 94110721,
+      "sha256": "E512C97D64D54DC72C763F341A3AEE8CC5B80E2A2A2EAFB96D04DAFE8BAD3AAF",
+      "boundary": "member9 normal source reads through RET"
+    },
+    {
+      "startRva": 107425438,
+      "endRva": 107425451,
+      "sha256": "B171D484FC5F5788555A1D6DE9924AB0A656960CB17F48792E5ED2D1FF55E4B6",
+      "boundary": "member9 normal source reads through RET"
+    },
+    {
+      "startRva": 107425451,
+      "endRva": 107425507,
+      "sha256": "FEA1DEE28387B8C4DE981CC72CAD6977756638CEC09EDA12B5DB86A46F5732D2",
+      "boundary": "member9 normal source reads through RET"
+    },
+    {
+      "startRva": 107425507,
+      "endRva": 107425528,
+      "sha256": "D89D2457A94E967D8FBA15754E46F0A9DADC6ED6C25EEA3B6F94C2A1966658F1",
+      "boundary": "member9 normal source reads through RET"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 71587772,
-      "instructionHex": "488B156546C408",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 94110464,
+      "instructionHex": "488B1521047709",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428448,
+        458091,
         -1,
-        42547
+        16398
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
-      "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
-      "generic": null,
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 71587912,
-      "instructionHex": "488B15D9BCC108",
-      "cellVa": 6660953384,
-      "usageRawHex": "55E512C000000000",
-      "methodSpecIndex": 619178,
-      "methodSpec": [
-        428448,
-        -1,
-        42255
-      ],
-      "argumentRawHex": "44270000000000000000118000000000",
-      "typeDefinition": 10052,
-      "typeName": "Beyond.Gameplay.Core.DispelLevel",
-      "generic": null,
-      "typeKind": 17
-    },
-    {
-      "instructionRva": 71587952,
-      "instructionHex": "488B1591BEC108",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
-      "methodSpec": [
-        428464,
-        -1,
-        16792
-      ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 71587993,
-      "instructionHex": "488B1568BEC108",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
+      "instructionRva": 94110505,
+      "instructionHex": "488B15F8037709",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        16792
+        16398
       ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
-    },
-    {
-      "instructionRva": 71588034,
-      "instructionHex": "4C8B058FF5BA08",
-      "cellVa": 6660509272,
-      "usageRawHex": "37CC0FC000000000",
-      "methodSpecIndex": 517659,
-      "methodSpec": [
-        428464,
-        -1,
-        12732
-      ],
-      "argumentRawHex": "AA2D0000000000000000118000000000",
-      "typeDefinition": 11690,
-      "typeName": "Beyond.Gameplay.Core.GameplayTagQuery",
-      "generic": null,
-      "typeKind": 17
     }
   ],
   "anonymousReadOrder": {
@@ -146,5 +119,5 @@
       "query-profile"
     ]
   },
-  "boundary": "Exact current union registration and module/token joins establish a member9 source order: common byte and three DWORDs, an extra byte and DWORD, two independent target profiles, and a final direct query profile. Both target contexts select MethodSpec 619977 and reuse the existing finite target grammar; the final R8 context selects MethodSpec 517659 with the independent query grammar. The scalar enum context adds no nested header. Preserve null wrappers, independently null targets, null query and null/empty query lists. Unknown nested target members retain the parent incomplete, and completed targets never replace the final query. Complete formatter, normal, initialization, existing-output and FF windows retain whole instructions. Structural-only framing does not establish dispel behavior, level meaning, target ownership, tag semantics, live provider selection, full refill/error parity or whole-BuffData EOF."
+  "boundary": "Exact current union registration and module/token joins establish a member9 source order: common byte and three DWORDs, an extra byte and DWORD, two independent target profiles, and a final direct query profile. Both target contexts select MethodSpec 619977 and reuse the existing finite target grammar; the final R8 context selects MethodSpec 517659 with the independent query grammar. The scalar enum context adds no nested header. Preserve null wrappers, independently null targets, null query and null/empty query lists. Unknown nested target members retain the parent incomplete, and completed targets never replace the final query. Complete formatter, normal, initialization, existing-output and FF windows retain whole instructions. Structural-only framing does not establish dispel behavior, level meaning, target ownership, tag semantics, live provider selection, full refill/error parity or whole-BuffData EOF. Selected build: no generic formatter call remains for the value-type members ['Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority', 'Beyond.Gameplay.Core.DispelLevel', 'Beyond.Gameplay.Core.GameplayTagQuery']; their reviewed contexts were dropped, not re-proved."
 }

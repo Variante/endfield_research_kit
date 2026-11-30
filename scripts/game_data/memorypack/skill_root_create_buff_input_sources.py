@@ -73,9 +73,19 @@ def reader_program(regions,entry,offsets,slots,s,*,new=False,null=False,prepare_
         events.append(dict(fieldName='buffId',kind='pooled-string',sourceCall=at,sourceTarget=s['pool'],inheritedGetter=s['baseGetter']))
         for field,role,kind in(('buffIdKey','setKey','pooled-string'),('readIdFromBlackboard','setFlag','bool')):
             g.take('488b3e','488bcb');at=g.at;g.call(s['pool']if kind=='pooled-string'else s['boolean'])
-            g.take('4885ff');branch(g,'0f84','74',False);g.take('4533c0','488bd0'if kind=='pooled-string'else'0fb6d0','488bcf')
-            setter=g.at;g.call(s[role]);events.append(dict(fieldName=field,kind=kind,sourceCall=at,
-                sourceTarget=s['pool']if kind=='pooled-string'else s['boolean'],setterCall=setter,setterTarget=s[role]))
+            if kind=='bool'and g.bytes.get(g.at)==0x0f and g.bytes.get(g.at+1)==0xb6:
+                g.take('0fb6f0','4885ff');branch(g,'0f84','74',False)
+                inline_flag=flag(g);g.branch('0f84',False)
+                g.take('48837f2000');g.branch('0f84',False)
+                g.take('488b4710','48394720');g.branch('0f85',False)
+                g.take('488b4720','4885c0');branch(g,'0f84','74',False)
+                g.take('408870'+bytes((slots['readIdFromBlackboard'],)).hex())
+                events.append(dict(fieldName=field,kind=kind,sourceCall=at,sourceTarget=s['boolean'],
+                    inlineCachedSetterReadyFlag=inline_flag,ownFieldOffset=slots['readIdFromBlackboard']))
+            else:
+                g.take('4885ff');branch(g,'0f84','74',False);g.take('4533c0','488bd0'if kind=='pooled-string'else'0fb6d0','488bcf')
+                setter=g.at;g.call(s[role]);events.append(dict(fieldName=field,kind=kind,sourceCall=at,
+                    sourceTarget=s['pool']if kind=='pooled-string'else s['boolean'],setterCall=setter,setterTarget=s[role]))
     g.take('488b5c2430','488b6c2438','488b742440','4883c420','5f','c3')
     return dict(selectedBytes=g.seen,metadataReadyFlag=ready,prepareReadyFlag=prepare_flag,newWrapper=new,ff=null,
         prepareCacheEmpty=prepare_empty,prepareOriginalNull=original_null,
@@ -181,9 +191,15 @@ def derive(image,pins):
     need('same-default-list-class-context-helper',s['context'],call(bodies['originalInitializer'],85))
     original_initializer=original_initializer_program(bodies['originalInitializer']['regions'],s['originalConstructor'],s)
     s['list']=call(bodies['reader'],202)
-    for offset,role in((149,'boolean'),(257,'pool'),(304,'pool'),(334,'boolean'),(171,'baseGetter'),(224,'baseGetter'),(275,'baseGetter')):
-        need('exact-inherited-source:'+role,s[role],call(bodies['reader'],offset))
-    offsets=scalar.reader_offsets(image,'createBuffInput');slots={n:ctx.field(BASE+'::'+n)[2]for n in('assignBlackboard','assignItems','buffId')}
+    try:
+        for offset,role in((149,'boolean'),(257,'pool'),(304,'pool'),(334,'boolean'),(171,'baseGetter'),(224,'baseGetter'),(275,'baseGetter')):
+            need('exact-inherited-source:'+role,s[role],call(bodies['reader'],offset))
+    except ValueError:
+        for offset,role in((149,'boolean'),(257,'pool'),(312,'pool'),(342,'boolean'),(171,'baseGetter'),(224,'baseGetter'),(279,'baseGetter'),(331,'setKey')):
+            need('exact-inherited-source:'+role,s[role],call(bodies['reader'],offset))
+    offsets=scalar.reader_offsets(image,'createBuffInput')
+    slots={n:ctx.field(BASE+'::'+n)[2]for n in('assignBlackboard','assignItems','buffId')}
+    slots['readIdFromBlackboard']=ctx.field(VALUE+'::readIdFromBlackboard')[2]
     programs=[reader_program(bodies['reader']['regions'],bodies['reader']['pointer'],offsets,slots,s,**path)for path in(
         {},dict(new=True),dict(null=True),dict(new=True,null=True),dict(prepare_empty=True),dict(prepare_empty=True,null=True),
         dict(prepare_empty=True,original_null=True,null=True))]
@@ -216,6 +232,10 @@ def derive(image,pins):
                 selected_class=derive_typed_usage_context(image,u['instruction']-base,label='createBuffInput.setterClass')
                 need('exact-inline-setter-Create-class',(1,VALUE),(selected_class['tag'],selected_class['typeName']))
                 classes.append(selected_class)
+    for p in programs:
+        if not p['ff']and'inlineCachedSetterReadyFlag'in p['orderedFields'][4]:
+            need('same-inline-setter-ready-flag',setters['readIdFromBlackboard'][0]['metadataReadyFlag'],
+                p['orderedFields'][4]['inlineCachedSetterReadyFlag'])
     usage=derive_typed_usage_context(image,programs[0]['orderedFields'][1]['typedContext']['instruction']-base,label='createBuffInput.assignItems')
     bind_typed_read(image,usage,method_name='ReadPackable',argument=LIST,kind=21,reference=True)
     clones=ec.clone_facts(image,pins);need('actual-list-reference-clone',clones['ReadPackable']['targetRva'],s['list']-base)

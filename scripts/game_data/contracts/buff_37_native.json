@@ -2,111 +2,165 @@
   "schemaVersion": 1,
   "methods": [
     [
-      119421,
+      188577,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_CharWeaponVisibleAction_CharWeaponVisibleActionDataForMemoryPack+Beyond_Gameplay_Core_CharWeaponVisibleAction_CharWeaponVisibleActionDataForMemoryPackFormatter",
       "Deserialize",
-      65246752
+      87772064
     ],
     [
-      119420,
+      188576,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_CharWeaponVisibleAction_CharWeaponVisibleActionDataForMemoryPack",
       "Deserialize",
-      65246848
+      87772160
     ],
     [
-      162834,
+      233523,
       "Beyond.MemoryPack.Beyond_Gameplay_WeaponVFXOverrideConfigForMemoryPack+Beyond_Gameplay_WeaponVFXOverrideConfigForMemoryPackFormatter",
       "Deserialize",
-      65271344
+      87832032
     ],
     [
-      162833,
+      233522,
       "Beyond.MemoryPack.Beyond_Gameplay_WeaponVFXOverrideConfigForMemoryPack",
       "Deserialize",
-      65271440
+      87832128
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 65246752,
-      "endRva": 65246845,
-      "sha256": "642CC341C0F845BE05003F09155B6328947371F827F7372DBE2BF9BDEEB20F8F",
+      "startRva": 87772064,
+      "endRva": 87772157,
+      "sha256": "99742CE34FA4864A4E4F1675C84B8104340AEA919C7F30498D36918E4F9C8458",
       "boundary": "formatter initialization and forwarding"
     },
     {
-      "startRva": 65246848,
-      "endRva": 65247420,
-      "sha256": "3F9DEBD60D7949186294C3C94B543BD09794FDD9C24C20BBA79383B92369E376",
+      "startRva": 87772160,
+      "endRva": 87772227,
+      "sha256": "3311C2FC670250A1A23ED47789BFB39811D9F62C15567DF4709F9EA941FC663E",
       "boundary": "header10 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83001394,
-      "endRva": 83001407,
-      "sha256": "1638E778888D1F3E993E8CB4F26E878D44B51085896FF8ED314112B90AE0ACEB",
-      "boundary": "existing output rejoin"
+      "startRva": 87772227,
+      "endRva": 87772637,
+      "sha256": "7B4100273827B5428D1B8A1B76B416C17F3E149E98A53E4773AF20ABAC27092E",
+      "boundary": "header10 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 83001463,
-      "endRva": 83001484,
-      "sha256": "CA135C5B8F7CB5C465FEAA00B6762B44A6D9D7B4A84BA251739318E197B108B5",
-      "boundary": "FF clear and epilogue rejoin"
+      "startRva": 87772637,
+      "endRva": 87772648,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "header10 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 65271344,
-      "endRva": 65271437,
-      "sha256": "AB2D4392A4B2E636B864A5384D55DC0C48A08D3F22956C38412B0AE9B5F5181D",
+      "startRva": 87772648,
+      "endRva": 87772654,
+      "sha256": "49EA53A7ECDBBA7966B0F1E5250285E13344719E5C15791CAE7F0F7C02D67249",
+      "boundary": "header10 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 87772654,
+      "endRva": 87772726,
+      "sha256": "EF044E9551CE8290290566C227253D18383530706F55D904371E56E27EA87B58",
+      "boundary": "header10 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 106816384,
+      "endRva": 106816397,
+      "sha256": "7684FD0EE8856FD11690CFCBD871B83BF4B2E174490E9BDA3E28B86CD7BDBD0E",
+      "boundary": "header10 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 106816397,
+      "endRva": 106816453,
+      "sha256": "70FA48D313E79FF88A12A54729F3D9AE6849442339B41976B2D7DDD1E65999FF",
+      "boundary": "header10 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 106816453,
+      "endRva": 106816474,
+      "sha256": "DCA6141C30F1123FBC0D0FD1D8C7CFC12CB4DE6380CE88F402FC717722402E74",
+      "boundary": "header10 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 87832032,
+      "endRva": 87832125,
+      "sha256": "EE2E826E1F9F64636412F765EBDF057963578995A9B8FFA2551B0AE964A2A8BA",
       "boundary": "WeaponVFXOverrideConfig formatter forwarding and initialization"
     },
     {
-      "startRva": 65271440,
-      "endRva": 65272193,
-      "sha256": "0BC3EC69853D329A92C375287B4BDCB54B13DB1C79863A3F2F02CE7BCA960260",
+      "startRva": 87832128,
+      "endRva": 87832183,
+      "sha256": "3F4661A52D4F6977EED9B029EFAF9DDBB4898DB21541DBBD77B3DF37BEC2CDFB",
       "boundary": "WeaponVFXOverrideConfig header18 normal source reads and complete initialization rejoin"
     },
     {
-      "startRva": 83006272,
-      "endRva": 83006323,
-      "sha256": "C44F4DCCE838B7C8B74F12AB87DCB63ED8C2CF3B5D799DFFCDAB84C8FE55669D",
-      "boundary": "WeaponVFXOverrideConfig allocation and header rejoin"
+      "startRva": 87832183,
+      "endRva": 87832814,
+      "sha256": "2A2C41C96EBB73A7B8A489B21A7FBE2F7C14512C064E627518904A3A82B317D8",
+      "boundary": "WeaponVFXOverrideConfig header18 normal source reads and complete initialization rejoin"
     },
     {
-      "startRva": 83006379,
-      "endRva": 83006400,
-      "sha256": "7B56A44B601B22116A37A985A2D35042EFED80EF84DC72A93140A2291EA462D9",
-      "boundary": "WeaponVFXOverrideConfig FF clear and epilogue rejoin"
+      "startRva": 87832814,
+      "endRva": 87832825,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "WeaponVFXOverrideConfig header18 normal source reads and complete initialization rejoin"
+    },
+    {
+      "startRva": 87832825,
+      "endRva": 87832831,
+      "sha256": "D6757129FFEDDF8A7BB31092D6EF3C0583D34162B0DEE834F97735B0D86CDA1F",
+      "boundary": "WeaponVFXOverrideConfig header18 normal source reads and complete initialization rejoin"
+    },
+    {
+      "startRva": 87832831,
+      "endRva": 87832879,
+      "sha256": "416A66D93DFDE8AB1944D741A79C9A40FC3868F8F09ABF308A0BEEAA3A4819BE",
+      "boundary": "WeaponVFXOverrideConfig header18 normal source reads and complete initialization rejoin"
+    },
+    {
+      "startRva": 106821184,
+      "endRva": 106821291,
+      "sha256": "2170328F50CA3358A150CEDFAEF88F2D4EDF5F4018DC23E90268067F3ED6558A",
+      "boundary": "WeaponVFXOverrideConfig header18 normal source reads and complete initialization rejoin"
+    },
+    {
+      "startRva": 106821291,
+      "endRva": 106821312,
+      "sha256": "6F9BC430B8E124A2CAFD8B0EAAA9D1D6F431C596CDFC7B78A3E5C740C07653EB",
+      "boundary": "WeaponVFXOverrideConfig header18 normal source reads and complete initialization rejoin"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 65247020,
-      "instructionHex": "488B15F5062509",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 87772332,
+      "instructionHex": "488B152599D209",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17
     },
     {
-      "instructionRva": 65247228,
-      "instructionHex": "488B15CD052609",
-      "cellVa": 6661184976,
-      "usageRawHex": "ABEB12C000000000",
-      "methodSpecIndex": 619989,
+      "instructionRva": 87772536,
+      "instructionHex": "488B15B914D309",
+      "cellVa": 6695051832,
+      "usageRawHex": "296314C000000000",
+      "methodSpecIndex": 668052,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        16954
+        16560
       ],
-      "argumentRawHex": "20050000000000000000120000000000",
-      "typeDefinition": 1312,
+      "argumentRawHex": "B3050000000000000000120000000000",
+      "typeDefinition": 1459,
       "typeName": "Beyond.Gameplay.WeaponVFXOverrideConfig",
       "generic": null,
       "typeKind": 18

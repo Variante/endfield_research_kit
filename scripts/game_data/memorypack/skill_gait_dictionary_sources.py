@@ -140,7 +140,8 @@ def derive(image,pins,*,context,source_target):
  for name,target in zip(names,calls):
   need('same-repeated-helper:'+name,name not in symbols or symbols[name]==target);symbols[name]=target
  checked=[paths.program(actual['regions'],source_target,offsets,symbols,count=count)for count in(-1,0,1,2,3)]
- induction=prove_induction(checked[1:],initial='418bef',increment='ffc5',comparison='413bee',counter='ebp',saved_count='R14D',
+ initial='418bed'if paths.is_r13_program(actual['regions'],source_target)else'418bef'
+ induction=prove_induction(checked[1:],initial=initial,increment='ffc5',comparison='413bee',counter='ebp',saved_count='R14D',
   max_count=4096,mode_key='newDictionary',backedge_sites=checked[2]['backedgeSites'])
  primitive_param.object_header_source(image,vector_recorder(image)(symbols['header']-base,fragments=True),offsets)
  barrier=_barrier(image,symbols['barrier'])

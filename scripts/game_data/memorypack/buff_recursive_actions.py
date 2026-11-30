@@ -9,6 +9,7 @@ import struct
 from pathlib import Path
 from typing import Any
 from scripts.common import check_installed_native_inputs
+from scripts.game_data.memorypack.core import decoder_tags
 from scripts.game_data.memorypack import (
     buff_blackboard_double_child_receipt as blackboard,
     buff_create_buff_action_receipt as create,
@@ -98,37 +99,37 @@ from scripts.game_data.memorypack import buff_save_heal_value_action as save_hea
 from scripts.game_data.memorypack import buff_channeling_action as channeling
 
 LABEL = "buffRecursiveActions"
-SUPPORTED_TAGS = frozenset((create.TAG, effect.TAG, armor.TAG, finish.TAG, damage.TAG)) | direct_target_actions.supported_tags() | control.SUPPORTED_TAGS | find_target.supported_tags() | aura_heal.supported_tags() | skill_stack_interrupt.supported_tags() | vitals.supported_tags() | data_transfer.supported_tags() | probability.supported_tags() | entity_count.supported_tags() | passive_ui.supported_tags() | cost.supported_tags() | timed_marker.supported_tags() | armor_condition.supported_tags() | debug_print.supported_tags() | curve_actions.supported_tags() | marker_mask_actions.supported_tags() | tag_sequence_actions.supported_tags() | spawn_entity.supported_tags() | camera_impulse.supported_tags() | leaf_actions.supported_tags() | keyword_actions.supported_tags() | launch_projectile.supported_tags() | ignite_text.supported_tags() | global_creation.supported_tags() | switch.supported_tags() | weapon_visual.supported_tags()
+SUPPORTED_TAGS = frozenset((create.TAG, effect.TAG, armor.TAG, finish.TAG, damage.TAG)) | decoder_tags(direct_target_actions) | control.SUPPORTED_TAGS | decoder_tags(find_target) | decoder_tags(aura_heal) | decoder_tags(skill_stack_interrupt) | decoder_tags(vitals) | decoder_tags(data_transfer) | decoder_tags(probability) | decoder_tags(entity_count) | decoder_tags(passive_ui) | decoder_tags(cost) | decoder_tags(timed_marker) | decoder_tags(armor_condition) | decoder_tags(debug_print) | decoder_tags(curve_actions) | decoder_tags(marker_mask_actions) | decoder_tags(tag_sequence_actions) | decoder_tags(spawn_entity) | decoder_tags(camera_impulse) | decoder_tags(leaf_actions) | decoder_tags(keyword_actions) | decoder_tags(launch_projectile) | decoder_tags(ignite_text) | decoder_tags(global_creation) | decoder_tags(switch) | decoder_tags(weapon_visual)
 
-SUPPORTED_TAGS |= recover_poise.supported_tags()
-SUPPORTED_TAGS |= continuous_find_target.supported_tags()
-SUPPORTED_TAGS |= spell_infliction.supported_tags()
-SUPPORTED_TAGS |= custom_event.supported_tags()
-SUPPORTED_TAGS |= animation_sequences.supported_tags()
-SUPPORTED_TAGS |= check_distance.supported_tags()
-SUPPORTED_TAGS |= pick_target.supported_tags()
-SUPPORTED_TAGS |= effect_line_center.supported_tags()
-SUPPORTED_TAGS |= finish_global.supported_tags()
-SUPPORTED_TAGS |= blow_off.supported_tags()
-SUPPORTED_TAGS |= blow_off_action.supported_tags()
-SUPPORTED_TAGS |= self_rotate_action.supported_tags()
-SUPPORTED_TAGS |= cast_skill.supported_tags()
-SUPPORTED_TAGS |= animator_param.supported_tags()
-SUPPORTED_TAGS |= camera_control_state.supported_tags()
-SUPPORTED_TAGS |= tick_interval.supported_tags()
-SUPPORTED_TAGS |= refrain_usp.supported_tags()
-SUPPORTED_TAGS |= target_contains.supported_tags()
-SUPPORTED_TAGS |= merge_target.supported_tags()
-SUPPORTED_TAGS |= move_to.supported_tags()
-SUPPORTED_TAGS |= teleport.supported_tags()
-SUPPORTED_TAGS |= target_mask_conditions.supported_tags()
-SUPPORTED_TAGS |= skill_lifetime_weakness.supported_tags()
-SUPPORTED_TAGS |= ai_marker_blackboard.supported_tags()
-SUPPORTED_TAGS |= consume_layer.supported_tags()
-SUPPORTED_TAGS |= bind_bounty.supported_tags()
-SUPPORTED_TAGS |= archery_chip.supported_tags()
-SUPPORTED_TAGS |= save_heal_value.supported_tags()
-SUPPORTED_TAGS |= channeling.supported_tags()
+SUPPORTED_TAGS |= decoder_tags(recover_poise)
+SUPPORTED_TAGS |= decoder_tags(continuous_find_target)
+SUPPORTED_TAGS |= decoder_tags(spell_infliction)
+SUPPORTED_TAGS |= decoder_tags(custom_event)
+SUPPORTED_TAGS |= decoder_tags(animation_sequences)
+SUPPORTED_TAGS |= decoder_tags(check_distance)
+SUPPORTED_TAGS |= decoder_tags(pick_target)
+SUPPORTED_TAGS |= decoder_tags(effect_line_center)
+SUPPORTED_TAGS |= decoder_tags(finish_global)
+SUPPORTED_TAGS |= decoder_tags(blow_off)
+SUPPORTED_TAGS |= decoder_tags(blow_off_action)
+SUPPORTED_TAGS |= decoder_tags(self_rotate_action)
+SUPPORTED_TAGS |= decoder_tags(cast_skill)
+SUPPORTED_TAGS |= decoder_tags(animator_param)
+SUPPORTED_TAGS |= decoder_tags(camera_control_state)
+SUPPORTED_TAGS |= decoder_tags(tick_interval)
+SUPPORTED_TAGS |= decoder_tags(refrain_usp)
+SUPPORTED_TAGS |= decoder_tags(target_contains)
+SUPPORTED_TAGS |= decoder_tags(merge_target)
+SUPPORTED_TAGS |= decoder_tags(move_to)
+SUPPORTED_TAGS |= decoder_tags(teleport)
+SUPPORTED_TAGS |= decoder_tags(target_mask_conditions)
+SUPPORTED_TAGS |= decoder_tags(skill_lifetime_weakness)
+SUPPORTED_TAGS |= decoder_tags(ai_marker_blackboard)
+SUPPORTED_TAGS |= decoder_tags(consume_layer)
+SUPPORTED_TAGS |= decoder_tags(bind_bounty)
+SUPPORTED_TAGS |= decoder_tags(archery_chip)
+SUPPORTED_TAGS |= decoder_tags(save_heal_value)
+SUPPORTED_TAGS |= decoder_tags(channeling)
 
 def _validate_move_to(children: dict[str, Any], *, gameassembly: Path | None = None,
                       metadata: Path | None = None) -> dict[str, Any]:
@@ -435,172 +436,172 @@ def decode_action(data: bytes, *, source: str, digest: str, start: int, end: int
         raise ValueError(f"{LABEL}.action:depth-limit")
     if native_validation.get("status") != "validated":
         raise ValueError(f"{LABEL}.native:unvalidated")
-    if tag in ai_marker_blackboard.supported_tags():
+    if tag in decoder_tags(ai_marker_blackboard):
         return ai_marker_blackboard.decode_action(data,source=source,digest=digest,start=start,end=end,tag=tag,
             native_validation=native_validation,depth=depth,target_decoder=recursive_target)
-    if tag in skill_lifetime_weakness.supported_tags():
+    if tag in decoder_tags(skill_lifetime_weakness):
         return skill_lifetime_weakness.decode_action(data,source=source,digest=digest,start=start,end=end,tag=tag,
             native_validation=native_validation,depth=depth,target_decoder=recursive_target)
-    if tag in teleport.supported_tags():
+    if tag in decoder_tags(teleport):
         return teleport.decode_action(data,source=source,digest=digest,start=start,end=end,tag=tag,
             native_validation=native_validation,depth=depth,target_decoder=recursive_target)
-    if tag in move_to.supported_tags():
+    if tag in decoder_tags(move_to):
         child = native_validation.get('children', {}).get('moveTo', {})
         if child.get('status') != 'validated' or child.get('nativeInputs') != native_validation.get('nativeInputs'):
             raise ValueError(f"{LABEL}.moveTo:unvalidated-or-build-drift")
         return move_to.decode_move_to(data, source=source, digest=digest, start=start, end=end,
             native_validation=child, target_decoder=recursive_target)
-    if tag in tick_interval.supported_tags():
+    if tag in decoder_tags(tick_interval):
         return tick_interval.decode_recursive_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation, depth=depth)
-    if tag in pick_target.supported_tags():
+    if tag in decoder_tags(pick_target):
         return pick_target.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation, target_decoder=recursive_target, depth=depth)
-    if tag in effect_line_center.supported_tags():
+    if tag in decoder_tags(effect_line_center):
         return effect_line_center.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation, target_decoder=recursive_target, depth=depth)
     decoders = {create.TAG: decode_create_action, effect.TAG: decode_effect_action,
                 armor.TAG: decode_armor_action, finish.TAG: decode_finish_action}
-    if tag in weapon_visual.supported_tags():
+    if tag in decoder_tags(weapon_visual):
         return weapon_visual.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation)
-    if tag in recover_poise.supported_tags():
+    if tag in decoder_tags(recover_poise):
         return recover_poise.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in spell_infliction.supported_tags():
+    if tag in decoder_tags(spell_infliction):
         return spell_infliction.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in target_mask_conditions.supported_tags():
+    if tag in decoder_tags(target_mask_conditions):
         return target_mask_conditions.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target, depth=depth)
-    if tag in refrain_usp.supported_tags():
+    if tag in decoder_tags(refrain_usp):
         return refrain_usp.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target, depth=depth)
-    if tag in target_contains.supported_tags():
+    if tag in decoder_tags(target_contains):
         return target_contains.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in merge_target.supported_tags():
+    if tag in decoder_tags(merge_target):
         return merge_target.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in animation_sequences.supported_tags():
+    if tag in decoder_tags(animation_sequences):
         return animation_sequences.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, depth=depth)
-    if tag in custom_event.supported_tags():
+    if tag in decoder_tags(custom_event):
         return custom_event.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation)
-    if tag in check_distance.supported_tags():
+    if tag in decoder_tags(check_distance):
         return check_distance.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in global_creation.supported_tags():
+    if tag in decoder_tags(global_creation):
         return global_creation.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in finish_global.supported_tags():
+    if tag in decoder_tags(finish_global):
         return finish_global.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation)
-    if tag in blow_off.supported_tags():
+    if tag in decoder_tags(blow_off):
         return blow_off.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation, target_decoder=recursive_target)
-    if tag in blow_off_action.supported_tags():
+    if tag in decoder_tags(blow_off_action):
         return blow_off_action.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation, target_decoder=recursive_target, depth=depth)
-    if tag in self_rotate_action.supported_tags():
+    if tag in decoder_tags(self_rotate_action):
         return self_rotate_action.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation, target_decoder=recursive_target, depth=depth)
-    if tag in cast_skill.supported_tags():
+    if tag in decoder_tags(cast_skill):
         return cast_skill.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation, target_decoder=recursive_target)
-    if tag in animator_param.supported_tags():
+    if tag in decoder_tags(animator_param):
         return animator_param.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation)
-    if tag in camera_control_state.supported_tags():
+    if tag in decoder_tags(camera_control_state):
         return camera_control_state.decode_action(data, source=source, digest=digest, start=start, end=end,
             tag=tag, native_validation=native_validation)
-    if tag in switch.supported_tags():
+    if tag in decoder_tags(switch):
         return switch.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, depth=depth)
-    if tag in direct_target_actions.supported_tags():
+    if tag in decoder_tags(direct_target_actions):
         return decode_direct_target_action(data, source, digest, start, end, tag, native_validation)
-    if tag in find_target.supported_tags():
+    if tag in decoder_tags(find_target):
         return find_target.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag, native_validation=native_validation,target_decoder=recursive_target)
     if tag == damage.TAG:
         return damage.decode_action(data, source=source, digest=digest, start=start, end=end,
                                     native_validation=native_validation, target_decoder=recursive_target)
-    if tag in aura_heal.supported_tags():
+    if tag in decoder_tags(aura_heal):
         return aura_heal.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target, depth=depth)
-    if tag in skill_stack_interrupt.supported_tags():
+    if tag in decoder_tags(skill_stack_interrupt):
         return skill_stack_interrupt.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in vitals.supported_tags():
+    if tag in decoder_tags(vitals):
         return vitals.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in data_transfer.supported_tags():
+    if tag in decoder_tags(data_transfer):
         return data_transfer.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in probability.supported_tags():
+    if tag in decoder_tags(probability):
         return probability.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in cost.supported_tags():
+    if tag in decoder_tags(cost):
         return cost.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in timed_marker.supported_tags():
+    if tag in decoder_tags(timed_marker):
         return timed_marker.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in armor_condition.supported_tags():
+    if tag in decoder_tags(armor_condition):
         return armor_condition.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in debug_print.supported_tags():
+    if tag in decoder_tags(debug_print):
         return debug_print.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in curve_actions.supported_tags():
+    if tag in decoder_tags(curve_actions):
         return curve_actions.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in marker_mask_actions.supported_tags():
+    if tag in decoder_tags(marker_mask_actions):
         return marker_mask_actions.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in tag_sequence_actions.supported_tags():
+    if tag in decoder_tags(tag_sequence_actions):
         return tag_sequence_actions.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target, depth=depth)
-    if tag in spawn_entity.supported_tags():
+    if tag in decoder_tags(spawn_entity):
         return spawn_entity.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in camera_impulse.supported_tags():
+    if tag in decoder_tags(camera_impulse):
         return camera_impulse.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in archery_chip.supported_tags():
+    if tag in decoder_tags(archery_chip):
         return archery_chip.decode_action(data,source=source,digest=digest,start=start,end=end,
             tag=tag,native_validation=native_validation)
-    if tag in save_heal_value.supported_tags():
+    if tag in decoder_tags(save_heal_value):
         return save_heal_value.decode_action(data,source=source,digest=digest,start=start,end=end,
             tag=tag,native_validation=native_validation)
-    if tag in channeling.supported_tags():
+    if tag in decoder_tags(channeling):
         return channeling.decode_action(data,source=source,digest=digest,start=start,end=end,
             tag=tag,native_validation=native_validation,target_decoder=recursive_target,depth=depth)
-    if tag in continuous_find_target.supported_tags():
+    if tag in decoder_tags(continuous_find_target):
         return continuous_find_target.decode_action(data,source=source,digest=digest,start=start,end=end,
             tag=tag,native_validation=native_validation,target_decoder=recursive_target,depth=depth)
-    if tag in bind_bounty.supported_tags():
+    if tag in decoder_tags(bind_bounty):
         return bind_bounty.decode_action(data,source=source,digest=digest,start=start,end=end,
             tag=tag,native_validation=native_validation)
-    if tag in consume_layer.supported_tags():
+    if tag in decoder_tags(consume_layer):
         return consume_layer.decode_action(data,source=source,digest=digest,start=start,end=end,
             tag=tag,native_validation=native_validation)
-    if tag in leaf_actions.supported_tags():
+    if tag in decoder_tags(leaf_actions):
         return leaf_actions.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation)
-    if tag in ignite_text.supported_tags():
+    if tag in decoder_tags(ignite_text):
         return ignite_text.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
                                          native_validation=native_validation, target_decoder=recursive_target)
-    if tag in launch_projectile.supported_tags():
+    if tag in decoder_tags(launch_projectile):
         return launch_projectile.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
                                                native_validation=native_validation, target_decoder=recursive_target)
-    if tag in keyword_actions.supported_tags():
+    if tag in decoder_tags(keyword_actions):
         return keyword_actions.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
-    if tag in passive_ui.supported_tags():
+    if tag in decoder_tags(passive_ui):
         return passive_ui.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
                                        native_validation=native_validation, target_decoder=recursive_target)
-    if tag in entity_count.supported_tags():
+    if tag in decoder_tags(entity_count):
         return entity_count.decode_action(data, source=source, digest=digest, start=start, end=end, tag=tag,
             native_validation=native_validation, target_decoder=recursive_target)
     if tag not in decoders:

@@ -2,184 +2,214 @@
   "schemaVersion": 1,
   "methods": [
     [
-      120981,
+      190340,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_EnhancedAction_DataForMemoryPack+Beyond_Gameplay_Core_EnhancedAction_DataForMemoryPackFormatter",
       "Deserialize",
-      63354816
+      80888544
     ],
     [
-      120980,
+      190339,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_EnhancedAction_DataForMemoryPack",
       "Deserialize",
-      63355136
+      80887520
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 63354816,
-      "endRva": 63354909,
-      "sha256": "C62B9E6B44C53917CF7F537EFEC7D05A3B51A7D16250A3BE53AE68B4F674FB8D",
+      "startRva": 80888544,
+      "endRva": 80888637,
+      "sha256": "B51C67EEAD2F19BA90C1C5461BFA51A0E375350431012A098D09832D239A40E5",
       "boundary": "formatter initialization and forwarding"
     },
     {
-      "startRva": 63355136,
-      "endRva": 63355938,
-      "sha256": "C71ECA64AEF273ADB69A8AD422FF71B9EB2F75F40A39BDF15C927CE89E0BCD32",
+      "startRva": 80887520,
+      "endRva": 80887587,
+      "sha256": "39417939EE54F53F0007AA525A1C531C686A7184C5C1877AED17E19FBD6A82DB",
       "boundary": "header14 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 82741598,
-      "endRva": 82741611,
-      "sha256": "1EF194776F7E4B492A38292CD04066C3D5077651E8FDBB053979D20E508BEB94",
-      "boundary": "existing output rejoin"
+      "startRva": 80887587,
+      "endRva": 80888179,
+      "sha256": "3D7729FB30EC7AED483E6C1223226BB1B8DB10C6BF6DA1D9F5E93AFD25B5471F",
+      "boundary": "header14 normal source reads and initialization through rejoin"
     },
     {
-      "startRva": 82741667,
-      "endRva": 82741688,
-      "sha256": "52B132D37BD05769B544ABE98CFBC83A5DBD64E6ECABD4EDA143CC453177F6EC",
-      "boundary": "FF clear and epilogue rejoin"
+      "startRva": 80888179,
+      "endRva": 80888190,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "header14 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 80888190,
+      "endRva": 80888196,
+      "sha256": "89B119B64663044E9F9DED7FE84A054951EE045E84D6B9138BD3E248C8515899",
+      "boundary": "header14 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 80888196,
+      "endRva": 80888316,
+      "sha256": "7BF61DC2ADC53E364A28AD91C432E1B670DC97FB690F43E3795DEAC372439E5E",
+      "boundary": "header14 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 106007514,
+      "endRva": 106007527,
+      "sha256": "E2C2961BDC14AB1FC4101B3BD5BE05DDFEFAC37086EC6B4457E5278CAA7ACBF6",
+      "boundary": "header14 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 106007527,
+      "endRva": 106007583,
+      "sha256": "C539411C075DBCBBC46CD15DB7C4BB1250718476BAF71B19089D79677C0964F6",
+      "boundary": "header14 normal source reads and initialization through rejoin"
+    },
+    {
+      "startRva": 106007583,
+      "endRva": 106007604,
+      "sha256": "B8F3D622730CFC8D293C73FB9FD6C30C7DE37245AB19788E154786F00DD37C19",
+      "boundary": "header14 normal source reads and initialization through rejoin"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 63355308,
-      "instructionHex": "488B1575E44109",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 80887692,
+      "instructionHex": "488B1545A63B0A",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17
     },
     {
-      "instructionRva": 63355482,
-      "instructionHex": "488B1517DF4109",
-      "cellVa": 6661118328,
-      "usageRawHex": "CDEB12C000000000",
-      "methodSpecIndex": 620006,
+      "instructionRva": 80887866,
+      "instructionHex": "488B15C7A23B0A",
+      "cellVa": 6695019272,
+      "usageRawHex": "4B6314C000000000",
+      "methodSpecIndex": 668069,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        17007
+        16613
       ],
-      "argumentRawHex": "B1000000000000000000120000000000",
-      "typeDefinition": 177,
+      "argumentRawHex": "D3000000000000000000120000000000",
+      "typeDefinition": 211,
       "typeName": "Beyond.Blackboard+BlackboardString",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 63355523,
-      "instructionHex": "488B15968B3809",
-      "cellVa": 6660507168,
-      "usageRawHex": "C9EB12C000000000",
-      "methodSpecIndex": 620004,
+      "instructionRva": 80887907,
+      "instructionHex": "488B15CE72450A",
+      "cellVa": 6695662392,
+      "usageRawHex": "476314C000000000",
+      "methodSpecIndex": 668067,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        17005
+        16611
       ],
-      "argumentRawHex": "AD000000000000000000120000000000",
-      "typeDefinition": 173,
+      "argumentRawHex": "CF000000000000000000120000000000",
+      "typeDefinition": 207,
       "typeName": "Beyond.Blackboard+BlackboardDouble",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 63355564,
-      "instructionHex": "488B154D1F4309",
-      "cellVa": 6661200384,
-      "usageRawHex": "6FA312C000000000",
-      "methodSpecIndex": 610743,
+      "instructionRva": 80887948,
+      "instructionHex": "488B150DFB3C0A",
+      "cellVa": 6695107488,
+      "usageRawHex": "DD1614C000000000",
+      "methodSpecIndex": 658286,
       "methodSpec": [
-        428462,
+        458089,
         -1,
-        62553
+        66501
       ],
-      "argumentRawHex": "1896258D010000000000150000000000",
-      "typeDefinition": 37521,
+      "argumentRawHex": "704B4A8F010000000000150000000000",
+      "typeDefinition": 41935,
       "typeName": "System.Collections.Generic.List`1",
       "generic": {
-        "carrierRawHex": "3878288D010000005017E78A0100000000000000000000000000000000000000",
-        "baseRawHex": "91920000000000000000120000000000",
-        "elementInstantiationIndex": 15098,
+        "carrierRawHex": "B0F2318F0100000098BDE58C0100000000000000000000000000000000000000",
+        "baseRawHex": "CFA30000000000000000120000000000",
+        "elementInstantiationIndex": 14610,
         "elementArguments": [
-          "42250000000000000000120000000000"
+          "B6280000000000000000120000000000"
         ]
       },
       "typeKind": 21
     },
     {
-      "instructionRva": 63355639,
-      "instructionHex": "488B15228B3809",
-      "cellVa": 6660507168,
-      "usageRawHex": "C9EB12C000000000",
-      "methodSpecIndex": 620004,
+      "instructionRva": 80888023,
+      "instructionHex": "488B155A72450A",
+      "cellVa": 6695662392,
+      "usageRawHex": "476314C000000000",
+      "methodSpecIndex": 668067,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        17005
+        16611
       ],
-      "argumentRawHex": "AD000000000000000000120000000000",
-      "typeDefinition": 173,
+      "argumentRawHex": "CF000000000000000000120000000000",
+      "typeDefinition": 207,
       "typeName": "Beyond.Blackboard+BlackboardDouble",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 63355680,
-      "instructionHex": "488B15E15B3F09",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
+      "instructionRva": 80888064,
+      "instructionHex": "488B1521C6400A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        16792
+        16398
       ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 63355721,
-      "instructionHex": "488B15B85B3F09",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
+      "instructionRva": 80888101,
+      "instructionHex": "488B15FCC5400A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        16792
+        16398
       ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 63355762,
-      "instructionHex": "488B159F154309",
-      "cellVa": 6661198104,
-      "usageRawHex": "0DE612C000000000",
-      "methodSpecIndex": 619270,
+      "instructionRva": 80888138,
+      "instructionHex": "488B152FF33C0A",
+      "cellVa": 6695105664,
+      "usageRawHex": "175D14C000000000",
+      "methodSpecIndex": 667275,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42318
+        43799
       ],
-      "argumentRawHex": "A2270000000000000000118000000000",
-      "typeDefinition": 10146,
+      "argumentRawHex": "442B0000000000000000118000000000",
+      "typeDefinition": 11076,
       "typeName": "Beyond.Gameplay.Core.KeywordActionSubType",
       "generic": null,
       "typeKind": 17

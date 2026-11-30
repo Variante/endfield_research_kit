@@ -241,12 +241,15 @@ def _uniform_reference_bindings(image,inputs,facts,caps):
 def _compose_root(component,inputs,caps):
     """Join an independently rederived complete caller and finite child prefix."""
     from scripts.game_data.memorypack.skill_root_components import root_reads
+    claim_Check=(component.get('capabilities')or{}).get('SkillDataContinuation',{})if isinstance(component.get('capabilities'),dict)else{}
+    member_count=claim_Check.get('memberCount',49)
     if (component.get('schema')!='endfield.skill-root-components.v2'
             or component.get('status')!='validated-conditional-root-prefix-components'
             or component.get('nativeInputs')!=inputs
             or component.get('wholeSkillDataAdmitted')is not False
             or component.get('completeSelectedReturnProved')is not True
-            or component.get('orderedReads')!=root_reads()
+            or type(member_count)is not int or member_count not in(48,49)
+            or component.get('orderedReads')!=root_reads(member_count)
             or not isinstance(component.get('capabilities'),dict)
             or caps.keys()&component['capabilities'].keys()):
         raise ValueError(LABEL+'.source:unproved-current-root-components')
@@ -276,10 +279,10 @@ def _compose_root(component,inputs,caps):
         raise ValueError(LABEL+'.source:root-external-capability-join')
     _external_identities(component.get('requiredExternalCapabilityIdentities',{}),required,caps,label='root')
     caps.update(component['capabilities'])
-    if last==48:
+    if last==member_count-1:
         if component.get('pendingJoins')!=[]:
             raise ValueError(LABEL+'.source:complete-root-has-pending-joins')
-        caps['SkillDataComplete']=dict(memberCount=49,firstMemberIndex=0,lastMemberIndex=48,
+        caps['SkillDataComplete']=dict(memberCount=member_count,firstMemberIndex=0,lastMemberIndex=last,
             completeSelectedReturnProved=True,allRootChildSourceJoinsProved=True,
             actionGroupUsesSelectedFinitePrograms=True,physicalEofRequired=True,
             existingRootWrapperRequired=True,newOrNullRootAdmitted=False,
@@ -938,7 +941,7 @@ def derive(image,inputs,*,retain_traces=False):
     from scripts.game_data.memorypack import skill_action_group_count_components
     proof['actionGroupCounts']=skill_action_group_count_components._derive_with_parent(image,inputs,containers['actionGroup'])
     caps['ActionGroupData'].update(proof['actionGroupCounts']['bounds'])
-    caps['SkillDataPrefix']=dict(memberCount=49,field0='actionGroupData',field0DirectWireBytes=1,
+    caps['SkillDataPrefix']=dict(memberCount=containers['timeline']['skillDataPrefix']['memberCount'],field0='actionGroupData',field0DirectWireBytes=1,
         wholeGrammarAdmitted=True,wholeSkillDataAdmitted=False)
     from scripts.game_data.memorypack import skill_action_null_source,skill_root_components
     action_null=skill_action_null_source.derive(image,inputs)

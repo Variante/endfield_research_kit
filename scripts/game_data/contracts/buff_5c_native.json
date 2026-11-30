@@ -2,75 +2,93 @@
   "schemaVersion": 1,
   "methods": [
     [
-      124130,
+      193784,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Conditions_CheckDamageIgnoreImmuneLevel_DataForMemoryPack+Beyond_Gameplay_Core_Conditions_CheckDamageIgnoreImmuneLevel_DataForMemoryPackFormatter",
       "Deserialize",
-      73614320
+      96124304
     ],
     [
-      124129,
+      193783,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_Conditions_CheckDamageIgnoreImmuneLevel_DataForMemoryPack",
       "Deserialize",
-      73614416
+      96124400
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 73614320,
-      "endRva": 73614409,
-      "sha256": "0ECA3F76482CC6F4B917D91F69A0D564881531BCDD30D35F84F5F33606796541",
+      "startRva": 96124304,
+      "endRva": 96124393,
+      "sha256": "34F64A1BA7F962F2E869E014F3A895ACA83969D5C9E23A8EA3E84CDC19342AAA",
       "boundary": "formatter forwarding and complete initialization"
     },
     {
-      "startRva": 73614416,
-      "endRva": 73614831,
-      "sha256": "3CC3E96693321D0FF1846A967400D80BB0275514B44E1B830D4DBBC6E056872A",
+      "startRva": 96124400,
+      "endRva": 96124530,
+      "sha256": "A8A2B7C3EFA08D07FF7FB833757C1D1A0EFB887262BE4BB8126E5B563D40B57B",
       "boundary": "member6 source reads with inline initialization through normal RET"
     },
     {
-      "startRva": 83932604,
-      "endRva": 83932617,
-      "sha256": "75318B9B840D7165930D73A880087D66C5D745C2B01EC66CFC87180E7A2F3802",
-      "boundary": "existing-output preparation and header rejoin"
+      "startRva": 96124530,
+      "endRva": 96124810,
+      "sha256": "9258C3C0200C789D745C702EE1B008F74BFEE225BA02340180844A230AA1C77D",
+      "boundary": "member6 source reads with inline initialization through normal RET"
     },
     {
-      "startRva": 83932673,
-      "endRva": 83932694,
-      "sha256": "77132F271F495BA909090B878A8D2D973A33698057AA3605B5F5F9DA87C61F37",
-      "boundary": "FF clear and complete epilogue rejoin"
+      "startRva": 96124810,
+      "endRva": 96124821,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "member6 source reads with inline initialization through normal RET"
+    },
+    {
+      "startRva": 107659990,
+      "endRva": 107660003,
+      "sha256": "015D34F40E683B65917E6C60CAA71FAE73DE66566561DF00A078FAAFE404FA7E",
+      "boundary": "member6 source reads with inline initialization through normal RET"
+    },
+    {
+      "startRva": 107660003,
+      "endRva": 107660059,
+      "sha256": "ED6D2C6B09ACD6E109B37D1A9F0779FA055B228550C27C0F6339B77FD1066C94",
+      "boundary": "member6 source reads with inline initialization through normal RET"
+    },
+    {
+      "startRva": 107660059,
+      "endRva": 107660080,
+      "sha256": "02C440A38D375EAF469E55AAA9E808BA5BE275C1255206B03C73322FE4C37A2E",
+      "boundary": "member6 source reads with inline initialization through normal RET"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 73614651,
-      "instructionHex": "488B15E658A508",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 96124633,
+      "instructionHex": "488B15F8265309",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17
     },
     {
-      "instructionRva": 73614749,
-      "instructionHex": "488B15A45DA008",
-      "cellVa": 6660793160,
-      "usageRawHex": "71E712C000000000",
-      "methodSpecIndex": 619448,
+      "instructionRva": 96124731,
+      "instructionHex": "488B152E456109",
+      "cellVa": 6695945328,
+      "usageRawHex": "8D5E14C000000000",
+      "methodSpecIndex": 667462,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42450
+        43936
       ],
-      "argumentRawHex": "AE340000000000000000118000000000",
-      "typeDefinition": 13486,
+      "argumentRawHex": "90390000000000000000118000000000",
+      "typeDefinition": 14736,
       "typeName": "Beyond.Gameplay.Core.Conditions.CheckDamageIgnoreImmuneLevel+CheckType",
       "generic": null,
       "typeKind": 17

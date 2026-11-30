@@ -258,9 +258,14 @@ def _buff_null(image, entries):
     usage = derive_typed_usage_context(image, caller['pointer'] - base + 107, label=LABEL + '.nestedBuff')
     typed = _typed_context(image, usage, BUFF, entries)
     source = pointer.owned(image, _call(caller, 117))
-    s = {role: _call(source, offset) for role, offset in (
-        ('classFromType', 142), ('hash', 199), ('compare', 246), ('backend', 438),
-        ('indexed', 455), ('assignable', 471), ('dispatch', 499))}
+    call_offsets = (
+        (('classFromType', 141), ('hash', 206), ('compare', 253), ('backend', 446),
+         ('indexed', 463), ('assignable', 479), ('dispatch', 507))
+        if image.pe.bytes_at_va(source['pointer'] + 1, 2) == b'\x89\x5c' else
+        (('classFromType', 142), ('hash', 199), ('compare', 246), ('backend', 438),
+         ('indexed', 455), ('assignable', 471), ('dispatch', 499))
+    )
+    s = {role: _call(source, offset) for role, offset in call_offsets}
     dispatch = pointer.owned(image, s['dispatch']); s['prepare'] = _call(dispatch, 35)
     method = _definition(image, 'Beyond.MemoryPack.GenericMemoryPackFormatter`2', 'Deserialize')
     canonical = entries.resolve(method.index, ['object', 'object'], []); s['main'] = canonical['pointer']

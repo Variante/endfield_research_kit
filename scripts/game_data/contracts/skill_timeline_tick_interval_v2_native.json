@@ -2,131 +2,131 @@
   "schema": "endfield.skill-timeline-tick-interval-v2-native-contract.v1",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "dispatcher": {
-    "unionTag": 417,
-    "switchTableRva": 97297608,
-    "switchEntryCount": 447,
-    "switchTableSha256": "C2B6638C2D868D3944EBF702339849BB86B2C63C75B29920DEA604A21C3097F9",
-    "switchTargetRva": 97295213,
+    "unionTag": 422,
+    "switchTableRva": 80540304,
+    "switchEntryCount": 453,
+    "switchTableSha256": "99428E1205732DF1A854B9D19C5A9786597F3C8FC38E8DBE4EECA8ADA0F67234",
+    "switchTargetRva": 80537830,
     "routeWindow": {
-      "startRva": 97295213,
-      "endRva": 97295263,
-      "sha256": "96ABE4C5DB50C50CD40885F7D72E29D21C6E3F07D128748335EBC5F738C0D44E",
-      "boundary": "selected 0x01A1 type usage and formatter route"
+      "startRva": 80537830,
+      "endRva": 80537880,
+      "sha256": "85AA47359E620D1C3CA64F522712146E08BDAAECBD079760373A5311BF392125",
+      "boundary": "selected 0x01A6 type usage and formatter route"
     },
-    "usageCellRva": 275104216,
-    "usageRawHex": "0D18032000000000",
-    "registeredTypeIndex": 101382,
-    "wrapperTypeDefinition": 50490,
+    "usageCellRva": 253502080,
+    "usageRawHex": "6F2C032000000000",
+    "registeredTypeIndex": 103991,
+    "wrapperTypeDefinition": 25869,
     "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_TickIntervalActionV2_DataForMemoryPack"
   },
   "serializedMemberCount": 10,
   "methods": [
     [
-      265638,
+      193187,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_TickIntervalActionV2_DataForMemoryPack",
       "Deserialize",
-      109678832
+      92210848
     ],
     [
-      265639,
+      193188,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_TickIntervalActionV2_DataForMemoryPack+Beyond_Gameplay_Core_TickIntervalActionV2_DataForMemoryPackFormatter",
       "Deserialize",
-      109678736
+      92210752
     ]
   ],
   "memberCountInstruction": {
-    "rva": 109678960,
+    "rva": 92210976,
     "hex": "4080FE0A"
   },
   "codeWindows": [
     {
-      "startRva": 109678832,
-      "endRva": 109678899,
-      "sha256": "0E003B5438D41A6B956A8AFECA140018B4711D97776558AD3E6DB56C4CAA9ECD",
+      "startRva": 92210848,
+      "endRva": 92210915,
+      "sha256": "EB047538AD60C782DEC47650DD782C85CF85D5C2210ACC7A32C6424F3952A5CE",
       "boundary": "complete pdata function extent"
     },
     {
-      "startRva": 109678899,
-      "endRva": 109679329,
-      "sha256": "FF46249EF82BDAA1E1ED9793EF94872538EED4FDAAE48959073E54FA6847E69E",
+      "startRva": 92210915,
+      "endRva": 92211345,
+      "sha256": "77EB8F938643C8F830848DAF3A52FDC4DA98C07EEE2CAFB009921976FBBE8CF6",
       "boundary": "complete chained pdata fragment"
     },
     {
-      "startRva": 109679329,
-      "endRva": 109679340,
+      "startRva": 92211345,
+      "endRva": 92211356,
       "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
       "boundary": "complete chained pdata fragment"
     },
     {
-      "startRva": 109679340,
-      "endRva": 109679346,
-      "sha256": "7E073FB93970F2993782B7D919832CF997BEA1DB3198E4C1D76304CCE0DA1B32",
+      "startRva": 92211356,
+      "endRva": 92211362,
+      "sha256": "FACA964D9EF511CCAE8733303DF3F5F7DCB0B9168A71F15F7F8D7C845A44E264",
       "boundary": "complete chained pdata fragment"
     },
     {
-      "startRva": 109679346,
-      "endRva": 109679454,
-      "sha256": "77449BE6052644CDD1C2CB5D177993D46A69826FF951181CEFC9427A4775E6A8",
+      "startRva": 92211362,
+      "endRva": 92211470,
+      "sha256": "52309783E3305A9A903884DF262FD8FF16F43C787ADD02A212283E19246545A6",
       "boundary": "complete chained pdata fragment"
     },
     {
-      "startRva": 125016470,
-      "endRva": 125016483,
-      "sha256": "3997A2DD30DF5F151C0A26A8BA83CA962A17B9652E5D4033F146DE674E9822F0",
+      "startRva": 107249934,
+      "endRva": 107249947,
+      "sha256": "772009774BF4EB13BC2194787F85370F43DDAD71B91B20005BEB54E33483E448",
       "boundary": "complete chained pdata fragment"
     },
     {
-      "startRva": 125016483,
-      "endRva": 125016539,
-      "sha256": "97F31F7172667DA65DF9381084187E53507DA9BF74C3F3F99A2CF5B1017CCE5B",
+      "startRva": 107249947,
+      "endRva": 107250003,
+      "sha256": "50DF9A95D11D86D9A6FC3464838DBC01C04EA06955C235957C41E36371B3F7F8",
       "boundary": "complete chained pdata fragment"
     },
     {
-      "startRva": 125016539,
-      "endRva": 125016560,
-      "sha256": "E9F34277E1A32A3CD409DA74DD12230275F770A2FC7FA25BAADD9D78B0571102",
+      "startRva": 107250003,
+      "endRva": 107250024,
+      "sha256": "0335797AA49FFAE41132C931C8C12DFFBCBCEF2A69C51E79236FF4C269E228DE",
       "boundary": "complete chained pdata fragment"
     },
     {
-      "startRva": 109678736,
-      "endRva": 109678829,
-      "sha256": "FF82FC9FDD6B6E676426289934B4989F55FCF57504735908A46F5D9A19E8A873",
+      "startRva": 92210752,
+      "endRva": 92210845,
+      "sha256": "86CF9407913C5272379FDAE163D2CB2F474C60FC69CBB710957272EF3A33FFF9",
       "boundary": "complete pdata function extent"
     }
   ],
   "setterMethods": [
     [
-      265630,
+      193179,
       "set___actionOnTick__",
       "Beyond.Gameplay.Core.SequenceActionData"
     ],
     [
-      265631,
+      193180,
       "set___fixedTickCount__",
       "Beyond.Blackboard+BlackboardInt"
     ],
     [
-      265632,
+      193181,
       "set___tickInterval__",
       "Beyond.Blackboard+BlackboardDouble"
     ],
     [
-      265633,
+      193182,
       "set___tickMode__",
       "Beyond.Gameplay.Core.TickIntervalActionV2+TickMode"
     ],
     [
-      265634,
+      193183,
       "set___totalDuration__",
       "System.Single"
     ],
     [
-      265635,
+      193184,
       "set___totalTickCount__",
       "System.Int32"
     ]
@@ -136,166 +136,166 @@
       "memberIndex": 0,
       "fieldName": "isEnable",
       "readKind": "bool-byte",
-      "sourceCallsiteRva": 109678976,
-      "sourceCallHex": "E84B6C74FE",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 92210992,
+      "sourceCallHex": "E82BA0BFFE",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 1,
       "fieldName": "priorityLevel",
       "readKind": "scalar32",
-      "sourceCallsiteRva": 109679017,
-      "sourceCallHex": "E8A26474FE",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 92211033,
+      "sourceCallHex": "E88298BFFE",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 2,
       "fieldName": "priorityOffset",
       "readKind": "scalar32",
-      "sourceCallsiteRva": 109679050,
-      "sourceCallHex": "E8816474FE",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 92211066,
+      "sourceCallHex": "E86198BFFE",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 3,
       "fieldName": "serverActionIndex",
       "readKind": "scalar32",
-      "sourceCallsiteRva": 109679083,
-      "sourceCallHex": "E8606474FE",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 92211099,
+      "sourceCallHex": "E84098BFFE",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 4,
       "fieldName": "actionOnTick",
       "readKind": "sequence-profile",
-      "sourceCallsiteRva": 109679123,
-      "sourceCallHex": "E8A8A676FE",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 92211139,
+      "sourceCallHex": "E888DD88FE",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 5,
       "fieldName": "fixedTickCount",
       "readKind": "scalar-payload",
-      "sourceCallsiteRva": 109679164,
-      "sourceCallHex": "E87FA676FE",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 92211180,
+      "sourceCallHex": "E85FDD88FE",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 6,
       "fieldName": "tickInterval",
       "readKind": "scalar-payload",
-      "sourceCallsiteRva": 109679205,
-      "sourceCallHex": "E856A676FE",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 92211221,
+      "sourceCallHex": "E836DD88FE",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 7,
       "fieldName": "tickMode",
       "readKind": "scalar32",
-      "sourceCallsiteRva": 109679242,
-      "sourceCallHex": "E8C16374FE",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 92211258,
+      "sourceCallHex": "E8A197BFFE",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 8,
       "fieldName": "totalDuration",
       "readKind": "float32-bits",
-      "sourceCallsiteRva": 109679271,
-      "sourceCallHex": "E8046974FE",
-      "sourceTargetRva": 83753904
+      "sourceCallsiteRva": 92211287,
+      "sourceCallHex": "E8E49CBFFE",
+      "sourceTargetRva": 71214400
     },
     {
       "memberIndex": 9,
       "fieldName": "totalTickCount",
       "readKind": "scalar32",
-      "sourceCallsiteRva": 109679301,
-      "sourceCallHex": "E8866374FE",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 92211317,
+      "sourceCallHex": "E86697BFFE",
+      "sourceTargetRva": 71213024
     }
   ],
   "nestedContexts": [
     {
       "memberIndex": 1,
-      "instructionRva": 109679004,
-      "instructionHex": "488B150534E409",
-      "cellRva": 275629480,
-      "usageRawHex": "EBB613C000000000",
-      "methodSpecIndex": 646005,
+      "instructionRva": 92211020,
+      "instructionHex": "488B1585DE8E09",
+      "cellRva": 252569048,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        550332,
+        458075,
         -1,
-        42893
+        44035
       ],
-      "argumentRawHex": "64250000000000000000118000000000",
-      "typeDefinition": 9572,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "typeKind": 17
     },
     {
       "memberIndex": 4,
-      "instructionRva": 109679110,
-      "instructionHex": "488B1543AAED09",
-      "cellRva": 276249680,
-      "usageRawHex": "09BA13C000000000",
-      "methodSpecIndex": 646404,
+      "instructionRva": 92211126,
+      "instructionHex": "488B150BB19809",
+      "cellRva": 253212872,
+      "usageRawHex": "F36214C000000000",
+      "methodSpecIndex": 668025,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        15587
+        15988
       ],
-      "argumentRawHex": "6C250000000000000000120000000000",
-      "typeDefinition": 9580,
+      "argumentRawHex": "42270000000000000000120000000000",
+      "typeDefinition": 10050,
       "typeName": "Beyond.Gameplay.Core.SequenceActionData",
       "typeKind": 18
     },
     {
       "memberIndex": 5,
-      "instructionRva": 109679151,
-      "instructionHex": "488B15AAA0ED09",
-      "cellRva": 276247264,
-      "usageRawHex": "5FBA13C000000000",
-      "methodSpecIndex": 646447,
+      "instructionRva": 92211167,
+      "instructionHex": "488B1522AB9809",
+      "cellRva": 253211400,
+      "usageRawHex": "496314C000000000",
+      "methodSpecIndex": 668068,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        16185
+        16612
       ],
-      "argumentRawHex": "CB000000000000000000120000000000",
-      "typeDefinition": 203,
+      "argumentRawHex": "D0000000000000000000120000000000",
+      "typeDefinition": 208,
       "typeName": "Beyond.Blackboard+BlackboardInt",
       "typeKind": 18
     },
     {
       "memberIndex": 6,
-      "instructionRva": 109679192,
-      "instructionHex": "488B1589A0ED09",
-      "cellRva": 276247272,
-      "usageRawHex": "5DBA13C000000000",
-      "methodSpecIndex": 646446,
+      "instructionRva": 92211208,
+      "instructionHex": "488B1529AB9809",
+      "cellRva": 253211448,
+      "usageRawHex": "476314C000000000",
+      "methodSpecIndex": 668067,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        16184
+        16611
       ],
-      "argumentRawHex": "CA000000000000000000120000000000",
-      "typeDefinition": 202,
+      "argumentRawHex": "CF000000000000000000120000000000",
+      "typeDefinition": 207,
       "typeName": "Beyond.Blackboard+BlackboardDouble",
       "typeKind": 18
     },
     {
       "memberIndex": 7,
-      "instructionRva": 109679229,
-      "instructionHex": "488B15642FDC09",
-      "cellRva": 275104232,
-      "usageRawHex": "D9B613C000000000",
-      "methodSpecIndex": 645996,
+      "instructionRva": 92211245,
+      "instructionHex": "488B15441A9D09",
+      "cellRva": 253502072,
+      "usageRawHex": "9F5F14C000000000",
+      "methodSpecIndex": 667599,
       "methodSpec": [
-        550332,
+        458075,
         -1,
-        42888
+        44029
       ],
-      "argumentRawHex": "83280000000000000000118000000000",
-      "typeDefinition": 10371,
+      "argumentRawHex": "642A0000000000000000118000000000",
+      "typeDefinition": 10852,
       "typeName": "Beyond.Gameplay.Core.TickIntervalActionV2+TickMode",
       "typeKind": 17
     }
@@ -315,7 +315,7 @@
     }
   ],
   "evidenceBoundary": {
-    "exact": "Selected-build union 0x01A1 registration identifies TickIntervalActionV2+Data; ten source calls, method identities, body windows, member count and five generic type arguments are pinned.",
+    "exact": "Selected-build union 0x01A6 registration identifies TickIntervalActionV2+Data; ten source calls, method identities, body windows, member count and five generic type arguments are pinned.",
     "direct": "The reader consumes a byte and three DWORDs, SequenceActionData, BlackboardInt, BlackboardDouble, a tick-mode DWORD, four float bits, and a final DWORD in source order.",
     "structuralOnly": "The sequence and scalar wrappers have finite stored profiles; names do not establish runtime scheduling or numeric interpretation.",
     "unresolved": "Live formatter selection, native refill/error parity, unsupported nested action routes, and enclosing SkillData EOF remain separate."

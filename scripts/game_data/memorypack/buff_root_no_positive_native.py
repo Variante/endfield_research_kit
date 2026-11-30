@@ -52,7 +52,7 @@ def _contract() -> dict[str, Any]:
         or not contract.get("codeWindows")
         or contract.get("bodyRange", [None])[0] != contract.get("rootMethod", [None] * 4)[3]
         or contract.get("rootMemberCount") != len(fields)
-        or len(fields) != 30
+        or len(fields) not in (30, 31)
         or [f.get("index") for f in fields] != list(range(len(fields)))
         or len({f.get("name") for f in fields}) != len(fields)
         or any(f.get("source", {}).get("kind") not in CALL_KINDS | INLINE_KINDS for f in fields)
@@ -82,6 +82,8 @@ def _expected_store(kind: str, offset: int) -> bytes:
         return b"\x88\x81" + struct.pack("<I", offset)
     if kind == "byte-rax-disp8" and 0 <= offset < 128:
         return b"\x44\x88\x70" + bytes((offset,))
+    if kind == "byte-rax-disp32":
+        return b"\x44\x88\xb0" + struct.pack("<I", offset)
     raise ValueError(f"{LABEL}.native:unsupported-store={kind}:{offset}")
 
 

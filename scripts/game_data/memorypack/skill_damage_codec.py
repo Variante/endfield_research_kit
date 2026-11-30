@@ -64,9 +64,9 @@ class DamageUnitReader:
         r.records.append(dict(kind=HIT_SOUND,start=start,end=r.pos))
 
     def require_damage_capability(self):
-        cap=self._reference(CAPABILITY,TYPE,34)
+        cap=self._reference(CAPABILITY,TYPE,len(DECLARATIONS))
         expected=ordered_reads()
-        need('complete-source-owned-DamageUnit34',cap.get('completeSourceOwnedProgram')is True
+        need('complete-source-owned-DamageUnit',cap.get('completeSourceOwnedProgram')is True
             and cap.get('orderedReads')==expected
             and all(type(read.get('memberIndex'))is int for read in cap['orderedReads']))
         return cap
@@ -78,7 +78,7 @@ class DamageUnitReader:
         else:
             from scripts.game_data.memorypack.skill_damage_children_codec import DamageChildrenReader
             from scripts.game_data.memorypack.skill_effect_codec import EffectReader
-            children=DamageChildrenReader(r);effects=EffectReader(r);r.header(34);fields=[]
+            children=DamageChildrenReader(r);effects=EffectReader(r);r.header(len(DECLARATIONS));fields=[]
             for read in expected:
                 at=r.pos;kind=read['kind'];child=read['childCapability']
                 if kind in ATOMIC_KINDS:r.take(ATOMIC_KINDS[kind],TYPE+'.'+read['fieldName']+'.'+kind)

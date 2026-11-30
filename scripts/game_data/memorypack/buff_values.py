@@ -80,11 +80,12 @@ from scripts.game_data.memorypack import buff_icon_config
 
 
 class BuffValueSchema(SkillValueSchema):
-    ROOT_COUNT = 30
+    ROOT_COUNT = 31
     ROOT_EXACT_FLAG = 'wholeBuffDataExact'
 
     def __init__(self, *, operation, registry, image, native):
         super().__init__(operation=operation, registry=registry, image=image)
+        self.root_count = len(native['fields'])
         need('Buff-values-selected-native-operation', native.get('_operation') is self.operation
              and native.get('nativeInputs') == self.operation.proof['nativeInputs'])
         self.orders['Beyond.Gameplay.Core.BuffData'] = [f['name'] for f in native['fields']]

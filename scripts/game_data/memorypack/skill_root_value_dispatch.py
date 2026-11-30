@@ -97,13 +97,25 @@ def adapter32_program(regions,entry,s,*,dispatch=False,null=False,create=True,wr
         rcxSelectorUsed=False if dispatch else None,wireBytes=1 if null else None)
 
 
-def provider_inline_cast_program(regions,entry,s):
-    """Actual list provider's independently checked inline successful cast."""
+PROVIDER_CALL_OFFSETS={False:dict(typeHandle=52,backend=79,indexed=96,assignable=116),
+    True:dict(typeHandle=56,backend=87,indexed=104,assignable=120)}
+
+
+def provider_inline_cast_program(regions,entry,s,*,near=False):
+    """Actual list provider's independently checked inline successful cast.
+
+    ``near`` selects the current codegen whose two forward null/initialized
+    branches are encoded as rel32 0F84 instead of rel8 74; every other byte is
+    unchanged, so only the four helper call offsets move (by 4 and 8).
+    """
     g=BytesPath(regions,entry)
-    g.take('48895c2410','57','4883ec20','4883793800','488bf9');g.branch('74',False,1)
+    def je():
+        if near:g.branch('0f84',False)
+        else:g.branch('74',False,1)
+    g.take('48895c2410','57','4883ec20','4883793800','488bf9');je()
     type_cell=g.relative('488b0d');g.take('488b5f38','83b9e000000000','488b1b')
     g.branch('0f84',False);g.take('33d2','488bcb');g.call(s['typeHandle'])
-    provider_cell=g.relative('488b0d');g.take('488bd8','83b9e000000000');g.branch('74',False,1)
+    provider_cell=g.relative('488b0d');g.take('488bd8','83b9e000000000');je()
     g.take('488bcb');g.call(s['backend'])
     g.take('488b4f38','ba01000000','488bd8');g.call(s['indexed'])
     g.take('4885db');g.branch('0f84',False)
@@ -135,6 +147,34 @@ def validate_data_pair_wrapper_component(image,pins,component,*,ctx):
     need('named-data-pair-getter','GetValue',image.metadata.string(getter.name_index))
     pointer.leaf(image,image.method_pointer_va(getter),['0F104210','488BC1','0F104A20','0F1101','0F114910','C3'])
     return wrapper,face
+
+
+def _current_list_calls(image,list_pointer):
+    """Current codegen: the closed list's provider and per-element dispatch call.
+
+    The provider is the one proved by the null/empty ordered events. Its RAX
+    result is moved to exactly one register; the dispatch is the unique direct
+    call whose immediately preceding rows pass that formatter in RDX, the
+    count-reading Reader (RBX) in R8 and a stack zero32 local in R9.
+    """
+    import re
+    from scripts.game_data.il2cpp.field_events import family_rows
+    from scripts.game_data.memorypack.patrol_source_models import value32_empty_events
+    base=image.pe.image_base
+    events=value32_empty_events(image,list_pointer-base,scalar.reader_offsets(image,LABEL))
+    provider=events['symbols']['provider']
+    rows=family_rows(image,list_pointer-base);texts=[str(r['text'])for r in rows]
+    k,=[i for i,t in enumerate(texts)if t==f'call {provider:#x}']
+    moves=[m.group(1)for t in texts[k+1:k+4]for m in [re.fullmatch(r'mov (r\w+), rax',t)]if m]
+    need('current-list-provider-result-register',1,len(moves));formatter=moves[0]
+    sites=[]
+    for i,t in enumerate(texts):
+        if re.fullmatch(r'call 0x[0-9a-f]+',t)and i>=3:
+            prev=texts[i-3:i]
+            if re.fullmatch(r'lea r9, \[rsp\+0x[0-9a-f]+\]',prev[0])and prev[1:]==['mov r8, rbx',f'mov rdx, {formatter}']:
+                sites.append(int(t.split()[1],16))
+    need('current-list-unique-dispatch-call',1,len(sites))
+    return sites[0],provider
 
 
 def derive_data_pair_transfer(image,pins,wrapper_component):
@@ -174,7 +214,9 @@ def derive_data_pair_transfer(image,pins,wrapper_component):
     # rather than guessing a contiguous range or a historical fragment RVA.
     g=BytesPath(sources['adapter']['regions'],sources['adapter']['pointer']+45)
     ff=g.relative('0f85');s['header']=BytesPath(sources['adapter']['regions'],ff+8).relative('e8')
-    s['adapter']=canonical['pointer'];s['dispatch']=call(sources['list'],449);s['provider']=call(sources['list'],357)
+    s['adapter']=canonical['pointer']
+    try:s['dispatch']=call(sources['list'],449);s['provider']=call(sources['list'],357)
+    except ValueError:s['dispatch'],s['provider']=_current_list_calls(image,list_entry['pointer'])
     for role in('dispatch','provider','wrapperInvoke','peek','header'):
         sources[role]=pointer.owned(image,s[role])
     paths={role:[adapter32_program(sources[role]['regions'],sources[role]['pointer'],s,
@@ -187,9 +229,12 @@ def derive_data_pair_transfer(image,pins,wrapper_component):
     from scripts.game_data.memorypack.list_formatter_base_context import validate_list_formatter_base_context
     list_context=ContextSymbols(image).context(list_td.index)
     typed_list=validate_list_formatter_base_context(image,list_context,ge,fail=need)
-    ps={name:call(sources['provider'],off)for name,off in dict(typeHandle=52,backend=79,indexed=96,assignable=116).items()}
+    def provider_calls(near):
+        return {name:call(sources['provider'],off)for name,off in PROVIDER_CALL_OFFSETS[near].items()}
+    try:ps=provider_calls(False);near=False
+    except ValueError:ps=provider_calls(True);near=True
     need('same-type-from-handle',s['typeHandle'],ps['typeHandle']);need('same-indexed-context-helper',s['indexed'],ps['indexed'])
-    provider=provider_inline_cast_program(sources['provider']['regions'],s['provider'],ps)
+    provider=provider_inline_cast_program(sources['provider']['regions'],s['provider'],ps,near=near)
     need('named-type-from-handle',base+pair['registration']['helperMethods']['typeFromHandle'][3],s['typeHandle'])
     sources['backend']=pointer.owned(image,ps['backend'])
     tails=[control_transfer(r)['target']for r in sources['backend']['rows']if bytes.fromhex(r['bytes'])[:1]==b'\xe9']

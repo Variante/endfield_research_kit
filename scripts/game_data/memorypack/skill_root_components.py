@@ -14,7 +14,7 @@ are conditions, never inferred from a field name or managed width.
 import json
 
 from scripts.game_data.memorypack import scalar_param_native as scalar
-from scripts.game_data.memorypack.skill_root_tail_sources import DECLARATIONS
+from scripts.game_data.memorypack.skill_root_tail_sources import DECLARATIONS,declarations_for
 
 LABEL='skillRootComponents'
 REFERENCE_CAPS={
@@ -37,12 +37,12 @@ LIST_CAPS={
 def need(check,expected,actual):scalar.need(LABEL,check,expected,actual)
 
 
-def root_reads():
+def root_reads(member_count=49):
     reads=[dict(memberIndex=i,fieldName=n,kind=k,childCapability=c)for i,n,k,c in(
         (1,'aiExclusiveFrame','int32',None),(2,'attackRangeType','enum32',None),
         (3,'blackboard','value-list','skill-root-data-pair-list-positive'),
         (4,'buffInputBase','record-union','skill-root-buff-input-base-positive'))]
-    for index,name,typename,kind in DECLARATIONS:
+    for index,name,typename,kind in declarations_for(member_count):
         child=None
         if kind in('reference','hidden16-inline'):
             child=REFERENCE_CAPS[typename];kind='sequence-profile'if typename=='Beyond.Gameplay.Core.SequenceActionData'else'record'
@@ -50,7 +50,7 @@ def root_reads():
         elif kind=='string':kind='pooled-string';child='byte-payload'
         else:kind={'boolean':'bool-byte','single':'single-bits','vector3-inline':'vector3-raw12'}.get(kind,kind)
         reads.append(dict(memberIndex=index,fieldName=name,kind=kind,childCapability=child))
-    need('complete-root-member-order',list(range(1,49)),[r['memberIndex']for r in reads])
+    need('complete-root-member-order',list(range(1,member_count)),[r['memberIndex']for r in reads])
     return reads
 
 
@@ -157,13 +157,16 @@ def _derive_on_children(image,pins,*,double=None,cost_profile=None,cost_proof=No
     switch=switch_source(image,pins,buffs=buffs)
     toggle_event=next(e for e in tail['program']['orderedFields']if e['memberIndex']==46)
     toggles=toggle_lists(image,pins,typed_request=tail['contexts'][toggle_event['fieldName']],call_target=toggle_event['sourceCall']['target'],buffs=buffs,double=double)
-    ui_event=next(e for e in tail['program']['orderedFields']if e['memberIndex']==47)
-    ui=ui_lists(image,pins,typed_request=tail['contexts'][ui_event['fieldName']],call_target=ui_event['sourceCall']['target'])
+    member_count=prefix['proof']['rootPrefix']['memberCount']
+    ui_event=next((e for e in tail['program']['orderedFields']if e['fieldName']=='uiRangeHints'),None)
+    ui=(ui_lists(image,pins,typed_request=tail['contexts'][ui_event['fieldName']],call_target=ui_event['sourceCall']['target'])
+        if ui_event is not None else None)
     binding=bind_root_list(pins,event,tail['contexts']['buffs'],buffs,
         capability='skill-root-buff-input-list',base=image.pe.image_base)
-    reads=root_reads();capabilities=dict(prefix['capabilities'])
+    reads=root_reads(member_count);capabilities=dict(prefix['capabilities'])
     capabilities.update(pair['capabilities']);capabilities.update(buffs['capabilities'])
-    for component in(union,attributes,cast,tags,find,ids,switch,toggles,ui):
+    root_children=(union,attributes,cast,tags,find,ids,switch,toggles)+((ui,)if ui is not None else())
+    for component in root_children:
         need('same-root-component-pins',pins,component['nativeInputs'])
         for name,cap in component['capabilities'].items():
             if name in capabilities:need('same-independent-root-child:'+name,capabilities[name],cap)
@@ -182,23 +185,37 @@ def _derive_on_children(image,pins,*,double=None,cost_profile=None,cost_proof=No
     need('same-root-and-Switch-Sequence-identity',sequence_identity,external_identities['SequenceActionData'])
     id_binding=bind_root_list(pins,id_event,tail['contexts'][id_event['fieldName']],ids,
         capability='skill-root-buff-id-list',base=image.pe.image_base)
+    later_pairs=[(toggle_event,toggles,'skill-root-toggle-buff-list')]+([(ui_event,ui,'skill-root-ui-range-hint-list')]if ui_event is not None else[])
     later_lists=[bind_root_list(pins,event,tail['contexts'][event['fieldName']],component,capability=capability,base=image.pe.image_base)
-        for event,component,capability in((toggle_event,toggles,'skill-root-toggle-buff-list'),(ui_event,ui,'skill-root-ui-range-hint-list'))]
+        for event,component,capability in later_pairs]
     query_event=next(e for e in tail['program']['orderedFields']if e['memberIndex']==42)
     query_usage=tail['contexts'][query_event['fieldName']]
     query_context=_typed_context(image,query_usage,query_event['typeName'],GenericEntries(image))
     provider_usages={}
-    for role,site,key,typename in(('provider','providerUsageSite','providerClassCell','MemoryPack.MemoryPackFormatterProvider'),
-            ('type','typeUsageSite','typeClassCell','System.Type')):
-        u=derive_typed_usage_context(image,query_event[site]-image.pe.image_base,label=LABEL+'.Query.'+role)
-        need('root-Query-named-provider-usage:'+role,(1,typename,query_event[key]-image.pe.image_base),
-            (u['tag'],u['typeName'],u['usageCellRva']));provider_usages[role]=u
-    query_binding=bind_root_query(pins,query_event,query_usage,find['proof']['query'],find['proof'],base=image.pe.image_base)
-    last=48
+    if query_event.get('hiddenReadMode')=='direct-nominal-read':
+        from scripts.game_data.memorypack import skill_nominal_value_read_sources
+        nominal_query=skill_nominal_value_read_sources.derive(image,pins,typed_request=query_usage,
+            source_target=query_event['sourceCall']['target'])
+        qcap=find['proof']['query']['capabilities']['skill-root-gameplay-tag-query']
+        need('root-Query-direct-nominal-pins',pins,nominal_query['nativeInputs'])
+        need('root-Query-direct-nominal-target',nominal_query['sourceTargetRva'],query_event['sourceCall']['target']-image.pe.image_base)
+        need('root-Query-direct-nominal-dispatch',qcap['valueDispatcherTargetRva'],nominal_query['proof']['adapter']['dispatcherTargetRva'])
+        query_binding=dict(memberIndex=42,fieldName=query_event['fieldName'],typeName=qcap['typeName'],
+            capability='skill-root-gameplay-tag-query',readerMethodDefinition=nominal_query['readerMethodDefinition'],
+            actualSourceTargetRva=nominal_query['sourceTargetRva'],
+            actualDispatcherTargetRva=qcap['valueDispatcherTargetRva'],directNominalReadProof=nominal_query)
+    else:
+        for role,site,key,typename in(('provider','providerUsageSite','providerClassCell','MemoryPack.MemoryPackFormatterProvider'),
+                ('type','typeUsageSite','typeClassCell','System.Type')):
+            u=derive_typed_usage_context(image,query_event[site]-image.pe.image_base,label=LABEL+'.Query.'+role)
+            need('root-Query-named-provider-usage:'+role,(1,typename,query_event[key]-image.pe.image_base),
+                (u['tag'],u['typeName'],u['usageCellRva']));provider_usages[role]=u
+        query_binding=bind_root_query(pins,query_event,query_usage,find['proof']['query'],find['proof'],base=image.pe.image_base)
+    last=member_count-1
     for event in tail['program']['orderedFields'][1:5]:
         need('admitted-prefix-Boolean-kind','boolean',event['kind'])
         need('same-proved-Boolean-helper',tail['primitiveSources']['boolean']['targetRva'],event['sourceCall']['target']-image.pe.image_base)
-    capabilities['SkillDataContinuation']=dict(memberCount=49,startMemberIndex=1,lastMemberIndex=last,
+    capabilities['SkillDataContinuation']=dict(memberCount=member_count,startMemberIndex=1,lastMemberIndex=last,
         orderedReads=reads[:last],wholeSkillDataAdmitted=False)
     return _normalize_result(dict(schema='endfield.skill-root-components.v2',nativeInputs=pins,
         status='validated-conditional-root-prefix-components',capabilities=capabilities,orderedReads=reads,

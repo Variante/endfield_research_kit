@@ -3,9 +3,14 @@
 Method identities are resolved by declaration names. Every reviewed window must
 be attributable to a reviewed method-entry window by exact entry or containment;
 old address proximity and a similar new fragment size establish no ownership.
-Unattributable helpers and cold fragments remain pending review. Each attributed
-method is rebuilt from its complete declared exception-table family, including
-noncontiguous chained ranges. The nested type sequence must remain identical
+Each attributed method is rebuilt from its complete declared exception-table
+family on the selected build, including noncontiguous chained ranges. A reviewed
+cold fragment outside every anchored interval is not attributed and its old
+bytes are not carried: only each method's primary boundary text survives, and
+the rebuilt families must reproduce the reviewed nested type sequence exactly,
+so a fragment whose contexts the new families do not cover still refuses. Its
+anonymous read order stays the reviewed structural claim; a contract whose
+primary window is not entry-anchored remains pending review. The nested type sequence must remain identical
 (new unmanaged value-type enum contexts may be excluded as in the frontier
 regenerator). Names, anonymous read order, and evidence boundaries are retained.
 
@@ -93,6 +98,74 @@ def attribute_windows(contract: dict[str, Any]) -> tuple[list[int], dict[int, st
     return attributed, boundaries
 
 
+def primary_boundaries(contract: dict[str, Any]) -> tuple[dict[int, str], list[int]]:
+    """Return entry-anchored primary boundaries and the unattributed window indexes.
+
+    Only an exact reviewed method entry supplies a boundary. Windows that start
+    at no entry are returned unattributed for the report; they establish no
+    owner and are replaced by the selected build's unwind families.
+    """
+    methods = contract["methods"]
+    entries: dict[int, list[int]] = {}
+    for index, row in enumerate(methods):
+        entries.setdefault(row[3], []).append(index)
+    boundaries, unattributed = {}, []
+    for index, window in enumerate(contract["codeWindows"]):
+        owners = entries.get(window["startRva"], [])
+        if len(owners) > 1:
+            raise RouteRefused(f"window={index}:ambiguous-method-entry={owners}")
+        if not owners:
+            unattributed.append(index)
+            continue
+        if owners[0] in boundaries:
+            raise RouteRefused(f"window={index}:duplicate-primary-window:method={owners[0]}")
+        boundaries[owners[0]] = window["boundary"]
+    missing = sorted(set(range(len(methods))) - set(boundaries))
+    if missing:
+        raise RouteRefused(f"methods-without-primary-window={missing}")
+    return boundaries, unattributed
+
+
+def previous_build_boundaries(contract: dict[str, Any], previous: Any,
+                              method_resolver: Callable[[Any, list[Any]], list[Any]] = _method_row,
+                              ) -> dict[int, str]:
+    """Attribute every reviewed window through the previous build's own unwind table.
+
+    ``previous`` is the image the contract was reviewed against. It is
+    authenticated by the contract itself: every method identity must resolve
+    there to its recorded entry and every window's bytes must hash to the
+    recorded ``sha256``. A window then belongs to the one method whose
+    exception-table family (primary plus chained cold ranges) contains it,
+    which is the same proof the current-build path uses, not an address guess.
+    """
+    methods = contract["methods"]
+    if [method_resolver(previous, row) for row in methods] != methods:
+        raise RouteRefused("previous-build:method-identities-differ")
+    ranges = []
+    for index, row in enumerate(methods):
+        family = previous.unwind_index.family(row[3])
+        if family.get("selectedPrimaryRva") != row[3]:
+            raise RouteRefused(f"previous-build:method={index}:unwind-primary-identity")
+        ranges += [(r["runtimeTriple"][0], r["runtimeTriple"][1], index) for r in family["ranges"]]
+    base, boundaries = previous.pe.image_base, {}
+    for index, window in enumerate(contract["codeWindows"]):
+        old = _window(previous, base + window["startRva"], base + window["endRva"], window["boundary"])
+        if old["sha256"] != window["sha256"]:
+            raise RouteRefused(f"previous-build:window={index}:code-bytes-differ")
+        owners = {owner for lo, hi, owner in ranges
+                  if lo <= window["startRva"] < window["endRva"] <= hi}
+        if len(owners) != 1:
+            raise RouteRefused(f"previous-build:window={index}:unwind-owner={sorted(owners)}")
+        owner = next(iter(owners))
+        if window["startRva"] == methods[owner][3]:
+            if owner in boundaries:
+                raise RouteRefused(f"previous-build:method={owner}:duplicate-primary")
+            boundaries[owner] = window["boundary"]
+    if set(boundaries) != set(range(len(methods))):
+        raise RouteRefused("previous-build:missing-primary-window")
+    return boundaries
+
+
 def _current_boundaries(contract: dict[str, Any], methods: list[list[Any]], image: Any) -> dict[int, str]:
     """Revalidate an already regenerated contract using current unwind membership.
 
@@ -128,6 +201,7 @@ def _current_boundaries(contract: dict[str, Any], methods: list[list[Any]], imag
 def regenerate(contract: dict[str, Any], image: Any, *, name: str = "",
                method_resolver: Callable[[Any, list[Any]], list[Any]] = _method_row,
                context_reader: Callable[[Any, dict[str, Any]], list[dict[str, Any]]] = _nested_contexts,
+               previous: Any = None,
                ) -> dict[str, Any]:
     """Return a rebuilt plain contract or raise a bounded review diagnostic."""
     if name == "validator_02_native.json":
@@ -146,9 +220,20 @@ def regenerate(contract: dict[str, Any], image: Any, *, name: str = "",
         # A fully regenerated contract includes disjoint chained ranges. They
         # need a current authenticated unwind join, not an old interval guess.
         methods = [method_resolver(image, row) for row in contract["methods"]]
-        if methods != contract["methods"]:
+        if methods == contract["methods"]:
+            boundaries = _current_boundaries(contract, methods, image)
+        elif previous is not None:
+            try:
+                boundaries = previous_build_boundaries(contract, previous, method_resolver)
+            except RouteRefused as detail:
+                raise RouteRefused(f"{original}; {detail}") from None
+        elif "old-unwind-owner-unproved" in str(original):
+            try:
+                boundaries, _unattributed = primary_boundaries(contract)
+            except RouteRefused as detail:
+                raise RouteRefused(f"{original}; {detail}") from None
+        else:
             raise original
-        boundaries = _current_boundaries(contract, methods, image)
     else:
         methods = [method_resolver(image, row) for row in contract["methods"]]
     base = image.pe.image_base
@@ -169,6 +254,16 @@ def regenerate(contract: dict[str, Any], image: Any, *, name: str = "",
     if [context["typeName"] for context in derived] != expected:
         derived = [context for context in derived if context["typeKind"] != 0x11]
     actual = [context["typeName"] for context in derived]
+    inlined: list[str] = []
+    if actual != expected:
+        # A value-type (kind 0x11) member the reviewed build read through a
+        # generic formatter call may be inlined by the selected build, leaving
+        # no MethodSpec load. Only such contexts may disappear; every class
+        # and generic-instance context must keep its reviewed order.
+        kept = [context for context in reviewed if context.get("typeKind") != 0x11]
+        if [context["typeName"] for context in kept] == actual:
+            inlined = [context["typeName"] for context in reviewed if context.get("typeKind") == 0x11]
+            reviewed, expected = kept, actual
     if actual != expected:
         raise RouteRefused(f"nested-type-sequence:reviewed={expected[:40]}:installed={actual[:40]}"
                            f":reviewed-count={len(expected)}:installed-count={len(actual)}")
@@ -180,6 +275,10 @@ def regenerate(contract: dict[str, Any], image: Any, *, name: str = "",
         contexts.append({key: new[key] for key in old})
     out = copy.deepcopy(contract)
     out.update(methods=methods, codeWindows=windows, nestedContexts=contexts)
+    if inlined:
+        out["boundary"] = (f"{out['boundary']} Selected build: no generic formatter call remains for "
+                           f"the value-type members {sorted(set(inlined))}; their reviewed contexts "
+                           "were dropped, not re-proved.")
     return out
 
 
@@ -203,6 +302,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--only", action="append", metavar="CONTRACT")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--previous-build", type=Path, metavar="DIR",
+                        help="folder holding the GameAssembly.dll and global-metadata.dat the "
+                             "contracts were reviewed against; proves cold-fragment owners")
     args = parser.parse_args(argv)
     paths = contract_family()
     if args.only:
@@ -227,11 +329,16 @@ def main(argv: list[str] | None = None) -> int:
             report.write_text(json.dumps({"nativeInputFailure": failure, "contracts": []}, indent=2)
                               + "\n", encoding="utf-8")
         return 1
+    previous = None
+    if args.previous_build:
+        from scripts.game_data.il2cpp.native_image import open_native_image
+        previous = open_native_image(args.previous_build / "GameAssembly.dll",
+                                     args.previous_build / "global-metadata.dat")
     results, candidates, status = [], [], 0
     for path in paths:
         contract = json.loads(path.read_bytes())
         try:
-            result = regenerate(contract, image, name=path.name)
+            result = regenerate(contract, image, name=path.name, previous=previous)
         except (RouteRefused, ValueError, KeyError, IndexError) as error:
             row = {"contract": path.name, "status": "pendingReview", "reason": str(error)[:2500],
                    "written": False}

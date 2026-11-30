@@ -2,34 +2,34 @@
   "schemaVersion": 1,
   "methods": [
     [
-      262645,
+      190147,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_IntResourceHpCheckAction_DataForMemoryPack",
       "Deserialize",
-      205921336
+      188133140
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 205921336,
-      "endRva": 205921734,
-      "sha256": "EEA9AB34CD06D88DD8B50CF459D84BC0615A5662C24E2780F2DE17613E933E59",
+      "startRva": 188133140,
+      "endRva": 188133538,
+      "sha256": "0D7445BD397E144581928B9F25272CEFBF864D0704C89575240FEBECAF5016B3",
       "boundary": "member4 direct source-read body through its normal RET"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 205921553,
-      "instructionHex": "488B1590A82704",
-      "cellVa": 6718080424,
-      "usageRawHex": "EBB613C000000000",
-      "methodSpecIndex": 646005,
+      "instructionRva": 188133357,
+      "instructionHex": "488B15E435D703",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        550332,
+        458075,
         -1,
-        42893
+        44035
       ],
-      "argumentRawHex": "64250000000000000000118000000000",
-      "typeDefinition": 9572,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "typeKind": 17
     }

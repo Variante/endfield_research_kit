@@ -29,8 +29,9 @@ def need(check,expected,actual):
         raise ValueError(LABEL+'.'+check+':expected='+str(expected)[:300]+' actual='+str(actual)[:300])
 
 
-def program(regions,entry,s,*,tag=0,ff=False):
-    need('literal-tag',True,type(tag)is int and 0<=tag<13)
+def program(regions,entry,s,*,tag=0,ff=False,route_count=13):
+    need('literal-route-count',True,type(route_count)is int and route_count in(13,14))
+    need('literal-tag',True,type(tag)is int and 0<=tag<route_count)
     need('literal-FF',bool,type(ff))
     g=BytesPath(regions,entry)
     g.take('48895c2408','4889742418','57','4883ec20','33f6','498bd8')
@@ -39,23 +40,24 @@ def program(regions,entry,s,*,tag=0,ff=False):
     g.take('84c0');g.branch('0f84',ff)
     child=None
     if not ff:
-        g.take('0fb74c2438','83f906');g.branch('0f87',tag>6)
-        if tag>6:
-            g.take('83e907');g.branch('0f84',tag==7)
-            if tag>7:
-                for candidate in range(8,12):
+        mid=6 if route_count==13 else 7
+        g.take('0fb74c2438','83f9'+bytes((mid,)).hex());g.branch('0f87',tag>mid)
+        if tag>mid:
+            g.take('83e9'+bytes((mid+1,)).hex());g.branch('0f84',tag==mid+1)
+            if tag>mid+1:
+                for candidate in range(mid+2,route_count-1):
                     g.take('83e901');branch(g,4,tag==candidate)
                     if tag==candidate:break
-                if tag==12:g.take('83f901');g.branch('74',True,1)
+                if tag==route_count-1:g.take('83f901');g.branch('74',True,1)
         else:
-            g.branch('0f84',tag==6)
-            if tag<6:
+            g.branch('0f84',tag==mid)
+            if tag<mid:
                 g.take('85c9');g.branch('0f84',tag==0)
                 if tag>0:
-                    for candidate in range(1,5):
+                    for candidate in range(1,mid-1):
                         g.take('83e901');branch(g,4,tag==candidate)
                         if tag==candidate:break
-                    if tag==5:g.take('83f901');g.branch('0f85',False)
+                    if tag==mid-1:g.take('83f901');g.branch('0f85',False)
         child=_new_child(g,s,'table-rsi')
     _finish(g,s,'table-rsi',ff,child['barrierReceiverPrepared']if child else False)
     return dict(selectedBytes=g.seen,tag=None if ff else tag,canonicalFF=ff,initializedFlag=flag,
@@ -113,9 +115,10 @@ def _derive(image,pins,*,with_adapter):
     symbols=dict(header=header,packable=packable,barrier=barrier)
     header_body=pointer.owned(image,header);offsets=scalar.reader_offsets(image,LABEL)
     headers={marker:enclosing_header(header_body['regions'],header,offsets,marker=marker)for marker in('short','false')}
+    route_count=14 if'Beyond.MemoryPack.Beyond_Gameplay_View_CameraControlSweetPieFollowConfigForMemoryPack'in wrappers else 13
     selected=[]
-    for tag in range(13):
-        source=program(body['regions'],entry,symbols,tag=tag)
+    for tag in range(route_count):
+        source=program(body['regions'],entry,symbols,tag=tag,route_count=route_count)
         usage=derive_typed_usage_context(image,source['childUsage']['instruction']-base,label=LABEL+'.child')
         need('one-closed-child-type',1,len(usage.get('methodArguments',[])))
         child=wrappers[usage['methodArguments'][0]]
@@ -124,8 +127,8 @@ def _derive(image,pins,*,with_adapter):
         need('actual-packable-method-definition',helper['packableContext']['packableDefinition'],typed['methodDefinition'])
         selected.append(dict(tag=tag,wrapperName=child.name,wrappedType=child.wrapped_type,source=source,typedRequest=usage,typedArgument=typed,
             originalLineage=_lineage(ctx,md,child.wrapped_type,TYPE),wrapperLineage=_lineage(ctx,md,child.name,WRAPPER),concreteGrammarAdmitted=False))
-    need('thirteen-distinct-closed-child-wrappers',13,len({r['wrapperName']for r in selected}))
-    null=program(body['regions'],entry,symbols,ff=True)
+    need('thirteen-distinct-closed-child-wrappers',route_count,len({r['wrapperName']for r in selected}))
+    null=program(body['regions'],entry,symbols,ff=True,route_count=route_count)
     if not with_adapter:
         _publication_gate(image,pins)
         return json.loads(json.dumps(dict(schema=SCHEMA,status='proved-current-camera-module-callers-only',nativeInputs=pins,

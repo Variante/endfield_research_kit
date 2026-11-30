@@ -43,7 +43,8 @@ def replay_source(actual,pins,base):
  programs=[source.paths.program(raw,base+actual['sourceTargetRva'],p['readerOffsets'],symbols,count=n)for n in(-1,0,1,2,3)]
  need('whole-static-source-byte-replay',json.loads(json.dumps(programs))==p['programs'])
  from scripts.game_data.memorypack.counted_loop_sources import prove_induction
- induction=prove_induction(programs[1:],initial='418bef',increment='ffc5',comparison='413bee',counter='ebp',saved_count='R14D',
+ initial='418bed'if source.paths.is_r13_program(raw,base+actual['sourceTargetRva'])else'418bef'
+ induction=prove_induction(programs[1:],initial=initial,increment='ffc5',comparison='413bee',counter='ebp',saved_count='R14D',
   max_count=4096,mode_key='newDictionary',backedge_sites=programs[2]['backedgeSites'])
  need('whole-static-source-count-induction',json.loads(json.dumps(induction))==p['induction'])
 

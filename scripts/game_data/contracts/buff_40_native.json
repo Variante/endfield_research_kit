@@ -2,99 +2,129 @@
   "schemaVersion": 1,
   "methods": [
     [
-      124144,
+      193798,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_CheckDamageTag_DataForMemoryPack+Beyond_Gameplay_Core_CheckDamageTag_DataForMemoryPackFormatter",
       "Deserialize",
-      73399792
+      93239552
     ],
     [
-      124143,
+      193797,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_CheckDamageTag_DataForMemoryPack",
       "Deserialize",
-      73399888
+      93239648
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 73399792,
-      "endRva": 73399881,
-      "sha256": "D5CC51267C17F34AE5CDADB7E88A7768B8BE7EB2D427A7CE81EE0EAC32E27404",
+      "startRva": 93239552,
+      "endRva": 93239645,
+      "sha256": "7216A992867AF7CD421D8D8BCC7A07C39F8D5AFF006A757F7424DEE08F16DDB5",
       "boundary": "formatter forwarding and inline initialization"
     },
     {
-      "startRva": 73399888,
-      "endRva": 73400326,
-      "sha256": "0FEBBA55A87D915D70C4057F53608EDDA8245BE59188D5C0FEA71C72152AC4B8",
+      "startRva": 93239648,
+      "endRva": 93239715,
+      "sha256": "68FC655904193791C69E076D187417EC04E27E68B2861F664EEEA8A970F47AE8",
       "boundary": "member6 source reads through RET including inline initialization"
     },
     {
-      "startRva": 83911848,
-      "endRva": 83911861,
-      "sha256": "4A816C606679FFBB1AE5F86FD9421CD1B4508E6595C22983054ACFFC2248150B",
-      "boundary": "existing-output preparation and header rejoin"
+      "startRva": 93239715,
+      "endRva": 93240000,
+      "sha256": "CE93D403E652B359998632DE9A78162D65A11C4CFF70B30BCD6062C09560CA10",
+      "boundary": "member6 source reads through RET including inline initialization"
     },
     {
-      "startRva": 83911917,
-      "endRva": 83911938,
-      "sha256": "7509663A0DA378625A21DA8A65384C0CF04CCEBC2268076327B0B01AE133C8D0",
-      "boundary": "FF clear and complete epilogue rejoin"
+      "startRva": 93240000,
+      "endRva": 93240011,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "member6 source reads through RET including inline initialization"
+    },
+    {
+      "startRva": 93240011,
+      "endRva": 93240017,
+      "sha256": "A4DC10D26A3A5363AEAFD853A3F1B53E20E0D2B8D13C7E0515E2961B247A9D42",
+      "boundary": "member6 source reads through RET including inline initialization"
+    },
+    {
+      "startRva": 93240017,
+      "endRva": 93240101,
+      "sha256": "29CA3C081EDF7D3FAE2BD3AC38C6AF58F2A84F1D217BE1A8EABB5D44A1850DDF",
+      "boundary": "member6 source reads through RET including inline initialization"
+    },
+    {
+      "startRva": 107336010,
+      "endRva": 107336023,
+      "sha256": "D1517E1F39553BA7F8E0AF1DBAE8D1F7231508C90604A15BE5BC38EC670C7E24",
+      "boundary": "member6 source reads through RET including inline initialization"
+    },
+    {
+      "startRva": 107336023,
+      "endRva": 107336079,
+      "sha256": "7A6A9F6A08A3CD114FCEC085DE31C4192229F7361BEEBC5049B6B637CFF5FFB0",
+      "boundary": "member6 source reads through RET including inline initialization"
+    },
+    {
+      "startRva": 107336079,
+      "endRva": 107336100,
+      "sha256": "60C11C7DD64CE0060405C9902AA4135CE6430E0DFDD8C9EC4D6D4C146411C243",
+      "boundary": "member6 source reads through RET including inline initialization"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 73400135,
-      "instructionHex": "488B15DA9EA808",
-      "cellVa": 6661119528,
-      "usageRawHex": "81E812C000000000",
-      "methodSpecIndex": 619584,
+      "instructionRva": 93239820,
+      "instructionHex": "488B15C52B7F09",
+      "cellVa": 6695019992,
+      "usageRawHex": "B35F14C000000000",
+      "methodSpecIndex": 667609,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42547
+        44035
       ],
-      "argumentRawHex": "EA230000000000000000118000000000",
-      "typeDefinition": 9194,
+      "argumentRawHex": "3A270000000000000000118000000000",
+      "typeDefinition": 10042,
       "typeName": "Beyond.Gameplay.Core.AbilityAction+AbilityActionData+Priority",
       "generic": null,
       "typeKind": 17
     },
     {
-      "instructionRva": 73400237,
-      "instructionHex": "488B15AC17A608",
-      "cellVa": 6660953952,
-      "usageRawHex": "C7E712C000000000",
-      "methodSpecIndex": 619491,
+      "instructionRva": 93239922,
+      "instructionHex": "488B159F4B8409",
+      "cellVa": 6695355928,
+      "usageRawHex": "ED5E14C000000000",
+      "methodSpecIndex": 667510,
       "methodSpec": [
-        428448,
+        458075,
         -1,
-        42484
+        43972
       ],
-      "argumentRawHex": "A92D0000000000000000118000000000",
-      "typeDefinition": 11689,
+      "argumentRawHex": "E3310000000000000000118000000000",
+      "typeDefinition": 12771,
       "typeName": "Beyond.Gameplay.Core.GameplayTagQuery+QueryType",
       "generic": null,
       "typeKind": 17
     },
     {
-      "instructionRva": 73400273,
-      "instructionHex": "488B1598409F08",
-      "cellVa": 6660505712,
-      "usageRawHex": "55A312C000000000",
-      "methodSpecIndex": 610730,
+      "instructionRva": 93239958,
+      "instructionHex": "488B150BFB8809",
+      "cellVa": 6695663016,
+      "usageRawHex": "C11614C000000000",
+      "methodSpecIndex": 658272,
       "methodSpec": [
-        428462,
+        458089,
         -1,
-        8486
+        9457
       ],
-      "argumentRawHex": "28B6258D010000000000150000000000",
-      "typeDefinition": 37521,
+      "argumentRawHex": "006D4A8F010000000000150000000000",
+      "typeDefinition": 41935,
       "typeName": "System.Collections.Generic.List`1",
       "generic": {
-        "carrierRawHex": "3878288D01000000D03CFE8A0100000000000000000000000000000000000000",
-        "baseRawHex": "91920000000000000000120000000000",
-        "elementInstantiationIndex": 816,
+        "carrierRawHex": "B0F2318F01000000D849D68C0100000000000000000000000000000000000000",
+        "baseRawHex": "CFA30000000000000000120000000000",
+        "elementInstantiationIndex": 848,
         "elementArguments": [
-          "A22D0000000000000000118000000000"
+          "DC310000000000000000118000000000"
         ]
       },
       "typeKind": 21

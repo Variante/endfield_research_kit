@@ -28,11 +28,28 @@ def need(check,expected,actual):scalar.need(LABEL,check,expected,actual)
 
 
 def constructor_program(regions,entry,s):
-    """Own called Original constructor; both wrapper holders receive its ref."""
+    """Own called or inlined Original constructor; both wrapper holders receive its ref."""
     g=BytesPath(regions,entry);usages=[]
     def usage(op):
         at=g.at;cell=g.relative(op);usages.append(dict(instruction=at,cell=cell));return cell
-    g.take('48895c2408','57','4883ec20');ready=flag(g);g.take('488bd9');g.branch('0f84',False)
+    g.take('48895c2408','57','4883ec20');ready=flag(g)
+    if g.bytes.get(g.at+2)==0xf9:
+        g.take('488bf9');g.branch('0f84',False)
+        usage('488b0d');g.take('83b9e000000000');g.branch('0f84',False)
+        usage('488b0d');allocate=g.relative('e8');g.take('488bd8','4885c0');g.branch('0f84',False)
+        usage('488b0d');g.take('83b9e000000000');g.branch('0f84',False)
+        g.take('33c0','48894318');usage('488b05')
+        g.take('488b88b8000000','488b01','488d4b18','48894318');g.call(s['barrier'])
+        g.take('488d4f18','48895f18');g.call(s['barrier']);g.take('488d4f10','48895f10');g.call(s['barrier'])
+        g.take('488b5f10');selected=usage('488b15');g.take('488bcb');g.call(s['strictCast'])
+        g.take('48894718','488bcb');need('same-constructor-concrete-class',selected,usage('488b15'));g.call(s['strictCast'])
+        g.take('488d4f18','488b5c2430','4883c420','5f')
+        need('same-constructor-tail-barrier',s['barrier'],g.relative('e9'))
+        return dict(selectedBytes=g.seen,metadataReadyFlag=ready,classUsages=usages,
+            allocate=allocate,originalConstructor=s['originalConstructor'],inlinedOriginalConstructor=True,
+            originalHolderOffset=16,typedCacheOffset=24,
+            ownCacheAndBaseHolderReceiveSameOriginal=True,normalReturnViaBarrier=True,entryRspRestored=True,wireBytes=0)
+    g.take('488bd9');g.branch('0f84',False)
     usage('488b0d');g.take('83b9e000000000');g.branch('0f84',False)
     usage('488b0d');allocate=g.relative('e8');g.take('488bf8','4885c0');g.branch('0f84',False)
     g.take('33d2','488bc8');original=g.relative('e8')
@@ -179,12 +196,13 @@ def derive(image,pins):
     class_predicate=compatible_class_program(bodies['assignable']['regions'],predicate,prepare)
     casts=[nullable_class_cast_program(bodies['cast']['regions'],cast,predicate,null=n)for n in(False,True)]
     strict_casts=[strict_cast_program(bodies['strictCast']['regions'],strict,predicate,null=n)for n in(False,True)]
-    symbols=dict(cast=cast,strictCast=strict,barrier=barrier,assignable=predicate,constructor=bodies['.ctor']['pointer'])
+    om,=[method for method in md.methods_for(ctx.index.types[TYPE])if md.string(method.name_index)=='.ctor'and method.parameter_count==0]
+    scalar.owned_method_abi(image,ctx,om.index,om.declaring_type,('void',1,False),[],LABEL+'.originalConstructor')
+    symbols=dict(cast=cast,strictCast=strict,barrier=barrier,assignable=predicate,constructor=bodies['.ctor']['pointer'],
+        originalConstructor=image.method_pointer_va(om))
     constructor=constructor_program(bodies['.ctor']['regions'],bodies['.ctor']['pointer'],symbols)
     symbols.update(allocate=constructor['allocate'],originalConstructor=constructor['originalConstructor'],instanceSetter=bodies['set___instance']['pointer'])
     factory=factory_program(bodies['CreateInstance']['regions'],bodies['CreateInstance']['pointer'],symbols)
-    om,=[method for method in md.methods_for(ctx.index.types[TYPE])if md.string(method.name_index)=='.ctor'and method.parameter_count==0]
-    scalar.owned_method_abi(image,ctx,om.index,om.declaring_type,('void',1,False),[],LABEL+'.originalConstructor')
     need('actual-named-original-constructor',image.method_pointer_va(om),symbols['originalConstructor'])
     bodies['originalConstructor']=owned(image,symbols['originalConstructor'])
     slots=dict(blackboardKey=32,useBlackboardKey=16,value=24);setters=[]
@@ -222,7 +240,8 @@ def derive(image,pins):
     def typed_class(usage,name):
         actual=derive_typed_usage_context(image,usage['instruction']-base,label=LABEL+'.class')
         need('exact-owned-class',(1,name),(actual['tag'],actual['typeName']));typed.append(actual)
-    for usage,name in zip(constructor['classUsages'],(BASE_WRAPPER,TYPE,TYPE,TYPE),strict=True):typed_class(usage,name)
+    ctor_classes=(BASE_WRAPPER,TYPE,BASE,'string',TYPE,TYPE)if constructor.get('inlinedOriginalConstructor')else(BASE_WRAPPER,TYPE,TYPE,TYPE)
+    for usage,name in zip(constructor['classUsages'],ctor_classes,strict=True):typed_class(usage,name)
     typed_class(factory['allocationUsage'],TYPE);typed_class(original['baseClassUsage'],BASE)
     typed_class(original['staticStringClassUsage'],'string')
     for program in factory['concreteClassUsages']:typed_class(program,TYPE)

@@ -2,86 +2,86 @@
   "schemaVersion": 1,
   "methods": [
     [
-      124049,
+      193703,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_CheckBuffStackNumAdvanced_DataForMemoryPack",
       "Deserialize",
-      58578048
+      75553152
     ],
     [
-      124050,
+      193704,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_CheckBuffStackNumAdvanced_DataForMemoryPack+Beyond_Gameplay_Core_CheckBuffStackNumAdvanced_DataForMemoryPackFormatter",
       "Deserialize",
-      58576112
+      75552368
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 58576112,
-      "endRva": 58576205,
-      "sha256": "86D25B3EDAD52C2BB8C856B10D03C2E43749361A2EC996BC8F97B0E498C37D44",
-      "boundary": "action formatter forwarding"
-    },
-    {
-      "startRva": 58578048,
-      "endRva": 58578655,
-      "sha256": "0123B35B1296C526D3CC6DDA5D4691D4CDE92626A91672532430C0840E3BEDF7",
+      "startRva": 75553152,
+      "endRva": 75553939,
+      "sha256": "35A40F709D3C923271D4A849099812E7E10DFEA19ABDAA883230A346F073E49A",
       "boundary": "member10 normal read order through RET"
     },
     {
-      "startRva": 58578655,
-      "endRva": 58578672,
-      "sha256": "A371A4827E0E6657328DAE343175EFD433CD76B4C9A8538DB93BAFF23FC30229",
-      "boundary": "action FF clear and rejoin normal epilogue"
+      "startRva": 105154234,
+      "endRva": 105154351,
+      "sha256": "DC2D90ED1F91B68ADA4F0F5A3613888DFF43702FD34FD37D26BE549FDD44F3C3",
+      "boundary": "member10 normal read order through RET"
+    },
+    {
+      "startRva": 75552368,
+      "endRva": 75552461,
+      "sha256": "F2CFC3F8275F17C3D4555C411CBADA0BD44DD5107F7ECD0E6E10636A9E685FF8",
+      "boundary": "action formatter forwarding"
     }
   ],
   "nestedContexts": [
     {
-      "instructionRva": 58578366,
-      "instructionHex": "488B15D3788109",
-      "cellVa": 6660509336,
-      "usageRawHex": "A5EA12C000000000",
-      "methodSpecIndex": 619858,
+      "instructionRva": 75553470,
+      "instructionHex": "488B1543DE960A",
+      "cellVa": 6695663880,
+      "usageRawHex": "0D6214C000000000",
+      "methodSpecIndex": 667910,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        13980
+        13424
       ],
-      "argumentRawHex": "56270000000000000000120000000000",
-      "typeDefinition": 10070,
+      "argumentRawHex": "F42A0000000000000000120000000000",
+      "typeDefinition": 10996,
       "typeName": "Beyond.Gameplay.Core.BuffFindSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 58578458,
-      "instructionHex": "488B15E7408809",
-      "cellVa": 6660953864,
-      "usageRawHex": "93EB12C000000000",
-      "methodSpecIndex": 619977,
+      "instructionRva": 75553583,
+      "instructionHex": "488B15F22B920A",
+      "cellVa": 6695356200,
+      "usageRawHex": "116314C000000000",
+      "methodSpecIndex": 668040,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        16792
+        16398
       ],
-      "argumentRawHex": "28280000000000000000120000000000",
-      "typeDefinition": 10280,
+      "argumentRawHex": "D82B0000000000000000120000000000",
+      "typeDefinition": 11224,
       "typeName": "Beyond.Gameplay.Core.TargetSettings",
       "generic": null,
       "typeKind": 18
     },
     {
-      "instructionRva": 58578596,
-      "instructionHex": "488B15756F8109",
-      "cellVa": 6660507168,
-      "usageRawHex": "C9EB12C000000000",
-      "methodSpecIndex": 620004,
+      "instructionRva": 75553730,
+      "instructionHex": "488B156FD7960A",
+      "cellVa": 6695662392,
+      "usageRawHex": "476314C000000000",
+      "methodSpecIndex": 668067,
       "methodSpec": [
-        428464,
+        458091,
         -1,
-        17005
+        16611
       ],
-      "argumentRawHex": "AD000000000000000000120000000000",
-      "typeDefinition": 173,
+      "argumentRawHex": "CF000000000000000000120000000000",
+      "typeDefinition": 207,
       "typeName": "Beyond.Blackboard+BlackboardDouble",
       "generic": null,
       "typeKind": 18

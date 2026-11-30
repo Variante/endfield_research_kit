@@ -111,24 +111,31 @@ def conversion_program(regions,entry,prepare,getter,s,*,ordinal,cache='coherent'
     need('bounded-interface-ordinal',True,type(ordinal)is int and 0<=ordinal<=8)
     need('finite-conversion-cache-state',True,cache in('coherent','empty','stale'))
     g=BytesPath(regions,entry)
-    g.take('4053','55','56','57','4155','4883ec40','498b30','498bf8','0fb7e9','488bda','488bce');g.call(prepare)
-    g.take('440fb78630010000','4533ed','410fb7c5','66453be8');g.branch('73',False,1);g.take('488b96b0000000')
+    g.take('4053','55','56','57','4155','4883ec40')
+    swapped=g.bytes.get(g.at+2)==0x38
+    if swapped:
+        g.take('498b38','498bf0','0fb7e9','488bda','488bcf');g.call(prepare)
+        g.take('440fb78730010000','4533ed','410fb7c5','66453be8');g.branch('73',False,1);g.take('488b97b0000000')
+    else:
+        g.take('498b30','498bf8','0fb7e9','488bda','488bce');g.call(prepare)
+        g.take('440fb78630010000','4533ed','410fb7c5','66453be8');g.branch('73',False,1);g.take('488b96b0000000')
     for i in range(ordinal+1):
         g.take('0fb7c8','4803c9','48391cca');g.branch('74',i==ordinal,1)
         if i<ordinal:g.take('66ffc0','66413bc0');g.branch('72',True,1)
-    g.take('0fb7d0','488b86b0000000','4803d2','8b44d008','03c5','4898','4883c014','48c1e004','4803c6','4c8b00','488b5808')
+    g.take('0fb7d0','488b87b0000000'if swapped else'488b86b0000000','4803d2','8b44d008','03c5','4898','4883c014','48c1e004',
+        '4803c7'if swapped else'4803c6','4c8b00','488b5808')
     comparison=g.at;need('exact-optimized-GetValue-comparison',getter,g.relative('488d05'))
     g.take('4c89742478','4c89bc2488000000','4c3bc0');g.branch('74',True,1)
     metadata=g.relative('44382d');g.branch('0f84',False)
-    g.take('4c396f18');g.branch('0f84',cache=='empty')
-    if cache!='empty':g.take('488b4710','48394718');g.branch('0f85',cache=='stale')
+    g.take('4c396e18'if swapped else'4c396f18');g.branch('0f84',cache=='empty')
+    if cache!='empty':g.take('488b4610'if swapped else'488b4710','48394618'if swapped else'48394718');g.branch('0f85',cache=='stale')
     classes=[]
     if cache!='coherent':
-        g.take('488b5f10');at=g.at;cell=g.relative('488b15');classes.append(dict(instruction=at,cell=cell))
-        g.take('488bcb');g.call(s['cast']);g.take('48894718','488bcb');at=g.at
+        g.take('488b5e10'if swapped else'488b5f10');at=g.at;cell=g.relative('488b15');classes.append(dict(instruction=at,cell=cell))
+        g.take('488bcb');g.call(s['cast']);g.take('48894618'if swapped else'48894718','488bcb');at=g.at
         need('same-inline-conversion-class',cell,g.relative('488b15'));classes.append(dict(instruction=at,cell=cell))
-        g.call(s['cast']);g.take('488d4f18');g.call(s['barrier']);g.take('90');g.jump('e9')
-    g.take('488b4718');g.jump('eb',1)
+        g.call(s['cast']);g.take('488d4e18'if swapped else'488d4f18');g.call(s['barrier']);g.take('90');g.jump('e9')
+    g.take('488b4618'if swapped else'488b4718');g.jump('eb',1)
     g.take('4c8bbc2488000000','4c8b742478','4883c440','415d','5f','5e','5d','5b','c3')
     return dict(selectedBytes=g.seen,interfaceOrdinal=ordinal,requiredSelector=0,cacheState=cache,
         metadataReadyFlag=metadata,concreteClassUsages=classes,optimizedGetterComparison=comparison,
@@ -191,36 +198,45 @@ def reader_program(regions,entry,offsets,slots,s,*,new=False,null=False,prepare_
     g.take('48ff47'+cur,'ff47'+adv,'ff47'+used,'895f'+rem,'4080fdff');g.branch('0f84',null)
     allocation=None;pool_site=None
     if null:
-        g.take('33c0'if formatter else'33db','488bce','488906'if formatter else'48891e','488b5c2460','4883c430','5f','5e','5d')
+        if g.bytes.get(g.at)==0x48:
+            g.take('488bce','48c70600000000','488b5c2460','4883c430','5f','5e','5d')
+        else:
+            g.take('33c0'if formatter else'33db','488bce','488906'if formatter else'48891e','488b5c2460','4883c430','5f','5e','5d')
         need('null-tail-barrier',s['barrier'],g.relative('e9'))
     else:
-        if formatter:g.take('4c89742450')
+        if formatter and g.bytes.get(g.at)==0x4c:g.take('4c89742450')
         g.take('48833e00');g.branch('75',not new,1)
         if new:
             at=g.at;cell=g.relative('488b0d');allocation=dict(instruction=at,cell=cell)
             g.call(s['allocate']);g.take('488bd8','4885c0');g.branch('0f84',False)
             g.take('33d2','488bc8');g.call(s['constructor']);g.take('488bce','48891e');g.call(s['barrier'])
         g.take('4080fd03');g.branch('0f85',False)
-        if not formatter:g.take('4c89742458')
-        flag(g);g.take('4c8b36');g.branch('75',True,1)
-        pool_site=g.at;need('same-current-pool-class',s['pool'],g.relative('488b05'))
-        g.take('488b88b8000000','48833900');g.branch('0f84',False)
-        g.take('837f'+rem+'04');g.branch('7d',True,1)
-        g.take('488b47'+cur,'8b18','8b6f'+rem,'83c5fc');g.branch('79',True,1)
-        g.take('488347'+cur+'04','8347'+adv+'04','8347'+used+'04','896f'+rem,'83fbfe');g.branch('74',pool_mode=='null',1)
-        if pool_mode=='null':g.take('33c0'if formatter else'33db');g.jump('eb',1)
+        if g.bytes.get(g.at)==0x48 and g.bytes.get(g.at+1)==0x8b and g.bytes.get(g.at+2)==0x1e:
+            g.take('488b1e','488bcf');pool_site=g.at;g.call(s['poolTarget'])
+            g.take('4885db');g.branch('0f84',False);g.take('4c8b4310','4d85c0');g.branch('0f84',False)
+            collectors.append(flag(g,'833d'))
+            g.take('4c89742450'if formatter else'4c89742458','49894018');g.branch('74',True,1)
         else:
-            g.take('83fbff');g.branch('74',pool_mode=='empty',1)
-            if pool_mode=='empty':need('same-current-empty-string',s['empty'],g.relative('488b05'if formatter else'488b1d'));g.jump('eb',1)
+            if not formatter:g.take('4c89742458')
+            flag(g);g.take('4c8b36');g.branch('75',True,1)
+            pool_site=g.at;need('same-current-pool-class',s['pool'],g.relative('488b05'))
+            g.take('488b88b8000000','48833900');g.branch('0f84',False)
+            g.take('837f'+rem+'04');g.branch('7d',True,1)
+            g.take('488b47'+cur,'8b18','8b6f'+rem,'83c5fc');g.branch('79',True,1)
+            g.take('488347'+cur+'04','8347'+adv+'04','8347'+used+'04','896f'+rem,'83fbfe');g.branch('74',pool_mode=='null',1)
+            if pool_mode=='null':g.take('33c0'if formatter else'33db');g.jump('eb',1)
             else:
-                need('same-lookup-pool-class',s['pool'],g.relative('488b05'))
-                g.take('488b88b8000000','488b09'if formatter else'488b29','4885c9'if formatter else'4885ed');g.branch('0f84',False)
-                g.take('4533c0','8bd3')
-                if not formatter:g.take('488bcd')
-                g.call(s['lookup']);g.jump('eb',1)
-                if not formatter:g.take('488bd8')
-        g.take('4d85f6');g.branch('0f84',False);g.take('4d8b4610','4d85c0');g.branch('0f84',False)
-        collectors.append(flag(g,'833d'));g.take('49894018'if formatter else'49895818');g.branch('74',True,1)
+                g.take('83fbff');g.branch('74',pool_mode=='empty',1)
+                if pool_mode=='empty':need('same-current-empty-string',s['empty'],g.relative('488b05'if formatter else'488b1d'));g.jump('eb',1)
+                else:
+                    need('same-lookup-pool-class',s['pool'],g.relative('488b05'))
+                    g.take('488b88b8000000','488b09'if formatter else'488b29','4885c9'if formatter else'4885ed');g.branch('0f84',False)
+                    g.take('4533c0','8bd3')
+                    if not formatter:g.take('488bcd')
+                    g.call(s['lookup']);g.jump('eb',1)
+                    if not formatter:g.take('488bd8')
+            g.take('4d85f6');g.branch('0f84',False);g.take('4d8b4610','4d85c0');g.branch('0f84',False)
+            collectors.append(flag(g,'833d'));g.take('49894018'if formatter else'49895818');g.branch('74',True,1)
         g.take('837f'+rem+'01','488b1e');g.branch('7d',True,1)
         g.take('488b47'+cur,'440fb630','8b6f'+rem,'83ed01');g.branch('79',True,1)
         g.take('48ff47'+cur,'ff47'+adv,'ff47'+used,'896f'+rem,'0f29742420','4885db');g.branch('0f84',False)
@@ -314,7 +330,7 @@ def derive(image,pins):
     casts=[nullable_class_cast_program(sources['cast']['regions'],s['cast'],s['assignable'],null=n)for n in(False,True)]
     strict=[strict_cast_program(sources['strictCast']['regions'],s['strictCast'],s['assignable'],null=n)for n in(False,True)]
     pool_fact=pooled_source_helper._contract();pool=pooled_source_helper.validate_on_image(image,base+pool_fact['targetRva'],pins)
-    s.update(_symbols(image,pool_fact))
+    s.update(_symbols(image,pool_fact),poolTarget=base+pool_fact['targetRva'])
     offsets=scalar.reader_offsets(image,LABEL);slots=actual['fieldOffsets']
     programs=[reader_program(sources['Deserialize']['regions'],sources['Deserialize']['pointer'],offsets,slots,s,**path,pool_mode=mode)
         for path in({},{'new':True},{'null':True},{'new':True,'null':True},{'prepare_empty':True},
@@ -378,9 +394,16 @@ def derive(image,pins):
             referenceGetterMethod=selected_pair['composition']['methods'][0],interfaceOrdinal=ordinal,
             sameFullReferenceReturned=True,indirectGetValueCallExecuted=False,nominalInlineGetterSemanticsProved=True)
     def wrapper_callback_proof(selected,selected_pair,selected_wrapper,body,symbols):
+        from scripts.game_data.il2cpp.formatter_value_paths import deserialize_slot
         callback=base+selected_pair['composition']['methods'][1][3]
-        result=wrapper_dispatch_program(body['regions'],body['pointer'],prepare=symbols['prepare'],
-            callback=callback,reader=sources['Deserialize']['pointer'])
+        try:
+            result=wrapper_dispatch_program(body['regions'],body['pointer'],prepare=symbols['prepare'],
+                callback=callback,reader=sources['Deserialize']['pointer'])
+        except ValueError:
+            slot=deserialize_slot(body['regions'],body['pointer'],prepare=symbols['prepare'],callback=callback)
+            return dict(kind='ordinary-slot5-formatter-callback',sourceWindows=body['windows'],program=slot,
+                exactSelectedFormatter=selected_pair['composition']['methods'][1],
+                completeFormatterGrammarIndependentlyProved=True)
         typed_class(result['wrapperClassUsage'],WRAPPER)
         return dict(kind='selected-optimized-wrapper-static-call',sourceWindows=body['windows'],program=result,
             exactSelectedFormatter=selected_pair['composition']['methods'][1],

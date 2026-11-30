@@ -53,9 +53,42 @@ def original_constructor_program(regions,entry):
         normalReturn=True,entryRspRestored=True,wireBytes=0)
 
 
+def _reader_program_current(regions,entry,*,new=False,null=False):
+    g=BytesPath(regions,entry);calls=[];usages=[];setters=[];allocation=None;barrier=None
+    g.take('48895c2418','57','4883ec20');ready=flag(g)
+    g.take('488bda','488bf9');g.branch('0f84',False)
+    g.take('488d542430','c644243000','488bcf');header=g.relative('e8')
+    g.take('84c0');g.branch('0f84',null)
+    if null:
+        g.take('488bcb','48c70300000000');barrier=g.relative('e8');g.take('90');g.jump('e9')
+    else:
+        g.take('4889742438','48833b00');g.branch('0f84',new)
+        if new:
+            at=g.at;cell=g.relative('488b0d');allocate=g.relative('e8');g.take('488bf0','4885c0');g.branch('0f84',False)
+            g.take('33d2','488bc8');constructor=g.relative('e8');g.take('488bcb','488933');barrier=g.relative('e8');g.take('90');g.jump('e9')
+            allocation=dict(instruction=at,cell=cell,allocate=allocate,constructor=constructor)
+        g.take('0fb6742430','4080fe02');g.branch('0f85',False)
+        for index,name in enumerate(('x','y')):
+            at=g.at;cell=g.relative('488b15');usages.append(dict(instruction=at,cell=cell,fieldName=name))
+            g.take('488bcf','488b33'if index==0 else'488b1b');at=g.at;target=g.relative('e8')
+            calls.append(dict(fieldName=name,instruction=at,target=target))
+            g.take('4885f6'if index==0 else'4885db');g.branch('74',False,1)
+            g.take('4533c0','488bd0','488bce'if index==0 else'488bcb');at=g.at;target=g.relative('e8')
+            setters.append(dict(fieldName=name,instruction=at,target=target,unchangedReferenceResult=True))
+        g.take('488b742438')
+    g.take('488b5c2440','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,metadataReadyFlag=ready,newWrapper=new,ff=null,
+        memberCount=None if null else 2,childUsages=usages,childCalls=calls,setterCalls=setters,
+        wrapperAllocation=allocation,barrierTarget=barrier,headerTarget=header,directWireBytes=1,
+        childGrammarsAdmitted=False,normalReturn=True,entryRspRestored=True)
+
+
 def reader_program(regions,entry,offsets,*,new=False,null=False):
     need('literal-vector2-reader-path',True,type(new)is bool and type(null)is bool)
-    g=BytesPath(regions,entry);calls=[];usages=[];setters=[];allocation=None;barrier=None
+    probe=BytesPath(regions,entry)
+    if probe.bytes.get(entry+4)==0x18:
+        return _reader_program_current(regions,entry,new=new,null=null)
+    g=probe;calls=[];usages=[];setters=[];allocation=None;barrier=None
     cur,rem,adv,used=(bytes((offsets[n],)).hex()for n in('currentPtr','bufferLength','advancedCount','consumed'))
     g.take('48895c2408','48896c2410','4889742418','57','4883ec20');ready=flag(g)
     g.take('488bfa','488bd9');g.branch('0f84',False)
@@ -148,6 +181,11 @@ def _derive_wrapper_on_double(image,pins,child=None):
     need('same-vector2-new-allocator',factory['allocate'],programs[1]['wrapperAllocation']['allocate'])
     for program in programs:
         if program['barrierTarget']is not None:need('same-vector2-reader-barrier',factory['barrier'],program['barrierTarget'])
+    if 'headerTarget'in programs[0]:
+        from scripts.game_data.memorypack import primitive_param
+        from scripts.game_data.memorypack.vector_layout import vector_recorder
+        for program in programs:need('same-vector2-header-helper',programs[0]['headerTarget'],program.get('headerTarget'))
+        primitive_param.object_header_source(image,vector_recorder(image)(programs[0]['headerTarget']-base),offsets)
     typed=[]
     def class_usage(usage,typename):
         row=derive_typed_usage_context(image,usage['instruction']-base,label='blackboardVector2.class')

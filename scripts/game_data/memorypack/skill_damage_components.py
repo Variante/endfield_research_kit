@@ -60,7 +60,7 @@ def _derive_on_children(image,pins,*,double=None,vector=None,attributes=None,cas
         proof=dict(parent=parent,unions=union,effect=effects,hitSound=sound,costData=cost,
             referenceLists=proofs,tagList=tag,referenceReader=reader,actualChildBindings=joined['actualChildBindings']),
         wholeDamageUnitAdmitted=True,actualEnclosingParentAdmitted=False,wholeSkillDataAdmitted=False,
-        evidenceBoundary=dict(exact='Complete selected current DamageUnit34/new/existing/FF source and ordinary adapter, all actual child MethodSpecs/E8 targets, complete Calculation6/Processor11 unions and ordinary children, own Cost/Processor/Tag collection inductions and complete Effect86/Terrain array/element grammar.',
+        evidenceBoundary=dict(exact='Complete selected current DamageUnit35/new/existing/FF source and ordinary adapter, all actual child MethodSpecs/E8 targets, complete Calculation6/Processor11 unions and ordinary children, own Cost/Processor/Tag collection inductions and complete Effect86/Terrain array/element grammar.',
             conditional='Initialized coherent nominal contexts and matching actual canonical callbacks, compatible normal allocator/provider/cache/collector and Win64 helpers, disjoint buffered storage, fresh arrays and fresh or reused-empty sufficiently-capacitated lists. Each shared capability must match the enclosing selected operation.',
             structuralOnly='Stored authored damage configuration and sound-event text; no runtime calculation, playback or Audio/asset binding.',
             unresolved=['actual enclosing DamageAction/list source joins','runtime provider/MethodInfo selection','whole Skill/physical EOF']))))

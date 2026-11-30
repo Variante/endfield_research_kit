@@ -2,78 +2,72 @@
   "schemaVersion": 1,
   "methods": [
     [
-      121711,
+      191121,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_PatrolTeleport_DataForMemoryPack+Beyond_Gameplay_Core_PatrolTeleport_DataForMemoryPackFormatter",
       "Deserialize",
-      72321168
+      94591248
     ],
     [
-      121710,
+      191120,
       "Beyond.MemoryPack.Beyond_Gameplay_Core_PatrolTeleport_DataForMemoryPack",
       "Deserialize",
-      72321264
+      94591344
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 59835828,
-      "endRva": 59835878,
-      "sha256": "B8B084F44354379BF999CBB4AA1376297C6FDFFB15F8B5901DAFF839E8EFD4F1",
-      "boundary": "tag 0x10C switch case through tail jump"
-    },
-    {
-      "startRva": 72321168,
-      "endRva": 72321261,
-      "sha256": "FA31595B51397A0A678962F0F1EBFD772B36FD40335D5436D29E2B6BAC9AB3C7",
+      "startRva": 94591248,
+      "endRva": 94591341,
+      "sha256": "4F4BA7BAB94EFBF165054229189258547BD438D991FAC1348D2717AFA71971B8",
       "boundary": "formatter forwarder through tail transfer"
     },
     {
-      "startRva": 72321264,
-      "endRva": 72321618,
-      "sha256": "5D3ED0BC29F2761B905A51B47FD06C12D9586E5CE7C444E6F402DB77935B6FA7",
+      "startRva": 94591344,
+      "endRva": 94591411,
+      "sha256": "EC83D1A1E9A12FDD411AE4CBCEAB2CB03EFAF35C9BEA053967FC7DC607C666D1",
       "boundary": "selected Deserialize normal source reads through RET"
     },
     {
-      "startRva": 46827616,
-      "endRva": 46827703,
-      "sha256": "CA6788FE028DC684758CD40833EFA107116A7BF664BFBF1746D792E52114639F",
-      "boundary": "member-header helper through RET"
+      "startRva": 94591411,
+      "endRva": 94591679,
+      "sha256": "2E6614B6DE9EC408E37D5EB5FBFC625BC1EA20ECDDADEBF225A5255EDD4C272F",
+      "boundary": "selected Deserialize normal source reads through RET"
     },
     {
-      "startRva": 46827712,
-      "endRva": 46827794,
-      "sha256": "636D6E913965572E9F43C20D0BBA78706400327D19134D1EF6C71FB5DE6B397E",
-      "boundary": "one-byte helper through RET"
+      "startRva": 94591679,
+      "endRva": 94591690,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+      "boundary": "selected Deserialize normal source reads through RET"
     },
     {
-      "startRva": 46827184,
-      "endRva": 46827264,
-      "sha256": "2358C208F5DDD372AF9E5401907272C1FB2A6E4C49E211689FFC047A2872BB65",
-      "boundary": "four-byte helper through RET"
+      "startRva": 94591690,
+      "endRva": 94591696,
+      "sha256": "9D1A27FF5BED5FDEA09508A558256FB0A38D96D18995C91EF93C0A1A59B19940",
+      "boundary": "selected Deserialize normal source reads through RET"
     },
     {
-      "startRva": 46827264,
-      "endRva": 46827438,
-      "sha256": "858A574FA7F4A7FEBDCEE95EDD3E823F2E07429DED10FF5A10D9C66092FF2F3A",
-      "boundary": "signed length-prefixed byte helper through RET"
+      "startRva": 94591696,
+      "endRva": 94591756,
+      "sha256": "302A74465E61561480ABA8834998F5A9347ADE78BDE04A241B6D40F570BF310D",
+      "boundary": "selected Deserialize normal source reads through RET"
     },
     {
-      "startRva": 46826272,
-      "endRva": 46827040,
-      "sha256": "F1DEBDBC44B808F6BCB187AF87BD560B22405DFD6B1576F6070E91066BD8055D",
-      "boundary": "signed-negative byte count error path"
+      "startRva": 107483398,
+      "endRva": 107483411,
+      "sha256": "C865C7018A2944C82457F7F4A4E26C53F9EEBA04FDF7D62AA2B395D1F68AAAE3",
+      "boundary": "selected Deserialize normal source reads through RET"
     },
     {
-      "startRva": 46828048,
-      "endRva": 46828254,
-      "sha256": "88829578E23B03C5FD251FED5F646E350A629A03959BB381303F67CB91378B08",
-      "boundary": "positive byte-copy and cursor-advance helper"
+      "startRva": 107483411,
+      "endRva": 107483467,
+      "sha256": "C307A8835F421578B4188680195D2DC6B2B5DED3C9F1B969DD141B8E9E6D937C",
+      "boundary": "selected Deserialize normal source reads through RET"
     },
     {
-      "startRva": 46828464,
-      "endRva": 46828547,
-      "sha256": "F112A76BE9309585E435B359DBF7BD870995695419CF8FF36D6384EE27AB831C",
-      "boundary": "float32 helper through RET"
+      "startRva": 107483467,
+      "endRva": 107483488,
+      "sha256": "4010A017EC41511404B5038620660E3DDB627B45D20C737E4F4B810E0EAB5AAA",
+      "boundary": "selected Deserialize normal source reads through RET"
     }
   ],
   "nestedContexts": [],

@@ -45,20 +45,21 @@ def _list_reader(collection,proof,element):
 
 def _module_graph(graph,pins,curve):
     _scope(graph,pins,modules.SCHEMA,'validated-conditional-camera-module-components')
-    expected={modules.CAPABILITY,*[r['capability']for r in modules.RECORDS.values()]}
-    need('exact-module-graph-capabilities',set(graph['capabilities'])==expected and graph.get('wholeOwnerAdmitted')is False)
     union=module_codec.require_union(graph['capabilities'][modules.CAPABILITY]);proof=graph['proof'];native=proof['union']
+    routes=native['programs'];route_count=len(routes);expected_records=modules.records_for_count(route_count)
+    expected={modules.CAPABILITY,*[r['capability']for r in expected_records.values()]}
+    need('exact-module-graph-capabilities',set(graph['capabilities'])==expected and graph.get('wholeOwnerAdmitted')is False)
     _scope(native,pins,modules.union_source.SCHEMA,'validated-conditional-camera-module-source')
     need('exact-module-base-source',native.get('nativeInputs')==pins and native.get('baseGetterSemanticsAdmitted')is True
         and all(native.get(k)is False for k in('concreteGetterSemanticsAdmitted','concreteFactorySemanticsAdmitted',
             'concreteChildGrammarAdmitted','wholeUnionAdmitted','wholeOwnerAdmitted')))
-    routes=native['programs'];need('all-thirteen-source-routes',len(routes)==13
-        and [r.get('tag')for r in routes]==list(range(13))and all(type(r.get('tag'))is int for r in routes)
-        and set(proof['concreteRecords'])==set(modules.RECORDS))
+    need('all-thirteen-source-routes',route_count in(13,14)
+        and [r.get('tag')for r in routes]==list(range(route_count))and all(type(r.get('tag'))is int for r in routes)
+        and set(proof['concreteRecords'])==set(expected_records))
     expected_routes=[]
     for route in routes:
         nominal=route['wrappedType'];record=proof['concreteRecords'][nominal]
-        cap=modules.bind_child(route,record['source'],record['compiled'],pins)
+        cap=modules.bind_child(route,record['source'],record['compiled'],pins,route_count=route_count)
         key=modules.RECORDS[nominal]['capability'];module_codec.require_record(graph['capabilities'][key],key)
         need('same-complete-module-record:'+key,cap==graph['capabilities'][key])
         expected_routes.append(dict(tag=route['tag'],wrappedType=nominal,wrapperName=route['wrapperName'],childCapability=key))

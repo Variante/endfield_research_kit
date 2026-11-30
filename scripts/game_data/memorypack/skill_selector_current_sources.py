@@ -113,6 +113,46 @@ def inline_zero_program(regions,entry,offsets,symbols,*,ff=False,allocated=False
         restoredRegisters=['rbx','rbp','rsi','rdi'],entryRspRestored=True)
 
 
+def large_inline_zero_program(regions,entry,offsets,symbols,*,image_base,disabled,ff=False,allocated=False):
+    """Warm large-cached inline zero-member reader with inline disabled collector."""
+    if type(ff)is not bool or type(allocated)is not bool or ff and allocated:raise ValueError(LABEL+'.largeInlineZero:mode')
+    cur,rem,adv,used=(bytes((offsets[n],)).hex()for n in
+        ('currentPtr','bufferLength','advancedCount','consumed'))
+    g=BytesPath(regions,entry)
+    g.take('488bc4','53','56','57','4156','4883ec58')
+    flag=g.relative('803d')+1;g.take('00')
+    if g.relative('4c8d35')!=image_base:raise ValueError(LABEL+'.largeInlineZero:image-base')
+    g.take('48896808','488bda','488be9');g.branch('0f85',True)
+    g.take('488b0b','4885c9');g.branch('74',allocated,1)
+    if not allocated:g.take('33d2');g.call(symbols['prehook'])
+    g.take('837d'+rem+'01');g.branch('7d',True,1)
+    g.take('488b45'+cur,'0fb630','8b7d'+rem,'83ef01');g.branch('79',True,1)
+    g.take('48ff45'+cur,'ff45'+adv,'ff45'+used,'897d'+rem,'488bac2480000000','4080feff')
+    g.branch('0f84',ff)
+    allocation=None
+    if ff:
+        if g.relative('833d')+1!=disabled:raise ValueError(LABEL+'.largeInlineZero:disabled-collector')
+        g.take('00','48c70300000000');g.branch('74',True,1)
+    else:
+        g.take('48833b00');g.branch('75',not allocated,1)
+        if allocated:
+            allocation=g.at;g.relative('488b0d');g.call(symbols['allocate'])
+            g.take('488bf8','4885c0');g.branch('0f84',False)
+            g.take('33d2','488bc8');g.call(symbols['constructor'])
+            if g.relative('833d')+1!=disabled:raise ValueError(LABEL+'.largeInlineZero:alloc-disabled-collector')
+            g.take('00','48893b');g.branch('74',True,1)
+        g.take('4084f6');g.branch('0f85',False);g.jump('e9')
+    g.take('4883c458','415e','5f','5e','5b','c3')
+    return dict(selectedBytes=g.seen,initializedFlag=flag,wrapperNull=ff,
+        positiveMemberCount=None if ff else 0,headerBytes=1,sameReader=True,
+        readerEffects=dict(currentPtr=1,bufferLength=-1,advancedCount=1,consumed=1),
+        prehookTarget=symbols['prehook'],headerTarget=None,
+        barrierTarget=None,disabledCollectorCell=disabled if(ff or allocated)else None,normalReturn=True,
+        allocated=allocated,allocationUsageSite=allocation,
+        originalOutput='incoming RDX preserved in RBX',reader='incoming RCX preserved in RBP',
+        restoredRegisters=['rbx','rbp','rsi','rdi','r14'],entryRspRestored=True)
+
+
 def factory_program(regions,entry,barrier,*,ctor=False):
     """Current zero-field factory: allocate, base holder, exact typed cache."""
     if type(ctor)is not bool:raise ValueError(LABEL+'.factory:mode')
@@ -211,9 +251,19 @@ def derive_zero_components(image,pins,*,wrapper_names=None):
             for parameter,type_name,kind in zip(md.parameters_for(formatter_method),('MemoryPack.MemoryPackReader',wrapper.name),(17,18),strict=True):
                 raw=image.pe.bytes_at_va(ctx.type_pointer(parameter.type_index),16)
                 need('concrete-formatter-byrefs',(type_name,bytes((kind,32))),(ctx.type_name(parameter.type_index),raw[10:12]))
-            forward_source=pointer.owned(image,image.method_pointer_va(formatter_method));forward_calls=_calls(forward_source)
-            forward_program=prove_zero_wrapper_forwarder(forward_source['rows'],
-                dict(metadataInit=forward_calls[0][2],classInit=forward_calls[1][2]),image.method_pointer_va(mm['Deserialize']),label=LABEL+'.concreteForwarder')
+            formatter_pointer=image.method_pointer_va(formatter_method)
+            if image.pe.bytes_at_va(formatter_pointer,9)==bytes.fromhex('4055564883ec48803d'):
+                from scripts.game_data.memorypack import buff_ec_profiles_native as ec
+                from scripts.game_data.memorypack.generated_large_cached_sources import formatter_source
+                _,formatter_windows=ec.family_windows(image,formatter_pointer-base)
+                formatter_regions=[(base+w['startRva'],image.window_bytes(w))for w in formatter_windows]
+                forward_source=dict(pointer=formatter_pointer,windows=formatter_windows)
+                forward_program=formatter_source(image,wrapper,mm['Deserialize'],formatter_method,
+                    dict(pointer=formatter_pointer,windows=formatter_windows,regions=formatter_regions))
+            else:
+                forward_source=pointer.owned(image,formatter_pointer);forward_calls=_calls(forward_source)
+                forward_program=prove_zero_wrapper_forwarder(forward_source['rows'],
+                    dict(metadataInit=forward_calls[0][2],classInit=forward_calls[1][2]),image.method_pointer_va(mm['Deserialize']),label=LABEL+'.concreteForwarder')
             holder=_wrapper_holder(ctx,image,wrapper)
             need('zero-reference-holder',False,ctx.is_value_type(original))
             cache_fields=[ctx.field(wrapper.name+'::'+md.string(field.name_index))
@@ -221,21 +271,37 @@ def derive_zero_components(image,pins,*,wrapper_names=None):
                 if not ctx.field_attributes(field.type_index)&16]
             need('zero-typed-cache',[(wrapper.name,original,24)],
                 [field for field in cache_fields if field[2]==24])
-            body=pointer.owned(image,image.method_pointer_va(mm['Deserialize']))
+            reader_pointer=image.method_pointer_va(mm['Deserialize'])
+            large_inline=image.pe.bytes_at_va(reader_pointer,12)==bytes.fromhex('488bc453565741564883ec58')
+            if large_inline:
+                from scripts.game_data.contracts import CONTRACTS_DIR
+                from scripts.game_data.memorypack import generated_member_sources as members,generated_lifecycle_sources as lives
+                from scripts.game_data.memorypack import generated_large_cached_sources as large_cached,generated_condition_factory_sources as cond_factory
+                body=members._body(image,reader_pointer,pins=pins)
+                model_fact=json.loads((CONTRACTS_DIR/'model_view_state_controller_native.json').read_bytes())
+                need('collector-declaration-build',pins,model_fact['nativeInputs'])
+                barrier=base+model_fact['collector']['entryRva']
+                barrier_proof=_barrier(image,barrier);disabled=base+barrier_proof['result']['disabledFlagRva']
+            else:
+                body=pointer.owned(image,reader_pointer);disabled=None
             primitive_param.reader_abi(image,ctx,mm['Deserialize'],wrapper)
             calls=_calls(body);rows=body['rows'];entry=body['pointer']
             inline=image.pe.bytes_at_va(entry,10)==bytes.fromhex('48895c240848896c2410')
-            header=None if inline else next(target for index,site,target in calls
+            header=None if(inline or large_inline)else next(target for index,site,target in calls
                 if site<entry+120 and bytes.fromhex(rows[index+1]['bytes'])==b'\x84\xc0')
             allocate=next(target for index,site,target in calls
-                if bytes.fromhex(rows[index+1]['bytes'])in(b'\x48\x8b\xf8',b'\x48\x8b\xd8'))
-            barrier=next(target for index,site,target in calls
-                if bytes.fromhex(rows[index-1]['bytes'])in(bytes.fromhex('48c70300000000'),bytes.fromhex('48c70700000000')))
+                if index and bytes.fromhex(rows[index-1]['bytes'])[:3]==b'\x48\x8b\x0d'
+                and bytes.fromhex(rows[index+1]['bytes'])in(b'\x48\x8b\xf8',b'\x48\x8b\xd8'))
+            if not large_inline:
+                barrier=next(target for index,site,target in calls
+                    if bytes.fromhex(rows[index-1]['bytes'])in(bytes.fromhex('48c70300000000'),bytes.fromhex('48c70700000000')))
+                barrier_proof=_barrier(image,barrier)
             symbols=dict(header=header,prehook=image.method_pointer_va(mm['OnDeserialized']),
                 allocate=allocate,constructor=image.method_pointer_va(mm['.ctor']),barrier=barrier)
             programs=[]
             for mode in({},dict(ff=True),dict(allocated=True)):
-                program=(inline_zero_program(body['regions'],entry,offsets,symbols,**mode)if inline
+                program=(large_inline_zero_program(body['regions'],entry,offsets,symbols,image_base=base,disabled=disabled,**mode)if large_inline
+                    else inline_zero_program(body['regions'],entry,offsets,symbols,**mode)if inline
                     else zero_program(body['regions'],entry,symbols,**mode))
                 if program['allocationUsageSite']is not None:
                     usage=derive_typed_usage_context(image,program['allocationUsageSite']-base,label=LABEL)
@@ -246,35 +312,51 @@ def derive_zero_components(image,pins,*,wrapper_names=None):
             if header is not None:
                 header_proof=vector_recorder(image)(header-base)
                 primitive_param.object_header_source(image,header_proof,offsets)
-            barrier_proof=_barrier(image,barrier)
             getter_windows,thunk=_getter_windows(image,md.types[wrapper.type_definition],mm['GetValue'])
             need('owned-concrete-getter-tail','owned-zero-context-getter-tail',thunk['kind'])
             scalar.owned_method_abi(image,ctx,mm['GetValue'].index,wrapper.type_definition,
                 (original,18,True),[],LABEL+'.GetValue')
             getter_entry=base+thunk['targetMethod'][3]
-            getter=pointer.owned(image,getter_entry)
+            getter=members._body(image,getter_entry,pins=pins)if large_inline else pointer.owned(image,getter_entry)
             original_getter=mm['get___instance']
             need('own-named-getter',image.method_pointer_va(original_getter),getter_entry)
             scalar.owned_method_abi(image,ctx,original_getter.index,wrapper.type_definition,
                 (original,18,True),[],LABEL+'.cachedGetter')
-            get_program=holders.rolling_holder(getter['regions'],getter_entry,cast=0,barrier=0,cached=True,same=True)
+            get_program=(large_cached.getter_program(getter['regions'],getter_entry,base_slot=16,cache_slot=24,image_base=base)if large_inline
+                else holders.rolling_holder(getter['regions'],getter_entry,cast=0,barrier=0,cached=True,same=True))
             get_thunk=get_value([(base+thunk['entryMethod'][3],bytes.fromhex(thunk['instructionHex']))],
                 base+thunk['entryMethod'][3],getter=getter_entry)
-            hook=pointer.owned(image,symbols['prehook'])
+            hook=members._body(image,symbols['prehook'],pins=pins)if large_inline else pointer.owned(image,symbols['prehook'])
             scalar.owned_method_abi(image,ctx,mm['OnDeserialized'].index,wrapper.type_definition,
                 ('void',1,False),[],LABEL+'.prehook')
-            hook_program=holders.rolling_owned_prehook(hook['regions'],hook['pointer'],{},cached=True)
+            hook_program=(large_cached.prehook_program(hook['regions'],hook['pointer'],cache_slot=24,image_base=base)if large_inline
+                else holders.rolling_owned_prehook(hook['regions'],hook['pointer'],{},cached=True))
+            if large_inline:
+                orig_td=ctx.index.types[original]
+                orig_ctors=[m for m in md.methods_for(orig_td)if md.string(m.name_index)=='.ctor'and m.parameter_count==0]
+                need('one-zero-original-ctor',1,len(orig_ctors))
+                scalar.owned_method_abi(image,ctx,orig_ctors[0].index,orig_td.index,('void',1,False),[],LABEL+'.originalCtor')
+                orig_ctor_proof=lives._original_constructor(image,ctx,orig_ctors[0],original,pins=pins)
+                leaf_ctor=orig_ctor_proof.get('reachableLeaf')or{}
+                need('empty-zero-original-ctor',(True,[],True,True),
+                    (orig_ctor_proof.get('completeReachableEntryProgramProved'),leaf_ctor.get('stores'),leaf_ctor.get('callFree'),leaf_ctor.get('normalReturn')))
             factories=[]
             for name in('.ctor','CreateInstance'):
-                method=mm[name];source=pointer.owned(image,image.method_pointer_va(method))
+                method=mm[name]
+                source=members._body(image,image.method_pointer_va(method),pins=pins)if large_inline else pointer.owned(image,image.method_pointer_va(method))
                 scalar.owned_method_abi(image,ctx,method.index,wrapper.type_definition,('void',1,False),[],LABEL+'.factory')
-                program=factory_program(source['regions'],source['pointer'],barrier,ctor=name=='.ctor')
+                program=(cond_factory.large_program(source['regions'],source['pointer'],ctor=name=='.ctor',original_ctor=None,
+                    base_slot=16,cache_slot=24,image_base=base,disabled=disabled,original_initializers=[])if large_inline
+                    else factory_program(source['regions'],source['pointer'],barrier,ctor=name=='.ctor'))
                 need('same-zero-allocator',allocate,program['allocationTarget'])
                 usage=derive_typed_usage_context(image,program['allocation']['site']-base,label=LABEL)
                 need('zero-original-allocation',(1,original),(usage['tag'],usage['typeName']))
                 for declared in program['classUsages']:
                     typed=derive_typed_usage_context(image,declared['site']-base,label=LABEL)
                     need('zero-original-cast',(1,original),(typed['tag'],typed['typeName']))
+                for ancestor in program.get('ancestorClassUsages',[]):
+                    typed=derive_typed_usage_context(image,ancestor['site']-base,label=LABEL+'.ancestorClass')
+                    need('zero-ancestor-class',True,typed['tag']==1 and typed['typeName']in lives._class_ancestry(ctx,original)+lives._class_ancestry(ctx,wrapper.name))
                 setters=[];owner=wrapper.name
                 for _ in range(32):
                     if owner in(None,'object','System.Object'):break
@@ -283,18 +365,26 @@ def derive_zero_components(image,pins,*,wrapper_names=None):
                             setters.append(candidate)
                     owner=ctx.parent(owner)
                 need('one-owned-holder-setter',1,len(setters));setter=setters[0]
-                stored=pointer.owned(image,program['instanceSetter'])
-                store_program=dual_holder(stored['regions'],stored['pointer'],barrier)
-                cast=pointer.owned(image,program['strictCast'])
-                predicates=[target for index,site,target in _calls(cast)
-                    if bytes.fromhex(cast['rows'][index-1]['bytes'])==b'\x48\x8b\x09']
-                need('one-owned-strict-cast-predicate',1,len(predicates));predicate=predicates[0]
-                cast_program=holders.rolling_owned_strict_cast(cast['regions'],cast['pointer'],predicate)
+                if large_inline:
+                    stored=large_cached.holder_source(image,pins,program['instanceSetter'],base_slot=16,cache_slot=24,barrier=barrier)
+                    store_program=stored['program']
+                    need('zero-inline-strict-casts',True,program['strictCast']is None and program.get('inlineStrictCasts')is not None and len(program['classUsages'])==2)
+                    strict_cast=dict(mode='owned-inline-factory-class-checks',program=program['inlineStrictCasts'],
+                        sourceMethod=[method.index,wrapper.name,name,source['pointer']-base],predicateOutcomeConditional=True,externalPredicateSemanticsClaimed=False)
+                else:
+                    stored=pointer.owned(image,program['instanceSetter'])
+                    store_program=dual_holder(stored['regions'],stored['pointer'],barrier)
+                    cast=pointer.owned(image,program['strictCast'])
+                    predicates=[target for index,site,target in _calls(cast)
+                        if bytes.fromhex(cast['rows'][index-1]['bytes'])==b'\x48\x8b\x09']
+                    need('one-owned-strict-cast-predicate',1,len(predicates));predicate=predicates[0]
+                    cast_program=holders.rolling_owned_strict_cast(cast['regions'],cast['pointer'],predicate)
+                    strict_cast=dict(windows=cast['windows'],program=cast_program)
                 factories.append(dict(method=[method.index,wrapper.name,name,source['pointer']-base],
                     sourceWindows=source['windows'],program=program,originalAllocation=usage,
                     holderSetter=dict(method=[setter.index,image.type_name(setter.declaring_type),'set___instance',stored['pointer']-base],
                         windows=stored['windows'],program=store_program),
-                    strictCast=dict(windows=cast['windows'],program=cast_program)))
+                    strictCast=strict_cast))
             components.append(dict(family=family,tag=route['tag'],wrapperName=wrapper.name,wrappedType=original,
                 memberCount=0,wrapperNullAdmitted=True,holder=holder,
                 concreteFormatter=dict(method=[formatter_method.index,formatter_name,'Deserialize',forward_source['pointer']-base],

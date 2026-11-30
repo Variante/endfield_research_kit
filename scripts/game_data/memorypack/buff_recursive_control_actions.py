@@ -12,6 +12,7 @@ actual branch results remain distinct.
 """
 import hashlib
 from scripts.game_data.memorypack.buff_actions import Reader,SEQUENCE_RECURSION_LIMIT
+from scripts.game_data.memorypack.core import decoder_tags
 from scripts.game_data.memorypack import buff_if_else_action_receipt as conditional
 from scripts.game_data.memorypack import buff_compare_float_blackboard_children as compare
 from scripts.game_data.memorypack import buff_modify_dynamic_blackboard_action_receipt as modify
@@ -22,7 +23,9 @@ from scripts.game_data.memorypack import buff_string_actions as strings
 from scripts.game_data.memorypack import buff_damage_check_decorate_mask_condition_receipt as decorate
 from scripts.game_data.memorypack import buff_check_buff_id_context_advanced as advanced_ids
 
-SUPPORTED_TAGS={conditional.TAG,compare.parent.TAG,modify.TAG,stack._contract()["unionTag"],decorate._contract()['unionTag'],advanced_ids.supported_tag()}|ids.supported_tags()|strings.supported_tags()
+SUPPORTED_TAGS=(frozenset({conditional.TAG,compare.parent.TAG,modify.TAG})
+    |decoder_tags(stack,lambda:stack._contract()["unionTag"])|decoder_tags(decorate,lambda:decorate._contract()["unionTag"])
+    |decoder_tags(advanced_ids,"supported_tag")|decoder_tags(ids)|decoder_tags(strings))
 
 
 def decode_decorate_mask(data,source,digest,start,end,native):
@@ -119,10 +122,10 @@ def decode_action(data,*,source,digest,start,end,tag,native_validation,depth=0):
         result={'operands':compare.decode_compare_float_blackboard_children(data,source=source,logical_sha256=digest,
                     start=start,end=end,native_validation=native_validation['children']['compare']), 'recursiveStoredSchemaExact':True}
     elif tag==modify.TAG:result=decode_modify(data,source,digest,start,end,native_validation)
-    elif tag==stack._contract()['unionTag']:result=decode_stack(data,source,digest,start,end,native_validation)
-    elif tag in ids.supported_tags():result=ids.decode_action(data,source=source,digest=digest,start=start,end=end,tag=tag,native_validation=native_validation)
-    elif tag in strings.supported_tags():result=strings.decode_action(data,source=source,digest=digest,start=start,end=end,tag=tag,native_validation=native_validation)
-    elif tag==decorate._contract()['unionTag']:result=decode_decorate_mask(data,source,digest,start,end,native_validation)
-    elif tag==advanced_ids.supported_tag():result=advanced_ids.decode_action(data,source=source,digest=digest,start=start,end=end,native_validation=native_validation)
+    elif tag in decoder_tags(stack,lambda:stack._contract()['unionTag']):result=decode_stack(data,source,digest,start,end,native_validation)
+    elif tag in decoder_tags(ids):result=ids.decode_action(data,source=source,digest=digest,start=start,end=end,tag=tag,native_validation=native_validation)
+    elif tag in decoder_tags(strings):result=strings.decode_action(data,source=source,digest=digest,start=start,end=end,tag=tag,native_validation=native_validation)
+    elif tag in decoder_tags(decorate,lambda:decorate._contract()['unionTag']):result=decode_decorate_mask(data,source,digest,start,end,native_validation)
+    elif tag in decoder_tags(advanced_ids,'supported_tag'):result=advanced_ids.decode_action(data,source=source,digest=digest,start=start,end=end,native_validation=native_validation)
     else:raise ValueError(f'buffRecursiveControlActions:unsupported-action={tag}')
     return {'schema':'endfield.buff-recursive-action-receipt.v1','tag':tag,'start':start,'end':end,**result}

@@ -207,12 +207,18 @@ def nullable_class_cast_program(regions,entry,predicate,*,null=False):
 
 def compatible_class_program(regions,entry,target_ready):
     """Initialized class flag4/hierarchy predicate, not a name-based cast."""
-    g=BytesPath(regions,entry)
-    g.take('48895c2410','57','4883ec20','488bfa','488bd9','0fb6813a010000','90','a804')
-    g.branch('75',True,1);g.take('488bcf');g.call(target_ready)
+    g=BytesPath(regions,entry);saves_rsi=g.bytes.get(entry+5)==0x48
+    if saves_rsi:
+        g.take('48895c2410','4889742418','57','4883ec20','488bfa','488bd9','0fb6813a010000','90','a804')
+        g.branch('0f85',True)
+    else:
+        g.take('48895c2410','57','4883ec20','488bfa','488bd9','0fb6813a010000','90','a804')
+        g.branch('75',True,1)
+    g.take('488bcf');g.call(target_ready)
     g.take('0fb68732010000','388332010000');g.branch('72',False,1)
     g.take('0fb6c8','488b83c8000000','48397cc8f8');g.branch('75',False,1)
-    g.take('b001','488b5c2438','4883c420','5f','c3')
+    if saves_rsi:g.take('b001','488b5c2438','488b742440','4883c420','5f','c3')
+    else:g.take('b001','488b5c2438','4883c420','5f','c3')
     return dict(selectedBytes=g.seen,result='AL true for actual hierarchy depth/table entry matching exact target class',
         actualClass='incoming rcx preserved rbx',targetClass='incoming rdx preserved rdi',
         initializedActualClassFlagBit=4,hierarchyDepthOffset=306,hierarchyOffset=200,
