@@ -35,7 +35,12 @@ from scripts.game_data.memorypack.tables import (
     DIALOG_ID_TABLE_REL,
     decode_dialog_id_table_memorypack,
 )
-from scripts.game_data.string_pool import StringPool, export_string_pool
+from scripts.game_data.string_pool import (
+    StringPool,
+    StringPoolDecodeError,
+    differs_only_by_pool_renumbering,
+    export_string_pool,
+)
 
 
 # What a reader raises when the payload is not the shape it proves. Anything
@@ -148,6 +153,43 @@ def _route(rel_path: str) -> tuple[str, RouteCall] | None:
     return None
 
 
+def pool_renumbering_only(
+    rel_path: str, old: bytes, new: bytes, *, old_root: Path, new_root: Path
+) -> bool:
+    """True when a routed payload changed only by renumbered ``StringPool`` indices.
+
+    The Updates feed compares decoded content, and a pool rebuild changes the
+    bytes of every pooled payload whose strings moved without changing what
+    any of them says. Only paths a reader routes are pooled payloads; each
+    side resolves against its own export's pool, and an unreadable pool
+    answers ``False`` so the change stays visible.
+    """
+
+    if _route(rel_path) is None:
+        return False
+    try:
+        return differs_only_by_pool_renumbering(
+            old, new, _export_pool(old_root), _export_pool(new_root)
+        )
+    except StringPoolDecodeError:
+        return False
+
+
+# Reader provenance that hashes the payload's raw bytes. It changes whenever
+# the bytes do, so it is not decoded content and a rendering for comparison
+# leaves it out.
+RAW_PROVENANCE_KEYS = frozenset({"sourceSha256"})
+
+
+def _without_raw_provenance(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _without_raw_provenance(item) for key, item in value.items()
+                if key not in RAW_PROVENANCE_KEYS}
+    if isinstance(value, (list, tuple)):
+        return [_without_raw_provenance(item) for item in value]
+    return value
+
+
 def render_decoded_payload(
     rel_path: str, data: bytes, *, export_root: Path | None = None
 ) -> DecodedText | None:
@@ -157,6 +199,8 @@ def render_decoded_payload(
     the payload, or when it decodes nothing. The first line of the rendered
     text names the reader and how much of the file it read, so a reader that
     covers only part of a payload cannot be mistaken for a complete view of it.
+    Raw-byte provenance (``RAW_PROVENANCE_KEYS``) is left out: the text is
+    what the Updates feed compares, and it must change only with content.
 
     ``export_root`` names the export that holds ``rel_path``; its
     ``game/Json/StringPool`` supplies the selected pool. Each reader owns its
@@ -183,5 +227,5 @@ def render_decoded_payload(
         else f"{len(data)} bytes, read extent not recorded"
     )
     header = f"# {decoder}: {coverage}, {read}"
-    body = json.dumps(result, indent=2, ensure_ascii=False, default=str, sort_keys=True)
+    body = json.dumps(_without_raw_provenance(result), indent=2, ensure_ascii=False, default=str, sort_keys=True)
     return DecodedText(text=f"{header}\n{body}", decoder=decoder, coverage=coverage)

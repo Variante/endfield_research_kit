@@ -878,8 +878,9 @@ stops there; an up-to-date export stops unless `--force`); the export is
 renamed to `<export>_<label>` and snapshotted back in place (Unity media
 hard-linked, the rest copied, so recorded absolute paths stay valid);
 `export.py PAGES --from-game --extract-only` extracts; every changed file and
-store row is checked against the prediction, and an unpredicted change stops
-before pages unless `--accept-unexpected`; then pages build (`--decode-audio`
+store row is checked against the prediction (an unpredicted change is logged
+as a plan gap in `verify.json` and the run continues; only a missing or
+unreadable store stops it, and `--strict` also stops on gaps); then pages build (`--decode-audio`
 for Audio), Updates compares the pair and prunes the archive's identical game
 files, and the archive's `meta/` is removed, so it keeps only game data. Phases resume with
 `--resume`; `--rollback` restores the old export until pages are built.
@@ -903,9 +904,13 @@ and decoded audio assets. `--text-only` omits all assets, `--no-audio` keeps
 other assets, `--exact` hashes contents, and `--full-export-scan` (broad
 audits only) expands both SQLite stores into per-document entries. Text is
 classified by content and rendered through the reader `webui/decoded_payloads.py`
-routes to; changing that routing requires refreshing the baseline. Relocation
-matching, exclusions and `--sample-limit` are in `build_updates.py`; the
-Characters sidecar rules are in `webui/updates/characters.py`;
+routes to; changing that routing requires refreshing the baseline. A routed
+payload that differs only by renumbered `StringPool` indices
+(`string_pool.differs_only_by_pool_renumbering`) is counted, not listed, and
+the old-export prune never removes `StringPool` pages. Container/metadata
+equivalence (`webui/updates/asset_content.py`), relocation matching, exclusions
+and `--sample-limit` are in `build_updates.py`; the Characters sidecar rules
+are in `webui/updates/characters.py`;
 `webui/updates/page_records.py` compares authored Story conversations, Map
 levels, Gameplay source records for optional page badges and previous/current
 field and linked-file comparisons, independently of asset flags and sample

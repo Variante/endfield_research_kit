@@ -20,10 +20,13 @@ interrupted run resumes where it stopped:
 3. ``extract``: ``export.py PAGES --from-game --extract-only``.
 4. ``verify``: the new export is compared with the archive (hard link
    identity, untouched copy by size and mtime, else bytes; stores by row
-   SHA256) and every change is matched against the plan. A change the plan did
-   not predict stops the run here, before any page is built, unless
-   ``--accept-unexpected``. ``--rollback`` restores the old export up to this
-   point.
+   SHA256) and every change is matched against the plan. The plan is a
+   cross-check, not a gate on the data: a change it did not predict is a gap
+   in the plan (an output family it does not model yet), recorded in
+   ``verify.json`` under ``predictionGaps`` grouped by kind and family, and
+   the run continues. Only a broken export stops here: a store missing from
+   the new export or unreadable. ``--strict`` also stops on prediction gaps.
+   ``--rollback`` restores the old export up to this point.
 5. ``pages``: ``export.py PAGES`` (with ``--decode-audio`` when Audio is built).
 6. ``updates``: ``build_updates.py`` compares archive and export and prunes the
    archive's byte-identical game files.
@@ -251,6 +254,8 @@ def match_prediction(tree: dict[str, Any], stores: dict[str, dict[str, list[str]
 
     A relocation-tier change is expected only when it differs in its recorded
     source location alone; ``relocated_content`` lists those that differ in more.
+    The stale-copy tier is the exception: the old export also read those CABs
+    from a stale bundle copy, so their content may change too.
     """
     rejected = {item.casefold() for item in relocated_content}
     predicted_files = {path.casefold() for key in ("exactFiles", "unityMediaFiles", "dependentMediaFiles")
@@ -260,6 +265,8 @@ def match_prediction(tree: dict[str, Any], stores: dict[str, dict[str, list[str]
     predicted_files |= {p.casefold() for p in prediction.get("relocatedMediaFiles", ())} - rejected
     predicted_rows |= {r.casefold() for r in prediction.get("relocatedStoreRows", ())
                        if f"{UNITY_STORE}:{r}".casefold() not in rejected}
+    predicted_files |= {p.casefold() for p in prediction.get("staleCopyMediaFiles", ())}
+    predicted_rows |= {r.casefold() for r in prediction.get("staleCopyStoreRows", ())}
     data = lambda path: path.startswith(("game/", "raw/")) and not path.startswith(AUDIO_PREFIX)  # noqa: E731
     observed_files = [path for path in tree["changed"] + tree["deleted"] if data(path)]
     observed_rows = [(store, row) for store, diff in stores.items()
@@ -267,8 +274,22 @@ def match_prediction(tree: dict[str, Any], stores: dict[str, dict[str, list[str]
     unexpected_files = [path for path in observed_files if path.casefold() not in predicted_files]
     unexpected_rows = [f"{store}:{row}" for store, row in observed_rows if row.casefold() not in predicted_rows]
     expected_count = len(observed_files) - len(unexpected_files) + len(observed_rows) - len(unexpected_rows)
-    unexpected_rows += [f"{store}:{kind}" for store, diff in stores.items()
-                        for kind in ("storeMissing", "storeBytesDiffer") if diff.get(kind)]
+    integrity = [f"{store}:{kind}" for store, diff in stores.items()
+                 for kind in ("storeMissing", "storeBytesDiffer") if diff.get(kind)]
+    deleted_files = {path.casefold() for path in tree["deleted"]}
+    deleted_rows = {(store, row.casefold()) for store, diff in stores.items() for row in diff.get("deleted", ())}
+    gaps: dict[str, dict[str, int]] = {}
+    for path in unexpected_files:
+        kind = "deleted" if path.casefold() in deleted_files else "changed"
+        family = "/".join(path.split("/")[:3]) if path.startswith("game/Unity/") else "/".join(path.split("/")[:2])
+        gaps.setdefault(kind, {}).setdefault(family, 0)
+        gaps[kind][family] += 1
+    for item in unexpected_rows:
+        store, row = item.split(":", 1)
+        kind = "deleted" if (store, row.casefold()) in deleted_rows else "changed"
+        family = f"{store}:{row.split('/', 1)[0]}"
+        gaps.setdefault(kind, {}).setdefault(family, 0)
+        gaps[kind][family] += 1
     observed = {path.casefold() for path in observed_files} | {row.casefold() for _store, row in observed_rows}
     exact_alarm = [path for path in prediction.get("exactFiles", ()) if path.casefold() not in observed]
     return {
@@ -276,6 +297,8 @@ def match_prediction(tree: dict[str, Any], stores: dict[str, dict[str, list[str]
         "relocatedContentChanged": list(relocated_content),
         "unexpectedFiles": unexpected_files,
         "unexpectedStoreRows": unexpected_rows,
+        "predictionGaps": {kind: dict(sorted(families.items())) for kind, families in sorted(gaps.items())},
+        "storeIntegrity": integrity,
         "exactPredictedButUnchanged": exact_alarm,
         "unityPredictedButUnchanged": len([p for p in prediction.get("unityMediaFiles", ())
                                            if p.casefold() not in observed]),
@@ -339,7 +362,9 @@ def export_args(state: dict[str, Any]) -> list[str]:
 
 
 def phase_extract(state: dict[str, Any], args: argparse.Namespace) -> bool:
-    code = run_module("scripts.webui.export", *export_args(state), "--from-game", "--extract-only")
+    accepted = [arg for path in args.accept_cli_signature
+                for arg in ("--animestudio-accept-cli-signature", str(path))]
+    code = run_module("scripts.webui.export", *export_args(state), "--from-game", "--extract-only", *accepted)
     if code:
         raise ClientUpdateError(f"extraction failed ({code}); fix it and --resume, or --rollback")
     return True
@@ -356,8 +381,10 @@ def phase_verify(state: dict[str, Any], args: argparse.Namespace) -> bool:
         stores[rel] = compare_store(archive / rel, export_root / rel)
     prediction = json.loads((report_dir / "prediction.json").read_text(encoding="utf-8"))
     changed_files = {p.casefold() for p in tree["changed"]}
+    changed_files -= {p.casefold() for p in prediction.get("staleCopyMediaFiles", ())}
     moved_files = [p for p in prediction.get("relocatedMediaFiles", ()) if p.casefold() in changed_files]
     store_changed = {r.casefold() for r in stores.get(UNITY_STORE, {}).get("changed", ())}
+    store_changed -= {r.casefold() for r in prediction.get("staleCopyStoreRows", ())}
     moved_rows = [r for r in prediction.get("relocatedStoreRows", ()) if r.casefold() in store_changed]
     if moved_files or moved_rows:
         log(f"checking {len(moved_files)} media files and {len(moved_rows)} rows of relocated bundles "
@@ -374,14 +401,20 @@ def phase_verify(state: dict[str, Any], args: argparse.Namespace) -> bool:
         f"{len(verdict['exactPredictedButUnchanged'])}; predicted Unity media unchanged: "
         f"{verdict['unityPredictedButUnchanged']}; relocated with other changes: "
         f"{len(verdict['relocatedContentChanged'])}; meta files changed: {verdict['metaChanged']}")
+    if verdict["storeIntegrity"]:
+        raise ClientUpdateError(f"the new export is broken ({', '.join(verdict['storeIntegrity'])}); "
+                                "fix the extraction and --resume, or --rollback")
     unexpected = verdict["unexpectedFiles"] + verdict["unexpectedStoreRows"]
+    state["predictionGaps"] = len(unexpected)
     if unexpected:
-        for item in unexpected[:20]:
-            log(f"  unexpected: {item}")
-        log(f"{len(unexpected)} changes the plan did not predict; details in {report_dir / 'verify.json'}")
-        if not args.accept_unexpected:
-            raise ClientUpdateError("stopping before pages: review the unexpected changes, then "
-                                    "--resume --accept-unexpected, or --rollback")
+        for kind, families in verdict["predictionGaps"].items():
+            for family, count in families.items():
+                log(f"  plan gap: {count} {kind} {family}")
+        log(f"WARNING: {len(unexpected)} changes the plan did not predict; the export keeps them and the "
+            f"run continues. Listed in {report_dir / 'verify.json'}; extend package_diff.predict for them.")
+        if args.strict:
+            raise ClientUpdateError("--strict: stopping before pages on prediction gaps; "
+                                    "--resume without --strict to continue, or --rollback")
     return True
 
 
@@ -460,9 +493,15 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--plan-only", action="store_true", help="stop after the plan")
     parser.add_argument("--stop-after", choices=PHASES, help="stop after this phase (resume later)")
     parser.add_argument("--force", action="store_true", help="refresh even when the plan finds no change")
-    parser.add_argument("--accept-unexpected", action="store_true",
-                        help="continue past changes the plan did not predict")
+    parser.add_argument("--strict", action="store_true",
+                        help="stop before pages when a change was not predicted by the plan")
     parser.add_argument("--resume", action="store_true", help="continue the recorded run")
+    parser.add_argument(
+        "--accept-cli-signature", type=Path, action="append", default=[],
+        help=("extract: reuse finished AnimeStudio calls and cached assets made by the CLI build "
+              "recorded in this extraction summary or provenance JSON (only for a rebuild whose "
+              "change cannot alter those outputs)"),
+    )
     parser.add_argument("--rollback", action="store_true",
                         help="before pages are built: delete the new export and restore the archive")
     return parser.parse_args(argv)
@@ -536,6 +575,9 @@ def run(args: argparse.Namespace) -> int:
         return 1
     STATE_PATH.unlink(missing_ok=True)
     write_json(Path(state["reportDir"]) / "state.json", state)
+    if state.get("predictionGaps"):
+        log(f"finished with {state['predictionGaps']} changes the plan did not predict "
+            f"(see {Path(state['reportDir']) / 'verify.json'} predictionGaps)")
     return 0
 
 

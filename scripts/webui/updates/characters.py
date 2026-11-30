@@ -20,19 +20,42 @@ import json
 import subprocess
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
-from scripts.common import ROOT, WEBUI_BUILD_DIR, read_json, rel_path
-from scripts.game_data.unity_store import open_store_if_present
+from scripts.common import ROOT, WEBUI_BUILD_DIR, normalize_posix, path_id_export_base_stem, read_json, rel_path, write_json
+from scripts.game_data.unity_store import UnityObjectStore, open_store_if_present
 from scripts.source_paths import ExportLayout
 from scripts.webui.characters.build_character_data import CONVERTED_MEDIA_TYPES
+from scripts.webui.updates.asset_content import asset_semantic_digest
 from scripts.webui.updates.details import source_changes
 
 
 SCHEMA_VERSION = 5
 CHARACTER_BUILDER_MODULE = "scripts.webui.characters.build_character_data"
 CHARACTER_BUILDER_SOURCE = ROOT / "scripts" / "webui" / "characters" / "build_character_data.py"
+
+
+def _export_was_pruned(export_root: Path, state_dir: Path) -> bool:
+    norm_root = normalize_posix(str(export_root.resolve())).lower()
+    pruned_manifest = read_json(state_dir / "pruned-previous-export.json", default={})
+    if (
+        isinstance(pruned_manifest, dict)
+        and normalize_posix(str(pruned_manifest.get("previousExportRoot") or "")).lower() == norm_root
+        and pruned_manifest.get("deletedPaths")
+    ):
+        return True
+    prev_asset_state = read_json(state_dir / "asset-state-previous-export.json", default={})
+    if (
+        isinstance(prev_asset_state, dict)
+        and normalize_posix(str(prev_asset_state.get("sourceRoot") or "")).lower() == norm_root
+    ):
+        assets = prev_asset_state.get("assets")
+        if isinstance(assets, dict) and any(
+            isinstance(v, dict) and v.get("missing_on_disk") for v in assets.values()
+        ):
+            return True
+    return False
 
 
 def comparison_character_catalog_dir(export_root: Path, state_dir: Path) -> Path:
@@ -47,11 +70,27 @@ def comparison_character_catalog_dir(export_root: Path, state_dir: Path) -> Path
     (name, size, SHA256).
     """
     layout = ExportLayout(export_root)
-    digest = hashlib.sha256()
+    builder_hasher = hashlib.sha256()
     for path in sorted(CHARACTER_BUILDER_SOURCE.parent.glob("*.py")):
-        digest.update(path.name.encode("utf-8"))
-        digest.update(path.read_bytes())
-    digest.update(str(layout.root.resolve()).encode("utf-8"))
+        builder_hasher.update(path.name.encode("utf-8"))
+        builder_hasher.update(path.read_bytes())
+    builder_digest = builder_hasher.hexdigest()[:16]
+    resolved_root = layout.root.resolve()
+    norm_root = normalize_posix(str(resolved_root)).lower()
+    root_index_path = state_dir / "characters" / "root-catalogs.json"
+    is_pruned = _export_was_pruned(resolved_root, state_dir)
+    if is_pruned:
+        root_index = read_json(root_index_path, default={})
+        if isinstance(root_index, dict):
+            saved_key = root_index.get(f"{norm_root}|{builder_digest}")
+            if isinstance(saved_key, str) and saved_key:
+                saved_catalog = state_dir / "characters" / saved_key / "catalog"
+                if saved_catalog.is_dir() and any(saved_catalog.glob("*.json")):
+                    return saved_catalog
+
+    digest = hashlib.sha256()
+    digest.update(builder_hasher.digest())
+    digest.update(str(resolved_root).encode("utf-8"))
     for path in sorted(layout.table_dir.glob("*.json")):
         stat = path.stat()
         digest.update(f"{path.name}|{stat.st_size}|{stat.st_mtime_ns};".encode("utf-8"))
@@ -70,9 +109,17 @@ def comparison_character_catalog_dir(export_root: Path, state_dir: Path) -> Path
         for type_name in CONVERTED_MEDIA_TYPES:
             for row in store.rows(type_name, "*.json"):
                 digest.update(f"{type_name}/{row.name}|{row.size}|{row.sha256};".encode("utf-8"))
-    cache_dir = state_dir / "characters" / digest.hexdigest()[:16]
+    cache_key = digest.hexdigest()[:16]
+    cache_dir = state_dir / "characters" / cache_key
     catalog_dir = cache_dir / "catalog"
     if catalog_dir.is_dir() and any(catalog_dir.glob("*.json")):
+        if not is_pruned:
+            root_index = read_json(root_index_path, default={})
+            if not isinstance(root_index, dict):
+                root_index = {}
+            if root_index.get(f"{norm_root}|{builder_digest}") != cache_key:
+                root_index[f"{norm_root}|{builder_digest}"] = cache_key
+                write_json(root_index_path, root_index)
         return catalog_dir
     languages = sorted(path.stem.upper() for path in (WEBUI_BUILD_DIR / "characters").glob("*.json")) or ["CN"]
     command = [
@@ -92,6 +139,12 @@ def comparison_character_catalog_dir(export_root: Path, state_dir: Path) -> Path
             f"{result.stderr.strip()[-400:]}",
             file=sys.stderr,
         )
+    elif not is_pruned and catalog_dir.is_dir() and any(catalog_dir.glob("*.json")):
+        root_index = read_json(root_index_path, default={})
+        if not isinstance(root_index, dict):
+            root_index = {}
+        root_index[f"{norm_root}|{builder_digest}"] = cache_key
+        write_json(root_index_path, root_index)
     return catalog_dir
 
 
@@ -175,6 +228,124 @@ def _comparison_snapshot(snapshot: dict[str, Any] | None) -> dict[str, Any] | No
     return {'id': snapshot['id'], 'languages': languages}
 
 
+def _character_asset_digest(
+    root: Path,
+    store: UnityObjectStore | None,
+    unity_rel_path: str,
+    cache: dict[str, str],
+) -> str:
+    if unity_rel_path in cache:
+        return cache[unity_rel_path]
+    rel = PurePosixPath(unity_rel_path.replace("\\", "/"))
+    suffix = rel.suffix.lower()
+    digest = ""
+    for candidate in (root / "game" / "Unity" / rel, root / "game" / rel, root / rel):
+        if candidate.is_file():
+            try:
+                digest = asset_semantic_digest(suffix, path=candidate)
+            except OSError:
+                digest = ""
+            break
+    if not digest and store is not None and len(rel.parts) == 2:
+        kind, name = rel.parts
+        if kind == "Sprite" and suffix == ".png":
+            crop_name = f"{rel.stem}.json"
+            if store.exists("Sprite", crop_name):
+                try:
+                    crop_doc = json.loads(store.read_bytes("Sprite", crop_name))
+                except (UnicodeDecodeError, ValueError, OSError):
+                    crop_doc = None
+                if isinstance(crop_doc, dict):
+                    tex_file = str((crop_doc.get("texture") or {}).get("file") or "")
+                    tex_digest = (
+                        _character_asset_digest(root, store, f"Texture2D/{tex_file}", cache)
+                        if tex_file
+                        else ""
+                    )
+                    if tex_digest:
+                        crop_shape = {
+                            k: crop_doc.get(k)
+                            for k in ("schema", "width", "height", "scale", "crop", "transform", "clear", "zero")
+                        }
+                        digest = "sprite:" + hashlib.blake2b(
+                            (_canonical(crop_shape) + "|" + tex_digest).encode("utf-8"),
+                            digest_size=16,
+                        ).hexdigest()
+        elif store.exists(kind, name):
+            try:
+                digest = asset_semantic_digest(suffix, raw_bytes=store.read_bytes(kind, name))
+            except OSError:
+                digest = ""
+    cache[unity_rel_path] = digest
+    return digest
+
+
+def _reconcile_unchanged_asset_relocations(
+    old_comparison: dict[str, Any] | None,
+    new_comparison: dict[str, Any] | None,
+    *,
+    previous_source_root: Path,
+    source_root: Path,
+    old_store: UnityObjectStore | None,
+    new_store: UnityObjectStore | None,
+    old_digest_cache: dict[str, str],
+    new_digest_cache: dict[str, str],
+) -> None:
+    """Suppress ``_p<PathID>``-only churn in character asset evidence when content matches."""
+    if old_comparison is None or new_comparison is None:
+        return
+    old_langs = old_comparison.get("languages") or {}
+    new_langs = new_comparison.get("languages") or {}
+    for language in sorted(set(old_langs) & set(new_langs)):
+        old_ev = (old_langs[language] or {}).get("evidence") or {}
+        new_ev = (new_langs[language] or {}).get("evidence") or {}
+        for ev_key in sorted(set(old_ev) & set(new_ev)):
+            old_list = old_ev[ev_key]
+            new_list = new_ev[ev_key]
+            if len(old_list) != 1 or len(new_list) != 1:
+                continue
+            old_paths = old_list[0].get("paths")
+            new_paths = new_list[0].get("paths")
+            if not isinstance(old_paths, dict) or not isinstance(new_paths, dict) or old_paths == new_paths:
+                continue
+            only_old = sorted(set(old_paths) - set(new_paths))
+            only_new = sorted(set(new_paths) - set(old_paths))
+            if not only_old or not only_new:
+                continue
+            old_by_stem: dict[tuple[str, str, str], list[str]] = {}
+            new_by_stem: dict[tuple[str, str, str], list[str]] = {}
+            for p in only_old:
+                pp = PurePosixPath(p.replace("\\", "/"))
+                base_stem = path_id_export_base_stem(pp.stem)
+                if base_stem:
+                    old_by_stem.setdefault((pp.parent.as_posix().casefold(), base_stem.casefold(), pp.suffix.lower()), []).append(p)
+            for p in only_new:
+                pp = PurePosixPath(p.replace("\\", "/"))
+                base_stem = path_id_export_base_stem(pp.stem)
+                if base_stem:
+                    new_by_stem.setdefault((pp.parent.as_posix().casefold(), base_stem.casefold(), pp.suffix.lower()), []).append(p)
+            changed_bucket = False
+            for stem_key in sorted(set(old_by_stem) & set(new_by_stem)):
+                o_by_digest: dict[str, list[str]] = {}
+                n_by_digest: dict[str, list[str]] = {}
+                for p in old_by_stem[stem_key]:
+                    d = _character_asset_digest(previous_source_root, old_store, p, old_digest_cache)
+                    if d:
+                        o_by_digest.setdefault(d, []).append(p)
+                for p in new_by_stem[stem_key]:
+                    d = _character_asset_digest(source_root, new_store, p, new_digest_cache)
+                    if d:
+                        n_by_digest.setdefault(d, []).append(p)
+                for d in sorted(set(o_by_digest) & set(n_by_digest)):
+                    if len(o_by_digest[d]) == len(n_by_digest[d]):
+                        for old_p, new_p in zip(sorted(o_by_digest[d]), sorted(n_by_digest[d])):
+                            new_paths.pop(new_p, None)
+                            new_paths[old_p] = old_p
+                            changed_bucket = True
+            if changed_bucket:
+                new_ev[ev_key] = sorted(new_list, key=_canonical)
+
+
 def build_character_updates(
     previous_catalog_dir: Path,
     catalog_dir: Path,
@@ -235,41 +406,62 @@ def build_character_updates(
         return base
 
     entries: list[dict[str, Any]] = []
-    for key in sorted(set(old) | set(new), key=str.casefold):
-        old_row = old.get(key)
-        new_row = new.get(key)
-        old_comparison = _comparison_snapshot(old_row)
-        new_comparison = _comparison_snapshot(new_row)
-        if old_row is None:
-            status = "added"
-        elif new_row is None:
-            status = "deleted"
-        elif _canonical(old_comparison) != _canonical(new_comparison):
-            status = "modified"
-        else:
-            continue
-        entry: dict[str, Any] = {
-            "status": status,
-            "characterKey": key,
-            "characterId": key,
-            "changes": source_changes(
-                {f"Characters/{key}": old_comparison} if old_row is not None else None,
-                {f"Characters/{key}": new_comparison} if new_row is not None else None,
-            ),
-        }
-        old_names = _record_names(old_row)
-        new_names = _record_names(new_row)
-        if old_names:
-            entry["oldNames"] = old_names
-        if new_names:
-            entry["newNames"] = new_names
-        if old_row is not None:
-            entry["oldRecord"] = old_row
-        if new_row is not None:
-            entry["newRecord"] = new_row
-        if status == "modified":
-            entry["changedFields"] = ["finalRecord"]
-        entries.append(entry)
+    old_store = open_store_if_present(previous_source_root)
+    new_store = open_store_if_present(source_root)
+    old_digest_cache: dict[str, str] = {}
+    new_digest_cache: dict[str, str] = {}
+    try:
+        for key in sorted(set(old) | set(new), key=str.casefold):
+            old_row = old.get(key)
+            new_row = new.get(key)
+            old_comparison = _comparison_snapshot(old_row)
+            new_comparison = _comparison_snapshot(new_row)
+            if old_row is None:
+                status = "added"
+            elif new_row is None:
+                status = "deleted"
+            else:
+                if _canonical(old_comparison) != _canonical(new_comparison):
+                    _reconcile_unchanged_asset_relocations(
+                        old_comparison,
+                        new_comparison,
+                        previous_source_root=previous_source_root,
+                        source_root=source_root,
+                        old_store=old_store,
+                        new_store=new_store,
+                        old_digest_cache=old_digest_cache,
+                        new_digest_cache=new_digest_cache,
+                    )
+                if _canonical(old_comparison) != _canonical(new_comparison):
+                    status = "modified"
+                else:
+                    continue
+            entry: dict[str, Any] = {
+                "status": status,
+                "characterKey": key,
+                "characterId": key,
+                "changes": source_changes(
+                    {f"Characters/{key}": old_comparison} if old_row is not None else None,
+                    {f"Characters/{key}": new_comparison} if new_row is not None else None,
+                ),
+            }
+            old_names = _record_names(old_row)
+            new_names = _record_names(new_row)
+            if old_names:
+                entry["oldNames"] = old_names
+            if new_names:
+                entry["newNames"] = new_names
+            if old_row is not None:
+                entry["oldRecord"] = old_row
+            if new_row is not None:
+                entry["newRecord"] = new_row
+            if status == "modified":
+                entry["changedFields"] = ["finalRecord"]
+            entries.append(entry)
+    finally:
+        for store in (old_store, new_store):
+            if store is not None:
+                store.close()
 
     totals = {status: sum(entry["status"] == status for entry in entries) for status in ("added", "modified", "deleted")}
     totals["changed"] = sum(totals.values())

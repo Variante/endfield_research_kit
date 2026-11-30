@@ -53,7 +53,8 @@ from typing import Iterable, NamedTuple
 from scripts.game_data.game_file_store import GameFileStore
 from scripts.game_data.unity_store import STORE_FILE_NAME, UnityObjectStore, logical_ref
 from scripts.source_paths import GAME_FILE_STORE_FILE, PACKED_GAME_DIRS, packed_game_dir
-from scripts.webui.decoded_payloads import render_decoded_payload
+from scripts.webui.decoded_payloads import pool_renumbering_only, render_decoded_payload
+from scripts.webui.updates.asset_content import unpacker_location_only_bytes
 
 
 TEXT_EXTENSIONS = {
@@ -260,6 +261,10 @@ class ScanConfig:
     top_line_limit: int = 25
     ignore_relative_paths: tuple[str, ...] = ()
     include_relative_paths: tuple[str, ...] = ()
+    # The export the cached snapshot was taken from. When set, a changed
+    # pooled payload is compared with its previous bytes, and one that differs
+    # only by renumbered StringPool indices is not reported as modified.
+    previous_root: Path | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -279,6 +284,7 @@ class ChangeAccumulator:
         self.scanned_files = 0
         self.reused_metadata_matches = 0
         self.metadata_only_updates = 0
+        self.pool_renumbered_only = 0
 
         self.added_count = 0
         self.modified_count = 0
@@ -321,6 +327,9 @@ class ChangeAccumulator:
 
     def note_metadata_only_update(self) -> None:
         self.metadata_only_updates += 1
+
+    def note_pool_renumbered_only(self) -> None:
+        self.pool_renumbered_only += 1
 
     def record_added(self, scanned: ScannedFile) -> None:
         self.added_count += 1
@@ -413,6 +422,7 @@ class ChangeAccumulator:
                 "modified": self.modified_count,
                 "deleted": self.deleted_count,
                 "metadata_only_updates": self.metadata_only_updates,
+                "pool_renumbered_only": self.pool_renumbered_only,
                 "reused_metadata_matches": self.reused_metadata_matches,
             },
             "breakdown": {
@@ -1040,6 +1050,7 @@ def process_pending_batch(
     accumulator: ChangeAccumulator,
     executor: concurrent.futures.Executor,
     stores: ExportStores | None = None,
+    previous_root: Path | None = None,
 ) -> None:
     if not pending_batch:
         return
@@ -1079,12 +1090,84 @@ def process_pending_batch(
         if item.old_digest is None:
             accumulator.record_added(scanned)
         elif item.old_digest != digest:
-            accumulator.record_modified(scanned)
+            if renumbered_only(item, previous_root):
+                accumulator.note_pool_renumbered_only()
+            elif unpacker_location_only(item, scanned, stores, previous_root):
+                accumulator.note_metadata_only_update()
+            else:
+                accumulator.record_modified(scanned)
         else:
             accumulator.note_metadata_only_update()
 
     batch_insert_rows(conn, insert_rows)
     pending_batch.clear()
+
+
+def renumbered_only(item: PendingFile, previous_root: Path | None) -> bool:
+    """Whether a changed loose file differs from the previous export only by pool renumbering.
+
+    The snapshot keeps digests and diff text, not bytes, so the previous bytes
+    are read from ``previous_root``. Store rows are never pooled payloads.
+    """
+
+    if previous_root is None or item.store_row is not None or item.export_root is None:
+        return False
+    if item.old_size is not None and item.old_size != item.size:
+        return False
+    try:
+        old = (previous_root / item.rel_path).read_bytes()
+        new = Path(item.full_path).read_bytes()
+    except OSError:
+        return False
+    return pool_renumbering_only(
+        item.rel_path, old, new, old_root=previous_root, new_root=item.export_root
+    )
+
+
+def unpacker_location_only(
+    item: PendingFile,
+    scanned: ScannedFile,
+    stores: ExportStores | None,
+    previous_root: Path | None,
+) -> bool:
+    """Whether a Unity JSON row or exporter marker differs only in VFS chunk location."""
+    if item.extension not in (".json", ".obj"):
+        return False
+    if item.store_row is not None and item.store_row.store != STORE_UNITY:
+        return False
+    if scanned.old_text_content is not None and scanned.text_content is not None:
+        text = scanned.text_content
+        if not (
+            "$animestudio" in text
+            or "animeStudio" in text
+            or "animestudio." in text
+            or text.startswith("# AnimeStudio empty ")
+        ):
+            return False
+        return unpacker_location_only_bytes(
+            scanned.old_text_content.encode("utf-8"),
+            text.encode("utf-8"),
+        )
+    if previous_root is None:
+        return False
+    try:
+        if item.store_row is None:
+            old_bytes = (previous_root / item.rel_path).read_bytes()
+            new_bytes = Path(item.full_path).read_bytes()
+        else:
+            if stores is None or stores.unity is None:
+                return False
+            old_store_path = previous_root / UNITY_STORE_RELATIVE_PATH
+            if not old_store_path.is_file():
+                return False
+            with UnityObjectStore(old_store_path) as old_store:
+                if not old_store.exists(item.store_row.type_name, item.store_row.name):
+                    return False
+                old_bytes = old_store.read_bytes(item.store_row.type_name, item.store_row.name)
+            new_bytes = stores.read_row(item.store_row)
+    except OSError:
+        return False
+    return unpacker_location_only_bytes(old_bytes, new_bytes)
 
 
 def read_old_row(
@@ -1196,6 +1279,7 @@ def write_reports(
         f"- Modified: `{changes['modified']}`",
         f"- Deleted: `{changes['deleted']}`",
         f"- Metadata-only updates: `{changes['metadata_only_updates']}`",
+        f"- Byte changes that only renumber StringPool indices (not reported): `{changes.get('pool_renumbered_only', 0)}`",
         f"- Exact metadata matches reused from cache: `{changes['reused_metadata_matches']}`",
         "",
         "## Added by extension",
@@ -1313,6 +1397,7 @@ def scan_export_changes(config: ScanConfig) -> ScanResult:
         raise NotADirectoryError(f"Export root is not a directory: {root}")
 
     ignored_exact_paths, ignored_dir_prefixes = build_ignore_rules(config, root)
+    previous_root = config.previous_root.resolve() if config.previous_root is not None else None
 
     config.state_dir.mkdir(parents=True, exist_ok=True)
     db_path = config.state_dir / "state.sqlite3"
@@ -1424,12 +1509,12 @@ def scan_export_changes(config: ScanConfig) -> ScanResult:
                         )
                     )
                     if len(pending_batch) >= config.hash_batch_size:
-                        process_pending_batch(pending_batch, conn, accumulator, executor, stores)
+                        process_pending_batch(pending_batch, conn, accumulator, executor, stores, previous_root)
                     if accumulator.scanned_files % PROGRESS_EVERY_FILES == 0:
                         print_progress("scanned", accumulator.scanned_files, monotonic_start)
 
                 batch_insert_rows(conn, unchanged_rows)
-                process_pending_batch(pending_batch, conn, accumulator, executor, stores)
+                process_pending_batch(pending_batch, conn, accumulator, executor, stores, previous_root)
 
                 for (
                     rel_path,
@@ -1484,6 +1569,7 @@ def scan_export_changes(config: ScanConfig) -> ScanResult:
         f" modified={accumulator.modified_count},"
         f" deleted={accumulator.deleted_count},"
         f" metadata_only={accumulator.metadata_only_updates},"
+        f" pool_renumbered_only={accumulator.pool_renumbered_only},"
         f" scanned={accumulator.scanned_files}"
     )
     print(f"[updates_scanner] Summary: {summary_md_path}")

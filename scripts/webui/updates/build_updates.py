@@ -28,20 +28,26 @@ keeps every matching changed entry; ``--sample-limit N`` is an opt-in
 diagnostic cap (``0`` is unlimited). Only an oversized text diff preview is
 bounded, never the entry itself.
 
-Asset identity follows the exported relative path. For unmatched add/delete
-pairs the builder also recognizes one-to-one Unity exports whose stable name
-differs only by the generated ``_p<PathID>`` suffix, decoded audio whose
-bytes match exactly, and FLAC files whose STREAMINFO PCM identity matches
-(so metadata or encoder changes are recognized without a decoder). Exact
-hashing is limited to equal-size unmatched candidates. A shared filename is
-preferred; duplicate-content buckets pair one-to-one only inside the same
-unchanged parent folder, otherwise each byte or PCM identity must be unique.
-A recognized relocation with unchanged content publishes no update; a stable
-Unity identity whose bytes also changed publishes ``modified`` with both
-paths and its match basis. Several candidates in one folder stay separate
-``added``/``deleted`` entries rather than being guessed. The same pass drops
-obsolete numeric AudioDialog copies (see ``redundant_audio_dialog_copies``);
-any ambiguity keeps the original add/delete entry visible.
+Asset identity follows the exported relative path, while container-only framing
+and unpacker provenance changes (PNG ancillary chunks/deflate/filters, OBJ
+comments and empty-Mesh VFS offsets, FBX SDK metadata, FLAC/WAV/MP4 container
+headers) are suppressed fail-closed through ``asset_content``. For unmatched
+add/delete pairs and changed unstable IDs (Unity ``_p<PathID>`` exports and
+numeric Wwise ``wwise/<category>/<id>`` audio) the builder also recognizes
+one-to-one Unity exports whose stable name differs only by the generated
+``_p<PathID>`` suffix (disambiguating multi-instance stems by exact content or
+semantic content digest), decoded audio whose bytes match exactly, and FLAC/WAV
+files whose lossless PCM identity matches (so metadata, encoder, or Wwise Media
+ID swaps and shifts are recognized without an external decoder). A shared
+filename is preferred; duplicate-content buckets pair one-to-one only inside
+the same unchanged parent folder, otherwise each byte or PCM identity must be
+unique. A recognized relocation with unchanged content publishes no update; a
+stable Unity identity whose content also changed publishes ``modified`` with
+both paths and its match basis. Several identical candidates in one folder stay
+separate ``added``/``deleted`` entries rather than being guessed. The same pass
+drops obsolete numeric AudioDialog copies (see
+``redundant_audio_dialog_copies``); any ambiguity keeps the original add/delete
+entry visible.
 
 Every comparison also writes ``webui/data/updates/characters.json`` through
 ``scripts.webui.updates.characters``, independently of the asset flags and
@@ -101,6 +107,13 @@ from scripts.source_paths import (
 from scripts.webui.updates.scanner import ScanConfig, is_export_store_relative_path, scan_export_changes
 from scripts.webui.updates.characters import build_character_updates, comparison_character_catalog_dir
 from scripts.webui.updates.page_records import build_page_updates
+from scripts.webui.updates.asset_content import (
+    asset_contents_equivalent,
+    asset_semantic_digest,
+    flac_pcm_identity,
+    normalize_obj_bytes,
+    wav_pcm_identity,
+)
 from scripts.webui.game_tables import is_activity_table
 from scripts.game_data.unity_store import open_store_if_present
 from scripts.game_data.fbx_normalize import normalize_fbx
@@ -144,6 +157,7 @@ AUDIO_SOURCE_LABEL = "Audio"
 # folder is left out on both sides, including a saved baseline.
 SPRITE_ASSET_PREFIX = f"{ASSET_SOURCE_UNITY}/Sprite/"
 PRUNE_SAMPLE_LIMIT = 200
+PRUNED_EXPORT_MANIFEST_FILENAME = "pruned-previous-export.json"
 IGNORED_GAME_PATH_PREFIXES = (
     # CrashSight writes local crash/telemetry state under the game install.
     # These files churn between runs but are not installed content updates.
@@ -707,8 +721,16 @@ def is_never_pruned_relative_path(rel_path: str) -> bool:
     store is not a duplicate copy of one game file, byte-comparing two
     multi-gigabyte databases is not a cheap check, and deleting one would
     strip the previous export of every object or packed file it holds.
+
+    The ``StringPool`` pages are kept for the same reason: the pool is one
+    table split across pages, every pooled payload of that export resolves
+    through all of them, and the reader refuses a pool with a missing page.
+    Pruning the pages that happen to match the current export leaves the
+    previous export unable to decode any pooled payload.
     """
-    return is_export_store_relative_path(rel_path)
+    normalized = normalize_posix(rel_path).lstrip("/")
+    return is_export_store_relative_path(rel_path) or normalized.lower().startswith(
+        "game/json/stringpool/")
 
 
 def collect_unchanged_current_relative_files(previous_root: Path, current_root: Path) -> set[str]:
@@ -765,16 +787,19 @@ def prune_previous_export_untracked(
     previous_export_root: Path,
     current_export_root: Path,
     dry_run: bool,
+    state_dir: Path | None = None,
 ) -> dict[str, Any]:
     assert_safe_previous_export_prune(previous_export_root, current_export_root)
 
     previous_resolved = previous_export_root.resolve()
-    unchanged_current_paths = collect_unchanged_current_relative_files(previous_resolved, current_export_root.resolve())
+    current_resolved = current_export_root.resolve()
+    unchanged_current_paths = collect_unchanged_current_relative_files(previous_resolved, current_resolved)
     all_paths = set(iter_existing_relative_files(previous_resolved))
     delete_paths = sorted(unchanged_current_paths)
 
     deleted_files = 0
     bytes_deleted = 0
+    actually_deleted: list[str] = []
     for rel_path in delete_paths:
         path = previous_resolved / rel_path
         try:
@@ -786,9 +811,29 @@ def prune_previous_export_untracked(
         bytes_deleted += int(size)
         if not dry_run:
             resolved.unlink()
+            actually_deleted.append(rel_path)
         deleted_files += 1
 
     empty_dirs_deleted = 0 if dry_run else remove_empty_dirs(previous_resolved)
+    if not dry_run and state_dir is not None and actually_deleted:
+        manifest_path = state_dir / PRUNED_EXPORT_MANIFEST_FILENAME
+        prior = read_json(manifest_path, default={})
+        merged = set(actually_deleted)
+        if (
+            isinstance(prior, dict)
+            and normalize_posix(str(prior.get("previousExportRoot") or "")).lower() == normalize_posix(str(previous_resolved)).lower()
+            and normalize_posix(str(prior.get("currentExportRoot") or "")).lower() == normalize_posix(str(current_resolved)).lower()
+        ):
+            merged.update(str(p) for p in (prior.get("deletedPaths") or []))
+        write_json(
+            manifest_path,
+            {
+                "schemaVersion": 1,
+                "previousExportRoot": str(previous_resolved),
+                "currentExportRoot": str(current_resolved),
+                "deletedPaths": sorted(merged),
+            },
+        )
     return {
         "enabled": True,
         "dryRun": dry_run,
@@ -918,6 +963,227 @@ def unique_path_id_relocations(
     return matches
 
 
+def is_wwise_numeric_audio(asset: dict[str, Any]) -> bool:
+    """True for ``Audio/<scope>/wwise/<category>/<digits>.<ext>`` Wwise media."""
+    if not asset_is_audio(asset):
+        return False
+    parts = PurePosixPath(normalize_posix(str(asset.get("path") or ""))).parts
+    return (
+        len(parts) == 5
+        and parts[0].casefold() == "audio"
+        and parts[2].casefold() == "wwise"
+        and PurePosixPath(parts[4]).stem.isdecimal()
+    )
+
+
+def resolve_path_id_relocations(
+    old_assets: dict[str, dict[str, Any]],
+    new_assets: dict[str, dict[str, Any]],
+    deleted_paths: set[str],
+    added_paths: set[str],
+    common_modified_paths: set[str],
+    *,
+    previous_export_root: Path | None,
+    current_export_root: Path | None,
+) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
+    """Resolve ``_p<PathID>`` relocations into ``(modified_relocations, ignored_unchanged)``.
+
+    Multi-instance prefabs/HLODs sharing one base stem and same-stem instances
+    whose ``_p<PathID>`` values swapped or shifted are disambiguated by exact
+    file hash (or normalized FBX content hash), while ambiguous duplicate
+    contents fail closed.
+    """
+    if previous_export_root is None or current_export_root is None:
+        return unique_path_id_relocations(old_assets, new_assets, deleted_paths, added_paths), {}
+
+    active_common = {
+        rel_path
+        for rel_path in common_modified_paths
+        if not old_assets[rel_path].get("missing_on_disk")
+    }
+    old_by_identity: dict[str, list[str]] = {}
+    new_by_identity: dict[str, list[str]] = {}
+    for rel_path in deleted_paths | active_common:
+        identity = path_id_relocation_identity(old_assets[rel_path])
+        if identity:
+            old_by_identity.setdefault(identity, []).append(rel_path)
+    for rel_path in added_paths | active_common:
+        identity = path_id_relocation_identity(new_assets[rel_path])
+        if identity:
+            new_by_identity.setdefault(identity, []).append(rel_path)
+
+    digest_cache: dict[tuple[str, str], str] = {}
+
+    def relocation_digest(side: str, rel_path: str) -> str:
+        cache_key = (side, rel_path)
+        if cache_key in digest_cache:
+            return digest_cache[cache_key]
+        asset = old_assets[rel_path] if side == "old" else new_assets[rel_path]
+        root = previous_export_root if side == "old" else current_export_root
+        digest = ""
+        if not asset.get("missing_on_disk"):
+            if str(asset.get("extension") or "").lower() == ".fbx":
+                content = model_content(root, asset)
+                if content is not None:
+                    digest = hashlib.blake2b(content, digest_size=16).hexdigest()
+            else:
+                path = asset_file_path(root, asset)
+                if path is not None:
+                    try:
+                        digest = hash_file(path)
+                    except OSError:
+                        digest = ""
+        digest_cache[cache_key] = digest
+        return digest
+
+    relocated_modified: dict[str, tuple[str, str]] = {}
+    ignored_path_only: dict[str, tuple[str, str]] = {}
+    semantic_cache: dict[tuple[str, str], str] = {}
+
+    def semantic_digest(side: str, rel_path: str) -> str:
+        cache_key = (side, rel_path)
+        if cache_key in semantic_cache:
+            return semantic_cache[cache_key]
+        asset = old_assets[rel_path] if side == "old" else new_assets[rel_path]
+        root = previous_export_root if side == "old" else current_export_root
+        digest = ""
+        if not asset.get("missing_on_disk"):
+            ext = str(asset.get("extension") or "").lower()
+            path = asset_file_path(root, asset)
+            raw = None if path is not None else asset_store_bytes(root, asset)
+            try:
+                digest = asset_semantic_digest(ext, path=path, raw_bytes=raw)
+            except OSError:
+                digest = ""
+        semantic_cache[cache_key] = digest
+        return digest
+
+    for identity in sorted(set(old_by_identity) & set(new_by_identity)):
+        o_paths = sorted(old_by_identity[identity])
+        n_paths = sorted(new_by_identity[identity])
+        if len(o_paths) == len(n_paths) == 1:
+            old_path, new_path = o_paths[0], n_paths[0]
+            if old_path == new_path:
+                continue
+            if assets_have_equivalent_content(
+                previous_export_root,
+                old_assets[old_path],
+                current_export_root,
+                new_assets[new_path],
+            ):
+                ignored_path_only[new_path] = (old_path, "unity_path_id")
+            else:
+                relocated_modified[new_path] = (old_path, "unity_path_id")
+            continue
+
+        common_sizes = (
+            {old_assets[p].get("size") for p in o_paths}
+            & {new_assets[p].get("size") for p in n_paths}
+        )
+        common_sizes.discard(None)
+        o_candidates = [p for p in o_paths if old_assets[p].get("size") in common_sizes]
+        n_candidates = [p for p in n_paths if new_assets[p].get("size") in common_sizes]
+
+        paired_o: set[str] = set()
+        paired_n: set[str] = set()
+        bucket_old_to_new: dict[str, str] = {}
+        if o_candidates and n_candidates:
+            o_by_digest: dict[str, list[str]] = {}
+            n_by_digest: dict[str, list[str]] = {}
+            for rel_path in o_candidates:
+                digest = relocation_digest("old", rel_path)
+                if digest:
+                    o_by_digest.setdefault(digest, []).append(rel_path)
+            for rel_path in n_candidates:
+                digest = relocation_digest("new", rel_path)
+                if digest:
+                    n_by_digest.setdefault(digest, []).append(rel_path)
+            for digest in sorted(set(o_by_digest) & set(n_by_digest)):
+                for same_path in sorted(set(o_by_digest[digest]) & set(n_by_digest[digest])):
+                    ignored_path_only[same_path] = (same_path, "unity_path_id")
+                    paired_o.add(same_path)
+                    paired_n.add(same_path)
+                    bucket_old_to_new[same_path] = same_path
+                rem_o = [p for p in o_by_digest[digest] if p not in paired_o]
+                rem_n = [p for p in n_by_digest[digest] if p not in paired_n]
+                if len(rem_o) == len(rem_n) == 1:
+                    ignored_path_only[rem_n[0]] = (rem_o[0], "unity_path_id")
+                    paired_o.add(rem_o[0])
+                    paired_n.add(rem_n[0])
+                    bucket_old_to_new[rem_o[0]] = rem_n[0]
+
+        # Container framing or unpacker comments can change size/bytes without
+        # changing decoded asset content; disambiguate remaining cross-path items.
+        unpaired_o = [p for p in o_paths if p not in paired_o]
+        unpaired_n = [p for p in n_paths if p not in paired_n]
+        if unpaired_o and unpaired_n and not (len(unpaired_o) == len(unpaired_n) == 1 and unpaired_o[0] == unpaired_n[0]):
+            if len(unpaired_o) * len(unpaired_n) <= 32:
+                o_matches: dict[str, list[str]] = {}
+                n_matches: dict[str, list[str]] = {}
+                for op in unpaired_o:
+                    for np in unpaired_n:
+                        if op == np:
+                            continue
+                        if assets_have_equivalent_content(
+                            previous_export_root,
+                            old_assets[op],
+                            current_export_root,
+                            new_assets[np],
+                        ):
+                            o_matches.setdefault(op, []).append(np)
+                            n_matches.setdefault(np, []).append(op)
+                for op, nps in sorted(o_matches.items()):
+                    if len(nps) == 1 and len(n_matches.get(nps[0], ())) == 1:
+                        np = nps[0]
+                        ignored_path_only[np] = (op, "unity_path_id")
+                        paired_o.add(op)
+                        paired_n.add(np)
+                        bucket_old_to_new[op] = np
+            else:
+                o_by_sem: dict[str, list[str]] = {}
+                n_by_sem: dict[str, list[str]] = {}
+                for rel_path in unpaired_o:
+                    sem = semantic_digest("old", rel_path)
+                    if sem:
+                        o_by_sem.setdefault(sem, []).append(rel_path)
+                for rel_path in unpaired_n:
+                    sem = semantic_digest("new", rel_path)
+                    if sem:
+                        n_by_sem.setdefault(sem, []).append(rel_path)
+                for sem in sorted(set(o_by_sem) & set(n_by_sem)):
+                    for same_path in sorted(set(o_by_sem[sem]) & set(n_by_sem[sem])):
+                        ignored_path_only[same_path] = (same_path, "unity_path_id")
+                        paired_o.add(same_path)
+                        paired_n.add(same_path)
+                        bucket_old_to_new[same_path] = same_path
+                    rem_o = [p for p in o_by_sem[sem] if p not in paired_o]
+                    rem_n = [p for p in n_by_sem[sem] if p not in paired_n]
+                    if len(rem_o) == len(rem_n) == 1:
+                        ignored_path_only[rem_n[0]] = (rem_o[0], "unity_path_id")
+                        paired_o.add(rem_o[0])
+                        paired_n.add(rem_n[0])
+                        bucket_old_to_new[rem_o[0]] = rem_n[0]
+
+        rem_o_set = {p for p in o_paths if p not in paired_o}
+        rem_n_set = {p for p in n_paths if p not in paired_n}
+        in_place_common = rem_o_set & rem_n_set
+        for head in sorted(active_common & (rem_n_set - in_place_common)):
+            cursor = head
+            while cursor in bucket_old_to_new:
+                cursor = bucket_old_to_new[cursor]
+            if cursor != head and cursor in active_common and cursor in (rem_o_set - in_place_common):
+                relocated_modified[head] = (cursor, "unity_path_id")
+                paired_o.add(cursor)
+                paired_n.add(head)
+
+        rem_o_only = sorted({p for p in o_paths if p not in paired_o} - in_place_common)
+        rem_n_only = sorted({p for p in n_paths if p not in paired_n} - in_place_common)
+        if len(rem_o_only) == len(rem_n_only) == 1:
+            relocated_modified[rem_n_only[0]] = (rem_o_only[0], "unity_path_id")
+
+    return relocated_modified, ignored_path_only
+
+
 def asset_file_path(export_root: Path, asset: dict[str, Any]) -> Path | None:
     export_rel = normalize_posix(str(asset.get("export_rel") or ""))
     if not export_rel:
@@ -931,45 +1197,60 @@ def asset_file_path(export_root: Path, asset: dict[str, Any]) -> Path | None:
     return path if path.is_file() else None
 
 
-def model_content(export_root: Path, asset: dict[str, Any]) -> bytes | None:
-    """Read a model through its logical identity, across store migrations."""
-    path = asset_file_path(export_root, asset)
-    if path is not None:
-        return normalize_fbx(path.read_bytes())
+def asset_store_bytes(export_root: Path, asset: dict[str, Any]) -> bytes | None:
+    """Read a packed Unity asset row when no loose file exists on disk."""
     parts = PurePosixPath(str(asset.get("export_rel") or "")).parts
     if len(parts) == 4 and parts[:2] == ("game", "Unity"):
         store = open_store_if_present(export_root)
         if store is not None and store.exists(parts[2], parts[3]):
-            return normalize_fbx(store.read_bytes(parts[2], parts[3]))
+            return store.read_bytes(parts[2], parts[3])
     return None
 
 
-def flac_pcm_identity(path: Path) -> tuple[int, int, int, int, str] | None:
-    """Return the lossless decoded-audio identity stored by FLAC STREAMINFO."""
-    try:
-        with path.open("rb") as stream:
-            if stream.read(4) != b"fLaC":
-                return None
-            header = stream.read(4)
-            if len(header) != 4 or (header[0] & 0x7F) != 0:
-                return None
-            block_size = int.from_bytes(header[1:4], "big")
-            if block_size != 34:
-                return None
-            streaminfo = stream.read(block_size)
-    except OSError:
+def model_content(export_root: Path, asset: dict[str, Any]) -> bytes | None:
+    """Read a model through its logical identity, across store migrations."""
+    path = asset_file_path(export_root, asset)
+    raw = path.read_bytes() if path is not None else asset_store_bytes(export_root, asset)
+    if raw is None:
         return None
-    if len(streaminfo) != 34:
-        return None
-    packed = int.from_bytes(streaminfo[10:18], "big")
-    sample_rate = packed >> 44
-    channels = ((packed >> 41) & 0x07) + 1
-    bits_per_sample = ((packed >> 36) & 0x1F) + 1
-    total_samples = packed & ((1 << 36) - 1)
-    pcm_md5 = streaminfo[18:34].hex()
-    if sample_rate <= 0 or total_samples <= 0 or pcm_md5 == "0" * 32:
-        return None
-    return sample_rate, channels, bits_per_sample, total_samples, pcm_md5
+    ext = str(asset.get("extension") or "").lower()
+    if ext == ".obj":
+        return normalize_obj_bytes(raw)
+    return normalize_fbx(raw)
+
+
+def assets_have_equivalent_content(
+    old_root: Path,
+    old_asset: dict[str, Any],
+    new_root: Path,
+    new_asset: dict[str, Any],
+) -> bool:
+    """True when two exported assets match byte-for-byte or in decoded game content."""
+    if old_asset.get("missing_on_disk") or new_asset.get("missing_on_disk"):
+        return False
+    ext = str(new_asset.get("extension") or old_asset.get("extension") or "").lower()
+    if (
+        ext == ".fbx"
+        and old_asset.get("size") is not None
+        and new_asset.get("size") is not None
+        and int(old_asset["size"]) != int(new_asset["size"])
+    ):
+        return False
+    old_file = asset_file_path(old_root, old_asset)
+    new_file = asset_file_path(new_root, new_asset)
+    if old_file is not None and new_file is not None and files_match_for_prune(old_file, new_file):
+        return True
+    old_bytes = None if old_file is not None else asset_store_bytes(old_root, old_asset)
+    new_bytes = None if new_file is not None else asset_store_bytes(new_root, new_asset)
+    if (old_file is None and old_bytes is None) or (new_file is None and new_bytes is None):
+        return False
+    if old_bytes is not None or new_bytes is not None:
+        b1 = old_bytes if old_bytes is not None else old_file.read_bytes()
+        b2 = new_bytes if new_bytes is not None else new_file.read_bytes()
+        if b1 == b2:
+            return True
+        return asset_contents_equivalent(ext, old_bytes=b1, new_bytes=b2)
+    return asset_contents_equivalent(ext, old_path=old_file, new_path=new_file)
 
 
 def add_unambiguous_audio_identity_matches(
@@ -985,14 +1266,34 @@ def add_unambiguous_audio_identity_matches(
     for identity in sorted(set(old_by_identity) & set(new_by_identity), key=str):
         old_paths = old_by_identity[identity]
         new_paths = new_by_identity[identity]
+        old_by_scope_name: dict[tuple[str, str], list[str]] = {}
+        new_by_scope_name: dict[tuple[str, str], list[str]] = {}
+        for rel_path in old_paths:
+            parts = PurePosixPath(rel_path).parts
+            if len(parts) >= 2 and parts[0].casefold() == "audio":
+                old_by_scope_name.setdefault((parts[1].casefold(), PurePosixPath(rel_path).name.casefold()), []).append(rel_path)
+        for rel_path in new_paths:
+            parts = PurePosixPath(rel_path).parts
+            if len(parts) >= 2 and parts[0].casefold() == "audio":
+                new_by_scope_name.setdefault((parts[1].casefold(), PurePosixPath(rel_path).name.casefold()), []).append(rel_path)
+        paired_old: set[str] = set()
+        paired_new: set[str] = set()
+        for scope_name in sorted(set(old_by_scope_name) & set(new_by_scope_name)):
+            if len(old_by_scope_name[scope_name]) == len(new_by_scope_name[scope_name]) == 1:
+                old_path = old_by_scope_name[scope_name][0]
+                new_path = new_by_scope_name[scope_name][0]
+                matches[new_path] = (old_path, name_method)
+                paired_old.add(old_path)
+                paired_new.add(new_path)
+
         old_by_name: dict[str, list[str]] = {}
         new_by_name: dict[str, list[str]] = {}
         for rel_path in old_paths:
-            old_by_name.setdefault(PurePosixPath(rel_path).name.casefold(), []).append(rel_path)
+            if rel_path not in paired_old:
+                old_by_name.setdefault(PurePosixPath(rel_path).name.casefold(), []).append(rel_path)
         for rel_path in new_paths:
-            new_by_name.setdefault(PurePosixPath(rel_path).name.casefold(), []).append(rel_path)
-        paired_old: set[str] = set()
-        paired_new: set[str] = set()
+            if rel_path not in paired_new:
+                new_by_name.setdefault(PurePosixPath(rel_path).name.casefold(), []).append(rel_path)
         for name in sorted(set(old_by_name) & set(new_by_name)):
             if len(old_by_name[name]) == len(new_by_name[name]) == 1:
                 old_path = old_by_name[name][0]
@@ -1095,20 +1396,28 @@ def exact_audio_relocations(
     # fuzzy waveform comparison and does not require an external decoder.
     paired_new = set(matches)
     paired_old = {old_path for old_path, _method in matches.values()}
-    old_by_pcm: dict[tuple[int, int, int, int, str], list[str]] = {}
-    new_by_pcm: dict[tuple[int, int, int, int, str], list[str]] = {}
-    for side, paths, assets, root, grouped in (
-        ("old", deleted_paths - paired_old, old_assets, previous_export_root, old_by_pcm),
-        ("new", added_paths - paired_new, new_assets, current_export_root, new_by_pcm),
+    old_by_pcm: dict[tuple[Any, ...], list[str]] = {}
+    new_by_pcm: dict[tuple[Any, ...], list[str]] = {}
+    old_by_wav: dict[tuple[Any, ...], list[str]] = {}
+    new_by_wav: dict[tuple[Any, ...], list[str]] = {}
+    for side, paths, assets, root, flac_grouped, wav_grouped in (
+        ("old", deleted_paths - paired_old, old_assets, previous_export_root, old_by_pcm, old_by_wav),
+        ("new", added_paths - paired_new, new_assets, current_export_root, new_by_pcm, new_by_wav),
     ):
         for rel_path in paths:
             asset = assets[rel_path]
-            if str(asset.get("extension") or "").lower() != ".flac":
-                continue
+            ext = str(asset.get("extension") or "").lower()
             path = asset_file_path(root, asset)
-            identity = flac_pcm_identity(path) if path is not None else None
-            if identity is not None:
-                grouped.setdefault(identity, []).append(rel_path)
+            if path is None:
+                continue
+            if ext == ".flac":
+                identity = flac_pcm_identity(path)
+                if identity is not None:
+                    flac_grouped.setdefault(identity, []).append(rel_path)
+            elif ext == ".wav":
+                wav_ident = wav_pcm_identity(path)
+                if wav_ident is not None:
+                    wav_grouped.setdefault(wav_ident, []).append(rel_path)
     add_unambiguous_audio_identity_matches(
         matches,
         old_by_pcm,
@@ -1116,6 +1425,14 @@ def exact_audio_relocations(
         name_method="flac_pcm_and_name",
         parent_method="flac_pcm_and_parent",
         unique_method="unique_flac_pcm",
+    )
+    add_unambiguous_audio_identity_matches(
+        matches,
+        old_by_wav,
+        new_by_wav,
+        name_method="wav_pcm_and_name",
+        parent_method="wav_pcm_and_parent",
+        unique_method="unique_wav_pcm",
     )
     return matches
 
@@ -1207,16 +1524,12 @@ def redundant_audio_dialog_copies(
         target_root: Path,
         target_asset: dict[str, Any],
     ) -> bool:
-        if source_asset.get("size") != target_asset.get("size"):
-            return False
-        source_path = asset_file_path(source_root, source_asset)
-        target_path = asset_file_path(target_root, target_asset)
-        if source_path is None or target_path is None:
-            return False
-        try:
-            return hash_file(source_path) == hash_file(target_path)
-        except OSError:
-            return False
+        return assets_have_equivalent_content(
+            source_root,
+            source_asset,
+            target_root,
+            target_asset,
+        )
 
     ignored_deleted: set[str] = set()
     for rel_path in deleted_paths:
@@ -1260,6 +1573,158 @@ def redundant_audio_dialog_copies(
         if exact_match(current_export_root, asset, previous_export_root, old_assets[canonical_path]):
             ignored_added.add(rel_path)
     return ignored_deleted, ignored_added
+
+
+def pruned_and_dialog_audio_relocations(
+    old_assets: dict[str, dict[str, Any]],
+    new_assets: dict[str, dict[str, Any]],
+    deleted_paths: set[str],
+    added_paths: set[str],
+    *,
+    previous_export_root: Path,
+    current_export_root: Path,
+) -> dict[str, tuple[str, str]]:
+    """Recognize unchanged audio relocations when the prior archive was pruned or cross-language External Source voice moved."""
+    matches: dict[str, tuple[str, str]] = {}
+    paired_old: set[str] = set()
+    paired_new: set[str] = set()
+
+    # 1. Pruned Wwise category relocations: ``Audio/<scope>/wwise/<old_cat>/<id>.<ext>``
+    #    where ``missing_on_disk`` is True (deleted during unchanged-file archive pruning)
+    #    and a unique new ``Audio/<scope>/wwise/<new_cat>/<id>.<ext>`` has equal byte size.
+    pruned_old_by_wwise_key: dict[tuple[str, str, int], list[str]] = {}
+    new_by_wwise_key: dict[tuple[str, str, int], list[str]] = {}
+    for rel_path in deleted_paths:
+        old_asset = old_assets[rel_path]
+        if not old_asset.get("missing_on_disk") or not is_wwise_numeric_audio(old_asset) or old_asset.get("size") is None:
+            continue
+        parts = PurePosixPath(normalize_posix(rel_path)).parts
+        pruned_old_by_wwise_key.setdefault(
+            (parts[1].casefold(), parts[4].casefold(), int(old_asset["size"])),
+            [],
+        ).append(rel_path)
+    for rel_path in added_paths:
+        new_asset = new_assets[rel_path]
+        if not is_wwise_numeric_audio(new_asset) or new_asset.get("size") is None:
+            continue
+        parts = PurePosixPath(normalize_posix(rel_path)).parts
+        new_by_wwise_key.setdefault(
+            (parts[1].casefold(), parts[4].casefold(), int(new_asset["size"])),
+            [],
+        ).append(rel_path)
+    for key in sorted(set(pruned_old_by_wwise_key) & set(new_by_wwise_key)):
+        o_list = pruned_old_by_wwise_key[key]
+        n_list = new_by_wwise_key[key]
+        if len(o_list) == len(n_list) == 1 and o_list[0] != n_list[0]:
+            matches[n_list[0]] = (o_list[0], "pruned_wwise_category")
+            paired_old.add(o_list[0])
+            paired_new.add(n_list[0])
+
+    # 2. Exact 64-bit FNV-1 AudioDialog External Source relocations (including shared
+    #    cross-language hotfix voice ``Audio/shared/wwise/unknown/<uint64>.<ext>`` ->
+    #    ``Audio/shared/voice/<lang>/.../<stem>.<ext>``).
+    dialog_by_ext_id: dict[int, list[tuple[str, str]]] = {}
+    for (lang_code, ext_id), dialog_paths in audio_dialog_paths_by_external_id(current_export_root).items():
+        for dialog_path in dialog_paths:
+            dialog_by_ext_id.setdefault(ext_id, []).append((lang_code, dialog_path))
+
+    new_voice_by_key: dict[tuple[str, str, str, str], list[str]] = {}
+    for rel_path in added_paths - paired_new:
+        new_asset = new_assets[rel_path]
+        if not asset_is_audio(new_asset):
+            continue
+        parts = PurePosixPath(normalize_posix(rel_path)).parts
+        if len(parts) < 4 or parts[0].casefold() != "audio" or parts[2].casefold() != "voice":
+            continue
+        scope = parts[1].casefold()
+        lang_tag = parts[3].upper() if scope == "shared" and len(parts) >= 5 else parts[1].upper()
+        stem = PurePosixPath(parts[-1]).stem.casefold()
+        ext = str(new_asset.get("extension") or "").lower()
+        new_voice_by_key.setdefault((scope, lang_tag, stem, ext), []).append(rel_path)
+
+    for old_path in sorted(deleted_paths - paired_old):
+        old_asset = old_assets[old_path]
+        if not asset_is_audio(old_asset):
+            continue
+        parts = PurePosixPath(normalize_posix(old_path)).parts
+        stem_str = PurePosixPath(old_path).stem
+        if (
+            len(parts) != 5
+            or parts[0].casefold() != "audio"
+            or parts[2].casefold() != "wwise"
+            or parts[3].casefold() != "unknown"
+            or not stem_str.isdigit()
+        ):
+            continue
+        ext_id = int(stem_str)
+        if ext_id <= 0xFFFFFFFF:
+            continue
+        scope = parts[1].casefold()
+        candidates = [
+            (lang_code, dpath)
+            for lang_code, dpath in dialog_by_ext_id.get(ext_id, ())
+            if scope == "shared" or lang_code == scope.upper()
+        ]
+        unique_targets = {(lang_code, PurePosixPath(dpath).stem.casefold()) for lang_code, dpath in candidates}
+        if len(unique_targets) != 1:
+            continue
+        target_lang, target_stem = next(iter(unique_targets))
+        ext = str(old_asset.get("extension") or "").lower()
+        new_candidates = [
+            np for np in new_voice_by_key.get((scope, target_lang, target_stem, ext), ())
+            if np not in paired_new
+        ]
+        if len(new_candidates) != 1:
+            continue
+        new_path = new_candidates[0]
+        new_asset = new_assets[new_path]
+        equivalent = (
+            old_asset.get("size") is not None
+            and new_asset.get("size") is not None
+            and int(old_asset["size"]) == int(new_asset["size"])
+            if old_asset.get("missing_on_disk")
+            else assets_have_equivalent_content(
+                previous_export_root, old_asset, current_export_root, new_asset
+            )
+        )
+        if equivalent:
+            method = "pruned_audio_dialog_path" if old_asset.get("missing_on_disk") else "audio_dialog_external_id"
+            matches[new_path] = (old_path, method)
+            paired_old.add(old_path)
+            paired_new.add(new_path)
+
+    return matches
+
+
+def modified_wwise_media_relocations(
+    old_assets: dict[str, dict[str, Any]],
+    new_assets: dict[str, dict[str, Any]],
+    unmatched_deleted_paths: set[str],
+    unmatched_added_paths: set[str],
+) -> dict[str, tuple[str, str]]:
+    """Pair modified numeric Wwise files whose category folder also changed."""
+    old_by_id: dict[tuple[str, str], list[str]] = {}
+    new_by_id: dict[tuple[str, str], list[str]] = {}
+    for rel_path in unmatched_deleted_paths:
+        old_asset = old_assets[rel_path]
+        if not is_wwise_numeric_audio(old_asset):
+            continue
+        parts = PurePosixPath(normalize_posix(rel_path)).parts
+        old_by_id.setdefault((parts[1].casefold(), parts[4].casefold()), []).append(rel_path)
+    for rel_path in unmatched_added_paths:
+        new_asset = new_assets[rel_path]
+        if not is_wwise_numeric_audio(new_asset):
+            continue
+        parts = PurePosixPath(normalize_posix(rel_path)).parts
+        new_by_id.setdefault((parts[1].casefold(), parts[4].casefold()), []).append(rel_path)
+
+    matches: dict[str, tuple[str, str]] = {}
+    for key in sorted(set(old_by_id) & set(new_by_id)):
+        o_list = old_by_id[key]
+        n_list = new_by_id[key]
+        if len(o_list) == len(n_list) == 1 and o_list[0] != n_list[0]:
+            matches[n_list[0]] = (o_list[0], "wwise_media_id")
+    return matches
 
 
 def build_asset_diff(
@@ -1322,45 +1787,79 @@ def build_asset_diff(
                 ignored_added_paths.update(target for target in matches if target in added_paths)
     effective_added_paths = added_paths - ignored_added_paths
     effective_deleted_paths = deleted_paths - ignored_deleted_paths
-    relocation_matches = unique_path_id_relocations(
+    common_modified_paths = {
+        rel_path
+        for rel_path in (old_paths & new_paths)
+        if asset_is_modified(old_assets[rel_path], new_assets[rel_path])
+        and not (
+            previous_export_root is not None
+            and current_export_root is not None
+            and assets_have_equivalent_content(
+                previous_export_root,
+                old_assets[rel_path],
+                current_export_root,
+                new_assets[rel_path],
+            )
+        )
+    }
+    relocation_matches, ignored_path_only_relocations = resolve_path_id_relocations(
         old_assets,
         new_assets,
         effective_deleted_paths,
         effective_added_paths,
+        common_modified_paths,
+        previous_export_root=previous_export_root,
+        current_export_root=current_export_root,
     )
-    ignored_path_only_relocations: dict[str, tuple[str, str]] = {}
     if previous_export_root is not None and current_export_root is not None:
-        path_id_matches = relocation_matches
-        relocation_matches = {}
-        for new_path, (old_path, match_method) in path_id_matches.items():
-            if old_assets[old_path].get("extension") == ".fbx":
-                old_content = model_content(previous_export_root, old_assets[old_path])
-                new_content = model_content(current_export_root, new_assets[new_path])
-                if old_content is not None and old_content == new_content:
-                    ignored_path_only_relocations[new_path] = (old_path, match_method)
-                else:
-                    relocation_matches[new_path] = (old_path, match_method)
-                continue
-            old_file = asset_file_path(previous_export_root, old_assets[old_path])
-            new_file = asset_file_path(current_export_root, new_assets[new_path])
-            if (
-                old_file is not None
-                and new_file is not None
-                and files_match_for_prune(old_file, new_file)
-            ):
-                ignored_path_only_relocations[new_path] = (old_path, match_method)
-            else:
-                relocation_matches[new_path] = (old_path, match_method)
-
-        path_id_added = set(path_id_matches)
-        path_id_deleted = {old_path for old_path, _method in path_id_matches.values()}
-        ignored_path_only_relocations.update(exact_audio_relocations(
+        path_id_added = set(relocation_matches) | set(ignored_path_only_relocations)
+        path_id_deleted = (
+            {old_path for old_path, _method in relocation_matches.values()}
+            | {old_path for old_path, _method in ignored_path_only_relocations.values()}
+        )
+        ignored_path_only_relocations.update(pruned_and_dialog_audio_relocations(
             old_assets,
             new_assets,
             effective_deleted_paths - path_id_deleted,
             effective_added_paths - path_id_added,
             previous_export_root=previous_export_root,
             current_export_root=current_export_root,
+        ))
+        after_pruned_added = set(relocation_matches) | set(ignored_path_only_relocations)
+        after_pruned_deleted = (
+            {old_path for old_path, _method in relocation_matches.values()}
+            | {old_path for old_path, _method in ignored_path_only_relocations.values()}
+        )
+        common_modified_audio_paths = {
+            rel_path
+            for rel_path in common_modified_paths
+            if rel_path not in after_pruned_added
+            and rel_path not in after_pruned_deleted
+            and not old_assets[rel_path].get("missing_on_disk")
+            and is_wwise_numeric_audio(new_assets[rel_path])
+        }
+        ignored_path_only_relocations.update(exact_audio_relocations(
+            old_assets,
+            new_assets,
+            (effective_deleted_paths - after_pruned_deleted) | common_modified_audio_paths,
+            (effective_added_paths - after_pruned_added) | common_modified_audio_paths,
+            previous_export_root=previous_export_root,
+            current_export_root=current_export_root,
+        ))
+        after_exact_added = set(relocation_matches) | set(ignored_path_only_relocations)
+        after_exact_deleted = (
+            {old_path for old_path, _method in relocation_matches.values()}
+            | {old_path for old_path, _method in ignored_path_only_relocations.values()}
+        )
+        relocation_matches.update(modified_wwise_media_relocations(
+            old_assets,
+            new_assets,
+            (effective_deleted_paths - after_exact_deleted) | (
+                (common_modified_audio_paths & after_exact_added) - after_exact_deleted
+            ),
+            (effective_added_paths - after_exact_added) | (
+                (common_modified_audio_paths & after_exact_deleted) - after_exact_added
+            ),
         ))
     ignored_relocation_added_paths = set(ignored_path_only_relocations)
     ignored_relocation_deleted_paths = {
@@ -1370,14 +1869,19 @@ def build_asset_diff(
     relocated_deleted_paths = {
         old_path for old_path, _method in relocation_matches.values()
     }
+    matched_new_paths = relocated_added_paths | ignored_relocation_added_paths
+    matched_old_paths = relocated_deleted_paths | ignored_relocation_deleted_paths
 
-    for rel_path in sorted(
-        effective_added_paths - relocated_added_paths - ignored_relocation_added_paths
-    ):
+    unmatched_added_paths = (effective_added_paths - matched_new_paths) | (
+        (common_modified_paths & matched_old_paths) - matched_new_paths
+    )
+    unmatched_deleted_paths = (effective_deleted_paths - matched_old_paths) | (
+        (common_modified_paths & matched_new_paths) - matched_old_paths
+    )
+
+    for rel_path in sorted(unmatched_added_paths):
         added.append(asset_update_entry("added", new_assets[rel_path]))
-    for rel_path in sorted(
-        effective_deleted_paths - relocated_deleted_paths - ignored_relocation_deleted_paths
-    ):
+    for rel_path in sorted(unmatched_deleted_paths):
         old_asset = old_assets[rel_path]
         deleted.append(asset_update_entry("deleted", old_asset, old_asset))
     for new_path in sorted(relocation_matches):
@@ -1388,11 +1892,8 @@ def build_asset_diff(
             old_assets[old_path],
             relocation_match=match_method,
         ))
-    for rel_path in sorted(old_paths & new_paths):
-        old_asset = old_assets[rel_path]
-        new_asset = new_assets[rel_path]
-        if asset_is_modified(old_asset, new_asset):
-            modified.append(asset_update_entry("modified", new_asset, old_asset))
+    for rel_path in sorted(common_modified_paths - matched_old_paths - matched_new_paths):
+        modified.append(asset_update_entry("modified", new_assets[rel_path], old_assets[rel_path]))
 
     totals = {
         "added": len(added),
@@ -1529,6 +2030,7 @@ def build_update_payload(
         "scanScope": scan_scope,
         "includeRelativePaths": normalized_relative_paths(include_relative_paths),
         "metadataOnlyUpdates": 0 if suppress_changes else int(changes.get("metadata_only_updates") or 0),
+        "poolRenumberedOnly": 0 if suppress_changes else int(changes.get("pool_renumbered_only") or 0),
         "reusedMetadataMatches": int(changes.get("reused_metadata_matches") or 0),
         "sampleLimit": sample_limit,
         "truncated": truncated,
@@ -1809,6 +2311,7 @@ def scan_export_tree(
     top_line_limit: int,
     write_history: bool,
     include_relative_paths: list[str],
+    previous_root: Path | None = None,
 ) -> dict[str, object]:
     result = scan_export_changes(
         ScanConfig(
@@ -1821,6 +2324,7 @@ def scan_export_tree(
             top_line_limit=top_line_limit,
             ignore_relative_paths=EXPORT_METADATA_RELATIVE_PATHS,
             include_relative_paths=tuple(normalized_relative_paths(include_relative_paths)),
+            previous_root=previous_root,
         )
     )
     return result.payload
@@ -1933,6 +2437,7 @@ def _main(argv: list[str] | None = None) -> int:
         top_line_limit=args.top_line_limit,
         write_history=bool(not args.no_history),
         include_relative_paths=include_relative_paths,
+        previous_root=previous_export_root,
     )
 
     webui_payload = build_update_payload(
@@ -1960,7 +2465,12 @@ def _main(argv: list[str] | None = None) -> int:
         previous_source_root=previous_export_root,
         source_root=export_root,
     )
-    page_updates = build_page_updates(previous_export_root, export_root, scan_entries=webui_payload["entries"])
+    page_updates = build_page_updates(
+        previous_export_root,
+        export_root,
+        scan_entries=webui_payload["entries"],
+        state_dir=state_dir,
+    )
 
     prune_result: dict[str, Any] | None = None
     if prune_requested:
@@ -1968,6 +2478,7 @@ def _main(argv: list[str] | None = None) -> int:
             previous_export_root=previous_export_root,
             current_export_root=export_root,
             dry_run=bool(args.dry_run_prune_previous_export_untracked),
+            state_dir=state_dir,
         )
         webui_payload["previousExportPrune"] = prune_result
 

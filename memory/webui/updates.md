@@ -46,9 +46,17 @@ serialized payload renders through the maintained `scripts.game_data` reader
 that [`decoded_payloads`](../../scripts/webui/decoded_payloads.py) routes it
 to; an unrouted or oversized payload gets no text. "Lines" count the text
 actually diffed, and an unchanged decoded view of a changed file is reported as
-a change outside the reader's coverage, never as no change. Changing the
-routing or a reader's coverage changes cached text, so refresh the
-previous-export baseline afterwards.
+a change outside the reader's coverage, never as no change. The one byte
+change that is not a content change is a `StringPool` rebuild: a client build
+renumbers pool indices, so pooled payloads change bytes while naming the same
+strings. A routed payload whose every changed byte lies in a 4-byte index that
+resolves, through each export's own pool, to the same string is counted as
+`poolRenumberedOnly` and kept out of the feed and the page records. The
+rendering omits reader provenance that hashes raw bytes (`sourceSha256`) for
+the same reason. Changing the routing or a reader's coverage changes cached
+text, so refresh the previous-export baseline afterwards. The previous-export
+prune keeps every `StringPool` page: the reader refuses a pool with a missing
+page, so pruning matching pages left the old pool undecodable.
 
 Decoded equality requires readable views on both sides. An unavailable old
 view is a missing-reader boundary, and old partial coverage remains partial
@@ -61,16 +69,49 @@ ranges around an opaque middle remain partial.
 UTF-8 validity alone does not make a payload text: binary control bytes still
 route through its reader or remain opaque.
 
+**Container framing and unpacker location metadata are normalized fail-closed.**
+[`asset_content`](../../scripts/webui/updates/asset_content.py) compares decoded
+or format-semantic asset content when raw container bytes or file sizes differ:
+lossless PNG decoded pixels (ignoring ancillary chunks, deflate framing, and
+scanline filter selection), Wavefront `.obj` geometry/material statements and
+`# AnimeStudio empty Mesh` collision digests without `# path_id:` /
+`# source_file:` / `# source_offset:` lines, normalized binary `.fbx`, FLAC
+`STREAMINFO` PCM identity, WAV `fmt`/loop/PCM `data` chunks without RIFF
+tag/padding chunks, and MP4 elementary `mdat` streams plus `moov` track/sample
+tables without `udta`/`meta` muxer tags or creation timestamps. Truncated or
+unrecognized framing never claims equivalence. In `game/Unity.sqlite` and
+exporter marker documents, physical VFS chunk paths and byte offsets under
+`$animestudio` (`*sourceOriginalPath`, `*sourceOffset`) are treated as
+metadata-only by [`scanner`](../../scripts/webui/updates/scanner.py) and
+excluded from Story cutscene Unity comparisons in
+[`page_records`](../../scripts/webui/updates/page_records.py). In
+[`characters`](../../scripts/webui/updates/characters.py), `_p<PathID>`-only
+churn in character asset evidence is reconciled when the old and new exported
+assets have identical semantic content, while genuine texture/model edits and
+raw snapshots remain intact.
+
 **Relocation joins are fail-closed.** Unity exports whose generated
-`_p<PathID>` suffix differs pair only one-to-one by stable kind, extension, and
-suffix-stripped path; unmatched decoded audio pairs by byte-identical content,
-then FLAC by STREAMINFO format, sample count, and decoded-PCM MD5. Same-name
-pairs win, and a content-only or PCM-only pair must be unique unless an
-unchanged parent folder makes each duplicate one-to-one. Unchanged content is
-omitted as path-only churn; a stable Unity identity with changed bytes stays
-one `modified` entry. Obsolete numeric AudioDialog copies are suppressed only
-under the exact external-source hash, single canonical asset, and identical
-bytes rules in `redundant_audio_dialog_copies`
+`_p<PathID>` suffix differs (or swapped across same-stem instances) pair only
+one-to-one by stable kind, extension, and suffix-stripped path, disambiguating
+multi-instance buckets by exact file hash or format-semantic content digest.
+For audio, pruned-archive same-ID Wwise category moves (`pruned_wwise_category`),
+pruned `AudioDialog` voice-path moves (`pruned_audio_dialog_path`), and exact
+64-bit `AudioDialog` External Source relocations (`audio_dialog_external_id`,
+requiring identical content when both files exist on disk) pair before
+content-only matching so unchanged pruned copies do not leave extra targets in
+`added_paths` and block `unique_exact_content` on renumbered duplicate-content
+siblings. Remaining unmatched or same-path-changed numeric Wwise audio pairs by
+byte-identical content, then FLAC/WAV by lossless PCM identity (preferring
+matching `(scope, filename)` before unique digest or unchanged parent), so Wwise
+Media ID swaps and shift chains do not surface as opposite-delta modifications.
+Remaining numeric Wwise files whose folder changed between `unknown` and a
+classified Wwise folder with both files on disk and changed content pair
+one-to-one by `(scope, filename)` as `modified` (`wwise_media_id`), preserving
+waveform comparisons across category moves. Unchanged content is omitted as
+path-only churn; a stable Unity or Wwise media identity with changed content
+stays one `modified` entry. Obsolete numeric AudioDialog copies are suppressed
+only under the exact external-source hash, single canonical asset, and
+equivalent-content rules in `redundant_audio_dialog_copies`
 ([`build_updates`](../../scripts/webui/updates/build_updates.py) owns the
 matching rules).
 
@@ -190,9 +231,20 @@ the header comment of `webui/src/features/updates/index.js`.
   the change exactly; a bounded reader does not, and a change it cannot see is
   reported rather than hidden. The rendering is evidence about the payload,
   never a file the game ships.
+- Pool-renumbering suppression is a byte-level test, not a field-layout claim:
+  it proves no changed byte carries anything but an equal pooled string. A
+  pooled family without a routed reader (LevelConfig) is not suppressed.
 - The audio waveform comparison is a listening aid, not evidence of semantic
   event changes.
 - Both complete roots are mandatory. There is no first-run installed-VFS mode.
+- The client-update plan (`package_diff.predict`) is a cross-check on the
+  extraction, not a gate on its data: an unpredicted change is a plan gap,
+  logged by family in `verify.json` while the run continues; only a missing or
+  unreadable store stops it. The CAB map keeps one slot per CAB while the
+  export also indexes stale bundle copies in chunk bytes no VFS file covers, so
+  a relocated CAB may have been converted from a stale copy (`staleCopy` tier,
+  content may change) and a live slot may carry asset rows but no CAB (resolved
+  through its objects' CABs).
 - Map file families and Gameplay serialized-file families participate only
   when present in both exports. The Map sidecar records compared and skipped
   families; grouped navigation highlights changes in any physical variant.

@@ -57,7 +57,7 @@ Data navigation is 解码 / Decoded, with the English heading Data Decoding.
 | Audio | `audio` | Wwise Events/media, authored contexts, decoded playback candidates, and recovery state | `src/features/audio/index.js` |
 | Assets | `assets` | Exported images, models, video, and metadata | `assets.js` |
 | Decoded | `data-inspector` | Files list over the export stores, loose and undecoded export files, and decoded datasets, plus a SQL console | `src/features/data_inspector/{stores,index}.js` |
-| Updates | `updates` | Exported game-data changes between two complete versions | `src/features/updates/index.js` |
+| Updates | `updates` | Exported game-data changes between two complete versions | `src/features/updates/{index,media_compare}.js` |
 
 Gameplay's dataset bar contains Characters, Weapons, Essences, Equipment,
 Items, Enemies, Combat stages, and Activities, in that order. Items combines
@@ -138,7 +138,7 @@ Load order, as `index.html` declares it:
 | `src/features/gameplay/{battle_stages.js,battle_stages.css}` | Combat stage catalog |
 | `src/features/gameplay/activities/{index.js,style.css}` | Gameplay Activities subpage, initialized before dataset routing |
 | `src/features/gameplay/tabs.js` | shared Gameplay dataset routing, entry counts and lifecycle |
-| `src/features/updates/index.js` | Updates page |
+| `src/features/updates/{media_compare.js,index.js,style.css}` | Updates page, video timeline error/frame comparison, and multi-mode visual diff workbench |
 | `src/features/recovery/{index.js,style.css}` | debug-only Recovery progress page |
 | `src/features/data_inspector/{index.js,stores.js,style.css}` | Decoded page: `stores.js` owns the mode switch, deep links, and the Files/SQL modes; `index.js` is the decoded-dataset source (catalog, matching, row markup, record viewer) |
 
@@ -358,6 +358,9 @@ page and scroll it into view while preserving the active filters.
 Recipe methods and machine recipe rows show their required gas environment and
 nominal input/output quantities per minute when a positive cycle time is known.
 Rates preserve each method's stored groups and assume continuous operation.
+Recipes with a `FactoryMachineCraftTable.byproduct` display the `Probabilistic`
+tag, show configured percentages (`100 - prob`% primary and `prob`% byproduct)
+separated by `or` / `或`, and omit deterministic per-minute output rates.
 The device list groups records by authored wiki category in wiki category order,
 with uncategorized devices last and the chosen sort applied within each group.
 All Gameplay lists show group headings: other catalogs use their first domain
@@ -613,7 +616,8 @@ pages depend on.
   the authored `ItemTable.iconId` and the optional Story media lookup.
   Mission Maps appear as small gray links in the metadata line below the right-pane title,
   from Map's published `data/map_recovery/index.json`
-  (`maps[].missions`) and open `?map=<id>&mission=<mission>#map`.
+  (`maps[].missions`, plus authored `<mission>d<N>` runtime stages referenced by
+  `mission/*.json` variant/quest-state links) and open `?map=<id>&mission=<mission>#map`.
   Story search includes completion reward names and item IDs for each mission's
   entries, without opening mission details first.
 - Reset returns to Story sort and default filters while preserving expanded
@@ -943,8 +947,11 @@ world bounds share an explicit transform. Generated contract:
   generated minimap composites, Terrain byte previews, elevation, surface,
   point, height-mask, and water PNGs plus manifests.
 - Deep links: `?map=<map or variant id>` opens that map once; an optional
-  `?mission=<id>` selects that mission when the map's facets list it. Mission
-  files link back to Story conversations.
+  `?mission=<id>` selects that mission when the map's facets list it (or its
+  unnamed `<id>d<N>` runtime stage when the parent mission owns no direct points
+  on that map); selecting a parent mission also includes its unnamed `<id>d<N>`
+  runtime stages on the same map, while named sequel quests stay separate.
+  Mission files link back to Story conversations.
 - Declared DungeonTable.sceneId maps remain published without registry or Story
   points, with separate scene payloads and streaming sources. Their empty point
   arrays claim no recovered positions; stages sharing an exact scene ID can
@@ -1472,7 +1479,14 @@ facts rather than promoting the remaining values.
 
 Updates shows the comparison of two complete export roots: WebUI-facing
 exported text plus image, model, video, and decoded audio assets, never a
-change under `webui/`, `reports/`, `memory/`, or `scratch/`. A serialized
+change under `webui/`, `reports/`, `memory/`, or `scratch/`. Modified videos
+compute a client-side Error-vs-Timeline curve (changed-pixel percentage and mean
+pixel error across frames, using HTTP Range MP4 `moov/stts` frame timing when
+available) and let the user scrub or step to any frame above a four-mode visual
+comparison stage (split wipe with 3-card overview strip, 3-up view with
+synchronized 4× pixel loupe, amplified thermal diff heatmap with changed-region
+bounds, and A/B blink/blend), followed by synced old/new video playback;
+modified images share the same four-mode visual comparison stage. A serialized
 payload diffs through its maintained reader and says so (`text_kind`); a
 changed file with no diff says why (`text_diff_note`). Path-only relocations
 with unchanged content are omitted. Build with `.\build_updates.bat OLD NEW`.

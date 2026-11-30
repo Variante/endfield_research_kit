@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="src/features/gameplay/style.css?v=20261013-ability-background">
   <link rel="stylesheet" href="src/features/gameplay/battle_stages.css?v=20261011-hints1">
   <link rel="stylesheet" href="src/features/gameplay/activities/style.css?v=20261010-activity-best-image">
+  <link rel="stylesheet" href="src/features/updates/style.css?v=20261130-vcomp1">
   <link rel="stylesheet" href="themes.css?v=20261010-two-themes">
   <script src="src/core/theme.js?v=20261010-two-themes"></script>
 </head>
@@ -575,7 +576,9 @@
                 <div class="filter-control-row"><label id="updates-sort-label" for="updates-sort">&#25490;&#24207;</label><select id="updates-sort" aria-labelledby="updates-sort-label">
                   <option id="updates-sort-path" value="path">&#36335;&#24452; (A-Z)</option>
                   <option id="updates-sort-status" value="status">&#29366;&#24577;</option>
-                  <option id="updates-sort-size-delta" value="size-delta">&#22823;&#23567;&#21464;&#21270;</option>
+                  <option id="updates-sort-old-size" value="old-size">&#21407;&#25991;&#20214;&#23610;&#23544;</option>
+                  <option id="updates-sort-new-size" value="new-size">&#26032;&#25991;&#20214;&#23610;&#23544;</option>
+                  <option id="updates-sort-size-delta" value="size-delta">&#21464;&#21270;&#37327;</option>
                   <option id="updates-sort-line-delta" value="line-delta">&#34892;&#25968;&#21464;&#21270;</option>
                 </select></div>
               </div>
@@ -836,7 +839,7 @@
 <script src="src/ui/splitter.js?v=20261010-catalogs"></script>
 <script src="src/ui/filters.js?v=20261010-refactor1"></script>
 <script src="src/ui/facets.js?v=20261011-loadout-columns"></script>
-<script src="src/ui/sort.js?v=20261018-dynamic-sort"></script>
+<script src="src/ui/sort.js?v=20261130-updates-sizes1"></script>
 <script src="src/ui/continuous_list.js?v=20261010-continuous1"></script>
 <script src="src/ui/pagination.js?v=20261009-text-limits1"></script>
 <script src="src/ui/list_groups.js?v=20261010-continuous1"></script>
@@ -869,7 +872,8 @@
 <script src="src/features/gameplay/battle_stages.js?v=20261010-all-gameplay-metadata"></script>
 <script src="src/features/gameplay/activities/index.js?v=20261012-hidden-route-guard"></script>
 <script src="src/features/gameplay/tabs.js?v=20261012-root-entry"></script>
-<script src="src/features/updates/index.js?v=20261010-continuous1"></script>
+<script src="src/features/updates/media_compare.js?v=20261130-vcomp1"></script>
+<script src="src/features/updates/index.js?v=20261130-updates-sizes1"></script>
 <script src="src/features/recovery/index.js?v=20261010-refactor1"></script>
 <script src="src/features/data_inspector/index.js?v=20261009-activities"></script>
 <script src="src/features/data_inspector/stores.js?v=20261010-current-formats"></script>

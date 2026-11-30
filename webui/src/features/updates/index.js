@@ -2,18 +2,25 @@
 // matching rules are in memory/webui/updates.md and
 // scripts/webui/updates/build_updates.py).
 //   * Controls: search plus filter sections basic, category, extension,
-//     status and sort (path, status, file size/change, line delta), the
-//     added/modified/deleted summary counts, the run metadata line, and
-//     continuous virtual scrolling over the complete entry set. A feed built with the
-//     diagnostic --sample-limit cap shows an explicit truncation note.
-//   * Size sort uses current size for additions, previous size for deletions
-//     and absolute size delta for modifications.
+//     status and sort (path, status, old file size, new file size, size delta,
+//     line delta), the added/modified/deleted summary counts, the run metadata
+//     line, and continuous virtual scrolling over the complete entry set. A
+//     feed built with the diagnostic --sample-limit cap shows an explicit
+//     truncation note.
+//   * Old/new size sorts leave one-sided entries without that side's file last
+//     in both directions; size-delta sort uses current size for additions,
+//     previous size for deletions and absolute size delta for modifications.
 //   * Added/modified/deleted pills and status chips share the green, gold and
 //     red semantic palette of the Character update badges.
-//   * A modified media asset shows old and new previews. Images and videos
-//     add a visual-difference highlight; decoded audio adds a client-side
-//     three-lane waveform (old envelope, new envelope, amplitude difference)
-//     on the longer file's timeline, with no extra data in the feed.
+//   * A modified media asset shows old and new previews. Modified videos combine
+//     synced old/new playback with an interactive client-side Error-vs-Timeline
+//     chart (changed-pixel ratio and mean pixel error over frames, using Range
+//     MP4 track timing when available) and frame-accurate scrubbing into a
+//     four-mode visual comparison workbench (split wipe, 3-up with 4x pixel
+//     loupe, amplified thermal diff heatmap, and A/B blink/blend), which
+//     modified images also share; decoded audio adds a client-side three-lane
+//     waveform (old envelope, new envelope, amplitude difference) on the longer
+//     file's timeline, with no extra data in the feed.
 //   * An entry with `text_kind` carries text that is not the file's own: the
 //     panel is titled Decoded diff, names the reader, and marks a bounded
 //     reader's view as partial. `text_diff_note` explains a changed file with
@@ -85,13 +92,16 @@
       relocationUniqueExactContent: "\u552f\u4e00\u5b8c\u5168\u76f8\u540c\u5185\u5bb9",
       relocationFlacPcmAndName: "\u6587\u4ef6\u540d\u4e0e FLAC \u89e3\u7801\u97f3\u9891\u4e00\u81f4",
       relocationUniqueFlacPcm: "\u552f\u4e00 FLAC \u89e3\u7801\u97f3\u9891\u4e00\u81f4",
+      relocationWwiseMediaId: "\u76f8\u540c Wwise \u5a92\u4f53 ID\uff08\u5206\u7c7b\u76ee\u5f55\u66f4\u65b0\uff09",
       category: "\u5206\u7c7b",
       extension: "\u6269\u5c55\u540d",
       sort: "\u6392\u5e8f",
       all: "\u5168\u90e8",
       sortPath: "\u8def\u5f84 (A-Z)",
       sortStatus: "\u72b6\u6001",
-      sortSize: "\u6587\u4ef6\u5927\u5c0f / \u53d8\u5316\u91cf",
+      sortOldSize: "\u539f\u6587\u4ef6\u5c3a\u5bf8",
+      sortNewSize: "\u65b0\u6587\u4ef6\u5c3a\u5bf8",
+      sortSizeDelta: "\u53d8\u5316\u91cf",
       sortLineDelta: "\u884c\u6570\u53d8\u5316",
       listUnit: "\u6761",
       added: "\u65b0\u589e",
@@ -173,13 +183,16 @@
       relocationUniqueExactContent: "Unique exact content",
       relocationFlacPcmAndName: "Same name and decoded FLAC audio",
       relocationUniqueFlacPcm: "Unique decoded FLAC audio",
+      relocationWwiseMediaId: "Same Wwise media ID (reclassified folder)",
       category: "Category",
       extension: "Ext",
       sort: "Sort",
       all: "All",
       sortPath: "Path (A-Z)",
       sortStatus: "Status",
-      sortSize: "File size / delta",
+      sortOldSize: "Old file size",
+      sortNewSize: "New file size",
+      sortSizeDelta: "Size delta",
       sortLineDelta: "Line delta",
       listUnit: "items",
       added: "Added",
@@ -284,6 +297,7 @@
       unique_exact_content: "relocationUniqueExactContent",
       flac_pcm_and_name: "relocationFlacPcmAndName",
       unique_flac_pcm: "relocationUniqueFlacPcm",
+      wwise_media_id: "relocationWwiseMediaId",
     };
     const value = String(method || "");
     return labels[value] ? updateText(labels[value]) : value.replace(/_/g, " ");
@@ -411,13 +425,31 @@
     return true;
   }
 
+  function hasNumericSize(entry, field) {
+    return entry != null && entry[field] !== null && entry[field] !== undefined && Number.isFinite(Number(entry[field]));
+  }
+
   function entrySizeMagnitude(entry) {
     if (entry.status === "added") return Math.abs(Number(entry.new_size || 0));
     if (entry.status === "deleted") return Math.abs(Number(entry.old_size || 0));
-    return Math.abs(Number(entry.size_delta || 0));
+    if (hasNumericSize(entry, "size_delta")) return Math.abs(Number(entry.size_delta));
+    if (hasNumericSize(entry, "new_size") && hasNumericSize(entry, "old_size")) {
+      return Math.abs(Number(entry.new_size) - Number(entry.old_size));
+    }
+    return 0;
   }
 
   function compareEntries(a, b) {
+    const mode = sortMode();
+    if (mode === "old-size") {
+      const aHas = hasNumericSize(a, "old_size");
+      const bHas = hasNumericSize(b, "old_size");
+      if (aHas !== bHas) return aHas ? -1 : 1;
+    } else if (mode === "new-size") {
+      const aHas = hasNumericSize(a, "new_size");
+      const bHas = hasNumericSize(b, "new_size");
+      if (aHas !== bHas) return aHas ? -1 : 1;
+    }
     return window.WebUI.sorting.comparator("updates-sort", compareEntriesBase)(a, b);
   }
 
@@ -426,6 +458,12 @@
     if (mode === "status") {
       const statusDiff = (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99);
       if (statusDiff) return statusDiff;
+    } else if (mode === "old-size") {
+      const diff = Number(b.old_size || 0) - Number(a.old_size || 0);
+      if (diff) return diff;
+    } else if (mode === "new-size") {
+      const diff = Number(b.new_size || 0) - Number(a.new_size || 0);
+      if (diff) return diff;
     } else if (mode === "size-delta") {
       const diff = entrySizeMagnitude(b) - entrySizeMagnitude(a);
       if (diff) return diff;
@@ -448,7 +486,9 @@
       ["#updates-sort-label", "sort"],
       ["#updates-sort-path", "sortPath"],
       ["#updates-sort-status", "sortStatus"],
-      ["#updates-sort-size-delta", "sortSize"],
+      ["#updates-sort-old-size", "sortOldSize"],
+      ["#updates-sort-new-size", "sortNewSize"],
+      ["#updates-sort-size-delta", "sortSizeDelta"],
       ["#updates-sort-line-delta", "sortLineDelta"],
       ["#updates-list-meta-label", "listUnit"],
       ["#updates-summary-total-label", "total"],
@@ -957,6 +997,12 @@
   }
 
   function mediaPreviewHtml(entry) {
+    if (entry && entry.status === "modified" && entry.asset_kind === "video") {
+      const [oldItem, newItem] = diffMediaItems(entry);
+      if (oldItem && newItem && window.WebUI.updatesMediaCompare) {
+        return window.WebUI.updatesMediaCompare.modifiedVideoComparisonHtml(oldItem, newItem);
+      }
+    }
     const items = assetMediaItems(entry);
     if (!items.length) return "";
     return (
@@ -984,6 +1030,10 @@
     const [oldItem, newItem] = diffMediaItems(entry);
     if (!oldItem || !newItem) return "";
     const kind = String(entry.asset_kind || "");
+    if (kind === "video") return "";
+    if (kind === "image" && window.WebUI.updatesMediaCompare) {
+      return window.WebUI.updatesMediaCompare.modifiedImageWorkbenchHtml(oldItem, newItem);
+    }
     if (kind === "audio") {
       return (
         `<section class="updates-detail-panel updates-media-diff updates-audio-diff">` +
@@ -1000,95 +1050,7 @@
         `</section>`
       );
     }
-    const canvasAttrs = [
-      `class="updates-media-diff-canvas"`,
-      `data-diff-kind="${escapeHtml(kind)}"`,
-      `data-old-src="${escapeHtml(oldItem.href)}"`,
-      `data-new-src="${escapeHtml(newItem.href)}"`,
-    ].join(" ");
-    const hiddenVideos = kind === "video"
-      ? (
-        `<video class="updates-diff-source-video" src="${escapeHtml(oldItem.href)}" preload="auto" playsinline muted data-media-player="diff-source" data-update-sync-video="1" data-diff-role="old"></video>` +
-        `<video class="updates-diff-source-video" src="${escapeHtml(newItem.href)}" preload="auto" playsinline muted data-media-player="diff-source" data-update-sync-video="1" data-diff-role="new"></video>`
-      )
-      : "";
-    return (
-      `<section class="updates-detail-panel updates-media-diff">` +
-        `<h2>${escapeHtml(updateText("visualDiff"))}</h2>` +
-        `<div class="updates-media-diff-stage updates-${escapeHtml(kind)}-diff">` +
-          `<canvas ${canvasAttrs} role="img" aria-label="${escapeHtml(updateText("visualDiff"))}"></canvas>` +
-          hiddenVideos +
-        `</div>` +
-        `<div class="updates-detail-note updates-media-diff-note">${escapeHtml(updateText("diffLoading"))}</div>` +
-      `</section>`
-    );
-  }
-
-  function diffCanvasSize(oldWidth, oldHeight, newWidth, newHeight, maxEdge = 960) {
-    const sourceWidth = Math.max(Number(oldWidth) || 0, Number(newWidth) || 0, 1);
-    const sourceHeight = Math.max(Number(oldHeight) || 0, Number(newHeight) || 0, 1);
-    const scale = Math.min(1, maxEdge / Math.max(sourceWidth, sourceHeight));
-    return {
-      width: Math.max(1, Math.round(sourceWidth * scale)),
-      height: Math.max(1, Math.round(sourceHeight * scale)),
-    };
-  }
-
-  function drawSourceFrame(source, width, height) {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(source, 0, 0, width, height);
-    return ctx.getImageData(0, 0, width, height);
-  }
-
-  function drawMediaDiff(canvas, oldSource, newSource, oldWidth, oldHeight, newWidth, newHeight) {
-    if (!canvas || !oldSource || !newSource) return null;
-    const { width, height } = diffCanvasSize(oldWidth, oldHeight, newWidth, newHeight);
-    const oldFrame = drawSourceFrame(oldSource, width, height);
-    const newFrame = drawSourceFrame(newSource, width, height);
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!oldFrame || !newFrame || !ctx) return null;
-
-    canvas.width = width;
-    canvas.height = height;
-    canvas.style.aspectRatio = `${width} / ${height}`;
-
-    const out = ctx.createImageData(width, height);
-    const oldData = oldFrame.data;
-    const newData = newFrame.data;
-    const outData = out.data;
-    let changed = 0;
-    for (let i = 0; i < newData.length; i += 4) {
-      const dr = Math.abs(newData[i] - oldData[i]);
-      const dg = Math.abs(newData[i + 1] - oldData[i + 1]);
-      const db = Math.abs(newData[i + 2] - oldData[i + 2]);
-      const da = Math.abs(newData[i + 3] - oldData[i + 3]);
-      const delta = dr + dg + db + da;
-      const base = Math.round((newData[i] * 0.2126 + newData[i + 1] * 0.7152 + newData[i + 2] * 0.0722) * 0.62 + 34);
-      if (delta > 42) {
-        changed += 1;
-        const heat = Math.min(255, 96 + delta * 0.55);
-        outData[i] = heat;
-        outData[i + 1] = Math.max(0, base - delta * 0.14);
-        outData[i + 2] = Math.max(0, base - delta * 0.18);
-        outData[i + 3] = 255;
-      } else {
-        outData[i] = base;
-        outData[i + 1] = base;
-        outData[i + 2] = base;
-        outData[i + 3] = Math.max(newData[i + 3], 220);
-      }
-    }
-    ctx.putImageData(out, 0, 0);
-    return {
-      changed,
-      total: width * height,
-      percent: width * height ? changed / (width * height) * 100 : 0,
-    };
+    return "";
   }
 
   function setDiffNote(section, text, isError = false) {
@@ -1096,22 +1058,6 @@
     if (!note) return;
     note.textContent = text || "";
     note.classList.toggle("is-error", Boolean(isError));
-  }
-
-  function diffCompleteText(result) {
-    if (!result) return "";
-    const percent = result.percent >= 0.1 ? result.percent.toFixed(1) : result.percent.toFixed(2);
-    return updateText("diffChanged", { percent: `${percent}%` });
-  }
-
-  function loadDiffImage(src) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.addEventListener("load", () => resolve(img), { once: true });
-      img.addEventListener("error", () => reject(new Error("image load failed")), { once: true });
-      img.src = src;
-    });
   }
 
   function formatAudioDiffDuration(value) {
@@ -1263,89 +1209,9 @@
     }
   }
 
-  async function initImageDiff(section, canvas) {
-    try {
-      const [oldImg, newImg] = await Promise.all([
-        loadDiffImage(canvas.dataset.oldSrc || ""),
-        loadDiffImage(canvas.dataset.newSrc || ""),
-      ]);
-      if (!canvas.isConnected) return;
-      const result = drawMediaDiff(
-        canvas,
-        oldImg,
-        newImg,
-        oldImg.naturalWidth,
-        oldImg.naturalHeight,
-        newImg.naturalWidth,
-        newImg.naturalHeight,
-      );
-      setDiffNote(section, diffCompleteText(result));
-    } catch (error) {
-      setDiffNote(section, updateText("diffUnavailable"), true);
-    }
-  }
-
-  function videoFrameReady(video) {
-    return video && video.readyState >= 2 && Number(video.videoWidth || 0) > 0 && Number(video.videoHeight || 0) > 0;
-  }
-
-  function initVideoDiff(section, canvas) {
-    const oldVideo = section.querySelector("video[data-diff-role='old']");
-    const newVideo = section.querySelector("video[data-diff-role='new']");
-    if (!oldVideo || !newVideo) {
-      setDiffNote(section, updateText("diffUnavailable"), true);
-      return;
-    }
-
-    let frameQueued = false;
-    const render = () => {
-      frameQueued = false;
-      if (!canvas.isConnected) return;
-      if (!videoFrameReady(oldVideo) || !videoFrameReady(newVideo)) {
-        if (!oldVideo.error && !newVideo.error) setDiffNote(section, updateText("diffLoading"));
-        return;
-      }
-      try {
-        const result = drawMediaDiff(
-          canvas,
-          oldVideo,
-          newVideo,
-          oldVideo.videoWidth,
-          oldVideo.videoHeight,
-          newVideo.videoWidth,
-          newVideo.videoHeight,
-        );
-        setDiffNote(section, diffCompleteText(result));
-      } catch (error) {
-        setDiffNote(section, updateText("diffUnavailable"), true);
-      }
-      if (!oldVideo.paused || !newVideo.paused) queueFrame();
-    };
-    const queueFrame = () => {
-      if (frameQueued || !canvas.isConnected) return;
-      frameQueued = true;
-      requestAnimationFrame(render);
-    };
-    for (const video of [oldVideo, newVideo]) {
-      video.addEventListener("loadeddata", queueFrame);
-      video.addEventListener("loadedmetadata", queueFrame);
-      video.addEventListener("play", queueFrame);
-      video.addEventListener("timeupdate", queueFrame);
-      video.addEventListener("seeked", queueFrame);
-      video.addEventListener("error", () => setDiffNote(section, updateText("diffUnavailable"), true), { once: true });
-    }
-    queueFrame();
-  }
-
   function initMediaDiffModules(root) {
     if (!root) return;
-    root.querySelectorAll(".updates-media-diff-canvas").forEach((canvas) => {
-      const section = canvas.closest(".updates-media-diff");
-      if (canvas.dataset.diffInitialized === "1") return;
-      canvas.dataset.diffInitialized = "1";
-      if (canvas.dataset.diffKind === "image") initImageDiff(section, canvas);
-      else if (canvas.dataset.diffKind === "video") initVideoDiff(section, canvas);
-    });
+    window.WebUI.updatesMediaCompare?.initMediaComparisonModules(root);
     root.querySelectorAll(".updates-audio-diff-canvas").forEach((canvas) => {
       const section = canvas.closest(".updates-media-diff");
       if (canvas.dataset.diffInitialized === "1") return;
@@ -1357,15 +1223,15 @@
   function safeVideoTime(video, targetTime) {
     const duration = Number(video.duration);
     if (Number.isFinite(duration) && duration > 0) {
-      return Math.min(Math.max(0, targetTime), Math.max(0, duration - 0.04));
+      return Math.min(Math.max(0, targetTime), Math.max(0, duration - 0.008));
     }
     return Math.max(0, targetTime);
   }
 
-  function seekVideoNear(video, targetTime) {
+  function seekVideoNear(video, targetTime, tolerance = 0.008) {
     if (!video || Number.isNaN(Number(targetTime))) return;
     const nextTime = safeVideoTime(video, Number(targetTime));
-    if (Math.abs(Number(video.currentTime || 0) - nextTime) < 0.18) return;
+    if (Math.abs(Number(video.currentTime || 0) - nextTime) < tolerance) return;
     try {
       video.currentTime = nextTime;
     } catch (error) {
@@ -1381,17 +1247,19 @@
     const releaseSync = () => {
       window.setTimeout(() => {
         syncing = false;
-      }, 80);
+      }, 60);
     };
     const syncGroup = (target, { play = false, pause = false, time = true, rate = true } = {}) => {
       if (!target || syncing) return;
+      if (target.closest("[data-vcomp-programmatic-seek='1']")) return;
       syncing = true;
       const currentTime = Number(target.currentTime || 0);
       const playbackRate = Number(target.playbackRate || 1);
+      const tolerance = !target.paused ? 0.12 : 0.008;
       for (const video of videos) {
         if (video === target) continue;
         if (rate && Number.isFinite(playbackRate)) video.playbackRate = playbackRate;
-        if (time) seekVideoNear(video, currentTime);
+        if (time) seekVideoNear(video, currentTime, tolerance);
         if (pause && !video.paused) video.pause();
       }
       if (play) {
@@ -1650,6 +1518,7 @@
   }
 
   function renderUpdateDetail() {
+    window.WebUI.updatesMediaCompare?.disposeActiveMediaComparisons();
     const detail = up$("#updates-detail");
     const empty = up$("#updates-empty");
     const entry = UPDATE_STATE.selectedEntry;

@@ -80,10 +80,13 @@ def item_source_records(tables: dict[str, dict[str, Any]]) -> dict[str, dict[str
                     recipe = catalog["recipes"].get(recipe_aliases.get(recipe_id, recipe_id))
                     if str(value.get("type")) in {"machine", "hub", "manual"} and recipe:
                         receipts(recipe)
-                        building(recipe["machineId"])
-                        for group in recipe["outcomes"]:
-                            for ref in group:
-                                item(ref["id"])
+                        for variant in recipe.get("recipeVariants", [recipe]):
+                            building(variant["machineId"])
+                            for group in variant["outcomes"]:
+                                for ref in group:
+                                    item(ref["id"])
+                            if variant.get("byproduct"):
+                                item(variant["byproduct"]["id"])
                     if value.get("targetKind") == "items":
                         item(value.get("targetId", ""))
                     for child in value.values():

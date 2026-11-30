@@ -1,0 +1,608 @@
+/* Video timeline error chart, frame scrubber, and multi-mode visual comparison
+   workbench for the Updates page. Uses shared palette & shape tokens from
+   style.css / themes.css so Endfield (light) and Talos Night (dark) match. */
+
+.updates-video-comparison-root {
+  display: grid;
+  gap: 14px;
+  outline: none;
+}
+
+.updates-video-playback-panel .updates-media-preview .media-player-video .media-player-element,
+.updates-video-playback-panel .media-player-video .media-player-element {
+  max-height: 44vh;
+}
+
+.updates-vcomp-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+.updates-vcomp-header h2 {
+  margin: 0;
+}
+
+.updates-vcomp-meta-badge {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ---- Error vs Timeline Chart & Frame Scrubber ---- */
+
+.updates-video-timeline-box {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 4px);
+  background: var(--bg-2);
+}
+
+.updates-video-timeline-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+.updates-video-timeline-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.updates-video-timeline-title {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.updates-video-timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.updates-video-timeline-legend span::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: -1px;
+  content: "";
+}
+
+.updates-video-timeline-legend .is-changed::before {
+  background: rgba(var(--status-deleted-rgb, 214, 63, 63), 0.88);
+}
+
+.updates-video-timeline-legend .is-mae::before {
+  background: var(--accent-2);
+}
+
+.updates-video-timeline-legend .is-tail::before {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(var(--status-deleted-rgb, 214, 63, 63), 0.55) 0 2px,
+    transparent 2px 5px
+  );
+  border: 1px solid rgba(var(--status-deleted-rgb, 214, 63, 63), 0.65);
+}
+
+.updates-video-timeline-status {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.updates-video-timeline-stage {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 2px);
+  background: var(--bg-3);
+}
+
+.updates-video-timeline-canvas {
+  display: block;
+  width: 100%;
+  height: 148px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Align slider endpoints with timelinePlotPadding() (left: 42px, right: 14px). */
+.updates-video-scrubber-row {
+  padding: 0 14px 0 42px;
+}
+
+.updates-video-frame-range {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent-2);
+  cursor: pointer;
+}
+
+.updates-video-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 2px;
+}
+
+.updates-video-step-group,
+.updates-video-jump-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.updates-video-frame-readout {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.updates-video-frame-readout label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.updates-video-frame-input {
+  width: 72px;
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 2px);
+  background: var(--bg-3);
+  color: var(--text);
+  font-size: 12px;
+  text-align: right;
+}
+
+.updates-video-time-pill {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip, 2px);
+  background: var(--bg-3);
+  color: var(--text);
+  font-size: 11px;
+}
+
+/* ---- Shared Workbench Toolbar & Buttons ---- */
+
+.updates-vcomp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.updates-vcomp-modes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.updates-vcomp-mode,
+.updates-vcomp-btn,
+.updates-vcomp-gain {
+  min-height: 27px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 2px);
+  background: var(--bg-3);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.updates-vcomp-mode:hover,
+.updates-vcomp-btn:hover:not(:disabled),
+.updates-vcomp-gain:hover {
+  border-color: var(--muted);
+  background: var(--hover);
+}
+
+.updates-vcomp-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.updates-vcomp-mode.is-active,
+.updates-vcomp-gain.is-active,
+.updates-vcomp-btn.is-active,
+.updates-vcomp-btn.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.updates-vcomp-btn.is-accent-outline:not(:disabled) {
+  border-color: var(--accent-2);
+}
+
+.updates-vcomp-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.updates-vcomp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.updates-vcomp-gain-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.updates-vcomp-gain-label {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.updates-vcomp-gain {
+  min-height: 24px;
+  padding: 2px 7px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+}
+
+/* Ensure [hidden] always wins over flex/grid display rules */
+.updates-vcomp-pane[hidden],
+.updates-vcomp-check[hidden],
+.updates-vcomp-gain-group[hidden],
+.updates-vcomp-loupe-patches[hidden],
+.updates-vcomp-reticle[hidden],
+.updates-video-timeline-legend span[hidden] {
+  display: none !important;
+}
+
+/* ---- Checkerboard Backdrop for Transparent Media ---- */
+
+.updates-vcomp-split-stage,
+.updates-vcomp-heatmap-stage,
+.updates-vcomp-blink-stage,
+.updates-vcomp-tile-stage,
+.updates-vcomp-strip-card {
+  background:
+    linear-gradient(45deg, rgba(var(--fg-rgb), 0.045) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(var(--fg-rgb), 0.045) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(var(--fg-rgb), 0.045) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(var(--fg-rgb), 0.045) 75%),
+    var(--bg-3);
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-size: 16px 16px;
+}
+
+/* ---- Mode 1: Split Wipe + 3-Card Strip ---- */
+
+.updates-vcomp-split-stage,
+.updates-vcomp-heatmap-stage,
+.updates-vcomp-blink-stage {
+  position: relative;
+  display: block;
+  width: min(100%, calc(62vh * var(--vcomp-aspect, 1.7778)));
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid rgba(var(--fg-rgb), 0.18);
+  border-radius: var(--radius-md, 4px);
+}
+
+.updates-vcomp-main-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.updates-vcomp-corner {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-chip, 2px);
+  background: rgba(17, 19, 21, 0.76);
+  color: #f3f5f7;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.updates-vcomp-corner-old {
+  left: 8px;
+}
+
+.updates-vcomp-corner-new {
+  right: 8px;
+}
+
+.updates-vcomp-split-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.updates-vcomp-split-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0, 0, 0, 0.65);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.updates-vcomp-split-range {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.updates-vcomp-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.updates-vcomp-strip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 2px);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.updates-vcomp-strip-card:hover {
+  border-color: var(--accent-2);
+}
+
+.updates-vcomp-strip-card.is-diff-card:hover {
+  border-color: var(--accent);
+}
+
+.updates-vcomp-strip-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.updates-vcomp-strip-canvas {
+  display: block;
+  width: 100%;
+  max-height: 140px;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+/* ---- Mode 2: 3-up Side-by-Side + Synchronized 4x Loupe ---- */
+
+.updates-vcomp-triptych {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.updates-vcomp-tile {
+  min-width: 0;
+}
+
+.updates-vcomp-tile-head {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.updates-vcomp-tile-stage {
+  position: relative;
+  width: min(100%, calc(44vh * var(--vcomp-aspect, 1.7778)));
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 2px);
+  cursor: crosshair;
+}
+
+.updates-vcomp-tile-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.updates-vcomp-reticle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.72);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.updates-vcomp-loupe-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 2px);
+  background: var(--bg-2);
+}
+
+.updates-vcomp-loupe-patches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.updates-vcomp-loupe-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.updates-vcomp-loupe-item canvas {
+  width: 112px;
+  height: 72px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: #111315;
+  image-rendering: pixelated;
+}
+
+.updates-vcomp-loupe-readout {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ---- Mode 3: Heatmap Legend ---- */
+
+.updates-vcomp-heat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.updates-vcomp-heat-legend span::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: -1px;
+  content: "";
+}
+
+.updates-vcomp-heat-legend .is-zero::before {
+  background: #2c2f36;
+  border: 1px solid var(--border);
+}
+
+.updates-vcomp-heat-legend .is-subtle::before {
+  background: #2ec4e2;
+}
+
+.updates-vcomp-heat-legend .is-changed::before {
+  background: #f56c28;
+}
+
+.updates-vcomp-heat-legend .is-strong::before {
+  background: #ffe85c;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+/* ---- Mode 4: Blink / Blend ---- */
+
+.updates-vcomp-blink-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.updates-vcomp-blend-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.updates-vcomp-blend-wrap input[type="range"] {
+  width: 140px;
+  accent-color: var(--accent-2);
+}
+
+.updates-vcomp-blink-state {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .updates-vcomp-triptych {
+    grid-template-columns: 1fr;
+  }
+
+  .updates-vcomp-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .updates-video-scrubber-row {
+    padding: 0;
+  }
+}

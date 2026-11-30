@@ -17,6 +17,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from scripts.common import normalize_posix, read_json
 from scripts.source_paths import ExportLayout, ExportLayoutError
 from scripts.webui.story.story_keys import canonical_cutscene_key
 from scripts.game_data.unity_store import UnityStoreError, open_store_if_present
@@ -25,6 +26,8 @@ from scripts.webui.updates.details import source_changes
 from scripts.webui.updates.gameplay_items import item_source_records
 from scripts.webui.updates.gameplay_sources import PRIMARY_TABLES, entity_source_records
 from scripts.webui.updates.catalog_sources import activity_source_records
+from scripts.webui.decoded_payloads import pool_renumbering_only
+from scripts.webui.updates.asset_content import unity_location_stripped_digest
 from scripts.webui.updates.scanner import (
     TEXT_DIFF_MAX_BYTES, TEXT_KIND_PLAIN, TEXT_KIND_BINARY, TEXT_KIND_DECODED_PARTIAL,
     TEXT_KIND_DECODED_WHOLE, build_text_diff, textual_form,
@@ -152,7 +155,39 @@ def _story(layout, tables, localization, *, include_unity=False):
     return records
 
 
-def _gameplay(layout, tables, localization, *, file_families=()):
+def _pruned_previous_paths(previous_root: Path, current_root: Path, state_dir: Path | None) -> set[str]:
+    """Authenticated unchanged paths pruned from ``previous_root`` against ``current_root``."""
+    if state_dir is None or not state_dir.is_dir():
+        return set()
+    prev_norm = normalize_posix(str(previous_root.resolve())).lower()
+    curr_norm = normalize_posix(str(current_root.resolve())).lower()
+    pruned: set[str] = set()
+    manifest = read_json(state_dir / "pruned-previous-export.json", default={})
+    if (
+        isinstance(manifest, dict)
+        and normalize_posix(str(manifest.get("previousExportRoot") or "")).lower() == prev_norm
+        and normalize_posix(str(manifest.get("currentExportRoot") or "")).lower() == curr_norm
+    ):
+        for rel in manifest.get("deletedPaths") or ():
+            rel_s = normalize_posix(str(rel))
+            if rel_s and not (previous_root / rel_s).is_file() and (current_root / rel_s).is_file():
+                pruned.add(rel_s)
+    baseline_cfg = read_json(state_dir / "previous-export-baseline" / "baseline.json", default={})
+    baseline_db = state_dir / "previous-export-baseline" / "state.sqlite3"
+    if (
+        isinstance(baseline_cfg, dict)
+        and normalize_posix(str(baseline_cfg.get("previousExportRoot") or "")).lower() == prev_norm
+        and baseline_db.is_file()
+    ):
+        with sqlite3.connect(baseline_db) as conn:
+            for (rel_path,) in conn.execute("SELECT path FROM files"):
+                rel_s = normalize_posix(str(rel_path))
+                if rel_s and not (previous_root / rel_s).is_file() and (current_root / rel_s).is_file():
+                    pruned.add(rel_s)
+    return pruned
+
+
+def _gameplay(layout, tables, localization, *, file_families=(), pruned_from: Path | None = None, pruned_paths: set[str] = frozenset()):
     records: dict[str, Any] = {}
     file_hashes: dict[Path, str] = {}
     for record_key, sources in entity_source_records(tables).items():
@@ -164,21 +199,29 @@ def _gameplay(layout, tables, localization, *, file_families=()):
                 if value.split("/")[2] not in file_families:
                     continue
                 path = layout.game_file(value)
-                if path.is_file():
-                    if path not in file_hashes:
-                        file_hashes[path] = hashlib.sha256(path.read_bytes()).hexdigest()
-                    records[record_key][path.relative_to(layout.root).as_posix()] = file_hashes[path]
+                rel = path.relative_to(layout.root).as_posix()
+                disk_path = path if path.is_file() else (pruned_from / rel if pruned_from is not None and rel in pruned_paths else None)
+                if disk_path is not None and disk_path.is_file():
+                    if disk_path not in file_hashes:
+                        file_hashes[disk_path] = hashlib.sha256(disk_path.read_bytes()).hexdigest()
+                    records[record_key][rel] = file_hashes[disk_path]
     for key, sources in item_source_records(tables).items():
         for source, row in sources.items():
             _add(records, key, source, row, localization)
     return records
 
 
-def _map(layout, tables, localization, *, families=()):
+def _map(layout, tables, localization, *, families=(), pruned_from: Path | None = None, pruned_paths: set[str] = frozenset()):
     records: dict[str, Any] = {}
-    basic_path = layout.json_dir / "GameplayConfig" / "LevelBasicInfoTable.json"
+    basic_rel = "game/Json/GameplayConfig/LevelBasicInfoTable.json"
+    basic_path = layout.root / basic_rel
+    if not basic_path.is_file() and pruned_from is not None and basic_rel in pruned_paths:
+        basic_path = pruned_from / basic_rel
     basic = _read_object(basic_path)
-    registry_path = layout.json_dir / "GameplayConfig" / "WorldEntityRegistry.json"
+    reg_rel = "game/Json/GameplayConfig/WorldEntityRegistry.json"
+    registry_path = layout.root / reg_rel
+    if not registry_path.is_file() and pruned_from is not None and reg_rel in pruned_paths:
+        registry_path = pruned_from / reg_rel
     if not registry_path.is_file():
         raise ValueError(f"missing Map world registry: {registry_path}")
     from scripts.webui.map.build_map_recovery_data import _registry_by_level
@@ -187,15 +230,32 @@ def _map(layout, tables, localization, *, families=()):
         raise ValueError(f"missing Map level idNum: {basic_path}")
     registry = _registry_by_level(_read_object(registry_path),
                                  {key: int(row["idNum"]) for key, row in basic.items()})
+    pruned_by_family_key: dict[tuple[str, str], list[str]] = {}
+    if pruned_from is not None and pruned_paths:
+        for rel in pruned_paths:
+            parts = rel.split("/")
+            if len(parts) >= 4 and parts[:2] == ["game", "Json"]:
+                fam = parts[2]
+                lvl = parts[3][:-5] if len(parts) == 4 and parts[3].endswith(".json") else parts[3]
+                pruned_by_family_key.setdefault((fam, lvl), []).append(rel)
     for key, row in basic.items():
         _add(records, key, f"LevelBasicInfoTable/{key}", row, localization)
         records[key]["WorldEntityRegistry"] = _registry_records(registry.get(key, {}))
         for family in families:
             folder = layout.json_dir / family / key
             paths = sorted(folder.rglob("*")) if folder.is_dir() else [folder.with_suffix(".json")]
+            seen_rels: set[str] = set()
             for path in paths:
                 if path.is_file():
-                    records[key][path.relative_to(layout.root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+                    rel = path.relative_to(layout.root).as_posix()
+                    seen_rels.add(rel)
+                    records[key][rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+            if pruned_from is not None:
+                for rel in sorted(pruned_by_family_key.get((family, key), ())):
+                    if rel not in seen_rels:
+                        fallback = pruned_from / rel
+                        if fallback.is_file():
+                            records[key][rel] = hashlib.sha256(fallback.read_bytes()).hexdigest()
     return records
 
 
@@ -211,6 +271,101 @@ def _registry_records(bucket):
         result[family] = {key: sorted(values, key=lambda value: json.dumps(value, sort_keys=True))
                           for key, values in entities.items()}
     return result
+
+
+def _ignore_pool_renumbering(old: dict[str, Any], new: dict[str, Any], roots: list[Path]) -> int:
+    """Treat linked payloads that only renumber StringPool indices as unchanged.
+
+    Records fingerprint serialized files by their bytes. A pool rebuild moves
+    indices without changing any string a payload names, so such a file keeps
+    its previous fingerprint and neither marks its record modified nor lists
+    itself as a changed source. Returns how many files were treated so.
+    """
+
+    verdicts: dict[str, bool] = {}
+    for key in old.keys() & new.keys():
+        before, after = old[key], new[key]
+        if not isinstance(before, dict) or not isinstance(after, dict):
+            continue
+        for source in before.keys() & after.keys():
+            if (not source.startswith("game/") or before[source] == after[source]
+                    or not isinstance(before[source], str) or not isinstance(after[source], str)):
+                continue
+            if source not in verdicts:
+                try:
+                    payloads = [(root / source).read_bytes() for root in roots]
+                except OSError:
+                    payloads = None
+                verdicts[source] = payloads is not None and pool_renumbering_only(
+                    source, *payloads, old_root=roots[0], new_root=roots[1])
+            if verdicts[source]:
+                after[source] = before[source]
+    return sum(verdicts.values())
+
+
+def _ignore_unity_location_only(old: dict[str, Any], new: dict[str, Any], roots: list[Path]) -> int:
+    """Treat cutscene Unity objects that differ only in VFS chunk location as unchanged.
+
+    ``$animestudio`` records physical VFS ``*sourceOriginalPath`` and
+    ``*sourceOffset`` metadata alongside the object's serialized payload. A
+    chunk repack changes the row's raw SHA256 without altering any Unity field,
+    PPtr target identity, or ``rawDataSha256``.
+    """
+
+    verdicts: dict[str, bool] = {}
+    stores: list[Any] | None = None
+    try:
+        for key in old.keys() & new.keys():
+            before, after = old[key], new[key]
+            if not isinstance(before, dict) or not isinstance(after, dict):
+                continue
+            for source in before.keys() & after.keys():
+                if not source.startswith(("MonoBehaviour/", "PlayableDirector/")):
+                    continue
+                old_digests, new_digests = before[source], after[source]
+                if (
+                    old_digests == new_digests
+                    or not isinstance(old_digests, list)
+                    or not isinstance(new_digests, list)
+                    or len(old_digests) != len(new_digests)
+                ):
+                    continue
+                if source not in verdicts:
+                    if stores is None:
+                        stores = [open_store_if_present(root) for root in roots]
+                    if stores[0] is None or stores[1] is None:
+                        verdicts[source] = False
+                    else:
+                        kind, object_name = source.split("/", 1)
+                        stripped_sides: list[list[str] | None] = []
+                        for store in stores:
+                            rows = [
+                                row
+                                for row in store.rows(kind, f"{object_name}*.json")
+                                if row.object_name == object_name
+                            ]
+                            if len(rows) != len(old_digests):
+                                stripped_sides.append(None)
+                                break
+                            side_digests: list[str] = []
+                            for row in rows:
+                                stripped = unity_location_stripped_digest(store.read_bytes(kind, row.name))
+                                side_digests.append(stripped or row.sha256)
+                            side_digests.sort()
+                            stripped_sides.append(side_digests)
+                        verdicts[source] = (
+                            len(stripped_sides) == 2
+                            and stripped_sides[0] is not None
+                            and stripped_sides[0] == stripped_sides[1]
+                        )
+                if verdicts[source]:
+                    after[source] = before[source]
+    finally:
+        if stores is not None:
+            for store in stores:
+                if store is not None:
+                    store.close()
+    return sum(verdicts.values())
 
 
 def _file_comparison(source: str, status: str, roots: list[Path]) -> dict[str, Any]:
@@ -246,21 +401,28 @@ def _file_comparison(source: str, status: str, roots: list[Path]) -> dict[str, A
 
 def build_page_updates(previous_root: Path, current_root: Path, *,
                        pages: tuple[str, ...] | None = None,
-                       scan_entries: list[dict[str, Any]] | None = None) -> dict[str, dict[str, Any]]:
+                       scan_entries: list[dict[str, Any]] | None = None,
+                       state_dir: Path | None = None) -> dict[str, dict[str, Any]]:
     """Return independently available, uncapped page sidecars for two exports."""
     selected = set(pages) if pages is not None else {'story', 'gameplay', 'map', 'reference', 'activities'}
     if selected - {'story', 'gameplay', 'map', 'reference', 'activities'}:
         raise ValueError(f'unknown update page selection: {sorted(selected)}')
     result = {}
     layouts = [ExportLayout(previous_root), ExportLayout(current_root)]
+    pruned_paths = _pruned_previous_paths(previous_root, current_root, state_dir)
     tables = []
     diagnostics = []
-    for layout in layouts:
+    for idx, layout in enumerate(layouts):
         loaded = {}
         try:
             layout.require()
             for path in sorted(layout.table_dir.glob("*.json")):
                 loaded[path.stem] = _read_object(path)
+            if idx == 0 and pruned_paths:
+                for rel in sorted(p for p in pruned_paths if p.startswith("game/Table/") and p.endswith(".json")):
+                    stem = Path(rel).stem
+                    if stem not in loaded:
+                        loaded[stem] = _read_object(current_root / rel)
         except (OSError, ValueError, ExportLayoutError) as exc:
             diagnostics.append(str(exc))
         tables.append(loaded)
@@ -273,9 +435,12 @@ def build_page_updates(previous_root: Path, current_root: Path, *,
     common_tables = tables[0].keys() & tables[1].keys()
     tables = [{name: side[name] for name in common_tables} for side in tables]
     include_unity = all(layout.unity_store_path.is_file() for layout in layouts)
-    file_families = {path.name for path in layouts[0].json_dir.iterdir() if path.is_dir()} & {
-        path.name for path in layouts[1].json_dir.iterdir() if path.is_dir()
-    } if all(layout.json_dir.is_dir() for layout in layouts) else set()
+    prev_json_families = {path.name for path in layouts[0].json_dir.iterdir() if path.is_dir()} if layouts[0].json_dir.is_dir() else set()
+    if pruned_paths:
+        prev_json_families.update(p.split("/")[2] for p in pruned_paths if p.startswith("game/Json/") and len(p.split("/")) >= 4)
+    file_families = prev_json_families & (
+        {path.name for path in layouts[1].json_dir.iterdir() if path.is_dir()} if layouts[1].json_dir.is_dir() else set()
+    )
     map_families = [name for name in ("LevelConfig", "LevelData", "LevelScriptData", "MapConfig")
                     if name in file_families]
     # Reuse only the completed comparison from this same two-export scan.
@@ -291,8 +456,16 @@ def build_page_updates(previous_root: Path, current_root: Path, *,
     }
     for page, projector, required in (
         ("story", lambda layout, rows, text: _story(layout, rows, text, include_unity=include_unity), ("DialogTextTable", "TextTable")),
-        ("gameplay", lambda layout, rows, text: _gameplay(layout, rows, text, file_families=file_families), (*GAMEPLAY_TABLES.values(), "ItemTable")),
-        ("map", lambda layout, rows, text: _map(layout, rows, text, families=map_families), ()),
+        ("gameplay", lambda layout, rows, text: _gameplay(
+            layout, rows, text, file_families=file_families,
+            pruned_from=current_root if layout is layouts[0] else None,
+            pruned_paths=pruned_paths if layout is layouts[0] else frozenset(),
+        ), (*GAMEPLAY_TABLES.values(), "ItemTable")),
+        ("map", lambda layout, rows, text: _map(
+            layout, rows, text, families=map_families,
+            pruned_from=current_root if layout is layouts[0] else None,
+            pruned_paths=pruned_paths if layout is layouts[0] else frozenset(),
+        ), ()),
     ):
         if page not in selected:
             continue
@@ -325,6 +498,11 @@ def build_page_updates(previous_root: Path, current_root: Path, *,
             old, new = [projector(layout, side, text) for layout, side, text in zip(layouts, page_tables, localization)]
             if not old or not new:
                 raise ValueError(f"empty {page} source catalog")
+            payload["poolRenumberedOnlyFiles"] = _ignore_pool_renumbering(
+                old, new, [previous_root, current_root])
+            if page == "story" and include_unity:
+                payload["unityLocationOnlySources"] = _ignore_unity_location_only(
+                    old, new, [previous_root, current_root])
             for key in sorted(old.keys() | new.keys()):
                 status = "added" if key not in old else "deleted" if key not in new else "modified"
                 if status == "modified" and old[key] == new[key]:

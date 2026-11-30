@@ -20,7 +20,7 @@
     "data-files-sort": "data-files-q", "reference-sort": "reference-q",
     "activities-sort": "activities-q", "characters-sort": "characters-q", "battle-sort": "battle-q",
   };
-  const descending = new Set(["size-delta", "line-delta", "stories", "bytes", "files", "identities", "evidence_groups", "assets", "names", "sources"]);
+  const descending = new Set(["old-size", "new-size", "size-delta", "line-delta", "stories", "bytes", "files", "identities", "evidence_groups", "assets", "names", "sources"]);
   const defaultsDescending = (value) => descending.has(value) || value.startsWith("equipment-attribute:");
   const text = (en, zh) => window.WEBUI_UI_LOCALE === "en" ? en : zh;
   function sync(binding) {
