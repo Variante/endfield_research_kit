@@ -6814,6 +6814,107 @@
           "nativeValueType": "Beyond.Gameplay.AI.GroupAIIdentitySelect"
         }
       }
+    },
+    "GameplayConfig/FastCollisionConfig.json": {
+      "nodes": {
+        "$": {
+          "types": [
+            "object"
+          ],
+          "shapes": [
+            [
+              "triggerCollisionMatrix"
+            ]
+          ]
+        },
+        "$.triggerCollisionMatrix": {
+          "types": [
+            "array"
+          ]
+        },
+        "$.triggerCollisionMatrix[]": {
+          "types": [
+            "integer"
+          ]
+        }
+      },
+      "taggedObjects": {},
+      "dynamicDictionaries": {}
+    },
+    "GameplayConfig/GameplayCenterConfig.json": {
+      "nodes": {
+        "$": {
+          "types": [
+            "object"
+          ],
+          "shapes": [
+            [
+              "externalModeRuleIds"
+            ]
+          ]
+        },
+        "$.externalModeRuleIds": {
+          "types": [
+            "object"
+          ]
+        },
+        "$.externalModeRuleIds.*": {
+          "types": [
+            "object"
+          ],
+          "allowedTags": [
+            "Beyond.Gameplay.Core.GameplayCenterConfig+ConstRuleIdGetterData, Gameplay.Beyond",
+            "Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData, Gameplay.Beyond"
+          ]
+        },
+        "@Beyond.Gameplay.Core.GameplayCenterConfig+ConstRuleIdGetterData, Gameplay.Beyond.ruleId": {
+          "types": [
+            "string"
+          ]
+        },
+        "@Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData, Gameplay.Beyond.ruleIds": {
+          "types": [
+            "object"
+          ]
+        },
+        "@Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData, Gameplay.Beyond.ruleIds.*": {
+          "types": [
+            "string"
+          ]
+        }
+      },
+      "taggedObjects": {
+        "Beyond.Gameplay.Core.GameplayCenterConfig+ConstRuleIdGetterData, Gameplay.Beyond": {
+          "shapes": [
+            [
+              "$type",
+              "ruleId"
+            ]
+          ]
+        },
+        "Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData, Gameplay.Beyond": {
+          "shapes": [
+            [
+              "$type",
+              "ruleIds"
+            ]
+          ]
+        }
+      },
+      "dynamicDictionaries": {
+        "$.externalModeRuleIds": {
+          "keyPattern": "^(?:None|GM|Performance|SweetPie)$",
+          "valuePath": "$.externalModeRuleIds.*",
+          "nativeKeyType": "Beyond.Gameplay.Core.GameplayCenterExternalMode",
+          "nativeValueType": "Beyond.Gameplay.Core.GameplayCenterConfig+ExternalModeRuleIdGetterData"
+        },
+        "@Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData, Gameplay.Beyond.ruleIds": {
+          "keyPattern": "^.*$",
+          "valuePath": "@Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData, Gameplay.Beyond.ruleIds.*",
+          "nativeKeyType": "string",
+          "nativeValueType": "string"
+        }
+      }
     }
   }
 }

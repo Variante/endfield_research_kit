@@ -1,0 +1,1777 @@
+{
+  "schema": "endfield.skeletal-morph-native.v1",
+  "status": "exact-current-build",
+  "nativeInputs": {
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
+  },
+  "proof": {
+    "readerOffsets": {
+      "currentPtr": 80,
+      "bufferLength": 48,
+      "advancedCount": 64,
+      "consumed": 68
+    },
+    "primitiveHelpers": {
+      "bool:71214944": {
+        "targetRva": 71214944,
+        "codeWindows": [
+          {
+            "startRva": 71214944,
+            "endRva": 71215026,
+            "sha256": "CE0524E1318EACC3E30292541007C8E439B78A240B51A52855C6233305356BF9",
+            "boundary": "complete owned helper body"
+          },
+          {
+            "startRva": 102563746,
+            "endRva": 102563791,
+            "sha256": "EC041BB67EA20785B18B5C000E70A20C4A73FC8FA89D87448326137C60EDB89A",
+            "boundary": "complete owned helper fragment"
+          }
+        ]
+      },
+      "float32:71214400": {
+        "targetRva": 71214400,
+        "codeWindows": [
+          {
+            "startRva": 71214400,
+            "endRva": 71214483,
+            "sha256": "B11710C203EBD573923CAC216815B201DEA2A0D60BB9ABB013FDBECCF4BC2193",
+            "boundary": "complete owned helper body"
+          },
+          {
+            "startRva": 102563520,
+            "endRva": 102563565,
+            "sha256": "CA8571E47DE1F3A2B7D27FBAE8F3EA0D04CA2E3D994CC79E3BFC1039012B62A6",
+            "boundary": "complete owned helper fragment"
+          }
+        ]
+      },
+      "header:71214848": {
+        "targetRva": 71214848,
+        "codeWindows": [
+          {
+            "startRva": 71214848,
+            "endRva": 71214935,
+            "sha256": "3AF2F20AF3B4E554410F869DB240144F8C53D351C37A84D2A575397B8FC0DAD4",
+            "boundary": "complete owned helper body"
+          },
+          {
+            "startRva": 102563700,
+            "endRva": 102563745,
+            "sha256": "3237BB193946D8E3E03B6350E65703C9C5202C8DEEFC679E4A540E71833461E6",
+            "boundary": "complete owned helper fragment"
+          }
+        ]
+      },
+      "int32:71213024": {
+        "targetRva": 71213024,
+        "codeWindows": [
+          {
+            "startRva": 71213024,
+            "endRva": 71213104,
+            "sha256": "0E7E01966B13E5E4FB21A306C136D39589494D9F5312BE3D172473F30D5934B6",
+            "boundary": "complete owned helper body"
+          },
+          {
+            "startRva": 102563474,
+            "endRva": 102563519,
+            "sha256": "CEC0D7365BFFA87A2045A8CB5A3328E7681A0D9303C4DDCD289512E8F54E04B6",
+            "boundary": "complete owned helper fragment"
+          }
+        ]
+      }
+    },
+    "animationCurve": {
+      "storedMemberCount": 3,
+      "keyframeBytes": 28,
+      "keyframeFields": [
+        {
+          "fieldName": "m_Time",
+          "declaredType": "float",
+          "wireOffset": 0
+        },
+        {
+          "fieldName": "m_Value",
+          "declaredType": "float",
+          "wireOffset": 4
+        },
+        {
+          "fieldName": "m_InTangent",
+          "declaredType": "float",
+          "wireOffset": 8
+        },
+        {
+          "fieldName": "m_OutTangent",
+          "declaredType": "float",
+          "wireOffset": 12
+        },
+        {
+          "fieldName": "m_WeightedMode",
+          "declaredType": "int",
+          "wireOffset": 16
+        },
+        {
+          "fieldName": "m_InWeight",
+          "declaredType": "float",
+          "wireOffset": 20
+        },
+        {
+          "fieldName": "m_OutWeight",
+          "declaredType": "float",
+          "wireOffset": 24
+        }
+      ]
+    },
+    "enums": {
+      "PhonemePoseLipsType": {
+        "typeName": "Beyond.Gameplay.Core.PhonemePoseLipsType",
+        "typeDefinition": 13782,
+        "backingType": "int",
+        "width": 4,
+        "members": [
+          {
+            "id": 0,
+            "name": "None"
+          },
+          {
+            "id": 1,
+            "name": "Normal"
+          },
+          {
+            "id": 2,
+            "name": "Happy"
+          },
+          {
+            "id": 3,
+            "name": "Sad"
+          },
+          {
+            "id": 4,
+            "name": "Surprised"
+          },
+          {
+            "id": 5,
+            "name": "Angry"
+          }
+        ]
+      },
+      "ESkeletalMorphJsonAssetType": {
+        "typeName": "Beyond.Gameplay.View.SkeletalMorph.ESkeletalMorphJsonAssetType",
+        "typeDefinition": 9629,
+        "backingType": "int",
+        "width": 4,
+        "members": [
+          {
+            "id": 0,
+            "name": "Invalid"
+          },
+          {
+            "id": 1,
+            "name": "Pose"
+          },
+          {
+            "id": 2,
+            "name": "Emotion"
+          },
+          {
+            "id": 3,
+            "name": "Animation"
+          },
+          {
+            "id": 4,
+            "name": "LipSync"
+          }
+        ]
+      }
+    },
+    "loader": {
+      "schemaVersion": 1,
+      "animationJsonDataRootPath": "Data/Json/SkeletalMorph/SkeletalMorphAnim/",
+      "lipSyncJsonPath": "Data/Json/SkeletalMorph/SkeletalMorphAnim/lip_sync.json",
+      "getJsonAssetTypeLiterals": [
+        "Data/Json/SkeletalMorph/SkeletalMorphAnim/Pose/",
+        "Data/Json/SkeletalMorph/SkeletalMorphAnim/Emotion/",
+        "Data/Json/SkeletalMorph/SkeletalMorphAnim/MorphAnimation/",
+        "/MorphAnimSO/"
+      ],
+      "methods": [
+        [
+          60468,
+          "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphJsonAssetLoader",
+          "GetJsonAssetType",
+          129484716
+        ],
+        [
+          60494,
+          "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphJsonAssetLoader",
+          "_IsSchemaValid",
+          78558304
+        ]
+      ],
+      "codeWindows": [
+        {
+          "startRva": 129484716,
+          "endRva": 129485020,
+          "sha256": "7720DEECBAE401DDB8EE19D3DF0F4D0AAB91A1CF5087A696CAB3C09B4737B5A7",
+          "boundary": "complete GetJsonAssetType body"
+        },
+        {
+          "startRva": 78558304,
+          "endRva": 78558476,
+          "sha256": "022EB42E6519F6763B2B7E620B8A4C81E25E587D745EA21089A0A0FBA3E08C47",
+          "boundary": "complete _IsSchemaValid body"
+        },
+        {
+          "startRva": 105594824,
+          "endRva": 105594929,
+          "sha256": "C956754668DE5A58F3E8BC49A257A3F5F01747A9A1470937BE95C2BF91F97057",
+          "boundary": "complete _IsSchemaValid fragment"
+        }
+      ]
+    },
+    "wrappers": {
+      "SkeletalMorphAnimJsonData": {
+        "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+        "wrappedType": "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphAnimJsonData",
+        "typeDefinition": 22705,
+        "serializedMemberCount": 15,
+        "ignoredFields": [],
+        "headerCallRva": 90434442,
+        "headerTargetRva": 71214848,
+        "memberCountInstruction": {
+          "rva": 90434475,
+          "hex": "4080FE0F"
+        },
+        "methods": [
+          [
+            170142,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+            "Deserialize",
+            90434400
+          ],
+          [
+            170143,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack+Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPackFormatter",
+            "Deserialize",
+            90434304
+          ]
+        ],
+        "codeWindows": [
+          {
+            "startRva": 90434400,
+            "endRva": 90434455,
+            "sha256": "0F21EB7276D08A82190197DFE051996E20FD68DD5D589A8BB894987488D20163",
+            "boundary": "complete owned reader or formatter body"
+          },
+          {
+            "startRva": 90434455,
+            "endRva": 90435038,
+            "sha256": "F61678DB9738C3731F16C1EA03FAC241D49DF0565B6DE22D4F72435451BBBC87",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 90435038,
+            "endRva": 90435049,
+            "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 90435049,
+            "endRva": 90435055,
+            "sha256": "1C1E2E43DE1352EE80B6C2D063071770AAC43C82F21F1122D1AE002F14AD938B",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 90435055,
+            "endRva": 90435115,
+            "sha256": "D5245B539347B1618441D872A298BC3EE59706DCF2FEF0D38243BB3D7CE8FDA8",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107111428,
+            "endRva": 107111535,
+            "sha256": "43A705AACA541D2FB8450BCDB4B457EA6C490F7CED60407D3F7FBC7F7BC609D4",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107111535,
+            "endRva": 107111556,
+            "sha256": "3EBDBCB6D0AD8D14C17AA0F7460897757DB45342948A5C86EA9F59184D2E2688",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 90434304,
+            "endRva": 90434397,
+            "sha256": "BF7DB107A0E7A1DDEC583B7D12B9E1A0BC507B1143BDCD6183381FEB8FEACB7A",
+            "boundary": "complete owned reader or formatter body"
+          }
+        ],
+        "fields": [
+          {
+            "name": "browCurveL",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>",
+            "kind": "list",
+            "instanceFieldOffset": 48,
+            "readCallRva": 90434498,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90434521,
+            "setterMethod": [
+              170124,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___browCurveL__",
+              75468048
+            ],
+            "context": {
+              "instructionRva": 90434485,
+              "instructionHex": "488B15A4C3BD09",
+              "usageCellRva": 253865824,
+              "usageRawHex": "9B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658381,
+              "methodSpec": [
+                458089,
+                -1,
+                63687
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>"
+              ]
+            }
+          },
+          {
+            "name": "browCurveR",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>",
+            "kind": "list",
+            "instanceFieldOffset": 56,
+            "readCallRva": 90434539,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90434562,
+            "setterMethod": [
+              170125,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___browCurveR__",
+              75468096
+            ],
+            "context": {
+              "instructionRva": 90434526,
+              "instructionHex": "488B157BC3BD09",
+              "usageCellRva": 253865824,
+              "usageRawHex": "9B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658381,
+              "methodSpec": [
+                458089,
+                -1,
+                63687
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>"
+              ]
+            }
+          },
+          {
+            "name": "duration",
+            "declaredType": "float",
+            "kind": "float32",
+            "instanceFieldOffset": 36,
+            "readCallRva": 90434573,
+            "readTargetRva": 71214400,
+            "setterCallRva": 90434596,
+            "setterMethod": [
+              170126,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___duration__",
+              108442416
+            ]
+          },
+          {
+            "name": "eyeCurveL",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>",
+            "kind": "list",
+            "instanceFieldOffset": 64,
+            "readCallRva": 90434614,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90434637,
+            "setterMethod": [
+              170127,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___eyeCurveL__",
+              75468144
+            ],
+            "context": {
+              "instructionRva": 90434601,
+              "instructionHex": "488B1530C3BD09",
+              "usageCellRva": 253865824,
+              "usageRawHex": "9B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658381,
+              "methodSpec": [
+                458089,
+                -1,
+                63687
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>"
+              ]
+            }
+          },
+          {
+            "name": "eyeCurveR",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>",
+            "kind": "list",
+            "instanceFieldOffset": 72,
+            "readCallRva": 90434655,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90434678,
+            "setterMethod": [
+              170128,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___eyeCurveR__",
+              75468000
+            ],
+            "context": {
+              "instructionRva": 90434642,
+              "instructionHex": "488B1507C3BD09",
+              "usageCellRva": 253865824,
+              "usageRawHex": "9B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658381,
+              "methodSpec": [
+                458089,
+                -1,
+                63687
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>"
+              ]
+            }
+          },
+          {
+            "name": "isAdditiveClip",
+            "declaredType": "bool",
+            "kind": "bool",
+            "instanceFieldOffset": 40,
+            "readCallRva": 90434689,
+            "readTargetRva": 71214944,
+            "setterCallRva": 90434712,
+            "setterMethod": [
+              170129,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___isAdditiveClip__",
+              108460016
+            ]
+          },
+          {
+            "name": "isOverride",
+            "declaredType": "bool",
+            "kind": "bool",
+            "instanceFieldOffset": 41,
+            "readCallRva": 90434723,
+            "readTargetRva": 71214944,
+            "setterCallRva": 90434746,
+            "setterMethod": [
+              170130,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___isOverride__",
+              108468700
+            ]
+          },
+          {
+            "name": "isPauseAutoBlink",
+            "declaredType": "bool",
+            "kind": "bool",
+            "instanceFieldOffset": 42,
+            "readCallRva": 90434757,
+            "readTargetRva": 71214944,
+            "setterCallRva": 90434780,
+            "setterMethod": [
+              170131,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___isPauseAutoBlink__",
+              108469492
+            ]
+          },
+          {
+            "name": "lEarCurve",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>",
+            "kind": "list",
+            "instanceFieldOffset": 96,
+            "readCallRva": 90434798,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90434821,
+            "setterMethod": [
+              170132,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___lEarCurve__",
+              75505088
+            ],
+            "context": {
+              "instructionRva": 90434785,
+              "instructionHex": "488B1578C2BD09",
+              "usageCellRva": 253865824,
+              "usageRawHex": "9B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658381,
+              "methodSpec": [
+                458089,
+                -1,
+                63687
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>"
+              ]
+            }
+          },
+          {
+            "name": "mouthCurve",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>",
+            "kind": "list",
+            "instanceFieldOffset": 80,
+            "readCallRva": 90434839,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90434862,
+            "setterMethod": [
+              170133,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___mouthCurve__",
+              75496480
+            ],
+            "context": {
+              "instructionRva": 90434826,
+              "instructionHex": "488B154FC2BD09",
+              "usageCellRva": 253865824,
+              "usageRawHex": "9B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658381,
+              "methodSpec": [
+                458089,
+                -1,
+                63687
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>"
+              ]
+            }
+          },
+          {
+            "name": "name",
+            "declaredType": "string",
+            "kind": "string",
+            "instanceFieldOffset": 24,
+            "readCallRva": 90434873,
+            "readTargetRva": 71202416,
+            "setterCallRva": 90434896,
+            "setterMethod": [
+              170134,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___name__",
+              71194976
+            ]
+          },
+          {
+            "name": "otherCurve",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>",
+            "kind": "list",
+            "instanceFieldOffset": 88,
+            "readCallRva": 90434914,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90434933,
+            "setterMethod": [
+              170135,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___otherCurve__",
+              75496144
+            ],
+            "context": {
+              "instructionRva": 90434901,
+              "instructionHex": "488B1504C2BD09",
+              "usageCellRva": 253865824,
+              "usageRawHex": "9B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658381,
+              "methodSpec": [
+                458089,
+                -1,
+                63687
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>"
+              ]
+            }
+          },
+          {
+            "name": "rEarCurve",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>",
+            "kind": "list",
+            "instanceFieldOffset": 104,
+            "readCallRva": 90434951,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90434970,
+            "setterMethod": [
+              170136,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___rEarCurve__",
+              75496096
+            ],
+            "context": {
+              "instructionRva": 90434938,
+              "instructionHex": "488B15DFC1BD09",
+              "usageCellRva": 253865824,
+              "usageRawHex": "9B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658381,
+              "methodSpec": [
+                458089,
+                -1,
+                63687
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData>"
+              ]
+            }
+          },
+          {
+            "name": "schemaVersion",
+            "declaredType": "int",
+            "kind": "scalar32",
+            "instanceFieldOffset": 16,
+            "readCallRva": 90434981,
+            "readTargetRva": 71213024,
+            "setterCallRva": 90434999,
+            "setterMethod": [
+              170137,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___schemaVersion__",
+              108442616
+            ]
+          },
+          {
+            "name": "tagId",
+            "declaredType": "int",
+            "kind": "scalar32",
+            "instanceFieldOffset": 32,
+            "readCallRva": 90435010,
+            "readTargetRva": 71213024,
+            "setterCallRva": 90435028,
+            "setterMethod": [
+              170138,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphAnimJsonDataForMemoryPack",
+              "set___tagId__",
+              108442448
+            ]
+          }
+        ]
+      },
+      "SkeletalMorphPoseJsonData": {
+        "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+        "wrappedType": "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphPoseJsonData",
+        "typeDefinition": 22703,
+        "serializedMemberCount": 9,
+        "ignoredFields": [],
+        "headerCallRva": 90785466,
+        "headerTargetRva": 71214848,
+        "memberCountInstruction": {
+          "rva": 90785499,
+          "hex": "4080FE09"
+        },
+        "methods": [
+          [
+            170116,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+            "Deserialize",
+            90785424
+          ],
+          [
+            170117,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack+Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPackFormatter",
+            "Deserialize",
+            90785328
+          ]
+        ],
+        "codeWindows": [
+          {
+            "startRva": 90785424,
+            "endRva": 90785479,
+            "sha256": "788E8BCC6FBD58689D09D5B6AD66A7C640BE90B4567391264DE77D527D9411BE",
+            "boundary": "complete owned reader or formatter body"
+          },
+          {
+            "startRva": 90785479,
+            "endRva": 90785845,
+            "sha256": "59F27A96619D8D37A197973929F185BD4A224ABAB950B6B84D6DF9C96247D7AB",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 90785845,
+            "endRva": 90785856,
+            "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 90785856,
+            "endRva": 90785862,
+            "sha256": "73C3687AC137C68C2C6FF024DDB20E049CD75C051F6095193B5C9B4246A9918C",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 90785862,
+            "endRva": 90785922,
+            "sha256": "E79D5711155083DEC86AD6B348D8EBB2BA44992429B7F9581E7545003CBB95CB",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107137546,
+            "endRva": 107137653,
+            "sha256": "9E97227F80B28BEFF45CA5E4153389974AE44B6A1BEE0D1130088E7C2A1910AC",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107137653,
+            "endRva": 107137674,
+            "sha256": "3874318B614CA841B8A318AC91981A51C250ECD86ACACE6EBBA5241FD3A59FD7",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 90785328,
+            "endRva": 90785421,
+            "sha256": "C436BDABBF3F0B0341D8DAA49AC43781CF877E0BAE6162751018A2FE16D5F951",
+            "boundary": "complete owned reader or formatter body"
+          }
+        ],
+        "fields": [
+          {
+            "name": "browValueL",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>",
+            "kind": "list",
+            "instanceFieldOffset": 32,
+            "readCallRva": 90785522,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90785545,
+            "setterMethod": [
+              170104,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___browValueL__",
+              75486528
+            ],
+            "context": {
+              "instructionRva": 90785509,
+              "instructionHex": "488B15E467B809",
+              "usageCellRva": 253865680,
+              "usageRawHex": "4B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658341,
+              "methodSpec": [
+                458089,
+                -1,
+                63665
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>"
+              ]
+            }
+          },
+          {
+            "name": "browValueR",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>",
+            "kind": "list",
+            "instanceFieldOffset": 40,
+            "readCallRva": 90785563,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90785586,
+            "setterMethod": [
+              170105,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___browValueR__",
+              75486480
+            ],
+            "context": {
+              "instructionRva": 90785550,
+              "instructionHex": "488B15BB67B809",
+              "usageCellRva": 253865680,
+              "usageRawHex": "4B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658341,
+              "methodSpec": [
+                458089,
+                -1,
+                63665
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>"
+              ]
+            }
+          },
+          {
+            "name": "eyeValueL",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>",
+            "kind": "list",
+            "instanceFieldOffset": 48,
+            "readCallRva": 90785604,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90785627,
+            "setterMethod": [
+              170106,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___eyeValueL__",
+              75468048
+            ],
+            "context": {
+              "instructionRva": 90785591,
+              "instructionHex": "488B159267B809",
+              "usageCellRva": 253865680,
+              "usageRawHex": "4B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658341,
+              "methodSpec": [
+                458089,
+                -1,
+                63665
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>"
+              ]
+            }
+          },
+          {
+            "name": "eyeValueR",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>",
+            "kind": "list",
+            "instanceFieldOffset": 56,
+            "readCallRva": 90785645,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90785668,
+            "setterMethod": [
+              170107,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___eyeValueR__",
+              75468096
+            ],
+            "context": {
+              "instructionRva": 90785632,
+              "instructionHex": "488B156967B809",
+              "usageCellRva": 253865680,
+              "usageRawHex": "4B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658341,
+              "methodSpec": [
+                458089,
+                -1,
+                63665
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>"
+              ]
+            }
+          },
+          {
+            "name": "isAdditivePose",
+            "declaredType": "bool",
+            "kind": "bool",
+            "instanceFieldOffset": 80,
+            "readCallRva": 90785679,
+            "readTargetRva": 71214944,
+            "setterCallRva": 90785702,
+            "setterMethod": [
+              170108,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___isAdditivePose__",
+              108442532
+            ]
+          },
+          {
+            "name": "mouthValue",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>",
+            "kind": "list",
+            "instanceFieldOffset": 64,
+            "readCallRva": 90785720,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90785739,
+            "setterMethod": [
+              170109,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___mouthValue__",
+              75468144
+            ],
+            "context": {
+              "instructionRva": 90785707,
+              "instructionHex": "488B151E67B809",
+              "usageCellRva": 253865680,
+              "usageRawHex": "4B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658341,
+              "methodSpec": [
+                458089,
+                -1,
+                63665
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>"
+              ]
+            }
+          },
+          {
+            "name": "name",
+            "declaredType": "string",
+            "kind": "string",
+            "instanceFieldOffset": 24,
+            "readCallRva": 90785750,
+            "readTargetRva": 71202416,
+            "setterCallRva": 90785769,
+            "setterMethod": [
+              170110,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___name__",
+              71194976
+            ]
+          },
+          {
+            "name": "otherValue",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>",
+            "kind": "list",
+            "instanceFieldOffset": 72,
+            "readCallRva": 90785787,
+            "readTargetRva": 79652656,
+            "setterCallRva": 90785806,
+            "setterMethod": [
+              170111,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___otherValue__",
+              75468000
+            ],
+            "context": {
+              "instructionRva": 90785774,
+              "instructionHex": "488B15DB66B809",
+              "usageCellRva": 253865680,
+              "usageRawHex": "4B1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658341,
+              "methodSpec": [
+                458089,
+                -1,
+                63665
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue>"
+              ]
+            }
+          },
+          {
+            "name": "schemaVersion",
+            "declaredType": "int",
+            "kind": "scalar32",
+            "instanceFieldOffset": 16,
+            "readCallRva": 90785817,
+            "readTargetRva": 71213024,
+            "setterCallRva": 90785835,
+            "setterMethod": [
+              170112,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphPoseJsonDataForMemoryPack",
+              "set___schemaVersion__",
+              108442616
+            ]
+          }
+        ]
+      },
+      "SkeletalMorphEmotionJsonData": {
+        "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+        "wrappedType": "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphEmotionJsonData",
+        "typeDefinition": 22707,
+        "serializedMemberCount": 12,
+        "ignoredFields": [
+          "blinkAnimation",
+          "speyeAnimation",
+          "microExpressionPoses"
+        ],
+        "headerCallRva": 93743466,
+        "headerTargetRva": 71214848,
+        "memberCountInstruction": {
+          "rva": 93743499,
+          "hex": "4080FE0C"
+        },
+        "methods": [
+          [
+            170165,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+            "Deserialize",
+            93743424
+          ],
+          [
+            170166,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack+Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPackFormatter",
+            "Deserialize",
+            93743328
+          ]
+        ],
+        "codeWindows": [
+          {
+            "startRva": 93743424,
+            "endRva": 93743479,
+            "sha256": "F7CFCCB4980D6D3EC74FED208C7888385E04846B47000AA980C2265F77D3A9E4",
+            "boundary": "complete owned reader or formatter body"
+          },
+          {
+            "startRva": 93743479,
+            "endRva": 93743925,
+            "sha256": "972CE00406694C1F5010AAD45B16F4C73217EF7BEAA182D3B073144FFACB39D4",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 93743925,
+            "endRva": 93743936,
+            "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 93743936,
+            "endRva": 93743942,
+            "sha256": "2B67D970A32F60B2681B1C18FCA369D600ED69EF3BCCC50003200EC19A39EB04",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 93743942,
+            "endRva": 93744026,
+            "sha256": "1F996442322C3C6567F70A9E2304D54C4302A791DB93BF9414D1DE90B8FDFA92",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107387626,
+            "endRva": 107387733,
+            "sha256": "9E91EF00D9C5140E2E1524F3BE9FE15900F32F908B7A0121F7E54CFC7F43AE61",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107387733,
+            "endRva": 107387754,
+            "sha256": "5E96CDDD99927407688E2C0E9E8AC3CAA3D9E574E83B5D8736024782446525EB",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 93743328,
+            "endRva": 93743421,
+            "sha256": "E2769AAD5A410A77068AAB4D97E6A9F5436709B3F0B8494A3B6E65A250C33A82",
+            "boundary": "complete owned reader or formatter body"
+          }
+        ],
+        "fields": [
+          {
+            "name": "blinkAnimationJsonPath",
+            "declaredType": "string",
+            "kind": "string",
+            "instanceFieldOffset": 48,
+            "readCallRva": 93743515,
+            "readTargetRva": 71202416,
+            "setterCallRva": 93743538,
+            "setterMethod": [
+              170150,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___blinkAnimationJsonPath__",
+              75468048
+            ]
+          },
+          {
+            "name": "blinkInterval",
+            "declaredType": "float",
+            "kind": "float32",
+            "instanceFieldOffset": 40,
+            "readCallRva": 93743549,
+            "readTargetRva": 71214400,
+            "setterCallRva": 93743572,
+            "setterMethod": [
+              170151,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___blinkInterval__",
+              108449580
+            ]
+          },
+          {
+            "name": "blinkIntervalRandomRange",
+            "declaredType": "float",
+            "kind": "float32",
+            "instanceFieldOffset": 44,
+            "readCallRva": 93743583,
+            "readTargetRva": 71214400,
+            "setterCallRva": 93743606,
+            "setterMethod": [
+              170152,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___blinkIntervalRandomRange__",
+              108466360
+            ]
+          },
+          {
+            "name": "blinkSpeed",
+            "declaredType": "float",
+            "kind": "float32",
+            "instanceFieldOffset": 56,
+            "readCallRva": 93743617,
+            "readTargetRva": 71214400,
+            "setterCallRva": 93743640,
+            "setterMethod": [
+              170153,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___blinkSpeed__",
+              108449796
+            ]
+          },
+          {
+            "name": "emotionRemainedDegree",
+            "declaredType": "float",
+            "kind": "float32",
+            "instanceFieldOffset": 92,
+            "readCallRva": 93743651,
+            "readTargetRva": 71214400,
+            "setterCallRva": 93743674,
+            "setterMethod": [
+              170154,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___emotionRemainedDegree__",
+              108465804
+            ]
+          },
+          {
+            "name": "microExpressionPoseJsonPaths",
+            "declaredType": "string[]",
+            "kind": "array",
+            "instanceFieldOffset": 80,
+            "readCallRva": 93743692,
+            "readTargetRva": 82987984,
+            "setterCallRva": 93743715,
+            "setterMethod": [
+              170155,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___microExpressionPoseJsonPaths__",
+              75496480
+            ],
+            "context": {
+              "instructionRva": 93743679,
+              "instructionHex": "488B15F23E8109",
+              "usageCellRva": 253208888,
+              "usageRawHex": "AF1514C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658135,
+              "methodSpec": [
+                458096,
+                -1,
+                924
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadArray",
+              "classArguments": [],
+              "methodArguments": [
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "name",
+            "declaredType": "string",
+            "kind": "string",
+            "instanceFieldOffset": 24,
+            "readCallRva": 93743726,
+            "readTargetRva": 71202416,
+            "setterCallRva": 93743749,
+            "setterMethod": [
+              170156,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___name__",
+              71194976
+            ]
+          },
+          {
+            "name": "phonemePoseLipsType",
+            "declaredType": "Beyond.Gameplay.Core.PhonemePoseLipsType",
+            "kind": "enum",
+            "instanceFieldOffset": 88,
+            "readCallRva": 93743767,
+            "readTargetRva": 71213024,
+            "setterCallRva": 93743789,
+            "setterMethod": [
+              170157,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___phonemePoseLipsType__",
+              108461376
+            ],
+            "context": {
+              "instructionRva": 93743754,
+              "instructionHex": "488B1597458B09",
+              "usageCellRva": 253866024,
+              "usageRawHex": "8B5D14C000000000",
+              "tag": 6,
+              "methodSpecIndex": 667333,
+              "methodSpec": [
+                458075,
+                -1,
+                43844
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadUnmanaged",
+              "classArguments": [],
+              "methodArguments": [
+                "Beyond.Gameplay.Core.PhonemePoseLipsType"
+              ]
+            }
+          },
+          {
+            "name": "pose",
+            "declaredType": "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphPoseJsonData",
+            "kind": "object",
+            "instanceFieldOffset": 32,
+            "readCallRva": 93743807,
+            "readTargetRva": 67626320,
+            "setterCallRva": 93743826,
+            "setterMethod": [
+              170158,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___pose__",
+              75486528
+            ],
+            "context": {
+              "instructionRva": 93743794,
+              "instructionHex": "488B1567458B09",
+              "usageCellRva": 253866016,
+              "usageRawHex": "F96214C000000000",
+              "tag": 6,
+              "methodSpecIndex": 668028,
+              "methodSpec": [
+                458091,
+                -1,
+                16254
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadValue",
+              "classArguments": [],
+              "methodArguments": [
+                "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphPoseJsonData"
+              ]
+            }
+          },
+          {
+            "name": "schemaVersion",
+            "declaredType": "int",
+            "kind": "scalar32",
+            "instanceFieldOffset": 16,
+            "readCallRva": 93743837,
+            "readTargetRva": 71213024,
+            "setterCallRva": 93743855,
+            "setterMethod": [
+              170159,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___schemaVersion__",
+              108442616
+            ]
+          },
+          {
+            "name": "speyeAnimationJsonPath",
+            "declaredType": "string",
+            "kind": "string",
+            "instanceFieldOffset": 64,
+            "readCallRva": 93743866,
+            "readTargetRva": 71202416,
+            "setterCallRva": 93743885,
+            "setterMethod": [
+              170160,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___speyeAnimationJsonPath__",
+              75468144
+            ]
+          },
+          {
+            "name": "speyeAnimationSpeed",
+            "declaredType": "float",
+            "kind": "float32",
+            "instanceFieldOffset": 72,
+            "readCallRva": 93743896,
+            "readTargetRva": 71214400,
+            "setterCallRva": 93743915,
+            "setterMethod": [
+              170161,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphEmotionJsonDataForMemoryPack",
+              "set___speyeAnimationSpeed__",
+              108451960
+            ]
+          }
+        ]
+      },
+      "SkeletalMorphLipSyncJsonData": {
+        "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonDataForMemoryPack",
+        "wrappedType": "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphLipSyncJsonData",
+        "typeDefinition": 22709,
+        "serializedMemberCount": 2,
+        "ignoredFields": [],
+        "headerCallRva": 99013549,
+        "headerTargetRva": 71214848,
+        "memberCountInstruction": {
+          "rva": 99013582,
+          "hex": "4080FE02"
+        },
+        "methods": [
+          [
+            170178,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonDataForMemoryPack",
+            "Deserialize",
+            99013456
+          ],
+          [
+            170179,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonDataForMemoryPack+Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonDataForMemoryPackFormatter",
+            "Deserialize",
+            99013360
+          ]
+        ],
+        "codeWindows": [
+          {
+            "startRva": 99013456,
+            "endRva": 99013562,
+            "sha256": "0E18A9A6A96B79F6C657AAD8B73D873E69F0C8587922F9106BE0C788BB9E7A76",
+            "boundary": "complete owned reader or formatter body"
+          },
+          {
+            "startRva": 99013562,
+            "endRva": 99013669,
+            "sha256": "1589C56FC601F05075D18B1078783C74382B11260F5E41B69715F38A59FFF8B2",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 99013669,
+            "endRva": 99013680,
+            "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107950734,
+            "endRva": 107950841,
+            "sha256": "D04432AF899C2500029DA35E147B0BEE7AFED504E81184F92BD98DCF1943D089",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107950841,
+            "endRva": 107950862,
+            "sha256": "336EB280F761BC2584E8D1CC9CCC82410E0139AF5117F96FC8C580224876026A",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 99013360,
+            "endRva": 99013449,
+            "sha256": "0EE667DA265A59261EA0FA83730193B90183BFE0A386F376BC92AFF7ACE3577E",
+            "boundary": "complete owned reader or formatter body"
+          }
+        ],
+        "fields": [
+          {
+            "name": "entries",
+            "declaredType": "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphLipSyncJsonEntry>",
+            "kind": "list",
+            "instanceFieldOffset": 24,
+            "readCallRva": 99013605,
+            "readTargetRva": 79652656,
+            "setterCallRva": 99013624,
+            "setterMethod": [
+              170173,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonDataForMemoryPack",
+              "set___entries__",
+              85603120
+            ],
+            "context": {
+              "instructionRva": 99013592,
+              "instructionHex": "488B15D9DC3A09",
+              "usageCellRva": 253866168,
+              "usageRawHex": "9F1714C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658383,
+              "methodSpec": [
+                458089,
+                -1,
+                66584
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadPackable",
+              "classArguments": [],
+              "methodArguments": [
+                "System.Collections.Generic.List`1<Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphLipSyncJsonEntry>"
+              ]
+            }
+          },
+          {
+            "name": "schemaVersion",
+            "declaredType": "int",
+            "kind": "scalar32",
+            "instanceFieldOffset": 16,
+            "readCallRva": 99013635,
+            "readTargetRva": 71213024,
+            "setterCallRva": 99013659,
+            "setterMethod": [
+              170174,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonDataForMemoryPack",
+              "set___schemaVersion__",
+              108442616
+            ]
+          }
+        ]
+      },
+      "SkeletalMorphLipSyncJsonEntry": {
+        "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonEntryForMemoryPack",
+        "wrappedType": "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphLipSyncJsonEntry",
+        "typeDefinition": 22987,
+        "serializedMemberCount": 2,
+        "ignoredFields": [
+          "poses"
+        ],
+        "headerCallRva": 93744170,
+        "headerTargetRva": 71214848,
+        "memberCountInstruction": {
+          "rva": 93744203,
+          "hex": "4080FE02"
+        },
+        "methods": [
+          [
+            172604,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonEntryForMemoryPack",
+            "Deserialize",
+            93744128
+          ],
+          [
+            172605,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonEntryForMemoryPack+Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonEntryForMemoryPackFormatter",
+            "Deserialize",
+            93744032
+          ]
+        ],
+        "codeWindows": [
+          {
+            "startRva": 93744128,
+            "endRva": 93744183,
+            "sha256": "83985EFCBA6A8E927D15A531B291BEF372E805B5541F767AA93AF3AA8A5CA986",
+            "boundary": "complete owned reader or formatter body"
+          },
+          {
+            "startRva": 93744183,
+            "endRva": 93744295,
+            "sha256": "9C36FF169550DB1C2DB84A28B0351FFC3B5AE6C2816038E56353C482A72B2D75",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 93744295,
+            "endRva": 93744378,
+            "sha256": "6589FC4B3669C5128EFF11AEEF48C56FE97446124B6FEE0533202916C71423F5",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 93744378,
+            "endRva": 93744384,
+            "sha256": "0A1DED23E9B9371271BD0AA9BC33C1BB45138981194997D6B084D9757E51C433",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107387754,
+            "endRva": 107387861,
+            "sha256": "0CC7A9C51447FE23FD8B9BFA8D84C854A82DE6DEAC8F02D07A4423BA498E14A2",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107387861,
+            "endRva": 107387882,
+            "sha256": "0CDC6B3518A209EC86ABA0A4D6BB16CC4C2C3BD0F2C675065277FDE62873C65F",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 93744032,
+            "endRva": 93744125,
+            "sha256": "9A74D9F1F2EF28D47B7DE38D8A301F0CAF1FC6297C76B81A6E92F3E8ED234A7C",
+            "boundary": "complete owned reader or formatter body"
+          }
+        ],
+        "fields": [
+          {
+            "name": "lipsType",
+            "declaredType": "Beyond.Gameplay.Core.PhonemePoseLipsType",
+            "kind": "enum",
+            "instanceFieldOffset": 16,
+            "readCallRva": 93744226,
+            "readTargetRva": 71213024,
+            "setterCallRva": 93744248,
+            "setterMethod": [
+              172599,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonEntryForMemoryPack",
+              "set___lipsType__",
+              108442616
+            ],
+            "context": {
+              "instructionRva": 93744213,
+              "instructionHex": "488B15CC438B09",
+              "usageCellRva": 253866024,
+              "usageRawHex": "8B5D14C000000000",
+              "tag": 6,
+              "methodSpecIndex": 667333,
+              "methodSpec": [
+                458075,
+                -1,
+                43844
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadUnmanaged",
+              "classArguments": [],
+              "methodArguments": [
+                "Beyond.Gameplay.Core.PhonemePoseLipsType"
+              ]
+            }
+          },
+          {
+            "name": "poseJsonPaths",
+            "declaredType": "string[]",
+            "kind": "array",
+            "instanceFieldOffset": 24,
+            "readCallRva": 93744266,
+            "readTargetRva": 82987984,
+            "setterCallRva": 93744285,
+            "setterMethod": [
+              172600,
+              "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphLipSyncJsonEntryForMemoryPack",
+              "set___poseJsonPaths__",
+              71194976
+            ],
+            "context": {
+              "instructionRva": 93744253,
+              "instructionHex": "488B15B43C8109",
+              "usageCellRva": 253208888,
+              "usageRawHex": "AF1514C000000000",
+              "tag": 6,
+              "methodSpecIndex": 658135,
+              "methodSpec": [
+                458096,
+                -1,
+                924
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadArray",
+              "classArguments": [],
+              "methodArguments": [
+                "string"
+              ]
+            }
+          }
+        ]
+      },
+      "SkeletalMorphCurveJsonData": {
+        "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphCurveJsonDataForMemoryPack",
+        "wrappedType": "Beyond.Gameplay.View.SkeletalMorph.SkeletalMorphCurveJsonData",
+        "typeDefinition": 22985,
+        "serializedMemberCount": 2,
+        "headerMode": "inline-byte-ff-or-2",
+        "memberCountInstruction": {
+          "rva": 88196561,
+          "hex": "4080FE02"
+        },
+        "methods": [
+          [
+            172591,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphCurveJsonDataForMemoryPack",
+            "Deserialize",
+            88196464
+          ],
+          [
+            172592,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphCurveJsonDataForMemoryPack+Beyond_Gameplay_View_SkeletalMorph_SkeletalMorphCurveJsonDataForMemoryPackFormatter",
+            "Deserialize",
+            88196368
+          ]
+        ],
+        "codeWindows": [
+          {
+            "startRva": 88196464,
+            "endRva": 88196752,
+            "sha256": "7277152ADD7F449CC1CAAEBCD4F02FDB90C32E8FEEFF70EB66A096D973F7D135",
+            "boundary": "complete owned reader or formatter body"
+          },
+          {
+            "startRva": 106868186,
+            "endRva": 106868341,
+            "sha256": "7CC44C4A793993072ED6A397EFE12ADE2751D7A3AC1851B28847FA3B2248C4A2",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 88196368,
+            "endRva": 88196461,
+            "sha256": "0D5110F84E054F92533A10A70B594248FFFDDE244DA8E55051FECADC606D4079",
+            "boundary": "complete owned reader or formatter body"
+          }
+        ],
+        "fields": [
+          {
+            "name": "ctrlName",
+            "declaredType": "string",
+            "kind": "string",
+            "readCallRva": 88196577,
+            "readTargetRva": 71202416,
+            "directInstanceFieldOffset": 16
+          },
+          {
+            "name": "curve",
+            "declaredType": "UnityEngine.AnimationCurve",
+            "kind": "object",
+            "context": {
+              "instructionRva": 88196609,
+              "instructionHex": "488B15C05FD909",
+              "usageCellRva": 253437384,
+              "usageRawHex": "F56114C000000000",
+              "tag": 6,
+              "methodSpecIndex": 667898,
+              "methodSpec": [
+                458091,
+                -1,
+                1920
+              ],
+              "typeName": "MemoryPack.MemoryPackReader",
+              "methodName": "ReadValue",
+              "classArguments": [],
+              "methodArguments": [
+                "UnityEngine.AnimationCurve"
+              ]
+            },
+            "readCallRva": 88196622,
+            "readTargetRva": 67626320,
+            "directInstanceFieldOffset": 24
+          }
+        ]
+      },
+      "MorphCtrlValue": {
+        "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_MorphCtrlValueForMemoryPack",
+        "wrappedType": "Beyond.Gameplay.View.SkeletalMorph.MorphCtrlValue",
+        "isValueType": true,
+        "typeDefinition": 22983,
+        "serializedMemberCount": 2,
+        "headerCallRva": 92298726,
+        "headerTargetRva": 71214848,
+        "memberCountInstruction": {
+          "rva": 92298759,
+          "hex": "4080FE02"
+        },
+        "methods": [
+          [
+            172578,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_MorphCtrlValueForMemoryPack",
+            "Deserialize",
+            92298688
+          ],
+          [
+            172579,
+            "Beyond.MemoryPack.Beyond_Gameplay_View_SkeletalMorph_MorphCtrlValueForMemoryPack+Beyond_Gameplay_View_SkeletalMorph_MorphCtrlValueForMemoryPackFormatter",
+            "Deserialize",
+            92298592
+          ]
+        ],
+        "codeWindows": [
+          {
+            "startRva": 92298688,
+            "endRva": 92298739,
+            "sha256": "EC8ABE79BFFBB6DF063E04427E03FA4660F75F15BFB9F3CDE04C8294226AAD01",
+            "boundary": "complete owned reader or formatter body"
+          },
+          {
+            "startRva": 92298739,
+            "endRva": 92298823,
+            "sha256": "41FCFCF06BB169BBF405EEC1CDBAB2896EB1F48CA64F692A673F41BFC8188756",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 92298823,
+            "endRva": 92298882,
+            "sha256": "E2CC8D35F98F3046DC30822B538F4FFF6805C5654447D1D8A544A802A7D4D38F",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 92298882,
+            "endRva": 92298888,
+            "sha256": "473927AB0C94C599587CBF973CD6ED6E714D5E6675D9F31C127E2A9A46F2A805",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107257096,
+            "endRva": 107257197,
+            "sha256": "754B4C81E0C1FEE84AFE7D2C268C8B111C32184A084F5449DA2C73815FD3F476",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 107257197,
+            "endRva": 107257218,
+            "sha256": "59E61F92F277C105704D69ED9E117A6EDA53F0B051CDF56144FF28B0100905AA",
+            "boundary": "complete owned fragment"
+          },
+          {
+            "startRva": 92298592,
+            "endRva": 92298685,
+            "sha256": "C8D0A242C49140181A9807CA613B6FFEEFC6EABF73143AC172422C5F42A15A4B",
+            "boundary": "complete owned reader or formatter body"
+          }
+        ],
+        "fields": [
+          {
+            "name": "_ctrlName",
+            "declaredType": "string",
+            "kind": "string",
+            "readCallRva": 92298775,
+            "readTargetRva": 71202416,
+            "directWrapperFieldOffset": 16
+          },
+          {
+            "name": "_value",
+            "declaredType": "float",
+            "kind": "float32",
+            "readCallRva": 92298803,
+            "readTargetRva": 71214400,
+            "directWrapperFieldOffset": 24
+          }
+        ]
+      }
+    }
+  },
+  "evidenceBoundary": {
+    "exact": "Complete pdata bodies and chained fragments of all seven SkeletalMorph MemoryPack wrappers and formatters, member counts and alphabetical member orders, direct field stores on SkeletalMorphCurveJsonData and value-type MorphCtrlValue, pooled string int32 indices, AnimationCurve 3-member header plus 28-byte Keyframe words, PhonemePoseLipsType/ESkeletalMorphJsonAssetType enum domains, and loader path/schema constants.",
+    "direct": "Ordered ReadPackable<List<T>>, ReadValue<T>, ReadArray<string>, ReadUnmanaged<PhonemePoseLipsType>, pooled-string and scalar reader calls reaching each wrapper setter or verified instance field offset, plus GetJsonAssetType path routing and _IsSchemaValid version==1 comparison.",
+    "conditional": "Initialized formatter provider registrations, matching StringPool table for the selected export, and buffered contiguous payloads closing at physical EOF.",
+    "unresolved": "Live runtime morph blending, bone/blendshape job evaluation, timeline track weight overrides, and hotfix delegate hooks."
+  }
+}

@@ -48,8 +48,10 @@ EXTENDED_FIELDS = tuple(field for field in ROOT_FIELDS if field != "correspondin
 EXTENDED_FIELDS = tuple(field for name in EXTENDED_FIELDS for field in
                        ((name,"vfxAssets") if name == "accessories" else
                         (name,"bornEffectsFollowNpcScale") if name == "bornEffectInfos" else (name,)))
+PERSISTENT_VFX_FIELDS = tuple(field for name in EXTENDED_FIELDS for field in
+                              ((name,"persistentAddictiveVfxNames") if name == "bornEffectsFollowNpcScale" else (name,)))
 ROOT_SHAPES = (ROOT_FIELDS, tuple(field for field in ROOT_FIELDS if field != "correspondingCharId"),
-               EXTENDED_FIELDS, COMPACT_FIELDS,
+               EXTENDED_FIELDS, PERSISTENT_VFX_FIELDS, COMPACT_FIELDS,
                tuple(field for field in COMPACT_FIELDS if field != "disableBlink"),
                tuple(field for field in COMPACT_FIELDS if field not in ("disableBlink","gender")))
 
@@ -166,6 +168,8 @@ def decode_npc_prefab_info(data: bytes, *, source: str = "<bytes>") -> dict[str,
         if field in root:_typed(root[field], float, f"{source}.{field}")
     for field in ("partNameIdList", "renders", "bornTag", "npcGamePlayDataList"):
         _strings(root[field], f"{source}.{field}")
+    if "persistentAddictiveVfxNames" in root:
+        _strings(root["persistentAddictiveVfxNames"], source + ".persistentAddictiveVfxNames")
     _integers(root["materialCodes"], source + ".materialCodes")
 
     battle = _object(root["battleData"], BATTLE_DATA_FIELDS, source + ".battleData")

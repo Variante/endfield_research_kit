@@ -212,14 +212,33 @@ Do not repair a provenance mismatch by editing receipt pins or repeating a
 capture.
 
 StringPool auxiliary files have their own strict readers in `string_pool_aux`.
-The Counting file's leading size measures saved repeated UTF-8 bytes; its rows
-must exactly cover the selected pool with independently checked byte lengths
-and repeat arithmetic. SHPI HashIndex retains both seed hashes, displacement,
+The Counting file's leading size line (`\r\n` or `\n`) measures saved repeated
+UTF-8 bytes; its unique rows must be a verified subset of the selected pool
+with independently checked byte lengths and repeat arithmetic (strings interned
+only by binary/non-counted passes may appear in the pool without a counting
+row). SHPI HashIndex retains both seed hashes, displacement,
 slot and fingerprint arrays. Every stored slot is replayed against its actual
 selected-pool string using UTF-16 code units and wrapping UInt64 arithmetic.
 The reviewed native contract authenticates the selected original methods and
 format declarations. Neither auxiliary file can replace or repair a missing
 StringPool.
+
+`SkeletalMorph` (`Data/Json/SkeletalMorph/`) ships four MemoryPack root schemas
+dispatched by `SkeletalMorphJsonAssetLoader.GetJsonAssetType` and `LoadLipSync`
+with `schemaVersion == 1`: `SkeletalMorphAnimJsonData` (15 members),
+`SkeletalMorphEmotionJsonData` (12 members), `SkeletalMorphPoseJsonData` (9
+members), and `SkeletalMorphLipSyncJsonData` (2 members), plus nested
+`SkeletalMorphCurveJsonData` (inline 2-member header), value-type
+`MorphCtrlValue` (2-member wrapped struct), and `SkeletalMorphLipSyncJsonEntry`
+(2 members). Strings and `string[]` elements use pooled `int32` indices, and
+both `SkeletalMorph` `AnimationCurve` keyframes and `LipSync` 6-float keyframe
+rows admit `+/-Infinity` stepped `inTangent`/`outTangent` values while rejecting
+`NaN` and non-finite time, value, or weights. `MultiTriggerTable.json`
+(`Beyond.Gameplay.MultiTriggerData`), `FactoryChapterSimpleData/*.json`
+(`Beyond.Gameplay.FactoryChapterSimpleDataTable`), and positive
+`SpawnerConfigData.preprocessList` union entries (`Beyond.Gameplay.SpawnerPreprocess+Data`,
+7 three-member concrete variants) are likewise authenticated against their
+generated concrete reader programs and union switches through physical EOF.
 
 DamageText's current native contract records a complete generated reader graph,
 including its nested typed lists and independently proved StringPathHash and

@@ -2,9 +2,9 @@
   "schema": "endfield.jsondata-text-native-declarations.v1",
   "status": "reviewed",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "roots": {
     "AIConfig/AIGlobalSetting.json": "Beyond.Gameplay.AIGlobalSetting",
@@ -18,12 +18,15 @@
     "AIConfig/GroupAIConfig/ContingencyContract_Guard.json": "Beyond.Gameplay.AI.GroupAIConfig",
     "AIConfig/GroupAIConfig/ContingencyContract_Main.json": "Beyond.Gameplay.AI.GroupAIConfig",
     "AIConfig/GroupAIConfig/Default_GroupAITargetMain.json": "Beyond.Gameplay.AI.GroupAIConfig",
-    "AIConfig/GroupAIConfig/Default_GroupAITargetNotMain.json": "Beyond.Gameplay.AI.GroupAIConfig"
+    "AIConfig/GroupAIConfig/Default_GroupAITargetNotMain.json": "Beyond.Gameplay.AI.GroupAIConfig",
+    "GameplayConfig/FastCollisionConfig.json": "Beyond.Gameplay.Core.FastCollisionConfig",
+    "GameplayConfig/GameplayCenterConfig.json": "Beyond.Gameplay.Core.GameplayCenterConfig",
+    "InteractiveData/Collections.json": "Beyond.Gameplay.TotalCollectionTable"
   },
   "declarations": {
     "Beyond.Gameplay.AIGlobalSetting": {
       "typeName": "Beyond.Gameplay.AIGlobalSetting",
-      "typeDefinition": 673,
+      "typeDefinition": 697,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -273,6 +276,10 @@
         },
         {
           "name": "touchRemoteMaxVigilance",
+          "type": "float"
+        },
+        {
+          "name": "moveControlTargetMaxVigilance",
           "type": "float"
         },
         {
@@ -540,7 +547,7 @@
     },
     "UnityEngine.Keyframe": {
       "typeName": "UnityEngine.Keyframe",
-      "typeDefinition": 75337,
+      "typeDefinition": 47271,
       "parent": "System.ValueType",
       "interfaces": [],
       "fields": [
@@ -578,7 +585,7 @@
           "name": "time",
           "type": "float",
           "getter": [
-            473442,
+            383004,
             "UnityEngine.Keyframe",
             "get_time"
           ]
@@ -587,7 +594,7 @@
           "name": "value",
           "type": "float",
           "getter": [
-            473444,
+            383006,
             "UnityEngine.Keyframe",
             "get_value"
           ]
@@ -596,7 +603,7 @@
           "name": "inTangent",
           "type": "float",
           "getter": [
-            473446,
+            383008,
             "UnityEngine.Keyframe",
             "get_inTangent"
           ]
@@ -605,7 +612,7 @@
           "name": "outTangent",
           "type": "float",
           "getter": [
-            473448,
+            383010,
             "UnityEngine.Keyframe",
             "get_outTangent"
           ]
@@ -614,7 +621,7 @@
           "name": "inWeight",
           "type": "float",
           "getter": [
-            473450,
+            383012,
             "UnityEngine.Keyframe",
             "get_inWeight"
           ]
@@ -623,7 +630,7 @@
           "name": "outWeight",
           "type": "float",
           "getter": [
-            473452,
+            383014,
             "UnityEngine.Keyframe",
             "get_outWeight"
           ]
@@ -632,7 +639,7 @@
           "name": "weightedMode",
           "type": "UnityEngine.WeightedMode",
           "getter": [
-            473454,
+            383016,
             "UnityEngine.Keyframe",
             "get_weightedMode"
           ]
@@ -641,7 +648,7 @@
           "name": "tangentMode",
           "type": "int",
           "getter": [
-            473456,
+            383018,
             "UnityEngine.Keyframe",
             "get_tangentMode"
           ]
@@ -650,7 +657,7 @@
           "name": "tangentModeInternal",
           "type": "int",
           "getter": [
-            473458,
+            383020,
             "UnityEngine.Keyframe",
             "get_tangentModeInternal"
           ]
@@ -659,7 +666,7 @@
     },
     "UnityEngine.WeightedMode": {
       "typeName": "UnityEngine.WeightedMode",
-      "typeDefinition": 75336,
+      "typeDefinition": 47270,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -672,7 +679,7 @@
     },
     "UnityEngine.Vector2": {
       "typeName": "UnityEngine.Vector2",
-      "typeDefinition": 75547,
+      "typeDefinition": 47480,
       "parent": "System.ValueType",
       "interfaces": [
         "System.IEquatable`1<UnityEngine.Vector2>",
@@ -693,7 +700,7 @@
           "name": "normalized",
           "type": "UnityEngine.Vector2",
           "getter": [
-            476954,
+            386510,
             "UnityEngine.Vector2",
             "get_normalized"
           ]
@@ -702,7 +709,7 @@
           "name": "magnitude",
           "type": "float",
           "getter": [
-            476964,
+            386520,
             "UnityEngine.Vector2",
             "get_magnitude"
           ]
@@ -711,7 +718,7 @@
           "name": "sqrMagnitude",
           "type": "float",
           "getter": [
-            476965,
+            386521,
             "UnityEngine.Vector2",
             "get_sqrMagnitude"
           ]
@@ -720,7 +727,7 @@
     },
     "Beyond.Gameplay.Core.MovementComponent+GroundedMoveGait": {
       "typeName": "Beyond.Gameplay.Core.MovementComponent+GroundedMoveGait",
-      "typeDefinition": 12783,
+      "typeDefinition": 13327,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -770,7 +777,7 @@
     },
     "UnityEngine.Vector2Int": {
       "typeName": "UnityEngine.Vector2Int",
-      "typeDefinition": 75548,
+      "typeDefinition": 47481,
       "parent": "System.ValueType",
       "interfaces": [
         "System.IEquatable`1<UnityEngine.Vector2Int>",
@@ -791,7 +798,7 @@
           "name": "x",
           "type": "int",
           "getter": [
-            476998,
+            386554,
             "UnityEngine.Vector2Int",
             "get_x"
           ]
@@ -800,7 +807,7 @@
           "name": "y",
           "type": "int",
           "getter": [
-            477000,
+            386556,
             "UnityEngine.Vector2Int",
             "get_y"
           ]
@@ -809,7 +816,7 @@
           "name": "magnitude",
           "type": "float",
           "getter": [
-            477006,
+            386562,
             "UnityEngine.Vector2Int",
             "get_magnitude"
           ]
@@ -818,7 +825,7 @@
           "name": "sqrMagnitude",
           "type": "int",
           "getter": [
-            477007,
+            386563,
             "UnityEngine.Vector2Int",
             "get_sqrMagnitude"
           ]
@@ -827,7 +834,7 @@
     },
     "Beyond.GEnums.BattlePlayCategory": {
       "typeName": "Beyond.GEnums.BattlePlayCategory",
-      "typeDefinition": 62664,
+      "typeDefinition": 38569,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -840,7 +847,7 @@
     },
     "Beyond.Gameplay.BattlePlayCategoryConfig": {
       "typeName": "Beyond.Gameplay.BattlePlayCategoryConfig",
-      "typeDefinition": 675,
+      "typeDefinition": 699,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -877,7 +884,7 @@
     },
     "Beyond.Gameplay.AI.HateProbLevel": {
       "typeName": "Beyond.Gameplay.AI.HateProbLevel",
-      "typeDefinition": 8373,
+      "typeDefinition": 8789,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -890,7 +897,7 @@
     },
     "UnityEngine.Vector3": {
       "typeName": "UnityEngine.Vector3",
-      "typeDefinition": 75544,
+      "typeDefinition": 47477,
       "parent": "System.ValueType",
       "interfaces": [
         "System.IEquatable`1<UnityEngine.Vector3>",
@@ -915,7 +922,7 @@
           "name": "normalized",
           "type": "UnityEngine.Vector3",
           "getter": [
-            476766,
+            386322,
             "UnityEngine.Vector3",
             "get_normalized"
           ]
@@ -924,7 +931,7 @@
           "name": "magnitude",
           "type": "float",
           "getter": [
-            476775,
+            386331,
             "UnityEngine.Vector3",
             "get_magnitude"
           ]
@@ -933,7 +940,7 @@
           "name": "sqrMagnitude",
           "type": "float",
           "getter": [
-            476777,
+            386333,
             "UnityEngine.Vector3",
             "get_sqrMagnitude"
           ]
@@ -942,7 +949,7 @@
     },
     "Beyond.Gameplay.Core.GameplayTag": {
       "typeName": "Beyond.Gameplay.Core.GameplayTag",
-      "typeDefinition": 12233,
+      "typeDefinition": 12764,
       "parent": "System.ValueType",
       "interfaces": [
         "System.IEquatable`1<Beyond.Gameplay.Core.GameplayTag>"
@@ -958,7 +965,7 @@
           "name": "tagName",
           "type": "string",
           "getter": [
-            78910,
+            82906,
             "Beyond.Gameplay.Core.GameplayTag",
             "get_tagName"
           ]
@@ -967,7 +974,7 @@
           "name": "isValidTagId",
           "type": "bool",
           "getter": [
-            78911,
+            82907,
             "Beyond.Gameplay.Core.GameplayTag",
             "get_isValidTagId"
           ]
@@ -976,7 +983,7 @@
     },
     "Beyond.Gameplay.AIReferencedPQSConfig": {
       "typeName": "Beyond.Gameplay.AIReferencedPQSConfig",
-      "typeDefinition": 674,
+      "typeDefinition": 698,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -998,7 +1005,7 @@
           "name": "config",
           "type": "Beyond.Gameplay.AI.Config.CharacterPQSConfigData",
           "getter": [
-            4247,
+            4482,
             "Beyond.Gameplay.AIReferencedPQSConfig",
             "get_config"
           ]
@@ -1007,7 +1014,7 @@
           "name": "pqsConfig",
           "type": "Beyond.Gameplay.Core.PQSData",
           "getter": [
-            4248,
+            4483,
             "Beyond.Gameplay.AIReferencedPQSConfig",
             "get_pqsConfig"
           ]
@@ -1016,7 +1023,7 @@
     },
     "Beyond.Gameplay.DoodadGroupData": {
       "typeName": "Beyond.Gameplay.DoodadGroupData",
-      "typeDefinition": 817,
+      "typeDefinition": 843,
       "parent": "System.Collections.Generic.Dictionary`2<ulong,Beyond.Gameplay.SubLevelDoodadGroupData>",
       "interfaces": [
         "Beyond.ISubDataTable`1<Beyond.Gameplay.DoodadGroupData>",
@@ -1027,7 +1034,7 @@
     },
     "Beyond.Gameplay.SubLevelDoodadGroupData": {
       "typeName": "Beyond.Gameplay.SubLevelDoodadGroupData",
-      "typeDefinition": 818,
+      "typeDefinition": 844,
       "parent": "System.Collections.Generic.List`1<Beyond.Gameplay.SingleDoodadGroupData>",
       "interfaces": [],
       "fields": [],
@@ -1035,7 +1042,7 @@
     },
     "Beyond.Gameplay.SingleDoodadGroupData": {
       "typeName": "Beyond.Gameplay.SingleDoodadGroupData",
-      "typeDefinition": 820,
+      "typeDefinition": 846,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1096,7 +1103,7 @@
     },
     "Beyond.GEnums.DoodadGroupUpgradeSource": {
       "typeName": "Beyond.GEnums.DoodadGroupUpgradeSource",
-      "typeDefinition": 62587,
+      "typeDefinition": 38491,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1109,7 +1116,7 @@
     },
     "UnityEngine.Vector3Int": {
       "typeName": "UnityEngine.Vector3Int",
-      "typeDefinition": 75549,
+      "typeDefinition": 47482,
       "parent": "System.ValueType",
       "interfaces": [
         "System.IEquatable`1<UnityEngine.Vector3Int>",
@@ -1134,7 +1141,7 @@
           "name": "x",
           "type": "int",
           "getter": [
-            477041,
+            386597,
             "UnityEngine.Vector3Int",
             "get_x"
           ]
@@ -1143,7 +1150,7 @@
           "name": "y",
           "type": "int",
           "getter": [
-            477043,
+            386599,
             "UnityEngine.Vector3Int",
             "get_y"
           ]
@@ -1152,7 +1159,7 @@
           "name": "z",
           "type": "int",
           "getter": [
-            477045,
+            386601,
             "UnityEngine.Vector3Int",
             "get_z"
           ]
@@ -1161,7 +1168,7 @@
           "name": "magnitude",
           "type": "float",
           "getter": [
-            477051,
+            386607,
             "UnityEngine.Vector3Int",
             "get_magnitude"
           ]
@@ -1170,7 +1177,7 @@
     },
     "Beyond.Gameplay.DoodadGroupType": {
       "typeName": "Beyond.Gameplay.DoodadGroupType",
-      "typeDefinition": 2920,
+      "typeDefinition": 2990,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1183,7 +1190,7 @@
     },
     "Beyond.Gameplay.SpaceshipCabinData": {
       "typeName": "Beyond.Gameplay.SpaceshipCabinData",
-      "typeDefinition": 1152,
+      "typeDefinition": 1190,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1196,7 +1203,7 @@
     },
     "Beyond.GEnums.SpaceshipRoomType": {
       "typeName": "Beyond.GEnums.SpaceshipRoomType",
-      "typeDefinition": 62519,
+      "typeDefinition": 38423,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1209,7 +1216,7 @@
     },
     "Beyond.Gameplay.SpaceshipCabinSpawnInfo": {
       "typeName": "Beyond.Gameplay.SpaceshipCabinSpawnInfo",
-      "typeDefinition": 1154,
+      "typeDefinition": 1192,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1234,7 +1241,7 @@
     },
     "Beyond.Gameplay.ManufacturingCabinInfo": {
       "typeName": "Beyond.Gameplay.ManufacturingCabinInfo",
-      "typeDefinition": 1155,
+      "typeDefinition": 1193,
       "parent": "Beyond.Gameplay.SpaceshipCabinSpawnInfo",
       "interfaces": [],
       "fields": [
@@ -1247,7 +1254,7 @@
     },
     "Beyond.Gameplay.InteractiveSpawnInfo": {
       "typeName": "Beyond.Gameplay.InteractiveSpawnInfo",
-      "typeDefinition": 1153,
+      "typeDefinition": 1191,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1272,7 +1279,7 @@
     },
     "Beyond.Gameplay.AI.WayPointInEditorData": {
       "typeName": "Beyond.Gameplay.AI.WayPointInEditorData",
-      "typeDefinition": 7842,
+      "typeDefinition": 8233,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1317,7 +1324,7 @@
     },
     "Beyond.Gameplay.AI.WayLane": {
       "typeName": "Beyond.Gameplay.AI.WayLane",
-      "typeDefinition": 8448,
+      "typeDefinition": 8864,
       "parent": "System.ValueType",
       "interfaces": [],
       "fields": [
@@ -1334,7 +1341,7 @@
     },
     "Beyond.Gameplay.AI.AttractPointInEditorData": {
       "typeName": "Beyond.Gameplay.AI.AttractPointInEditorData",
-      "typeDefinition": 7840,
+      "typeDefinition": 8231,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1515,7 +1522,7 @@
     },
     "UnityEngine.Quaternion": {
       "typeName": "UnityEngine.Quaternion",
-      "typeDefinition": 75545,
+      "typeDefinition": 47478,
       "parent": "System.ValueType",
       "interfaces": [
         "System.IEquatable`1<UnityEngine.Quaternion>",
@@ -1544,7 +1551,7 @@
           "name": "eulerAngles",
           "type": "UnityEngine.Vector3",
           "getter": [
-            476835,
+            386391,
             "UnityEngine.Quaternion",
             "get_eulerAngles"
           ]
@@ -1553,7 +1560,7 @@
           "name": "normalized",
           "type": "UnityEngine.Quaternion",
           "getter": [
-            476844,
+            386400,
             "UnityEngine.Quaternion",
             "get_normalized"
           ]
@@ -1562,7 +1569,7 @@
     },
     "Beyond.Gameplay.AI.AttractCooldownFinishAction": {
       "typeName": "Beyond.Gameplay.AI.AttractCooldownFinishAction",
-      "typeDefinition": 7839,
+      "typeDefinition": 8230,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1575,7 +1582,7 @@
     },
     "Beyond.Gameplay.AI.AttractObjectType": {
       "typeName": "Beyond.Gameplay.AI.AttractObjectType",
-      "typeDefinition": 7835,
+      "typeDefinition": 8226,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1588,7 +1595,7 @@
     },
     "Beyond.Gameplay.AI.MoveToMethod": {
       "typeName": "Beyond.Gameplay.AI.MoveToMethod",
-      "typeDefinition": 7830,
+      "typeDefinition": 8221,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1601,7 +1608,7 @@
     },
     "Beyond.Gameplay.AbilityUnsafe.ENPCAbilityMovementStyleType": {
       "typeName": "Beyond.Gameplay.AbilityUnsafe.ENPCAbilityMovementStyleType",
-      "typeDefinition": 5012,
+      "typeDefinition": 5329,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1614,7 +1621,7 @@
     },
     "Beyond.Gameplay.AI.ActionType": {
       "typeName": "Beyond.Gameplay.AI.ActionType",
-      "typeDefinition": 7833,
+      "typeDefinition": 8224,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1627,7 +1634,7 @@
     },
     "Beyond.NPC.Animation.ENPCAnimationAvatarMaskType": {
       "typeName": "Beyond.NPC.Animation.ENPCAnimationAvatarMaskType",
-      "typeDefinition": 418,
+      "typeDefinition": 434,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1640,7 +1647,7 @@
     },
     "Beyond.Gameplay.AI.ActionEndType": {
       "typeName": "Beyond.Gameplay.AI.ActionEndType",
-      "typeDefinition": 7834,
+      "typeDefinition": 8225,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1653,7 +1660,7 @@
     },
     "Beyond.GEnums.AttractBehaviourType": {
       "typeName": "Beyond.GEnums.AttractBehaviourType",
-      "typeDefinition": 62417,
+      "typeDefinition": 38321,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1666,7 +1673,7 @@
     },
     "Beyond.GEnums.AttractGeneralAnimType": {
       "typeName": "Beyond.GEnums.AttractGeneralAnimType",
-      "typeDefinition": 62418,
+      "typeDefinition": 38322,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1679,7 +1686,7 @@
     },
     "Beyond.Gameplay.AI.RestaurantPointType": {
       "typeName": "Beyond.Gameplay.AI.RestaurantPointType",
-      "typeDefinition": 7838,
+      "typeDefinition": 8229,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1692,7 +1699,7 @@
     },
     "Beyond.Gameplay.Deco_MountPoint": {
       "typeName": "Beyond.Gameplay.Deco_MountPoint",
-      "typeDefinition": 1517,
+      "typeDefinition": 1557,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -1705,7 +1712,7 @@
     },
     "Beyond.Gameplay.GrowCabinInfo": {
       "typeName": "Beyond.Gameplay.GrowCabinInfo",
-      "typeDefinition": 1156,
+      "typeDefinition": 1194,
       "parent": "Beyond.Gameplay.SpaceshipCabinSpawnInfo",
       "interfaces": [],
       "fields": [
@@ -1718,7 +1725,7 @@
     },
     "Beyond.Gameplay.InnSceneLayoutTableData": {
       "typeName": "Beyond.Gameplay.InnSceneLayoutTableData",
-      "typeDefinition": 879,
+      "typeDefinition": 909,
       "parent": "System.Collections.Generic.Dictionary`2<string,Beyond.Gameplay.InnSceneLayoutLevelData>",
       "interfaces": [
         "Beyond.ISubDataTable`1<Beyond.Gameplay.InnSceneLayoutTableData>",
@@ -1729,7 +1736,7 @@
     },
     "Beyond.Gameplay.InnSceneLayoutLevelData": {
       "typeName": "Beyond.Gameplay.InnSceneLayoutLevelData",
-      "typeDefinition": 880,
+      "typeDefinition": 910,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1758,7 +1765,7 @@
     },
     "Beyond.Gameplay.InnSceneLayoutPoiEntry": {
       "typeName": "Beyond.Gameplay.InnSceneLayoutPoiEntry",
-      "typeDefinition": 881,
+      "typeDefinition": 911,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1775,7 +1782,7 @@
     },
     "Beyond.Gameplay.Core.AirWallPtr": {
       "typeName": "Beyond.Gameplay.Core.AirWallPtr",
-      "typeDefinition": 13003,
+      "typeDefinition": 13556,
       "parent": "System.ValueType",
       "interfaces": [
         "System.IEquatable`1<Beyond.Gameplay.Core.AirWallPtr>",
@@ -1800,7 +1807,7 @@
           "name": "isEmpty",
           "type": "bool",
           "getter": [
-            86706,
+            90946,
             "Beyond.Gameplay.Core.AirWallPtr",
             "get_isEmpty"
           ]
@@ -1809,7 +1816,7 @@
           "name": "ptrId",
           "type": "ulong",
           "getter": [
-            86717,
+            90957,
             "Beyond.Gameplay.Core.AirWallPtr",
             "get_ptrId"
           ]
@@ -1818,7 +1825,7 @@
     },
     "Beyond.Gameplay.Core.FunctionAreaPtr": {
       "typeName": "Beyond.Gameplay.Core.FunctionAreaPtr",
-      "typeDefinition": 13078,
+      "typeDefinition": 13631,
       "parent": "System.ValueType",
       "interfaces": [
         "System.IEquatable`1<Beyond.Gameplay.Core.FunctionAreaPtr>",
@@ -1835,7 +1842,7 @@
           "name": "isEmpty",
           "type": "bool",
           "getter": [
-            87289,
+            91530,
             "Beyond.Gameplay.Core.FunctionAreaPtr",
             "get_isEmpty"
           ]
@@ -1844,7 +1851,7 @@
           "name": "ptrId",
           "type": "ulong",
           "getter": [
-            87298,
+            91539,
             "Beyond.Gameplay.Core.FunctionAreaPtr",
             "get_ptrId"
           ]
@@ -1853,7 +1860,7 @@
     },
     "Beyond.Gameplay.PaintingScrollConfigDataTable": {
       "typeName": "Beyond.Gameplay.PaintingScrollConfigDataTable",
-      "typeDefinition": 1354,
+      "typeDefinition": 1391,
       "parent": "object",
       "interfaces": [
         "Beyond.ISubDataTable`1<Beyond.Gameplay.PaintingScrollConfigDataTable>",
@@ -1871,7 +1878,7 @@
     },
     "Beyond.Gameplay.PaintingScrollConfig": {
       "typeName": "Beyond.Gameplay.PaintingScrollConfig",
-      "typeDefinition": 1346,
+      "typeDefinition": 1383,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1964,7 +1971,7 @@
     },
     "Beyond.Gameplay.CameraControlConfig": {
       "typeName": "Beyond.Gameplay.CameraControlConfig",
-      "typeDefinition": 1350,
+      "typeDefinition": 1387,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -1997,7 +2004,7 @@
     },
     "Beyond.Gameplay.PaintingObjConfig": {
       "typeName": "Beyond.Gameplay.PaintingObjConfig",
-      "typeDefinition": 1348,
+      "typeDefinition": 1385,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2034,7 +2041,7 @@
     },
     "Beyond.Gameplay.InkSpotConfig": {
       "typeName": "Beyond.Gameplay.InkSpotConfig",
-      "typeDefinition": 1347,
+      "typeDefinition": 1384,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2055,7 +2062,7 @@
     },
     "Beyond.Gameplay.InteractiveCamType": {
       "typeName": "Beyond.Gameplay.InteractiveCamType",
-      "typeDefinition": 1343,
+      "typeDefinition": 1380,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2068,7 +2075,7 @@
     },
     "Beyond.Gameplay.ScreenEffectConfig": {
       "typeName": "Beyond.Gameplay.ScreenEffectConfig",
-      "typeDefinition": 1345,
+      "typeDefinition": 1382,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2093,7 +2100,7 @@
     },
     "Beyond.Gameplay.ScreenEffectType": {
       "typeName": "Beyond.Gameplay.ScreenEffectType",
-      "typeDefinition": 1344,
+      "typeDefinition": 1381,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2106,7 +2113,7 @@
     },
     "DG.Tweening.Ease": {
       "typeName": "DG.Tweening.Ease",
-      "typeDefinition": 86385,
+      "typeDefinition": 57593,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2119,7 +2126,7 @@
     },
     "Beyond.Gameplay.InkWashConfig": {
       "typeName": "Beyond.Gameplay.InkWashConfig",
-      "typeDefinition": 1351,
+      "typeDefinition": 1388,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2140,7 +2147,7 @@
     },
     "Beyond.Gameplay.InkWashBaseSubConfig": {
       "typeName": "Beyond.Gameplay.InkWashBaseSubConfig",
-      "typeDefinition": 1352,
+      "typeDefinition": 1389,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2177,7 +2184,7 @@
     },
     "Beyond.Gameplay.InkWashOverlaySubConfig": {
       "typeName": "Beyond.Gameplay.InkWashOverlaySubConfig",
-      "typeDefinition": 1353,
+      "typeDefinition": 1390,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2214,7 +2221,7 @@
     },
     "Beyond.Gameplay.PaintingExtraObjConfig": {
       "typeName": "Beyond.Gameplay.PaintingExtraObjConfig",
-      "typeDefinition": 1349,
+      "typeDefinition": 1386,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2227,7 +2234,7 @@
     },
     "Beyond.Gameplay.PoiLevelChangePerformBindingTable": {
       "typeName": "Beyond.Gameplay.PoiLevelChangePerformBindingTable",
-      "typeDefinition": 1363,
+      "typeDefinition": 1400,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2240,7 +2247,7 @@
     },
     "Beyond.Gameplay.PoiLevelChangePerformBindingData": {
       "typeName": "Beyond.Gameplay.PoiLevelChangePerformBindingData",
-      "typeDefinition": 1362,
+      "typeDefinition": 1399,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2269,7 +2276,7 @@
     },
     "Beyond.GEnums.DomainPoiType": {
       "typeName": "Beyond.GEnums.DomainPoiType",
-      "typeDefinition": 62297,
+      "typeDefinition": 38200,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2282,7 +2289,7 @@
     },
     "Beyond.Gameplay.PoiLevelChangePerformDataTable": {
       "typeName": "Beyond.Gameplay.PoiLevelChangePerformDataTable",
-      "typeDefinition": 1361,
+      "typeDefinition": 1398,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2295,7 +2302,7 @@
     },
     "Beyond.Gameplay.PoiLevelChangePerformData": {
       "typeName": "Beyond.Gameplay.PoiLevelChangePerformData",
-      "typeDefinition": 1360,
+      "typeDefinition": 1397,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2384,7 +2391,7 @@
     },
     "Beyond.Audio.AudioId": {
       "typeName": "Beyond.Audio.AudioId",
-      "typeDefinition": 86820,
+      "typeDefinition": 58196,
       "parent": "System.ValueType",
       "interfaces": [],
       "fields": [
@@ -2397,7 +2404,7 @@
     },
     "Beyond.Gameplay.RanchConfigTable": {
       "typeName": "Beyond.Gameplay.RanchConfigTable",
-      "typeDefinition": 1376,
+      "typeDefinition": 1413,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2426,7 +2433,7 @@
     },
     "Beyond.Gameplay.RanchConfigTable+CorralStableEntry": {
       "typeName": "Beyond.Gameplay.RanchConfigTable+CorralStableEntry",
-      "typeDefinition": 1371,
+      "typeDefinition": 1408,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2447,7 +2454,7 @@
     },
     "Beyond.Gameplay.RanchConfigTable+CorralAnimalRelaPosRotList": {
       "typeName": "Beyond.Gameplay.RanchConfigTable+CorralAnimalRelaPosRotList",
-      "typeDefinition": 1373,
+      "typeDefinition": 1410,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2460,7 +2467,7 @@
     },
     "Beyond.Gameplay.RanchConfigTable+CorralAnimalRelaPosRot": {
       "typeName": "Beyond.Gameplay.RanchConfigTable+CorralAnimalRelaPosRot",
-      "typeDefinition": 1372,
+      "typeDefinition": 1409,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2477,7 +2484,7 @@
     },
     "Beyond.Gameplay.RanchConfigTable+PondStableEntry": {
       "typeName": "Beyond.Gameplay.RanchConfigTable+PondStableEntry",
-      "typeDefinition": 1375,
+      "typeDefinition": 1412,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2502,7 +2509,7 @@
     },
     "Beyond.Gameplay.RanchConfigTable+PondFishEntry": {
       "typeName": "Beyond.Gameplay.RanchConfigTable+PondFishEntry",
-      "typeDefinition": 1374,
+      "typeDefinition": 1411,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2523,7 +2530,7 @@
     },
     "Beyond.Gameplay.AI.GroupAIConfig": {
       "typeName": "Beyond.Gameplay.AI.GroupAIConfig",
-      "typeDefinition": 8132,
+      "typeDefinition": 8523,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2536,7 +2543,7 @@
     },
     "Beyond.Gameplay.AI.TeamAIMemberType": {
       "typeName": "Beyond.Gameplay.AI.TeamAIMemberType",
-      "typeDefinition": 8161,
+      "typeDefinition": 8552,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2549,7 +2556,7 @@
     },
     "Beyond.Gameplay.AI.GroupAIMemberConfig": {
       "typeName": "Beyond.Gameplay.AI.GroupAIMemberConfig",
-      "typeDefinition": 8133,
+      "typeDefinition": 8524,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2566,7 +2573,7 @@
     },
     "Beyond.Gameplay.AI.GroupAIIdentity": {
       "typeName": "Beyond.Gameplay.AI.GroupAIIdentity",
-      "typeDefinition": 8423,
+      "typeDefinition": 8839,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2579,7 +2586,7 @@
     },
     "Beyond.Gameplay.AI.GroupAIIdentityModeSetting": {
       "typeName": "Beyond.Gameplay.AI.GroupAIIdentityModeSetting",
-      "typeDefinition": 8134,
+      "typeDefinition": 8525,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2612,7 +2619,7 @@
     },
     "Beyond.Gameplay.AI.GroupAIIdentityMode": {
       "typeName": "Beyond.Gameplay.AI.GroupAIIdentityMode",
-      "typeDefinition": 8424,
+      "typeDefinition": 8840,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2625,7 +2632,7 @@
     },
     "Beyond.Gameplay.AI.GroupAIIdentitySelect": {
       "typeName": "Beyond.Gameplay.AI.GroupAIIdentitySelect",
-      "typeDefinition": 8144,
+      "typeDefinition": 8535,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2658,7 +2665,7 @@
     },
     "Beyond.Gameplay.AI.IdentityCountSet": {
       "typeName": "Beyond.Gameplay.AI.IdentityCountSet",
-      "typeDefinition": 8139,
+      "typeDefinition": 8530,
       "parent": "object",
       "interfaces": [],
       "fields": [],
@@ -2666,7 +2673,7 @@
     },
     "Beyond.Gameplay.AI.ForceSet": {
       "typeName": "Beyond.Gameplay.AI.ForceSet",
-      "typeDefinition": 8140,
+      "typeDefinition": 8531,
       "parent": "Beyond.Gameplay.AI.IdentityCountSet",
       "interfaces": [],
       "fields": [
@@ -2679,7 +2686,7 @@
     },
     "Beyond.Gameplay.AI.IdentityFilter": {
       "typeName": "Beyond.Gameplay.AI.IdentityFilter",
-      "typeDefinition": 8145,
+      "typeDefinition": 8536,
       "parent": "object",
       "interfaces": [],
       "fields": [
@@ -2692,7 +2699,7 @@
     },
     "Beyond.Gameplay.AI.TargetInsideMaxSlotRange": {
       "typeName": "Beyond.Gameplay.AI.TargetInsideMaxSlotRange",
-      "typeDefinition": 8159,
+      "typeDefinition": 8550,
       "parent": "Beyond.Gameplay.AI.IdentityFilter",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2711,7 +2718,7 @@
     },
     "Beyond.Gameplay.AI.IIdentityEvaluator": {
       "typeName": "Beyond.Gameplay.AI.IIdentityEvaluator",
-      "typeDefinition": 8146,
+      "typeDefinition": 8537,
       "parent": null,
       "interfaces": [],
       "fields": [],
@@ -2719,7 +2726,7 @@
     },
     "Beyond.Gameplay.AI.TargetHasTags": {
       "typeName": "Beyond.Gameplay.AI.TargetHasTags",
-      "typeDefinition": 8158,
+      "typeDefinition": 8549,
       "parent": "Beyond.Gameplay.AI.IdentityFilter",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2742,7 +2749,7 @@
     },
     "Beyond.Gameplay.AI.TagEntityType": {
       "typeName": "Beyond.Gameplay.AI.TagEntityType",
-      "typeDefinition": 8426,
+      "typeDefinition": 8842,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2755,7 +2762,7 @@
     },
     "Beyond.Gameplay.AI.PredefinedTagInAIToken": {
       "typeName": "Beyond.Gameplay.AI.PredefinedTagInAIToken",
-      "typeDefinition": 8425,
+      "typeDefinition": 8841,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2768,7 +2775,7 @@
     },
     "Beyond.Gameplay.AI.RandomAdd": {
       "typeName": "Beyond.Gameplay.AI.RandomAdd",
-      "typeDefinition": 8151,
+      "typeDefinition": 8542,
       "parent": "object",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2783,7 +2790,7 @@
     },
     "Beyond.Gameplay.AI.LongTimeNoIdentity": {
       "typeName": "Beyond.Gameplay.AI.LongTimeNoIdentity",
-      "typeDefinition": 8152,
+      "typeDefinition": 8543,
       "parent": "object",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2802,7 +2809,7 @@
     },
     "Beyond.Gameplay.AI.HasAttackRangeType": {
       "typeName": "Beyond.Gameplay.AI.HasAttackRangeType",
-      "typeDefinition": 8155,
+      "typeDefinition": 8546,
       "parent": "Beyond.Gameplay.AI.IdentityFilter",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2821,7 +2828,7 @@
     },
     "Beyond.Gameplay.AttackRangeType": {
       "typeName": "Beyond.Gameplay.AttackRangeType",
-      "typeDefinition": 1498,
+      "typeDefinition": 1537,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2834,7 +2841,7 @@
     },
     "Beyond.Gameplay.AI.HasFinishToken": {
       "typeName": "Beyond.Gameplay.AI.HasFinishToken",
-      "typeDefinition": 8147,
+      "typeDefinition": 8538,
       "parent": "Beyond.Gameplay.AI.IdentityFilter",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2849,7 +2856,7 @@
     },
     "Beyond.Gameplay.AI.EnemySubRankType": {
       "typeName": "Beyond.Gameplay.AI.EnemySubRankType",
-      "typeDefinition": 8157,
+      "typeDefinition": 8548,
       "parent": "Beyond.Gameplay.AI.IdentityFilter",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2868,7 +2875,7 @@
     },
     "Beyond.Gameplay.EnemySubRank": {
       "typeName": "Beyond.Gameplay.EnemySubRank",
-      "typeDefinition": 1521,
+      "typeDefinition": 1561,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2881,7 +2888,7 @@
     },
     "Beyond.Gameplay.AI.TargetDistance": {
       "typeName": "Beyond.Gameplay.AI.TargetDistance",
-      "typeDefinition": 8150,
+      "typeDefinition": 8541,
       "parent": "object",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2900,7 +2907,7 @@
     },
     "Beyond.Gameplay.AI.TargetDistance+DistanceType": {
       "typeName": "Beyond.Gameplay.AI.TargetDistance+DistanceType",
-      "typeDefinition": 8149,
+      "typeDefinition": 8540,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2913,7 +2920,7 @@
     },
     "Beyond.Gameplay.AI.EnemyRankType": {
       "typeName": "Beyond.Gameplay.AI.EnemyRankType",
-      "typeDefinition": 8156,
+      "typeDefinition": 8547,
       "parent": "Beyond.Gameplay.AI.IdentityFilter",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2932,7 +2939,7 @@
     },
     "Beyond.Gameplay.EnemyRank": {
       "typeName": "Beyond.Gameplay.EnemyRank",
-      "typeDefinition": 1520,
+      "typeDefinition": 1560,
       "parent": "System.Enum",
       "interfaces": [],
       "fields": [
@@ -2945,7 +2952,7 @@
     },
     "Beyond.Gameplay.AI.ResilienceEmpty": {
       "typeName": "Beyond.Gameplay.AI.ResilienceEmpty",
-      "typeDefinition": 8153,
+      "typeDefinition": 8544,
       "parent": "Beyond.Gameplay.AI.IdentityFilter",
       "interfaces": [
         "Beyond.Gameplay.AI.IIdentityEvaluator"
@@ -2954,6 +2961,138 @@
         {
           "name": "priority",
           "type": "float"
+        }
+      ],
+      "properties": []
+    },
+    "Beyond.Gameplay.Core.FastCollisionConfig": {
+      "typeName": "Beyond.Gameplay.Core.FastCollisionConfig",
+      "typeDefinition": 12609,
+      "parent": "object",
+      "interfaces": [],
+      "fields": [
+        {
+          "name": "triggerCollisionMatrix",
+          "type": "System.Collections.Generic.List`1<int>"
+        }
+      ],
+      "properties": []
+    },
+    "Beyond.Gameplay.Core.GameplayCenterConfig": {
+      "typeName": "Beyond.Gameplay.Core.GameplayCenterConfig",
+      "typeDefinition": 9860,
+      "parent": "object",
+      "interfaces": [],
+      "fields": [
+        {
+          "name": "externalModeRuleIds",
+          "type": "Beyond.SerializeFieldDictionary`2<Beyond.Gameplay.Core.GameplayCenterExternalMode,Beyond.Gameplay.Core.GameplayCenterConfig+ExternalModeRuleIdGetterData>"
+        }
+      ],
+      "properties": []
+    },
+    "Beyond.Gameplay.Core.GameplayCenterExternalMode": {
+      "typeName": "Beyond.Gameplay.Core.GameplayCenterExternalMode",
+      "typeDefinition": 13293,
+      "parent": "System.Enum",
+      "interfaces": [],
+      "fields": [
+        {
+          "name": "value__",
+          "type": "int"
+        }
+      ],
+      "properties": []
+    },
+    "Beyond.Gameplay.Core.GameplayCenterConfig+ExternalModeRuleIdGetterData": {
+      "typeName": "Beyond.Gameplay.Core.GameplayCenterConfig+ExternalModeRuleIdGetterData",
+      "typeDefinition": 9857,
+      "parent": "object",
+      "interfaces": [],
+      "fields": [],
+      "properties": [
+        {
+          "name": "ruleIdType",
+          "type": "Beyond.Gameplay.Core.GameplayCenterManager+EExternalModeRuleIdType",
+          "getter": [
+            61724,
+            "Beyond.Gameplay.Core.GameplayCenterConfig+ExternalModeRuleIdGetterData",
+            "get_ruleIdType"
+          ]
+        }
+      ]
+    },
+    "Beyond.Gameplay.Core.GameplayCenterConfig+ConstRuleIdGetterData": {
+      "typeName": "Beyond.Gameplay.Core.GameplayCenterConfig+ConstRuleIdGetterData",
+      "typeDefinition": 9858,
+      "parent": "Beyond.Gameplay.Core.GameplayCenterConfig+ExternalModeRuleIdGetterData",
+      "interfaces": [],
+      "fields": [
+        {
+          "name": "ruleId",
+          "type": "string"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ruleIdType",
+          "type": "Beyond.Gameplay.Core.GameplayCenterManager+EExternalModeRuleIdType",
+          "getter": [
+            61726,
+            "Beyond.Gameplay.Core.GameplayCenterConfig+ConstRuleIdGetterData",
+            "get_ruleIdType"
+          ]
+        }
+      ]
+    },
+    "Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData": {
+      "typeName": "Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData",
+      "typeDefinition": 9859,
+      "parent": "Beyond.Gameplay.Core.GameplayCenterConfig+ExternalModeRuleIdGetterData",
+      "interfaces": [],
+      "fields": [
+        {
+          "name": "ruleIds",
+          "type": "Beyond.SerializeFieldDictionary`2<string,string>"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ruleIdType",
+          "type": "Beyond.Gameplay.Core.GameplayCenterManager+EExternalModeRuleIdType",
+          "getter": [
+            61728,
+            "Beyond.Gameplay.Core.GameplayCenterConfig+BasedOnLevelRuleIdGetterData",
+            "get_ruleIdType"
+          ]
+        }
+      ]
+    },
+    "Beyond.Gameplay.TotalCollectionTable": {
+      "typeName": "Beyond.Gameplay.TotalCollectionTable",
+      "typeDefinition": 1864,
+      "parent": "System.Collections.Generic.Dictionary`2<ulong,Beyond.Gameplay.CollectionSceneItemData>",
+      "interfaces": [
+        "Beyond.ISubDataTable`1<Beyond.Gameplay.TotalCollectionTable>",
+        "Beyond.ISubDataTable",
+        "Beyond.ISubDataTableClear"
+      ],
+      "fields": [],
+      "properties": []
+    },
+    "Beyond.Gameplay.CollectionSceneItemData": {
+      "typeName": "Beyond.Gameplay.CollectionSceneItemData",
+      "typeDefinition": 1865,
+      "parent": "object",
+      "interfaces": [],
+      "fields": [
+        {
+          "name": "sceneId",
+          "type": "string"
+        },
+        {
+          "name": "totalCnt",
+          "type": "int[]"
         }
       ],
       "properties": []

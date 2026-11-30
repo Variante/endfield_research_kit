@@ -7,7 +7,7 @@ collection counts, doodad groups, factory regions and spaceship cabin spawn
 data.  ``_relations`` adds the cross-field checks the node walk cannot
 express: enemy-template paths end in ``data_<id>.asset``, the two root tables
 carry their ``Gameplay.Beyond`` type identities, collection rows hold exactly
-33 integer counts, and doodad group ids are globally unique.  The
+35 integer counts, and doodad group ids are globally unique.  The
 ``LevelMountPoint`` files use the recursive reader in
 ``schemas.level_mount_point`` instead.
 
@@ -42,6 +42,8 @@ CONTRACT_SCHEMA = "endfield.jsondata-text-schema.v2"
 SUPPORTED = frozenset({
     "AIConfig/AIGlobalSetting.json",
     "AIConfig/EnemyTemplateDataSummary.json",
+    "GameplayConfig/FastCollisionConfig.json",
+    "GameplayConfig/GameplayCenterConfig.json",
     "GameplayConfigNpcProxyTable.json",
     "GameplayConfigScriptTaskExtraInfoTable.json",
     "InteractiveData/Collections.json",
@@ -92,8 +94,8 @@ def _relations(root: Any, relative: str, source: str) -> None:
             _fail(source + ".typeIdentity", expected, actual)
     elif relative == "InteractiveData/Collections.json":
         for key, row in root.items():
-            if len(row["totalCnt"]) != 33 or any(type(x) is not int for x in row["totalCnt"]):
-                _fail(f"{source}[{key!r}].totalCnt", "33 integer collection counts", row["totalCnt"])
+            if len(row["totalCnt"]) != 35 or any(type(x) is not int for x in row["totalCnt"]):
+                _fail(f"{source}[{key!r}].totalCnt", "35 integer collection counts", row["totalCnt"])
     elif relative == "LevelGenForRuntime/DoodadGroupTable.json":
         ids: set[int] = set()
         for rows in root.values():

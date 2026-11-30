@@ -201,22 +201,28 @@ def _teleport_reason(root: Any, source: str) -> dict[str, Any]:
 
 def _teleport_perform(root: Any, source: str) -> dict[str, Any]:
     root = _dict(root, source)
-    fields = ("$type", "performId", "vfxId", "startDuration", "endDuration")
+    fx_fields = ("$type", "performId", "vfxId", "startDuration", "endDuration")
+    cg_fields = ("$type", "performId", "moviePath", "fallbackUIType")
+    ext_fields = ("$type", "performId")
     for key, row in root.items():
         path = f"{source}[{key!r}]"
-        movie = isinstance(row, dict) and row.get("$type") == "Beyond.Gameplay.CgTeleportPerformCfg, Gameplay.Beyond"
-        row = _obj(row, ("$type", "performId", "moviePath", "fallbackUIType") if movie else fields, path)
-        if not movie and row["$type"] != "Beyond.Gameplay.FullScreenFxTeleportPerformCfg, Gameplay.Beyond":
-            _fail(path + ".$type", "FullScreenFxTeleportPerformCfg identity", row["$type"])
-        if row["performId"] != key:
-            _fail(path + ".performId", key, row["performId"])
-        if movie:
+        row = _dict(row, path)
+        kind = row.get("$type")
+        if kind == "Beyond.Gameplay.CgTeleportPerformCfg, Gameplay.Beyond":
+            row = _obj(row, cg_fields, path)
             _type(row["moviePath"], str, path + ".moviePath")
             _type(row["fallbackUIType"], int, path + ".fallbackUIType")
-            continue
-        _type(row["vfxId"], str, path + ".vfxId")
-        _number(row["startDuration"], path + ".startDuration")
-        _number(row["endDuration"], path + ".endDuration")
+        elif kind == "Beyond.Gameplay.FullScreenFxTeleportPerformCfg, Gameplay.Beyond":
+            row = _obj(row, fx_fields, path)
+            _type(row["vfxId"], str, path + ".vfxId")
+            _number(row["startDuration"], path + ".startDuration")
+            _number(row["endDuration"], path + ".endDuration")
+        elif kind == "Beyond.Gameplay.ExternalProcessedTeleportPerformCfg, Gameplay.Beyond":
+            row = _obj(row, ext_fields, path)
+        else:
+            _fail(path + ".$type", "known TeleportPerformConfig identity", kind)
+        if row["performId"] != key:
+            _fail(path + ".performId", key, row["performId"])
     return {"entryCount": len(root), "tableKind": "teleport_perform"}
 
 
@@ -767,27 +773,42 @@ def _npc_proxy_extra(root: Any, source: str) -> dict[str, Any]:
     return {"entryCount": len(data), "variantCount": variants, "entityCount": len(entities), "tableKind": "npc_proxy_extra"}
 
 
-_NPC_PROXY_FIELDS = (
+_LEGACY_NPC_PROXY_FIELDS = (
     "subDataParentId", "levelLogicId", "entityType", "createState", "position", "rotation", "scale", "forceLoad", "aoiRadiusType", "overrideSendDieEvent", "sendDieEvent", "keepCrossMap", "npcGroupId", "type", "doPatrol", "defaultActivePatrol", "patrolCfgType", "initPatrolIndex", "patrolId_New", "defaultMontage", "overrideMontageState", "montageState", "autoPreloadMontages", "preloadMontages", "defaultMontageMaskType", "collisionEnable", "overrideInteractRange", "interactRangeType", "disableEmotion", "defaultEmotion", "defaultFacialAnim", "lookAt", "enableDialogLookAtCapability", "doStim", "stimulateKey", "atmosphereStimulateCanMove", "isOverriderBlur", "needBlurCheck", "blurPriority", "confrontAnim", "battleAnim", "idleBreakTags", "overrideConfrontRot", "needConfrontRot", "overrideBattleRot", "needBattleRot", "ignoreBattleReturn", "hideHeadLabel", "hideHeadName", "aiCfg", "restaurantRole", "belongStoryZoneId", "ifOverrideNpcName", "overrideNpcNameId", "ifOverrideTitle", "overrideNpcTitleId", "ifOverrideFaction", "overrideNpcFactionId", "envTalkIds", "envTalkOdd", "hitData", "notifyInteractEvent", "controlByLevelScript", "overrideDefaultInteractText", "overrideDefaultInteractIcon", "defaultInteractText", "interactionIcon", "envTalkTriggerDistance", "envTalkOverrideNpc", "disableDowngrade", "enableMorph", "enableCloth", "enableMaxPotentialOnCreate", "overrideSpIdleConfig", "enableDownGradeSpIdle", "normalIdle2SpidleTime", "spIdle2normalIdleTime", "spIdleRandomWaitTimeMin", "spIdleRandomWaitTimeMax", "npcPatrolGroupId", "battleDataOverride", "linkedChairId", "proxyId", "levelId", "overrideLabel", "hideBubble", "clusterId", "hidePopupExpression", "ifOverrideHeadIcon", "overrideHeadIcon", "needWayPoint", "overrideTemplateAI", "overrideAbilitySo", "lazyDestroy", "lazyDestroyEnvTalkData", "lazyDestroyOverrideDialogId", "lazyDestroyStartPatrol", "lazyDestroyPatrolId", "overrideTemplateAi", "overrideGamePlayData", "overrideAudio", "overrideInitAudioId",
+)
+_NPC_PROXY_FIELDS = (
+    "subDataParentId", "levelLogicId", "entityType", "createState", "position", "rotation", "scale", "forceLoad", "aoiRadiusType", "overrideSendDieEvent", "sendDieEvent", "keepCrossMap", "npcGroupId", "type", "doPatrol", "defaultActivePatrol", "patrolCfgType", "initPatrolIndex", "patrolId_New", "defaultMontage", "overrideMontageState", "montageState", "autoPreloadMontages", "preloadMontages", "defaultMontageMaskType", "collisionEnable", "overrideInteractRange", "interactRangeType", "disableEmotion", "defaultEmotion", "defaultFacialAnim", "lookAt", "enableDialogLookAtCapability", "doStim", "stimulateKey", "atmosphereStimulateCanMove", "isOverriderBlur", "needBlurCheck", "blurPriority", "confrontAnim", "battleAnim", "idleBreakTags", "overrideConfrontRot", "needConfrontRot", "overrideBattleRot", "needBattleRot", "ignoreBattleReturn", "hideHeadLabel", "hideHeadName", "aiCfg", "restaurantRole", "belongStoryZoneId", "ifOverrideNpcName", "overrideNpcNameId", "ifOverrideTitle", "overrideNpcTitleId", "ifOverrideFaction", "overrideNpcFactionId", "envTalkIds", "envTalkOdd", "hitData", "notifyInteractEvent", "controlByLevelScript", "overrideDefaultInteractText", "overrideDefaultInteractIcon", "defaultInteractText", "interactionIcon", "envTalkTriggerDistance", "envTalkOverrideNpc", "disableDowngrade", "enableMorph", "enableCloth", "enableMaxPotentialOnCreate", "overrideSpIdleConfig", "enableDownGradeSpIdle", "normalIdle2SpidleTime", "spIdle2normalIdleTime", "spIdleRandomWaitTimeMin", "spIdleRandomWaitTimeMax", "npcPatrolGroupId", "battleDataOverride", "linkedChairId", "proxyId", "levelId", "overrideLabel", "hideBubble", "clusterId", "hidePopupExpression", "ifOverrideHeadIcon", "overrideHeadIcon", "needWayPoint", "enableNpcMultiState", "defaultProxyState", "stateMontageConfigs", "overrideTemplateAI", "overrideAbilitySo", "overrideAvatarTempletSo", "lazyDestroy", "lazyDestroyCoexist", "lazyDestroyEnvTalkData", "lazyDestroyOverrideDialogId", "lazyDestroyStartPatrol", "lazyDestroyPatrolId", "overrideTemplateAi", "overrideGamePlayData", "overrideAudio", "overrideInitAudioId",
 )
 
 
 def _npc_proxy_table(root: Any, source: str) -> dict[str, Any]:
     root = _obj(root, ("dataTable",), source)
     rows = _dict(root["dataTable"], source + ".dataTable")
-    int_fields = {"subDataParentId", "levelLogicId", "entityType", "createState", "aoiRadiusType", "type", "patrolCfgType", "initPatrolIndex", "patrolId_New", "montageState", "defaultMontageMaskType", "interactRangeType", "blurPriority", "belongStoryZoneId", "npcPatrolGroupId", "linkedChairId", "lazyDestroyPatrolId", "restaurantRole"}
+    int_fields = {"subDataParentId", "levelLogicId", "entityType", "createState", "aoiRadiusType", "type", "patrolCfgType", "initPatrolIndex", "patrolId_New", "montageState", "defaultMontageMaskType", "interactRangeType", "blurPriority", "belongStoryZoneId", "npcPatrolGroupId", "linkedChairId", "lazyDestroyPatrolId", "restaurantRole", "defaultProxyState"}
     float_fields = {"envTalkTriggerDistance", "normalIdle2SpidleTime", "spIdle2normalIdleTime", "spIdleRandomWaitTimeMin", "spIdleRandomWaitTimeMax"}
-    str_fields = {"npcGroupId", "stimulateKey", "aiCfg", "interactionIcon", "proxyId", "levelId", "clusterId", "overrideHeadIcon", "overrideAbilitySo", "lazyDestroyOverrideDialogId"}
-    structured = {"position", "rotation", "scale", "defaultMontage", "preloadMontages", "defaultEmotion", "defaultFacialAnim", "confrontAnim", "battleAnim", "idleBreakTags", "overrideNpcNameId", "overrideNpcTitleId", "overrideNpcFactionId", "envTalkIds", "envTalkOdd", "hitData", "defaultInteractText", "lazyDestroyEnvTalkData", "overrideInitAudioId"}
+    str_fields = {"npcGroupId", "stimulateKey", "aiCfg", "interactionIcon", "proxyId", "levelId", "clusterId", "overrideHeadIcon", "overrideAbilitySo", "overrideAvatarTempletSo", "lazyDestroyOverrideDialogId"}
+    structured = {"position", "rotation", "scale", "defaultMontage", "preloadMontages", "defaultEmotion", "defaultFacialAnim", "confrontAnim", "battleAnim", "idleBreakTags", "overrideNpcNameId", "overrideNpcTitleId", "overrideNpcFactionId", "envTalkIds", "envTalkOdd", "hitData", "defaultInteractText", "lazyDestroyEnvTalkData", "overrideInitAudioId", "stateMontageConfigs"}
     bool_fields = set(_NPC_PROXY_FIELDS) - int_fields - float_fields - str_fields - structured
+    legacy_slot = _LEGACY_NPC_PROXY_FIELDS.index("levelId") + 1
+    sr_slot = _NPC_PROXY_FIELDS.index("stimulateKey") + 1
     slot = _NPC_PROXY_FIELDS.index("levelId") + 1
-    shapes=(_NPC_PROXY_FIELDS, _NPC_PROXY_FIELDS[:slot]+("sameShapeGroupId",)+_NPC_PROXY_FIELDS[slot:],
-            _NPC_PROXY_FIELDS[:slot]+("forceEnableMorph","sameShapeGroupId")+_NPC_PROXY_FIELDS[slot:],
-            tuple(f for f in _NPC_PROXY_FIELDS if f not in ("envTalkIds","envTalkOdd")))
+    shapes = (
+        _LEGACY_NPC_PROXY_FIELDS,
+        _LEGACY_NPC_PROXY_FIELDS[:legacy_slot] + ("sameShapeGroupId",) + _LEGACY_NPC_PROXY_FIELDS[legacy_slot:],
+        _LEGACY_NPC_PROXY_FIELDS[:legacy_slot] + ("forceEnableMorph", "sameShapeGroupId") + _LEGACY_NPC_PROXY_FIELDS[legacy_slot:],
+        tuple(f for f in _LEGACY_NPC_PROXY_FIELDS if f not in ("envTalkIds", "envTalkOdd")),
+        _NPC_PROXY_FIELDS,
+        _NPC_PROXY_FIELDS[:sr_slot] + ("additionalSRConfigIds",) + _NPC_PROXY_FIELDS[sr_slot:],
+        _NPC_PROXY_FIELDS[:slot] + ("sameShapeGroupId",) + _NPC_PROXY_FIELDS[slot:],
+        _NPC_PROXY_FIELDS[:slot] + ("forceEnableMorph", "sameShapeGroupId") + _NPC_PROXY_FIELDS[slot:],
+        tuple(f for f in _NPC_PROXY_FIELDS if f not in ("envTalkIds", "envTalkOdd")),
+    )
     for key, row in rows.items():
         path = f"{source}.dataTable[{key!r}]"
         if not isinstance(row, dict) or tuple(row) not in shapes:
             _fail(path + ".fields", shapes, list(row) if isinstance(row, dict) else type(row).__name__)
+        if "additionalSRConfigIds" in row:
+            _strings(row["additionalSRConfigIds"], path + ".additionalSRConfigIds")
         if "sameShapeGroupId" in row:
             _type(row["sameShapeGroupId"], int, path + ".sameShapeGroupId")
         if "forceEnableMorph" in row:
@@ -795,19 +816,36 @@ def _npc_proxy_table(root: Any, source: str) -> dict[str, Any]:
         if row["proxyId"] != key:
             _fail(path + ".proxyId", key, row["proxyId"])
         for field in int_fields:
-            _type(row[field], int, path + "." + field)
+            if field in row:
+                _type(row[field], int, path + "." + field)
         for field in float_fields:
-            _number(row[field], path + "." + field)
+            if field in row:
+                _number(row[field], path + "." + field)
         for field in str_fields:
-            _type(row[field], str, path + "." + field)
+            if field in row:
+                _type(row[field], str, path + "." + field)
         for field in bool_fields:
-            _type(row[field], bool, path + "." + field)
+            if field in row:
+                _type(row[field], bool, path + "." + field)
         for field in ("position", "rotation", "scale"):
             _vector3(row[field], path + "." + field)
         for field in ("defaultMontage", "defaultEmotion", "defaultFacialAnim", "confrontAnim", "battleAnim"):
             _tag(row[field], path + "." + field)
         for index, tag in enumerate(_list(row["preloadMontages"], path + ".preloadMontages")):
             _tag(tag, f"{path}.preloadMontages[{index}]")
+        if "stateMontageConfigs" in row:
+            for index, smc in enumerate(_list(row["stateMontageConfigs"], path + ".stateMontageConfigs")):
+                spath = f"{path}.stateMontageConfigs[{index}]"
+                smc = _obj(smc, ("state", "montageTag", "disableLookAt", "stateEffectInfos"), spath)
+                _type(smc["state"], int, spath + ".state")
+                _tag(smc["montageTag"], spath + ".montageTag")
+                _type(smc["disableLookAt"], bool, spath + ".disableLookAt")
+                for eidx, eff in enumerate(_list(smc["stateEffectInfos"], spath + ".stateEffectInfos")):
+                    epath = f"{spath}.stateEffectInfos[{eidx}]"
+                    eff = _obj(eff, ("effectKey", "npcEffectType", "mountPoint"), epath)
+                    _type(eff["effectKey"], str, epath + ".effectKey")
+                    _type(eff["npcEffectType"], int, epath + ".npcEffectType")
+                    _type(eff["mountPoint"], int, epath + ".mountPoint")
         if _list(row["idleBreakTags"], path + ".idleBreakTags"):
             _fail(path + ".idleBreakTags", "empty current tag list", row["idleBreakTags"])
         for field in ("overrideNpcNameId", "overrideNpcTitleId", "overrideNpcFactionId", "defaultInteractText"):
@@ -973,6 +1011,9 @@ def _map_regions(root: Any, source: str) -> dict[str, Any]:
     root = _dict(root, source)
     base = ("levelId", "mapRegionIdName", "mapRegionId", "isMist", "shapeList", "mapRegionType", "hideByMistId", "tierIndex", "groupId", "priority")
     tiered = base[:8] + ("tierMapRegionIds",) + base[8:]
+    conditioned = base[:8] + ("visibilityCondition",) + base[8:]
+    tiered_conditioned = base[:8] + ("tierMapRegionIds", "visibilityCondition") + base[8:]
+    shapes = (base, tiered, conditioned, tiered_conditioned)
     count = 0
     region_ids: set[tuple[str, int]] = set()
     for parent, values in root.items():
@@ -980,8 +1021,8 @@ def _map_regions(root: Any, source: str) -> dict[str, Any]:
             _fail(source + ".key", "decimal parent ID", parent)
         for index, row in enumerate(_list(values, f"{source}[{parent!r}]")):
             path = f"{source}[{parent!r}][{index}]"
-            if not isinstance(row, dict) or tuple(row) not in (base, tiered):
-                _fail(path + ".fields", (base, tiered), tuple(row) if isinstance(row, dict) else type(row).__name__)
+            if not isinstance(row, dict) or tuple(row) not in shapes:
+                _fail(path + ".fields", shapes, tuple(row) if isinstance(row, dict) else type(row).__name__)
             for field in ("levelId", "mapRegionIdName"):
                 _type(row[field], str, path + "." + field)
             for field in ("mapRegionId", "mapRegionType", "hideByMistId", "tierIndex", "groupId", "priority"):
@@ -991,6 +1032,8 @@ def _map_regions(root: Any, source: str) -> dict[str, Any]:
                 _region_shape(shape, f"{path}.shapeList[{shape_index}]")
             if "tierMapRegionIds" in row:
                 _ints(row["tierMapRegionIds"], path + ".tierMapRegionIds")
+            if "visibilityCondition" in row:
+                _condition(row["visibilityCondition"], path + ".visibilityCondition")
             identity = (row["levelId"], row["mapRegionId"])
             if identity in region_ids:
                 _fail(path + ".mapRegionId", "unique within level", identity)

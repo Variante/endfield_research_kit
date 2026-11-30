@@ -493,16 +493,17 @@ FAMILIES: dict[str, Callable[[], tuple[tuple[Callable[[bytes], dict[str, Any]], 
     ),
     "GameplayConfig": mixed_json_framers(
         "AetherEnergyLockConfigDataTable", "DialogIdTable",
-        "TeleportValidationDataTable",
+        "MultiTriggerData", "TeleportValidationDataTable",
     ),
     "NonGeneratedConfigs": mixed_json_framers("BambooRaftTaskTable", "MatrixShockWaveBeatConfigTable"),
     "NavMesh": navmesh_framers,
     "LipSync": lipsync_framers,
+    "SkeletalMorph": lambda: ((), (ValueError,)),
     "MissionRuntimeAsset": plain_json_framers,
     "NPC": npc_framers,
     "UILevelMapLoadConfig": plain_json_framers,
     "InteractiveData": plain_json_framers,
-    "LevelGenForRuntime": plain_json_framers,
+    "LevelGenForRuntime": mixed_json_framers("FactoryChapterSimpleDataTable"),
     "MapConfig": plain_json_framers,
     "LevelMountPoint": plain_json_framers,
     "AIConfig": plain_json_framers,
@@ -552,6 +553,60 @@ def _npc_coverage(json_root,game_root):
         return result
     except ValueError as error:
         return dict(root=str(root),measured=False,reason='Current NPC Montage coverage refused: '+str(error)[:1800])
+
+
+def _skeletal_morph_coverage(json_root, game_root):
+    """Whole SkeletalMorph roots after native loader/wrapper contract validation."""
+    import hashlib
+    from scripts.game_data.memorypack.skeletal_morph import frame_skeletal_morph
+    from scripts.game_data.skeletal_morph_native import validate_skeletal_morph_native_contract
+    from scripts.game_data.string_pool import export_string_pool
+    root = Path(json_root) / "SkeletalMorph"
+    native = validate_skeletal_morph_native_contract(game_root=game_root)
+    if native.get("status") != "validated":
+        return dict(root=str(root), measured=False, reason="Current SkeletalMorph coverage refused: " + str(native)[:1800])
+    def sources(): return {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*")) if p.is_file()}
+    before = sources()
+    strings = export_string_pool(Path(json_root))
+    def framers(path):
+        virtual = "Data/Json/" + path.relative_to(json_root).as_posix() if isinstance(path, Path) else str(path)
+        return (lambda data, v=virtual: frame_skeletal_morph(data, v, strings=strings),)
+    result = sweep(root, (), (ValueError,), framers_for_path=framers)
+    if sources() != before: raise CoverageError("SkeletalMorph source set or bytes changed during coverage")
+    return result
+
+
+def _level_gen_coverage(json_root, game_root):
+    import hashlib
+    from scripts.game_data.factory_chapter_simple_data_binary import frame_factory_chapter_simple_data, is_factory_chapter_simple_data_path
+    from scripts.game_data.string_pool import export_string_pool
+    root = Path(json_root) / "LevelGenForRuntime"
+    def sources(): return {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*")) if p.is_file()}
+    before = sources()
+    strings = export_string_pool(Path(json_root))
+    def framers(path):
+        if isinstance(path, Path):
+            rel = path.relative_to(json_root).as_posix()
+            if is_factory_chapter_simple_data_path(rel):
+                return (lambda data: frame_factory_chapter_simple_data(data, strings=strings, game_root=game_root),)
+        return (frame_plain_json,)
+    result = sweep(root, (), (ValueError, UnicodeDecodeError), framers_for_path=framers)
+    if sources() != before: raise CoverageError("LevelGenForRuntime source set or bytes changed during coverage")
+    return result
+
+
+def _gameplay_config_coverage(json_root, game_root):
+    from scripts.game_data.multi_trigger_binary import frame_multi_trigger_table, is_multi_trigger_table_path
+    root = Path(json_root) / "GameplayConfig"
+    base_framers, base_errors = FAMILIES["GameplayConfig"]()
+    def framers(path):
+        if isinstance(path, Path):
+            rel = path.relative_to(json_root).as_posix()
+            if is_multi_trigger_table_path(rel):
+                return (frame_plain_json, lambda data: frame_multi_trigger_table(data, game_root=game_root), *base_framers)
+        return base_framers
+    result = sweep(root, (), base_errors, framers_for_path=framers)
+    return result
 
 
 def _animation_coverage(json_root,game_root):
@@ -605,6 +660,15 @@ def build_report(
     for name in selected:
         if name=='AnimationConfig':
             report['families'][name]=_animation_coverage(json_root,game_root)
+            continue
+        if name=='SkeletalMorph':
+            report['families'][name]=_skeletal_morph_coverage(json_root,game_root)
+            continue
+        if name=='LevelGenForRuntime':
+            report['families'][name]=_level_gen_coverage(json_root,game_root)
+            continue
+        if name=='GameplayConfig':
+            report['families'][name]=_gameplay_config_coverage(json_root,game_root)
             continue
         if name=='NPC':
             report['families'][name]=_npc_coverage(json_root,game_root)

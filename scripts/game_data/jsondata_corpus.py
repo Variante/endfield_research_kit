@@ -105,6 +105,16 @@ from scripts.game_data.aether_energy_lock_binary import (
     AetherEnergyLockDecodeError,
     decode_aether_energy_lock_table,
 )
+from scripts.game_data.factory_chapter_simple_data_binary import (
+    FactoryChapterSimpleDataDecodeError,
+    decode_factory_chapter_simple_data,
+    is_factory_chapter_simple_data_path,
+)
+from scripts.game_data.multi_trigger_binary import (
+    MultiTriggerDecodeError,
+    decode_multi_trigger_table,
+    is_multi_trigger_table_path,
+)
 from scripts.game_data.atmospheric_npc_binary import (
     frame_atmospheric_npc_table,
 )
@@ -222,6 +232,10 @@ from scripts.game_data.memorypack.lipsync import (
     LipSyncDecodeError,
     decode_lipsync_memorypack,
 )
+from scripts.game_data.memorypack.skeletal_morph import (
+    SkeletalMorphDecodeError,
+    frame_skeletal_morph,
+)
 from scripts.game_data.memorypack.interactive_current_source import complete_interactive_reader
 from scripts.game_data.memorypack.tables import (
     BAMBOO_RAFT_TASK_TABLE_REL,
@@ -281,6 +295,7 @@ DEFAULT_BUFF_REPORT = ExportLayout.configured().evidence_dir / 'animestudio/buff
 DEFAULT_SKILL_REPORT = ExportLayout.configured().evidence_dir / 'animestudio/skilldata_current_latest.json'
 from scripts.game_data.jsondata_blocks import is_jsondata_identity
 from scripts.game_data.lipsync_native import validate_lipsync_native_contract
+from scripts.game_data.skeletal_morph_native import validate_skeletal_morph_native_contract
 from scripts.common import check_installed_native_inputs
 from scripts.game_data.contracts import CONTRACTS_DIR
 from scripts.game_data.memorypack.pooled_source_helper import check_unity_input
@@ -2226,7 +2241,7 @@ def _run_reader(
             "status", "schemaStatus", "bytesConsumed", "waveCount", "actionCount",
             "wholeSchemaExact", "physicalEOF", "serializedMemberCount", "schemaMappingId",
             "diagnostic", "openField",
-            "configId", "enemyLibraryCount", "enemyLibraryEndOffset", "routeMapCount",
+            "configId", "enemyLibraryCount", "enemyLibraryEndOffset", "preprocessCount", "routeMapCount",
             "waveMapOffset", "entryCount",
             "levelCount", "trackingRouteCount", "npcIdLutCount", "npcProxyCount",
             "worldEntityBriefCount", "worldEntityConfigCount", "opaqueRemainderOffset",
@@ -2296,6 +2311,18 @@ def _classify_binary(
         return {
             "status": "schema_decoded" if ok else "unsupported",
             "reader": "scripts.game_data.memorypack.lipsync",
+            "detail": detail,
+            "diagnostic": diagnostic,
+        }
+    if family == "SkeletalMorph":
+        ok, detail, diagnostic = _run_reader(
+            lambda payload: frame_skeletal_morph(payload, f"Data/Json/{relative}", strings=strings),
+            data,
+            (SkeletalMorphDecodeError, StringPoolDecodeError, ValueError),
+        )
+        return {
+            "status": "schema_decoded" if ok else "unsupported",
+            "reader": "scripts.game_data.memorypack.skeletal_morph" if ok else None,
             "detail": detail,
             "diagnostic": diagnostic,
         }
@@ -2527,6 +2554,32 @@ def _classify_binary(
         return {
             "status": "schema_decoded" if ok else "unclassified_binary",
             "reader": "scripts.game_data.aether_energy_lock_binary" if ok else None,
+            "detail": detail,
+            "diagnostic": diagnostic,
+        }
+    if is_multi_trigger_table_path(relative):
+        ok, detail, diagnostic = _run_reader(
+            lambda payload: decode_multi_trigger_table(payload, game_root=native_game_root),
+            data,
+            (MultiTriggerDecodeError, ValueError),
+        )
+        return {
+            "status": "schema_decoded" if ok else "unsupported",
+            "reader": "scripts.game_data.multi_trigger_binary" if ok else None,
+            "detail": detail,
+            "diagnostic": diagnostic,
+        }
+    if is_factory_chapter_simple_data_path(relative):
+        ok, detail, diagnostic = _run_reader(
+            lambda payload: decode_factory_chapter_simple_data(
+                payload, strings=strings, game_root=native_game_root
+            ),
+            data,
+            (FactoryChapterSimpleDataDecodeError, StringPoolDecodeError, ValueError),
+        )
+        return {
+            "status": "schema_decoded" if ok else "unsupported",
+            "reader": "scripts.game_data.factory_chapter_simple_data_binary" if ok else None,
             "detail": detail,
             "diagnostic": diagnostic,
         }
@@ -2828,6 +2881,8 @@ def _build_report(
             def model_view_reader(_data, failure=error): raise failure
     lipsync_native_validation = (validate_lipsync_native_contract(game_root=native_game_root)
         if any(str(row['virtualPath']).startswith('Data/Json/LipSync/') for row in selected) else None)
+    skeletal_morph_native_validation = (validate_skeletal_morph_native_contract(game_root=native_game_root)
+        if any(str(row['virtualPath']).startswith('Data/Json/SkeletalMorph/') for row in selected) else None)
     for row in selected:
         if row.get("inputSetSha256") != expected or row.get("status") != "verified":
             raise ValueError(
@@ -2965,6 +3020,10 @@ def _build_report(
                 or lipsync_native_validation.get('channelNames')!=list(LIPSYNC_FIELD_NAMES)):
             classification={'status':'unsupported','reader':None,'detail':None,
                 'diagnostic':{'check':'lipsync-native-validation','source':virtual_path,'actual':lipsync_native_validation}}
+        elif family=='SkeletalMorph' and (not isinstance(skeletal_morph_native_validation,dict)
+                or skeletal_morph_native_validation.get('status')!='validated'):
+            classification={'status':'unsupported','reader':None,'detail':None,
+                'diagnostic':{'check':'skeletal-morph-native-validation','source':virtual_path,'actual':skeletal_morph_native_validation}}
         elif is_json and is_npc_prefab_info_path(relative):
             ok, detail, diagnostic = _run_reader(
                 lambda payload: decode_npc_prefab_info(payload, source=relative),
@@ -3264,6 +3323,7 @@ def _build_report(
             "familyReports": family_report_provenance,
             "familyNativeInputGates":family_native_gates,
             "lipSyncNativeValidation":lipsync_native_validation,
+            "skeletalMorphNativeValidation":skeletal_morph_native_validation,
             "levelscriptReaderInputs": levelscript_inputs_before,
             "levelscriptStringPoolInputs": pool_inputs_before,
             **({"buffSelectedRootReplayInputs": buff_selected_roots.recheck_sources(buff_selected_root_context)}

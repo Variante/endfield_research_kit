@@ -1380,6 +1380,40 @@
             ]
           },
           {
+            "id": "json-skeletal-morph",
+            "label": "SkeletalMorph",
+            "labelZh": "骨骼形变 SkeletalMorph",
+            "description": "MemoryPack skeletal morph animation, pose, emotion and lip-sync payloads.",
+            "descriptionZh": "MemoryPack 序列化的骨骼形变动画、姿态、表情与口型配置载荷。",
+            "pathRegex": "Data/Json/SkeletalMorph/.+",
+            "stages": [
+              {
+                "template": "l1VfsLocated"
+              },
+              {
+                "level": 2,
+                "state": "closed",
+                "text": "The seven authenticated SkeletalMorph wrappers and strict path-routed decoder close all four root schemas (animation, pose, emotion, lip_sync) through physical EOF.",
+                "textZh": "已验证的七个 SkeletalMorph 包装器与严格按路径路由的解码器将全部四类根模式读取至物理 EOF。",
+                "source": "memory/game_data/serialization_memorypack.md"
+              },
+              {
+                "level": 3,
+                "state": "partial",
+                "text": "All serialized wrapper members, pooled string indices, enum domains and AnimationCurve Keyframe layouts are named; runtime-ignored fields and avatar target bindings remain separate.",
+                "textZh": "已命名全部序列化成员、字符串池索引、枚举域与 AnimationCurve 关键帧布局；运行时忽略字段与骨架绑定需结合外部配置。",
+                "source": "memory/game_data/serialization_memorypack.md"
+              },
+              {
+                "level": 4,
+                "state": "partial",
+                "text": "SkeletalMorphJsonAssetLoader path routing and schemaVersion==1 validation are proved; live morph blending, Burst job evaluation and timeline weight overrides remain unresolved.",
+                "textZh": "已证明 SkeletalMorphJsonAssetLoader 路径路由与 schemaVersion==1 校验；运行时形变混合、Burst 求值与时间轴权重覆盖仍未解决。",
+                "source": "memory/game_data/serialization_memorypack.md"
+              }
+            ]
+          },
+          {
             "id": "json-npc-montage",
             "label": "NPC montage (NPC/MontageJson)",
             "labelZh": "NPC 蒙太奇（NPC/MontageJson）",

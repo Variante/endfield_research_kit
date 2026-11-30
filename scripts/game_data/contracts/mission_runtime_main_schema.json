@@ -716,7 +716,8 @@
         "Beyond.Gameplay.CheckFacSoilWateringCount, Gameplay.Beyond",
         "Beyond.Gameplay.Conditions.OnFoodBoxPicked, Gameplay.Beyond",
         "Beyond.Gameplay.CheckFacSoilFertilizingCount, Gameplay.Beyond",
-        "Beyond.Gameplay.CheckSoilMgrLevel, Gameplay.Beyond"
+        "Beyond.Gameplay.CheckSoilMgrLevel, Gameplay.Beyond",
+        "Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond"
       ]
     },
     "$.questDic.*.objectiveList[].description": {
@@ -842,7 +843,8 @@
         "Beyond.Gameplay.NPCTrackingInfo, Gameplay.Beyond",
         "Beyond.Gameplay.NpcProxyTrackingInfo, Gameplay.Beyond",
         "Beyond.Gameplay.PosTrackingInfo, Gameplay.Beyond",
-        "Beyond.Gameplay.SnsTrackingInfo, Gameplay.Beyond"
+        "Beyond.Gameplay.SnsTrackingInfo, Gameplay.Beyond",
+        "Beyond.Gameplay.EnterSweetPieTracking, Gameplay.Beyond"
       ]
     },
     "$.questDic.*.objectiveList[].useMultipleDescription": {
@@ -5810,7 +5812,8 @@
         "Beyond.Gameplay.SimpleConditionCheckPlayerInMap, Gameplay.Beyond",
         "Beyond.Gameplay.SimpleConditionCheckQuestState, Gameplay.Beyond",
         "Beyond.Gameplay.SimpleConditionPlayerInsideBox, Gameplay.Beyond",
-        "Beyond.Gameplay.SimpleConditionPlayerInsideSphere, Gameplay.Beyond"
+        "Beyond.Gameplay.SimpleConditionPlayerInsideSphere, Gameplay.Beyond",
+        "Beyond.Gameplay.SimpleConditionCheckUsingSweetPie, Gameplay.Beyond"
       ]
     },
     "@Beyond.Gameplay.Conditions.CheckCurrentDungeonBoth, Gameplay.Beyond._dungeonId": {
@@ -6769,7 +6772,8 @@
         "object"
       ],
       "allowedTags": [
-        "Beyond.Gameplay.SimpleConditionCheckMissionVariableInt, Gameplay.Beyond"
+        "Beyond.Gameplay.SimpleConditionCheckMissionVariableInt, Gameplay.Beyond",
+        "Beyond.Gameplay.SimpleConditionCheckQuestState, Gameplay.Beyond"
       ]
     },
     "@Beyond.Gameplay.JumpToUITrackingInfo, Gameplay.Beyond.guidingArea": {
@@ -7873,6 +7877,213 @@
         "Beyond.Gameplay.Conditions.OnFoodBoxPicked, Gameplay.Beyond",
         "Beyond.Gameplay.CheckFacSoilFertilizingCount, Gameplay.Beyond",
         "Beyond.Gameplay.CheckSoilMgrLevel, Gameplay.Beyond"
+      ]
+    },
+    "@Beyond.Gameplay.EntityTrackingInfo, Gameplay.Beyond.playerPosType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.EntityTrackingInfo, Gameplay.Beyond.missionTrackIconType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.JumpToUITrackingInfo, Gameplay.Beyond.playerPosType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.JumpToUITrackingInfo, Gameplay.Beyond.missionTrackIconType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.MissionAreaTrackingInfo, Gameplay.Beyond.playerPosType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.MissionAreaTrackingInfo, Gameplay.Beyond.missionTrackIconType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.NPCTrackingInfo, Gameplay.Beyond.playerPosType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.NPCTrackingInfo, Gameplay.Beyond.missionTrackIconType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.NpcProxyTrackingInfo, Gameplay.Beyond.playerPosType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.NpcProxyTrackingInfo, Gameplay.Beyond.missionTrackIconType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.PosTrackingInfo, Gameplay.Beyond.playerPosType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.PosTrackingInfo, Gameplay.Beyond.missionTrackIconType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.SnsTrackingInfo, Gameplay.Beyond.playerPosType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.SnsTrackingInfo, Gameplay.Beyond.missionTrackIconType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.EnterSweetPieTracking, Gameplay.Beyond.useFilterCondition": {
+      "types": [
+        "boolean"
+      ]
+    },
+    "@Beyond.Gameplay.EnterSweetPieTracking, Gameplay.Beyond.sceneId": {
+      "types": [
+        "string"
+      ]
+    },
+    "@Beyond.Gameplay.EnterSweetPieTracking, Gameplay.Beyond.guidingArea": {
+      "types": [
+        "number"
+      ]
+    },
+    "@Beyond.Gameplay.EnterSweetPieTracking, Gameplay.Beyond.playerPosType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.EnterSweetPieTracking, Gameplay.Beyond.missionTrackIconType": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.EnterSweetPieTracking, Gameplay.Beyond.jumpToCampFireGlobalId": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond.uniqueId": {
+      "types": [
+        "string"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond.useCurrentScope": {
+      "types": [
+        "boolean"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond.scopeMask": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond.useGraphScope": {
+      "types": [
+        "boolean"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._levelId": {
+      "types": [
+        "object"
+      ],
+      "shapes": [
+        [
+          "constValue"
+        ]
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._levelId.constValue": {
+      "types": [
+        "string"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._objIds": {
+      "types": [
+        "object"
+      ],
+      "shapes": [
+        [
+          "constValue"
+        ]
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._objIds.constValue": {
+      "types": [
+        "array"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._objIds.constValue[]": {
+      "types": [
+        "object"
+      ],
+      "shapes": [
+        [
+          "useSlotId",
+          "logicId",
+          "slotId"
+        ]
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._objIds.constValue[].useSlotId": {
+      "types": [
+        "boolean"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._objIds.constValue[].logicId": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._objIds.constValue[].slotId": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._compareOperator": {
+      "types": [
+        "object"
+      ],
+      "shapes": [
+        [
+          "constValue"
+        ]
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._compareOperator.constValue": {
+      "types": [
+        "integer"
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._progressToCompare": {
+      "types": [
+        "object"
+      ],
+      "shapes": [
+        [
+          "constValue"
+        ]
+      ]
+    },
+    "@Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond._progressToCompare.constValue": {
+      "types": [
+        "integer"
       ]
     }
   },
@@ -9163,6 +9374,33 @@
           "entityLogicId",
           "scriptId",
           "entitySlotId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "filterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "trackScriptEntity",
+          "entityLogicId",
+          "scriptId",
+          "entitySlotId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "trackScriptEntity",
+          "entityLogicId",
+          "scriptId",
+          "entitySlotId"
         ]
       ]
     },
@@ -9287,6 +9525,29 @@
           "jumpToCampFireGlobalId",
           "jumpId",
           "desc"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "filterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "jumpId",
+          "desc"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "jumpId",
+          "desc"
         ]
       ]
     },
@@ -9306,6 +9567,27 @@
           "useFilterCondition",
           "sceneId",
           "guidingArea",
+          "jumpToCampFireGlobalId",
+          "missionAreaId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "filterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "missionAreaId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
           "jumpToCampFireGlobalId",
           "missionAreaId"
         ]
@@ -9329,6 +9611,16 @@
           "guidingArea",
           "jumpToCampFireGlobalId",
           "trackerNPCId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "trackerNPCId"
         ]
       ]
     },
@@ -9348,6 +9640,27 @@
           "useFilterCondition",
           "sceneId",
           "guidingArea",
+          "jumpToCampFireGlobalId",
+          "npcProxyId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "filterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "npcProxyId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
           "jumpToCampFireGlobalId",
           "npcProxyId"
         ]
@@ -9397,6 +9710,27 @@
           "useFilterCondition",
           "sceneId",
           "guidingArea",
+          "jumpToCampFireGlobalId",
+          "trackingPos"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "filterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "trackingPos"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
           "jumpToCampFireGlobalId",
           "trackingPos"
         ]
@@ -9530,6 +9864,27 @@
           "guidingArea",
           "jumpToCampFireGlobalId",
           "snsDialogId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "filterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "snsDialogId"
+        ],
+        [
+          "$type",
+          "useFilterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId",
+          "snsDialogId"
         ]
       ]
     },
@@ -9624,6 +9979,41 @@
           "_id",
           "_compareOperator",
           "_progressToCompare"
+        ]
+      ]
+    },
+    "Beyond.Gameplay.CheckCollectibleBitmapsBitTotalCount, Gameplay.Beyond": {
+      "shapes": [
+        [
+          "$type",
+          "uniqueId",
+          "useCurrentScope",
+          "scopeMask",
+          "useGraphScope",
+          "_levelId",
+          "_objIds",
+          "_compareOperator",
+          "_progressToCompare"
+        ]
+      ]
+    },
+    "Beyond.Gameplay.EnterSweetPieTracking, Gameplay.Beyond": {
+      "shapes": [
+        [
+          "$type",
+          "useFilterCondition",
+          "sceneId",
+          "guidingArea",
+          "playerPosType",
+          "missionTrackIconType",
+          "jumpToCampFireGlobalId"
+        ]
+      ]
+    },
+    "Beyond.Gameplay.SimpleConditionCheckUsingSweetPie, Gameplay.Beyond": {
+      "shapes": [
+        [
+          "$type"
         ]
       ]
     }
