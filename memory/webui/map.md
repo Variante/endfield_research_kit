@@ -256,8 +256,8 @@ its more specific category. Unclassified objects retain the generic bucket.
 Classification never changes coordinates, mission ownership or Story links.
 
 Story links into Map with `?map=<id>&mission=<id>`, built from
-`index.json` `maps[].missions`. The mission is applied once and only when the
-map's `facets.missions` contains it; otherwise the default mission stays.
+`index.json` `maps[].missions` plus authored `*d<N>` runtime sub-missions declared by `mission/*.json`. The mission is applied once when the
+map's `facets.missions` contains it or an unnamed `<id>d<N>` runtime stage (promoting a zero-point parent entry to its single populated stage, and including unnamed `<id>d<N>` stages in parent-mission scope without merging independently named sequel quests); otherwise the default mission stays.
 
 The payload carries localized category labels and glyph keys in its facets,
 per-marker `interactive` identity metadata, and shared source links under

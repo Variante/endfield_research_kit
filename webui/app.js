@@ -8318,9 +8318,16 @@ function loadMapMissionIndex() {
       .then((payload) => {
         const byMission = new Map();
         for (const map of (payload && payload.maps) || []) {
-          for (const mission of map.missions || []) {
-            if (!byMission.has(mission)) byMission.set(mission, []);
-            byMission.get(mission).push({ id: map.id, name: map.name || map.label || map.id });
+          const entry = {
+            id: map.id,
+            name: map.name || map.label || map.id,
+            missions: Array.isArray(map.missions) ? map.missions : [],
+          };
+          for (const mission of entry.missions) {
+            const key = String(mission || "").trim().toLowerCase();
+            if (!key) continue;
+            if (!byMission.has(key)) byMission.set(key, []);
+            byMission.get(key).push(entry);
           }
         }
         return byMission;
@@ -8330,20 +8337,112 @@ function loadMapMissionIndex() {
   return STATE.mapMissionIndexPromise;
 }
 
+function storyEntryMissionSet() {
+  const entries = STATE.index && Array.isArray(STATE.index.entries) ? STATE.index.entries : [];
+  if (STATE._storyEntryMissionsSource !== entries) {
+    STATE._storyEntryMissionsSource = entries;
+    STATE._storyEntryMissions = new Set(
+      entries.map((entry) => String((entry && entry.m) || "").trim().toLowerCase()).filter(Boolean)
+    );
+  }
+  return STATE._storyEntryMissions || new Set();
+}
+
+function authoredMissionSubIds(mission, missionData) {
+  const base = String(mission || "").trim();
+  if (!base || !missionData || typeof missionData !== "object") return [];
+  const out = [];
+  const seen = new Set([base.toLowerCase()]);
+  const add = (value) => {
+    const id = String(value || "").trim();
+    const key = id.toLowerCase();
+    if (!id || seen.has(key)) return;
+    seen.add(key);
+    out.push(id);
+  };
+  const flow = missionData.flow || {};
+  const tr = missionData.timelineRecovery || {};
+  for (const variant of flow.sceneGraphVariantMissions || []) add(variant);
+  for (const row of tr.variantMissionRuntimeAttachments || []) {
+    if (row && typeof row === "object") add(row.variantMission);
+  }
+  const condRefs = [];
+  for (const quest of tr.quests || []) {
+    for (const obj of (quest && quest.objectives) || []) {
+      for (const leaf of (obj && obj.conditionLeaves) || []) {
+        for (const ref of (leaf && leaf.missionRefs) || []) {
+          if (ref && typeof ref.value === "string") condRefs.push(ref.value);
+        }
+        for (const ref of (leaf && leaf.questRefs) || []) {
+          if (ref && typeof ref.value === "string" && ref.value.includes("_q#")) {
+            condRefs.push(ref.value.split("_q#", 1)[0]);
+          }
+        }
+      }
+    }
+  }
+  for (const quest of flow.quests || []) {
+    for (const anchor of (quest && quest.objectiveAnchors) || []) {
+      for (const ref of (anchor && anchor.questStateRefs) || []) {
+        if (ref && typeof ref.questId === "string" && ref.questId.includes("_q#")) {
+          condRefs.push(ref.questId.split("_q#", 1)[0]);
+        }
+      }
+    }
+  }
+  const sameStemRe = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}d\\d+$`, "i");
+  const storyMissions = storyEntryMissionSet();
+  for (const cand of condRefs) {
+    const trimmed = String(cand || "").trim();
+    if (!trimmed) continue;
+    if (sameStemRe.test(trimmed)) {
+      add(trimmed);
+    } else if (/d\d+$/i.test(trimmed) && !storyMissions.has(trimmed.toLowerCase())) {
+      add(trimmed);
+    }
+  }
+  return out;
+}
+
+function resolveMissionMapTargets(mission, byMission, missionData) {
+  const base = String(mission || "").trim();
+  if (!base || !byMission) return [];
+  const baseLower = base.toLowerCase();
+  const subs = authoredMissionSubIds(base, missionData);
+  const subSet = new Set(subs.map((id) => id.toLowerCase()));
+  const orderedMaps = [];
+  const seenMapIds = new Set();
+  for (const queryId of [base, ...subs]) {
+    for (const map of byMission.get(queryId.toLowerCase()) || []) {
+      if (seenMapIds.has(map.id)) continue;
+      seenMapIds.add(map.id);
+      const exactParent = (map.missions || []).find((id) => String(id).toLowerCase() === baseLower);
+      const matchedSubs = (map.missions || []).filter((id) => subSet.has(String(id).toLowerCase()));
+      const targetMission = exactParent || (matchedSubs.length === 1 ? matchedSubs[0] : base);
+      orderedMaps.push({ id: map.id, name: map.name, targetMission });
+    }
+  }
+  return orderedMaps;
+}
+
 function renderMissionMaps(mission, hasMeta) {
   const box = document.createElement("span");
   box.className = "mission-map-links";
   box.hidden = true;
   if (!mission) return box;
-  loadMapMissionIndex().then((byMission) => {
-    const maps = byMission.get(String(mission).toLowerCase()) || byMission.get(String(mission)) || [];
+  Promise.all([loadMapMissionIndex(), ensureMissionData(mission)]).then(([byMission]) => {
+    const maps = resolveMissionMapTargets(mission, byMission, cachedMissionData(mission));
     if (!maps.length) return;
     box.appendChild(document.createTextNode(`${hasMeta ? " | " : ""}${uiText("missionMaps")}: `));
     for (const map of maps) {
       const url = new URL(location.href);
       url.searchParams.delete("story");
+      url.searchParams.delete("conv");
+      url.searchParams.delete("line");
+      url.searchParams.delete("cid");
+      url.searchParams.delete("scene3d");
       url.searchParams.set("map", map.id);
-      url.searchParams.set("mission", mission);
+      url.searchParams.set("mission", map.targetMission);
       url.hash = "map";
       const link = document.createElement("a");
       link.className = "mission-map-link";

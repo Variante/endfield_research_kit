@@ -43,7 +43,7 @@ Story's own `conv/*.json` never carries voice. Controls and rendering rules are
 in the header comment of `webui/app.js`.
 
 The right-pane title's metadata line lists Mission Maps as small gray links from Map's published `index.json`
-(`maps[].missions`), so Story reads that sidecar and never builds Map data.
+(`maps[].missions`, along with authored `*d<N>` runtime sub-missions referenced in `mission/*.json`), so Story reads that sidecar and never builds Map data.
 Missions absent from the index show no map links.
 
 Mission sidecars also carry `extras.completionReward`: the exact mission-level

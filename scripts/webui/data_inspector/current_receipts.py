@@ -17,6 +17,38 @@ DEFAULT_SUMMARY = ExportLayout.configured().evidence_dir / 'animestudio/jsondata
 DEFAULT_LEDGER = ExportLayout.configured().evidence_dir / 'animestudio/jsondata_current_files_latest.jsonl.gz'
 
 
+def native_unavailable_reason(export_root: Path) -> str | None:
+    """Why the classified receipts are absent for this build, or ``None``.
+
+    Evidence preparation records ``native-evidence-unavailable`` against the
+    current VFS audit when the installed client differs from the build its
+    Buff/Skill contracts pin. Only that recorded skip, for the same audit input
+    set and with the native gates still unvalidated now, lets a complete
+    publication skip; anything else falls through to the fail-closed
+    authentication below. ``ENDFIELD_REQUIRE_NATIVE_EVIDENCE`` disables it.
+    """
+    from scripts.common import native_evidence_required
+    if native_evidence_required():
+        return None
+    directory = ExportLayout(export_root).evidence_dir / 'animestudio'
+    try:
+        status = json.loads((directory / 'jsondata_build_status.json').read_text(encoding='utf-8'))
+        audit = json.loads((directory / 'vfs_understanding_latest.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if status.get('status') != 'native-evidence-unavailable' or not audit.get('inputSetSha256') \
+            or status.get('inputSetSha256') != audit.get('inputSetSha256'):
+        return None
+    from scripts.game_data.extraction.jsondata_evidence import family_native_gates
+    gates = family_native_gates(resolve_installed_native_inputs()[1].parents[2])
+    blocked = {name: gate for name, gate in gates.items() if gate.get('status') != 'validated'}
+    if not blocked:
+        return None
+    return 'classified JsonData receipts unavailable for the installed build: ' + '; '.join(
+        f"{name} native evidence {gate.get('status')}: {str(gate.get('detail') or '')[:300]}"
+        for name, gate in sorted(blocked.items()))
+
+
 def require_complete_jsondata(export_root:Path)->dict[str,Any]:
     """A complete Data publication owns the entire authenticated source roster."""
     layout=ExportLayout(export_root);directory=(layout.evidence_dir/'animestudio')

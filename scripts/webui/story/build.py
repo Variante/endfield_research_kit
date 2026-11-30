@@ -20,6 +20,7 @@ from scripts.webui.story.context import (
     write_json,
 )
 from scripts.webui.story.language_bundle import build_language_bundle, load_reused_reference_stats
+from scripts.webui.story.uid_batch import native_skips
 from scripts.webui.story.timeline_action_evidence import build_timeline_action_evidence_for_build
 from scripts.webui.story.timeline_recovery import (
     TIMELINE_RECOVERY_MODES,
@@ -152,6 +153,7 @@ def main(argv: list[str] | None = None) -> None:
             "referenceReused": bool(args.reuse_reference),
             "languages": [language_info(code) for code in target_languages],
             "stats": stats,
+            "nativeSkips": native_skips(),
         },
         indent=2,
         compact=False,

@@ -46,7 +46,7 @@ def spawner_record(path: Path, export_root: Path) -> dict[str, Any]:
         path, export_root, reader=lambda raw: frame_spawner_named(
             raw, strings=export_string_pool(export_root / "game" / "Json")
         ), family="spawner",
-        fact_keys=("configId", "enemyLibraryCount", "routeMapCount", "waveCount", "bytesConsumed"),
+        fact_keys=("configId", "enemyLibraryCount", "preprocessCount", "routeMapCount", "waveCount", "bytesConsumed"),
     )
 
 

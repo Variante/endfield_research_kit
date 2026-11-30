@@ -376,13 +376,45 @@
   // every level carries the display name the builder recovered from the
   // level's own table rows (LevelDescTable + per-language I18nTextTable),
   // keeping the id as the stable handle next to it.
-  const missionTitle = (id, detail = {}) => detail.name ? `${id} · ${detail.name}` : id;
+  const escapeRegExp = (value) => String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const unnamedSubMissions = (data, missionId) => {
+    const id = String(missionId || "").trim();
+    if (!id) return [];
+    const pattern = new RegExp(`^${escapeRegExp(id)}d\\d+$`, "i");
+    const facets = data?.facets?.missions || {};
+    const details = data?.missionDetails || {};
+    return Object.keys(facets).filter((sub) => (
+      sub.toLowerCase() !== id.toLowerCase()
+      && pattern.test(sub)
+      && !String(details[sub]?.name || "").trim()
+    ));
+  };
+  const missionScopeIds = (data, missionId) => {
+    const id = String(missionId || "").trim();
+    if (!id) return new Set();
+    const facets = data?.facets?.missions || {};
+    const exact = Object.keys(facets).find((key) => key.toLowerCase() === id.toLowerCase()) || id;
+    return new Set([exact, ...unnamedSubMissions(data, exact)]);
+  };
+  const missionTitle = (id, detail = {}, data = null) => {
+    if (detail.name) return `${id} · ${detail.name}`;
+    const base = String(id || "").replace(/d\d+$/i, "");
+    const parentName = base && base !== id ? (data?.missionDetails?.[base]?.name || "") : "";
+    return parentName ? `${id} · ${parentName}` : id;
+  };
   const mapTitle = (row) => {
     if (row.name) return `${row.name} (${row.id})`;
     const missions = row.missions || [];
-    if (missions.length === 1) {
-      const mission = missions[0];
-      const name = row.missionNames?.[mission] || row.missionDetails?.[mission]?.name || "";
+    const missionNames = row.missionNames || {};
+    const missionSet = new Set(missions);
+    const rootMissions = missions.filter((mission) => {
+      const base = String(mission || "").replace(/d\d+$/i, "");
+      const ownName = missionNames[mission] || row.missionDetails?.[mission]?.name || "";
+      return !(base !== mission && !ownName && missionSet.has(base));
+    });
+    if (rootMissions.length === 1) {
+      const mission = rootMissions[0];
+      const name = missionNames[mission] || row.missionDetails?.[mission]?.name || "";
       return `${missionTitle(mission, { name })} (${row.id})`;
     }
     return row.label;
@@ -494,16 +526,18 @@
     const details = data.missionDetails || {};
     const missions = Object.entries(data.facets?.missions || {}).map(([id, counts]) => [id, { ...counts, ...(details[id] || {}) }]);
     if (!missions.length) return `<p class="mr-note">${esc(t("missionNone"))}</p>`;
+    const scopeIds = missionScopeIds(data, state.mission);
+    const hasExactSelected = !!(state.mission && data.facets?.missions?.[state.mission]);
     const rows = missions
       .sort((a, b) => (b[1].markers + b[1].questPoints) - (a[1].markers + a[1].questPoints) || a[0].localeCompare(b[0]))
       .map(([id, counts]) => {
-        const active = id === state.mission;
+        const active = id === state.mission || (!hasExactSelected && scopeIds.has(id));
         const files = (counts.files || []).map((path) => `<li><a href="/${esc(path)}" target="_blank" rel="noreferrer" title="${esc(path)}">${esc(fileName(path))}</a>${storyLink(path)}</li>`).join("");
         const linkedMap = id === "e0m0" && data.levelId === "indie_dg002"
           ? (state.index?.maps || []).find((row) => row.id === "indie_dg004")
           : null;
         return `<details class="mr-mission-item${active ? " is-active" : ""}" ${active ? "open" : ""}>
-          <summary data-map-mission="${esc(id)}"><b>${esc(missionTitle(id, counts))}</b><span>${counts.stories || 0}${esc(t("countStories"))}</span></summary>
+          <summary data-map-mission="${esc(id)}"><b>${esc(missionTitle(id, counts, data))}</b><span>${counts.stories || 0}${esc(t("countStories"))}</span></summary>
           <div class="mr-mission-files">${linkedMap ? `<button type="button" class="mr-map-transition" data-map-id="${esc(linkedMap.id)}"><b>${esc(id)} → dg004</b><span>${esc(t("missionNextMap"))}</span></button>` : ""}<div class="mr-mission-file-list"><span>${esc(`${t("missionFiles")} (${counts.files?.length || 0})`)}</span>${files ? `<ul>${files}</ul>` : `<p>${esc(t("noFiles"))}</p>`}</div></div>
         </details>`;
       }).join("");
@@ -512,11 +546,31 @@
 
   // `?mission=<id>` from the Story page selects that mission once on the
   // linked map; later map switches use the map's own default mission.
+  // When a parent mission owns zero direct points on a sub-stage map and one
+  // unnamed `<id>d<N>` runtime stage owns the points, resolve directly to it.
   let linkedMissionPending = new URL(location.href).searchParams.get("mission") || "";
+  const resolveMissionSelection = (map, rawId) => {
+    const id = String(rawId || "").trim();
+    if (!id) return "";
+    const facets = map?.facets?.missions || {};
+    const exactKey = Object.keys(facets).find((key) => key.toLowerCase() === id.toLowerCase());
+    const subs = unnamedSubMissions(map, exactKey || id);
+    const pointTotal = (key) => {
+      const row = facets[key] || {};
+      return Number(row.markers || 0) + Number(row.questPoints || 0) + Number(row.stories || 0);
+    };
+    if (exactKey) {
+      const populatedSubs = subs.filter((sub) => pointTotal(sub) > 0);
+      if (pointTotal(exactKey) === 0 && populatedSubs.length === 1) return populatedSubs[0];
+      return exactKey;
+    }
+    if (subs.length === 1) return subs[0];
+    return subs.length > 1 ? id : "";
+  };
   const consumeLinkedMission = (map) => {
     const id = linkedMissionPending;
     linkedMissionPending = "";
-    return id && map?.facets?.missions?.[id] ? id : "";
+    return resolveMissionSelection(map, id);
   };
 
   const revealSelectedMap = (host) => {
@@ -531,11 +585,12 @@
 
   const npcPhaseSelectHtml = (data) => {
     if (!state.mission) return "";
+    const activeMissions = missionScopeIds(data, state.mission);
     const phases = new Set();
     for (const row of data.markers || []) {
       if (row.kind !== "npc") continue;
       for (const phase of row.missionPhases || []) {
-        if (phase.missionId === state.mission && phase.questId) phases.add(phase.questId);
+        if (activeMissions.has(phase.missionId) && phase.questId) phases.add(phase.questId);
       }
     }
     const ordered = [...phases].sort((a, b) => a.localeCompare(b));
@@ -2054,14 +2109,15 @@
     // the difference between a readable route and a wall of markers. A node with
     // no mission of its own remains independently selectable level art; it
     // is never attributed to the selected mission.
-    const matchesMission = (row) => !!state.mission && (
-      (row.missions || []).includes(state.mission)
-      || (row.missionContexts || []).includes(state.mission)
+    const activeMissions = missionScopeIds(data, state.mission);
+    const matchesMission = (row) => activeMissions.size > 0 && (
+      (row.missions || []).some((id) => activeMissions.has(id))
+      || (row.missionContexts || []).some((id) => activeMissions.has(id))
     );
     const hasMissionScope = (row) => (row.missions || []).length || (row.missionContexts || []).length;
     const inMission = (row) => !state.mission || matchesMission(row) || !hasMissionScope(row);
     const questInMission = (row) => !state.mission || matchesMission(row);
-    const npcPhases = (row) => (row.missionPhases || []).filter((phase) => phase.missionId === state.mission);
+    const npcPhases = (row) => (row.missionPhases || []).filter((phase) => activeMissions.has(phase.missionId));
     const inNpcPhase = (row) => row.kind !== "npc" || !state.missionPhase
       || npcPhases(row).some((phase) => phase.questId === state.missionPhase);
     const inMapLayer = (row) => {
@@ -3536,6 +3592,9 @@
       // indeterminate while those files are being decoded and merged.
       // `?map=<id>` (a map or variant id) opens that map once, for links from
       // other pages; later navigation keeps the user's own selection.
+      if (!state.selected) {
+        linkedMissionPending ||= new URL(location.href).searchParams.get("mission") || "";
+      }
       const linked = state.selected ? "" : new URL(location.href).searchParams.get("map") || "";
       const initialId = state.selected || linked || state.index.defaultMap;
       const loaded = await loadMap(initialId, { includeRegion: state.regionScope === "all" && stitchOnInitialOpen(initialId) });

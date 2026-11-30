@@ -19,6 +19,7 @@ import hashlib
 import os
 from pathlib import Path
 import pickle
+import sys
 
 from scripts.common import resolve_installed_native_inputs
 from scripts.game_data.codecs.levelscript.uid_records import (
@@ -315,6 +316,54 @@ def load_uid_sources(paths, *, game_root=None, expected_data=None, progress=None
     return result
 
 
+_NATIVE_SKIPS: dict[str, dict] = {}
+
+
+def native_skips() -> list[dict]:
+    """Selected-build refusals that left current UID reads empty this process."""
+    return list(_NATIVE_SKIPS.values())
+
+
+def _selected_native_skip(game_root):
+    """Return the recorded skip when the reviewed owner pins another build.
+
+    Only the cheap selected-pair preflight is consulted. A ``mismatched`` or
+    ``missing`` build skips the LevelScript-derived projections (fail closed:
+    no records, never unvalidated rows) unless
+    ``ENDFIELD_REQUIRE_NATIVE_EVIDENCE`` asks for the hard failure. Any other
+    refusal still raises from the owner itself.
+    """
+    from scripts.common import REQUIRE_NATIVE_EVIDENCE_ENV
+    from scripts.game_data.memorypack.levelscript_current_source import (
+        CurrentLevelScriptSourceError, _reviewed_native_identity,
+    )
+    selected_root = (Path(game_root) if game_root is not None else
+                     resolve_installed_native_inputs()[1].parents[2])
+    key = str(selected_root.resolve())
+    if key in _NATIVE_SKIPS:
+        return _NATIVE_SKIPS[key]
+    try:
+        _reviewed_native_identity(gameassembly=selected_root.parent / 'GameAssembly.dll',
+            metadata=selected_root / 'il2cpp_data/Metadata/global-metadata.dat')
+    except CurrentLevelScriptSourceError as error:
+        diagnostic = getattr(error, 'diagnostic', {}) or {}
+        actual = diagnostic.get('actual') if isinstance(diagnostic.get('actual'), dict) else {}
+        status = actual.get('status')
+        if (diagnostic.get('gate') != 'selected-native-preflight'
+                or status not in ('mismatched', 'missing')
+                or os.environ.get(REQUIRE_NATIVE_EVIDENCE_ENV)):
+            raise
+        skip = dict(status='skipped_native_build', validator='levelscriptCurrentOwnerSource',
+            gate='selected-native-preflight', nativeStatus=status,
+            detail=str(actual.get('detail') or '')[:600], gameRoot=key)
+        _NATIVE_SKIPS[key] = skip
+        print(f"[story:levelscript] skipped LevelScript-derived projections: reviewed "
+              f"owner contract does not match the selected build ({status}); "
+              f"set {REQUIRE_NATIVE_EVIDENCE_ENV}=1 to fail instead", file=sys.stderr, flush=True)
+        return skip
+    return None
+
+
 def load_current_uid_sources(paths, *, game_root=None, expected_data=None,
                              progress=None, project=None):
     """Ordinary Story reads use the same fresh current owner as Data.
@@ -322,7 +371,19 @@ def load_current_uid_sources(paths, *, game_root=None, expected_data=None,
     The selected source inventory, complete root grammar and independent
     current node values are mandatory. Unknown routes and missing evidence
     abort the operation; they never become unavailable replacement rows.
+    The one exception is the selected build itself: when the reviewed owner
+    contract is ``mismatched``/``missing`` for it, every source is returned
+    with no records (see ``_selected_native_skip``) and the reason is kept
+    in ``native_skips()``.
     """
+    paths = [Path(path).resolve() for path in paths]
+    if paths and _selected_native_skip(game_root) is not None:
+        result = {}
+        for path in paths:
+            raw = (expected_data or {}).get(path)
+            source = UidSource(path.read_bytes() if raw is None else raw, [], {})
+            result[path] = source if project is None else project(path, source)
+        return result
     return load_uid_sources(paths, game_root=game_root, expected_data=expected_data,
         progress=progress, project=project, _current_sources=True)
 

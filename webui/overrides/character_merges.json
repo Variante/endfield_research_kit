@@ -50,7 +50,15 @@
     "story_label_1187b91dc5b972a91d52be4d": "lizhiyan",
     "story_label_f1be3c45ce97797ca91f61f6": "lizhiyan",
     "story_label_e3627d4f3d6ea508e23aa170": "npc_zoids_1",
-    "story_label_c662aaade77269d643bc7fe9": "sns_npc_kls_f"
+    "story_label_c662aaade77269d643bc7fe9": "sns_npc_kls_f",
+    "dapan_indie_dg021_v1d7d0_002": "dapan",
+    "sweetpie_map02_v1d7d0_007": "sns_chr_0040_sweetpie",
+    "sns_chr_0040_sweetpie": "story_label_8981ffa854ef7a912d45b4e5",
+    "dapan": "story_label_187b48153fd1aeda9fefce0d",
+    "miminuo": "mimino",
+    "sweepie": "story_label_8981ffa854ef7a912d45b4e5",
+    "dealer": "sns_npc_a1m24_luobo",
+    "staff": "sns_npc_a1m24_luobo"
   },
   "flagged": [
     "01",

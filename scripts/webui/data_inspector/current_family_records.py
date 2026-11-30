@@ -34,7 +34,7 @@ def _buff_values(row, context, schema, definition):
     value,facts=schema.decode(data,definition=definition,source=row['virtualPath'],
         receipt=row['rootReceipt'],on_decoded=retain)
     current.need('named-Buff-source-id',value.get('id')==Path(row['exportRelativePath']).stem,row['virtualPath'])
-    return value,dict(facts,sourceSha256=row['logicalSha256'],bytesConsumed=len(data),serializedMemberCount=30),nodes
+    return value,dict(facts,sourceSha256=row['logicalSha256'],bytesConsumed=len(data),serializedMemberCount=len(value)),nodes
 
 
 def _load_buff(export_root, *, summary_path=None, ledger_path=None, current_context=None,

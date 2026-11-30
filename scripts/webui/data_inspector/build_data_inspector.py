@@ -109,6 +109,7 @@ import json
 from pathlib import Path
 import re
 import struct
+import sys
 from typing import Any, Callable, Iterable
 
 if __package__ in {None, ""}:
@@ -163,6 +164,10 @@ from scripts.game_data.leveldata_binary import (
 from scripts.game_data.matrix_shockwave_binary import (
     MatrixShockWaveDecodeError,
     decode_matrix_shockwave_table,
+)
+from scripts.game_data.multi_trigger_binary import (
+    MultiTriggerDecodeError,
+    decode_multi_trigger_table,
 )
 from scripts.game_data.memorypack.npc_montage import (
     NpcMontageFramingError,
@@ -249,11 +254,12 @@ def _require_complete_dynamic(records, signature):
     operation = signature.get('completeDynamicComponentsOperation', {})
     counts = operation.get('sourceCounts', {})
     required = ('nativeSourceReaderExitBookendsPassed', 'allAttemptedOwnersClosed',
-                'allFiveRootFieldsAdmitted', 'allSixtyOneGridFieldsAdmitted',
-                'allReachedStructFieldsAdmitted', 'physicalEOFRequired')
+                'allFiveRootFieldsAdmitted', 'allReachedStructFieldsAdmitted', 'physicalEOFRequired')
+    grid_admitted = (operation.get('allSixtyThreeGridFieldsAdmitted') is True
+                     or operation.get('allSixtyOneGridFieldsAdmitted') is True)
     if (operation.get('schema') != 'endfield.complete-dynamic-components-operation.v1'
             or not records or counts != dict(attempted=len(records), closed=len(records), failed=0)
-            or any(operation.get(key) is not True for key in required)
+            or not grid_admitted or any(operation.get(key) is not True for key in required)
             or any(operation.get('nativePaddingProof', {}).get(key) is not True for key in (
                 'minimalAlignmentFormulaProved', 'countedZeroWriterProved',
                 'vectorCountAndElementAlignmentProved', 'stringNulAndAlignmentProved',
@@ -264,7 +270,7 @@ def _require_complete_dynamic(records, signature):
         if (record.get('status') != 'named_exact' or frame.get('wholeSchemaExact') is not True
                 or frame.get('physicalEOF') is not True or frame.get('bytesConsumed') != record['source']['bytes']
                 or facts.get('wholeSchemaExact') is not True or facts.get('physicalEOF') is not True
-                or frame.get('rootFieldCount') != 5 or frame.get('gridFieldCount') != 61
+                or frame.get('rootFieldCount') != 5 or frame.get('gridFieldCount') not in (61, 63)
                 or frame.get('byteClosure', {}).get('allBytesAccounted') is not True):
             raise ValueError('DynamicComponents complete publication refused: ' + str(record.get('id')))
 _HASH_KEY = re.compile(r"(?:hash|id)$", re.IGNORECASE)
@@ -622,9 +628,10 @@ def _skill_data_record(
         else:
             value, complete_facts = complete_value
             import hashlib
+            member_count = complete_facts.get('serializedMemberCount')
             if (complete_facts.get('wholeSchemaExact') is not True
                     or complete_facts.get('physicalEOF') is not True
-                    or complete_facts.get('serializedMemberCount') != 49
+                    or type(member_count) is not int or member_count not in (48, 49)
                     or complete_facts.get('sourceSha256') != hashlib.sha256(raw).hexdigest().upper()):
                 raise ValueError('SkillData complete named values/source proof differs')
             reached = complete_facts['bytesConsumed']
@@ -636,8 +643,8 @@ def _skill_data_record(
             )
         if not isinstance(value, dict):
             raise ValueError("SkillData root is not a named record")
-        if complete_value is not None and len(value) != 49:
-            raise ValueError('SkillData complete named root requires all 49 fields')
+        if complete_value is not None and len(value) != complete_facts['serializedMemberCount']:
+            raise ValueError('SkillData complete named root requires all root fields')
         group = value.get("actionGroupData")
         group = group if isinstance(group, dict) else {}
         timeline = group.get("timelineActions")
@@ -891,6 +898,13 @@ CONFIG_TABLE_READERS: dict[str, tuple[ConfigTableReader, str, str]] = {
         _teleport_validation, "teleport-validation", "gameplay"),
     "GameplayConfig/AetherEnergyLockConfigTable.json": (
         _pooled(decode_aether_energy_lock_table), "aether-energy-lock", "gameplay"),
+    "GameplayConfig/MultiTriggerTable.json": (
+        lambda data, _strings: decode_multi_trigger_table(
+            data, game_root=resolve_installed_native_inputs()[1].parents[2]
+        ),
+        "multi-trigger",
+        "gameplay",
+    ),
     "GameplayConfig/DialogIdTable.json": (_dialog_id_table, "dialog-id", "story"),
     "NonGeneratedConfigs/MatrixShockWaveBeatConfigTable.json": (
         _pooled(decode_matrix_shockwave_table), "matrix-shockwave", "gameplay"),
@@ -949,6 +963,7 @@ _TABLE_ERRORS = (
     GoldCoinConfigDecodeError,
     InteractiveBinaryDecodeError,
     MatrixShockWaveDecodeError,
+    MultiTriggerDecodeError,
     TeleportValidationDecodeError,
     TypeError,
     ValueError,
@@ -1499,7 +1514,13 @@ def _build(args, stack) -> int:
     layout = ExportLayout(args.export_root)
     selected = set(args.dataset or DATASET_IDS)
     if selected==set(DATASET_IDS):
-        from scripts.webui.data_inspector.current_receipts import require_complete_jsondata
+        from scripts.webui.data_inspector.current_receipts import native_unavailable_reason, require_complete_jsondata
+        reason = native_unavailable_reason(args.export_root)
+        if reason is not None:
+            # A different client build skips the whole publication and leaves
+            # the published Data page untouched (native-gate rule).
+            print(f"[data-inspector] skipped: {reason}", file=sys.stderr, flush=True)
+            return 0
         require_complete_jsondata(args.export_root)
     specs = {
         "model-view-state": (

@@ -174,12 +174,12 @@ def _record(row: dict[str, Any], registry: dict[str, Any], path: Path, export_ro
         _require(receipt.get("source") == source and receipt.get("logicalSha256") == registry["logicalSha256"]
                  and receipt.get("wholeSchemaExact") is True and receipt.get("nativeStatus") == "validated"
                  and receipt.get("physicalEof") == receipt.get("bytesConsumed") == registry["length"]
-                 and receipt.get("rootMemberCount") == 30 and isinstance(fields, list) and len(fields) == 30,
+                 and isinstance(fields, list) and len(fields) in (30, 31) and receipt.get("rootMemberCount") == len(fields),
                  "root-receipt-join", source)
         _require(all(isinstance(field, dict) and isinstance(field.get("name"), str)
                      for field in fields), "root-field-names", source)
         names = [field["name"] for field in fields]
-        return {**base, "summary": f"30 named root fields; cursor={registry['length']}; {kind}",
+        return {**base, "summary": f"{len(fields)} named root fields; cursor={registry['length']}; {kind}",
                 "facts": {"canonicalStatus": registry["status"], "rootReceipt": kind,
                           "decodedFieldNames": names, "wholeSchemaExact": True},
                 "searchTerms": names, "payloadKind": "reader", "payload": receipt}

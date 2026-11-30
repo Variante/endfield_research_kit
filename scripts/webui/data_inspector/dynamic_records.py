@@ -88,7 +88,7 @@ def dynamic_main_records(export_root: Path) -> tuple[list[dict[str, Any]], dict[
             facts=dict(componentCount=len(components), byType=frame['byType'], authoredMissionKeyCount=len(keys),
                 authoredOwnedComponentCount=owned, authoredRootReferenceCount=len(references),
                 wholeSchemaExact=True, physicalEOF=True, bytesConsumed=frame['bytesConsumed'],
-                rootFieldCount=5, gridFieldCount=61),
+                rootFieldCount=5, gridFieldCount=frame['gridFieldCount']),
             payloadKind='reader', payload={**frame, 'authoredRootReferences':references,
                 'authoredRootAssociationGate':dict(status='validated', nativeInputs=root_inputs,
                     **root_digests, template=template_receipt),

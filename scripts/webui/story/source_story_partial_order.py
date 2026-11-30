@@ -4854,7 +4854,7 @@ def _spawner_wave_part_killed_story_edges(
             continue
         try:
             decoded = frame_spawner_named(config_path.read_bytes(), strings=export_string_pool(config_path.parents[2]))
-            if decoded.get("schemaStatus") != "named_exact":
+            if decoded.get("schemaStatus") != "named_exact" or decoded.get("preprocessList"):
                 continue
         except (OSError, SpawnerEnemyLibraryDecodeError):
             continue
@@ -5065,7 +5065,7 @@ def _spawner_wave_group_part_killed_story_edges(
             continue
         try:
             decoded = frame_spawner_named(config_path.read_bytes(), strings=export_string_pool(config_path.parents[2]))
-            if decoded.get("schemaStatus") != "named_exact":
+            if decoded.get("schemaStatus") != "named_exact" or decoded.get("preprocessList"):
                 continue
         except (OSError, SpawnerEnemyLibraryDecodeError):
             continue

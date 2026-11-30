@@ -41,6 +41,12 @@ be schema-decoded. The completeness guard reads and enumerates through the
 game-file abstraction: packed LipSync rows and loose files share the same
 logical roster and exact length/SHA checks. A packed logical path is not a
 filesystem path; missing or extra store rows still refuse publication.
+When the installed client differs from the build the Buff/Skill contracts pin,
+evidence preparation skips the classified receipts and records
+`native-evidence-unavailable` against the current VFS audit in
+`jsondata_build_status.json`; a full Data build then skips and leaves the
+published page untouched (`current_receipts.native_unavailable_reason`), unless
+`ENDFIELD_REQUIRE_NATIVE_EVIDENCE=1`. Contract migration restores publication.
 
 1. `export.bat data --from-game` extracts the page's own inputs and everything
    it serves as files: Table, JsonData, Lua, whole Terrain, the undecoded

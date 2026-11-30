@@ -34,7 +34,7 @@ def load_skill_values(export_root, *, registry, definition, context):
         key = 'game/' + row['virtualPath'].removeprefix('Data/')
         current.need('Skill-values-unique-source', key not in result, key)
         result[key] = (value, dict(facts, sourceSha256=hashlib.sha256(raw).hexdigest().upper(),
-                                  bytesConsumed=len(raw), serializedMemberCount=49))
+                                  bytesConsumed=len(raw), serializedMemberCount=schema.root_count))
     current.load_evidence(path, family='SkillData',
         expected_input_set_sha256=selection['currentSourceReceipt']['inputSetSha256'],
         expected_paths={r['virtualPath'] for r in selected}, loaded_report=(report,pin),
