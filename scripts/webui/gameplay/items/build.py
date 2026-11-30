@@ -46,9 +46,13 @@ BOUNDARY = (
     "Stored table configuration and exact identifier joins. Recipe groups retain their "
     "stored boundaries. Configured machine time is progressRound * msPerRound / 1000 "
     "seconds, as displayed by FactoryUtils.getCraftNeedTime; it does not establish "
-    "effective rates or runtime unlocks. Shop itemBundles are configured rewards; random bundles and "
-    "conditions are not resolved into guaranteed or currently available items. Upgrade "
-    "coverage is limited to the named source tables, not all possible item uses."
+    "effective rates or runtime unlocks. Machine byproduct probabilities follow "
+    "FactoryMachineCraftTable.byproduct (100 - prob for primary outcomes and prob for "
+    "the byproduct, matching the Lua craft UI consumers) without asserting a runtime "
+    "RNG model or deterministic per-minute output rate. Shop itemBundles are configured "
+    "rewards; random bundles and conditions are not resolved into guaranteed or currently "
+    "available items. Upgrade coverage is limited to the named source tables, not all "
+    "possible item uses."
 )
 
 # Presentation icons for the four named gas environments. Name-based, not
@@ -118,13 +122,15 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
                 icon["contentIconId"] = table("ItemTable")[container[field]].get("iconId", "")
         return icon
 
-    def item_ref(item_id: Any, count: Any = None) -> dict[str, Any]:
+    def item_ref(item_id: Any, count: Any = None, *, probability: Any = None) -> dict[str, Any]:
         key = str(item_id or "")
         row = table("ItemTable").get(key)
         result = {"id": key, "title": localized(row.get("name"), texts) or key if row else key,
                   "resolved": row is not None, **(item_icon(key, row) if row else {"iconId": ""})}
         if count is not None:
             result["count"] = count
+        if probability is not None:
+            result["probability"] = probability
         return result
 
     for key, row in table("ItemTable").items():
@@ -218,23 +224,44 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
     ):
         for key, row in table(table_name).items():
             recipe_id = f"{recipe_type}:{key}"
+            raw_byproduct = row.get("byproduct") if recipe_type == "machine" and isinstance(row.get("byproduct"), dict) else None
+            byproduct_prob = raw_byproduct.get("prob") if raw_byproduct else None
+            has_byproduct = bool(
+                raw_byproduct
+                and str(raw_byproduct.get("id") or "")
+                and _positive(raw_byproduct.get("count"))
+                and _positive(byproduct_prob)
+            )
+            primary_prob = 100 - byproduct_prob if has_byproduct else None
             groups: dict[str, list[list[dict[str, Any]]]] = {}
             for field in ("ingredients", "outcomes"):
                 raw = row.get(field, [])
                 # A machine group can contain several simultaneous outputs. Keep
                 # the stored nesting rather than interpreting it as alternatives.
                 raw_groups = [group.get("group", []) for group in raw] if recipe_type == "machine" else [raw]
-                groups[field] = [[item_ref(entry.get("id"), entry.get("count")) for entry in group]
+                prob = primary_prob if field == "outcomes" else None
+                groups[field] = [[item_ref(entry.get("id"), entry.get("count"),
+                                           probability=prob if _positive(entry.get("count")) else None)
+                                  for entry in group]
                                  for group in raw_groups]
+            byproduct = (
+                item_ref(raw_byproduct.get("id"), raw_byproduct.get("count"), probability=byproduct_prob)
+                if has_byproduct and raw_byproduct is not None else None
+            )
             outcome_titles = [entry["title"] for group in groups["outcomes"] for entry in group]
-            title = localized(row.get("name"), texts) or " + ".join(outcome_titles) or key
+            default_title = " + ".join(outcome_titles)
+            if byproduct is not None:
+                default_title = f"{default_title} / {byproduct['title']}" if default_title else byproduct["title"]
+            title = localized(row.get("name"), texts) or default_title or key
             machine_id = str(row.get("machineId", ""))
             group_id = str(row.get("formulaGroupId", ""))
             craft_group = table("FactoryMachineCraftGroupTable").get(group_id)
             recipe = {
                 "id": recipe_id, "sourceId": key, "kind": "recipes", "type": recipe_type,
                 "title": title, "description": localized(row.get("formulaDesc"), texts),
-                "rarity": row.get("rarity", 0), **groups, "machineId": machine_id,
+                "rarity": row.get("rarity", 0), **groups,
+                **({"byproduct": byproduct} if byproduct is not None else {}),
+                "machineId": machine_id,
                 "machineResolved": machine_id in machines,
                 "machineName": machines.get(machine_id, {}).get("title", machine_id),
                 "formulaGroupId": group_id, "formulaItem": item_ref(row["itemId"]) if row.get("itemId") else None,
@@ -242,9 +269,12 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
                     "defaultUnlock", "domainId", "belongingGroupIds", "usableLevel", "gasEnv", "signal",
                 ) if field in row},
                 "timing": {field: row[field] for field in ("progressRound", "totalProgress") if field in row},
-                "configuration": {field: row[field] for field in (
-                    "formulaGroupId", "buffers", "sortId", "craftFilterType", "rarity", "showingType",
-                ) if field in row},
+                "configuration": {
+                    **{field: row[field] for field in (
+                        "formulaGroupId", "buffers", "sortId", "craftFilterType", "rarity", "showingType",
+                    ) if field in row},
+                    **({"byproduct": raw_byproduct} if has_byproduct else {}),
+                },
                 "sources": [source(table_name, key)], "tags": [recipe_type],
             }
             if craft_group is not None:
@@ -270,7 +300,8 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             if machine_id:
                 if machine_id in machines:
                     machines[machine_id]["recipes"].append({field: recipe[field] for field in (
-                        "id", "title", "type", "ingredients", "outcomes", "durationSeconds", "gasEnvironment", "activityId",
+                        "id", "title", "type", "ingredients", "outcomes", "byproduct",
+                        "durationSeconds", "gasEnvironment", "activityId",
                     ) if field in recipe})
                 else:
                     unresolved.append({"table": table_name, "row": key, "field": "machineId", "target": machine_id})
@@ -284,9 +315,18 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
                             "id": recipe_id, "title": title, "type": recipe_type,
                             "count": entry["count"], "group": group_index,
                             "machineId": machine_id, "machineName": recipe["machineName"],
+                            **({"probability": entry["probability"]} if "probability" in entry else {}),
                             **({"gasEnvironment": recipe["gasEnvironment"]} if "gasEnvironment" in recipe else {}),
                             **({"activityId": recipe["activityId"]} if "activityId" in recipe else {}),
                         }, table_name, key)
+            if byproduct is not None:
+                append_item(byproduct["id"], "producedBy", {
+                    "id": recipe_id, "title": title, "type": recipe_type,
+                    "count": byproduct["count"], "isByproduct": True, "probability": byproduct["probability"],
+                    "machineId": machine_id, "machineName": recipe["machineName"],
+                    **({"gasEnvironment": recipe["gasEnvironment"]} if "gasEnvironment" in recipe else {}),
+                    **({"activityId": recipe["activityId"]} if "activityId" in recipe else {}),
+                }, table_name, key)
             if row.get("itemId"):
                 append_item(str(row["itemId"]), "upgrades", {
                     "type": "recipe_formula", "targetId": recipe_id, "targetKind": "recipes", "title": title,
@@ -315,12 +355,14 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
         category_by_title.setdefault(category["title"], category)
     for recipe in recipes.values():
         selected = {}
-        for group in recipe["outcomes"]:
-            for output in group:
-                if _positive(output.get("count")):
-                    for category in output_categories.get(output["id"], []):
-                        canonical = category_by_title[category["title"]]
-                        selected[canonical["id"]] = canonical
+        recipe_outputs = [output for group in recipe["outcomes"] for output in group]
+        if "byproduct" in recipe:
+            recipe_outputs.append(recipe["byproduct"])
+        for output in recipe_outputs:
+            if _positive(output.get("count")):
+                for category in output_categories.get(output["id"], []):
+                    canonical = category_by_title[category["title"]]
+                    selected[canonical["id"]] = canonical
         recipe["categories"] = list(selected.values())
 
     shop_listing_count = 0
@@ -547,12 +589,12 @@ def publish(catalog: dict[str, Any], language: str, out_dir: Path, inputs: list[
                     ]
             elif kind == "recipes":
                 summary.update({field: row[field] for field in ("ingredients", "outcomes", "machineId", "machineName")})
-                summary.update({field: row[field] for field in ("types", "machineNames", "machineIds", "durationSeconds", "gasEnvironment", "activityId")
+                summary.update({field: row[field] for field in ("types", "machineNames", "machineIds", "byproduct", "durationSeconds", "gasEnvironment", "activityId")
                                 if field in row})
                 if row.get("recipeVariants"):
                     summary["recipeVariants"] = [
                         {field: variant[field] for field in (
-                            "id", "title", "type", "ingredients", "outcomes", "machineId", "machineName",
+                            "id", "title", "type", "ingredients", "outcomes", "byproduct", "machineId", "machineName",
                             "durationSeconds", "gasEnvironment", "activityId",
                         ) if field in variant}
                         for variant in row["recipeVariants"]

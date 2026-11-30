@@ -40,7 +40,11 @@ body:not(.show-debug) .gameplay-items-machine-reading-view .gameplay-items-prope
 .gameplay-items-description.gameplay-items-wiki { margin-top: 24px; }
 .gameplay-items-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gameplay-items-badge { display: inline-block; padding: 3px 7px; margin: 2px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font-size: 11px; }
-.gameplay-items-activity-tag .gameplay-items-badge { color: #713c91; border-color: #9563b5; background: rgba(149, 99, 181, .12); }
+.gameplay-items-activity-tag { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.gameplay-items-activity-tag .gameplay-items-badge-activity { color: #713c91; border-color: #9563b5; background: rgba(149, 99, 181, .12); }
+.gameplay-items-activity-tag .gameplay-items-badge-prob { color: var(--accent-2-text); border-color: rgba(var(--accent-2-rgb), 0.5); background: rgba(var(--accent-2-rgb), 0.12); }
+.gameplay-items-prob { display: inline-block; padding: 1px 5px; border-radius: var(--radius-sm, 3px); background: rgba(var(--accent-2-rgb), 0.16); color: var(--accent-2-text); font-weight: 700; font-size: 11px; line-height: 1.3; }
+.gameplay-items-byproduct-sep { padding: 0 4px; color: var(--accent-2-text); font-weight: 600; font-size: 12px; }
 .gameplay-items-rate { display: inline-block; color: var(--accent-text); white-space: nowrap; margin: 0 5px; }
 .gameplay-items-gas-requirement { margin: 8px 0; }
 .gameplay-items-environment-group + .gameplay-items-environment-group { margin-top: 16px; }
@@ -126,9 +130,9 @@ body:not(.show-debug) .gameplay-items-technical { display: none; }
   .gameplay-items-icon-large { width: 60px; height: 60px; }
 }
 
-/* Item and building recipes reserve only the activity label; every reaction starts together. */
+/* Item and building recipes reserve only the tag column; every reaction starts together. */
 .gameplay-items-catalog-recipe { display: block; }
-.gameplay-items-machine-content.gameplay-items-machine-content-catalog { grid-template-columns: 82px minmax(0, 1fr); }
+.gameplay-items-machine-content.gameplay-items-machine-content-catalog { grid-template-columns: 88px minmax(0, 1fr); }
 .gameplay-items-reaction-item { display: inline-flex; align-items: center; gap: 6px; }
 .gameplay-items-reaction-details { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; color: var(--muted); }
 

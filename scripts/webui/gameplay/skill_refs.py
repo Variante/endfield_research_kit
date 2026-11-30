@@ -95,9 +95,10 @@ def project_skill(record: dict[str, Any]) -> dict[str, Any]:
     if (status not in {"named_exact", "structural_only"} or facts.get("wholeFileCursorExact") is not True
             or facts.get("identifierMatchesFilename") is not True):
         raise ValueError("SkillData record lacks whole-file cursor/identifier proof")
+    member_count = facts.get("serializedMemberCount")
     if status == "named_exact" and (
         facts.get("wholeSchemaExact") is not True or facts.get("physicalEOF") is not True
-        or facts.get("serializedMemberCount") != 49 or len(payload) != 49
+        or type(member_count) is not int or member_count not in (48, 49) or len(payload) != member_count
     ):
         raise ValueError("SkillData named record lacks complete root/EOF proof")
     skill_id = payload.get("skillId")

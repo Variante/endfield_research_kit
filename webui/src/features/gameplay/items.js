@@ -74,7 +74,7 @@
       }).join("")}</span>`;
     }
     if (row.kind === "items" && String(row.type) === "100") return iconHtml(row.medalIconId, className);
-    const refs = row.kind === "recipes" ? (row.outcomes || []).flat() : [row];
+    const refs = row.kind === "recipes" ? [...(row.outcomes || []).flat(), ...(row.byproduct ? [row.byproduct] : [])] : [row];
     const ref = refs.find((value) => iconUrl(value.iconId));
     if (!ref) return "";
     const base = iconHtml(ref.iconId, className);
@@ -132,7 +132,10 @@
   }
 
   const itemLink = (ref) => recordLink("items", ref.catalogId, ref.title, ref.resolved);
-  const itemBundle = (ref) => `<a class="gameplay-value-chip gameplay-item-chip gameplay-item-chip-link" href="${esc(pageUrl('items', ref.catalogId))}" data-gameplay-items-kind="items" data-gameplay-items-id="${esc(ref.catalogId)}">${iconHtml(ref.iconId, 'gameplay-item-chip-icon')}<b>${esc(ref.title || ref.name || ref.id)}</b>${W.gameplayDetail.knownQuantity(ref.count, ref.quantityDataUnavailable) ? ` ×${esc(number(ref.count))}` : ''}</a>`;
+  const hasProbability = (ref) => typeof ref?.probability === "number" && Number.isFinite(ref.probability) && ref.probability >= 0;
+  const probabilityBadge = (ref) => hasProbability(ref)
+    ? `<span class="gameplay-items-prob" title="${esc(ui("Configured output probability", "配置产出概率"))}">${esc(number(ref.probability))}%</span>` : "";
+  const itemBundle = (ref) => `<a class="gameplay-value-chip gameplay-item-chip gameplay-item-chip-link" href="${esc(pageUrl('items', ref.catalogId))}" data-gameplay-items-kind="items" data-gameplay-items-id="${esc(ref.catalogId)}">${iconHtml(ref.iconId, 'gameplay-item-chip-icon')}<b>${esc(ref.title || ref.name || ref.id)}</b>${W.gameplayDetail.knownQuantity(ref.count, ref.quantityDataUnavailable) ? ` ×${esc(number(ref.count))}` : ''}${probabilityBadge(ref)}</a>`;
 
   function discountText(price, discount) {
     const rate = Number(discount);
@@ -189,10 +192,15 @@
   }
 
   function activityTag(row) {
-    return row.activityId ? `<div class="gameplay-items-activity-tag">${badge(ui("Activity-only", "活动限定"))}</div>` : "";
+    const tags = [
+      row.activityId ? `<span class="gameplay-items-badge gameplay-items-badge-activity">${esc(ui("Activity-only", "活动限定"))}</span>` : "",
+      row.byproduct ? `<span class="gameplay-items-badge gameplay-items-badge-prob">${esc(ui("Probabilistic", "概率产出"))}</span>` : "",
+    ].filter(Boolean).join("");
+    return tags ? `<div class="gameplay-items-activity-tag">${tags}</div>` : "";
   }
 
   function rateText(ref, seconds) {
+    if (hasProbability(ref)) return "";
     return Number.isFinite(seconds) && seconds > 0 && Number.isFinite(ref.count) && ref.count >= 0
       ? `<span class="gameplay-items-rate">${esc(number(ref.count * 60 / seconds))} ${esc(ui("/ min", "/ 分钟"))}</span>` : "";
   }
@@ -202,9 +210,16 @@
     return `<span class="gameplay-items-machine-group">${groups.flat().map((ref) => `<span class="gameplay-items-reaction-item">${renderItem(ref)} ${rateText(ref, seconds)}</span>`).join(' <span class="gameplay-items-plus">+</span> ')}</span>`;
   }
 
+  function inlineOutcomeGroups(recipe, renderItem = itemBundle) {
+    const primary = inlineRecipeGroups(recipe.outcomes, recipe.durationSeconds, renderItem);
+    if (!recipe.byproduct) return primary;
+    const byproduct = `<span class="gameplay-items-reaction-item">${renderItem(recipe.byproduct)} ${rateText(recipe.byproduct, recipe.durationSeconds)}</span>`;
+    return `<span class="gameplay-items-machine-group gameplay-items-probabilistic-outcomes">${primary} <span class="gameplay-items-byproduct-sep">${esc(ui("or", "或"))}</span> ${byproduct}</span>`;
+  }
+
   function renderMachineRecipe(recipe, showEnvironment = true, { renderItem = itemBundle, formulaOnly = false, catalogLayout = false } = {}) {
-    if (!recipe.activityId && (!showEnvironment || (!recipe.machineId && !recipe.gasEnvironment))) formulaOnly = true;
-    const formula = `${inlineRecipeGroups(recipe.ingredients, recipe.durationSeconds, renderItem)}<span class="gameplay-items-machine-arrow" aria-hidden="true">→</span>${inlineRecipeGroups(recipe.outcomes, recipe.durationSeconds, renderItem)}`;
+    if (!recipe.activityId && !recipe.byproduct && (!showEnvironment || (!recipe.machineId && !recipe.gasEnvironment))) formulaOnly = true;
+    const formula = `${inlineRecipeGroups(recipe.ingredients, recipe.durationSeconds, renderItem)}<span class="gameplay-items-machine-arrow" aria-hidden="true">→</span>${inlineOutcomeGroups(recipe, renderItem)}`;
     const time = Number.isFinite(recipe.durationSeconds) ? `<span class="gameplay-items-machine-time">${esc(ui("Processing time", "处理时间"))}: ${durationText(recipe)}</span>` : "";
     const device = catalogLayout && showEnvironment && recipe.machineId ? recordLink("machines", recipe.machineId, recipe.machineName) : "";
     const contentClass = catalogLayout ? " gameplay-items-machine-content-catalog" : formulaOnly ? " gameplay-items-machine-content-formula-only" : showEnvironment ? "" : " gameplay-items-machine-content-compact";

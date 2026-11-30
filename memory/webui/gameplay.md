@@ -693,7 +693,12 @@ is retained per method; a combined recipe's tag means it contains an activity
 method, not that every method is activity-limited.
 Recipes and machine recipe rows display nominal quantities per minute as
 `count * 60 / durationSeconds`, preserving stored groups and method boundaries;
-unknown or nonpositive durations do not produce rates. Required `gasEnv` values
+unknown or nonpositive durations do not produce rates. Machine recipes with a
+nonempty `FactoryMachineCraftTable.byproduct` publish `100 - prob`% on primary
+outcomes and `prob`% on `byproduct` (matching `CraftCell` / `FormulaCtrl` /
+`FactoryUtils.getOutcomeChanceText`), attach the reverse `producedBy` link to
+the byproduct item, render with `or` / `或` instead of `+`, and omit
+deterministic per-minute output rates without claiming a runtime RNG law. Required `gasEnv` values
 join `FactoryEnvDisplayTable` exactly, retaining the numeric requirement and its
 environment icon token. The frontend names those authored display tokens and
 shows the corresponding exported `icon_gas_env_*` presentation icon; known

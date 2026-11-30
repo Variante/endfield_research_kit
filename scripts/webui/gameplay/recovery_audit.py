@@ -112,6 +112,23 @@ def _iter_root_sequences(
             malformed("invalid-buff", owner, ("buffs", owner), "object", type(buff).__name__)
             continue
         buff_path = ("buffs", owner)
+        if (
+            "abilityEventActions" not in buff
+            and buff.get("status") in {"missing", "unavailable"}
+            and buff.get("evidenceStatus") == "unresolved"
+        ):
+            # The catalog withheld this record on purpose (absent source or a
+            # fail-closed projection gate, e.g. a native contract that does not
+            # match the selected build). Record it; it is not a malformed row.
+            structure.append({
+                "kind": "buff-withheld",
+                "severity": "warning",
+                "owner": owner,
+                "path": _json_path(buff_path),
+                "expected": "decoded BuffData",
+                "actual": f"{buff.get('status')}: {str(buff.get('detail') or '')[:300]}",
+            })
+            continue
         if "abilityEventActions" not in buff:
             malformed(
                 "invalid-buff-events", owner, buff_path + ("abilityEventActions",),
