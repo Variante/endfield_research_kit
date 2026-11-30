@@ -23,6 +23,38 @@ def _reached(edges,entry,blocked=()):
         seen.add(at);pending.extend(edges.get(at,())-seen)
     return seen
 
+def _r11_epilogue_restore(rows,by,at,register):
+    """Prove `mov reg, [r11+disp]` sits inside `lea r11, [rsp+N] ... mov rsp, r11; pop*; ret/jmp`."""
+    idx=next((i for i,r in enumerate(rows)if int(r['va'],16)==at),None)
+    if idx is None:return False
+    row=rows[idx];move=row.get('memoryOperation',{});a=move.get('address',{})
+    if not(move.get('direction')=='load'and move.get('register')==register and move.get('memoryBytes')==8
+            and a.get('base')=='r11'and a.get('index')is None and not a.get('ripRelative')
+            and type(a.get('displacement'))is int and a['displacement']>=8 and a['displacement']%8==0):
+        return False
+    lea_ok=False
+    for j in range(idx-1,max(-1,idx-8),-1):
+        prev=rows[j];next_va=int(prev['va'],16)+len(bytes.fromhex(prev['bytes']))
+        if next_va!=int(rows[j+1]['va'],16):break
+        if re.fullmatch(r'lea r11, \[rsp\+0x[0-9a-f]+\]',prev['text']):lea_ok=True;break
+        pm=prev.get('memoryOperation',{});pa=pm.get('address',{})
+        if not(pm.get('direction')=='load'and pm.get('memoryBytes')==8 and pa.get('base')=='r11'and pm.get('register')!='r11'):break
+    if not lea_ok:return False
+    saw_rsp=False
+    for j in range(idx+1,min(len(rows),idx+12)):
+        cur=rows[j];prev_end=int(rows[j-1]['va'],16)+len(bytes.fromhex(rows[j-1]['bytes']))
+        if int(cur['va'],16)!=prev_end:return False
+        t=cur['text']
+        if not saw_rsp:
+            if t=='mov rsp, r11':saw_rsp=True;continue
+            cm=cur.get('memoryOperation',{});ca=cm.get('address',{})
+            if cm.get('direction')=='load'and cm.get('memoryBytes')==8 and ca.get('base')=='r11'and cm.get('register')!='r11':continue
+            return False
+        if t.startswith('pop '):continue
+        if t=='ret'or t.startswith('jmp '):return True
+        return False
+    return False
+
 def base_certificate(part,*,entry,image_base,post_dispatch_overwrite_registers=(),tail_exits=None):
     """Require guarded dispatch and actual nonvolatile image-base provenance."""
     need('explicit-post-dispatch-overwrite-domain',type(post_dispatch_overwrite_registers)is tuple and
@@ -47,8 +79,10 @@ def base_certificate(part,*,entry,image_base,post_dispatch_overwrite_registers=(
                 # Whole frame restores and the explicitly selected word-load
                 # profiles remain distinct; neither may reach a dispatch.
                 a=move.get('address',{})
-                restore=text=='pop '+register or move.get('direction')=='load'and move.get('register')==register and \
-                    move.get('memoryBytes')==8 and a.get('base')=='rsp'and a.get('index')is None and not a.get('ripRelative')
+                restore=(text=='pop '+register
+                    or move.get('direction')=='load'and move.get('register')==register and
+                        move.get('memoryBytes')==8 and a.get('base')=='rsp'and a.get('index')is None and not a.get('ripRelative')
+                    or _r11_epilogue_restore(rows,by,at,register))
                 word_load=register in post_dispatch_overwrite_registers and move.get('direction')=='load'and \
                     move.get('backingRegister')==register and move.get('registerBits')==32 and move.get('memoryBytes')==4
                 if word_load and register=='r14':

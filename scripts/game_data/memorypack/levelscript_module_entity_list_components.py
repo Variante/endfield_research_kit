@@ -117,9 +117,12 @@ def _verify_child(child,pins,base,dispatch_target):
     need('peek-full-zero-consumption-and-cold-guard',len(guard)==6 and guard[:2]==b'\x0f\x8c'
         and not peek['window']['startRva']<=target<peek['window']['endRva'])
     primitive_param.object_header_source(ri,consume,offsets)
-    conversion=child['conversion'];need('same-owned-conversion-source',conversion['windows']==packets['conversion']['windows']
+    conversion=child['conversion'];cw=conversion['windows'];conv_rows=data['conversion'][1];conv_island=None
+    if len(cw)>1 and cw[-1]['startRva']>cw[-2]['endRva']and all(cw[i]['endRva']==cw[i+1]['startRva']for i in range(len(cw)-2)):
+        cut=sum(1 for r in conv_rows if int(r['va'],16)<base+cw[-1]['startRva']);conv_island=conv_rows[cut:];conv_rows=conv_rows[:cut]
+    need('same-owned-conversion-source',cw==packets['conversion']['windows']
         and conversion['instructions']==data['conversion'][1]
-        and norm(entity_ptr_conversion.check(data['conversion'][1],conversion['symbols']))==conversion['proof'])
+        and norm(entity_ptr_conversion.check(conv_rows,conversion['symbols'],island=conv_island))==conversion['proof'])
     need('exact-own-slot-and-forwarder-callback',norm(deserialize_slot(data['slot'][0],data['slot'][2],
         prepare=conversion['symbols']['classPrepare'],callback=data['forwarder'][2]))==child['slotTransfer'])
     fr=data['forwarder'][1];fc=[control_transfer(r)['target']for r in fr if control_transfer(r)['kind']=='call']
@@ -226,11 +229,20 @@ def _verify_helpers(native,pins,base,symbols):
     need('same-own-header-and-child-reader-layout',all(fields[k]==native['child']['replay']['readerOffsets'][k]for k in native['child']['replay']['readerOffsets'])
         and norm(prove_collection_header(primary,cold,fields,hs))==parent['collectionHeader']['header'])
     reference=native['actualContext']['referenceSource'];rs={k:base+v for k,v in replay['referenceSymbolRvas'].items()}
-    need('actual-reference-frontend-zero-outlocal-and-callback',data['frontend'][2]==base+native['actualContext']['callTargetRva']
-        and norm(modelview_packable_sources.read_packable(data['frontend'][0],data['frontend'][2],rs))==reference['source']
-        and norm(modelview_packable_sources.backend_forwarder(backend,ps['backend'],base+replay['backendTargetRva']))==reference['backendForwarder']
-        and reference.get('closedReferenceCallerRequired')is True and reference.get('liveProviderSelectionProved')is False
-        and reference.get('wholeOwnerAdmitted')is False)
+    if reference['backendForwarder'].get('inlined')is True:
+        replayed_source=norm(modelview_packable_sources.read_packable_events_from_rows(data['frontend'][1],data['frontend'][2],rs))
+        need('actual-reference-frontend-zero-outlocal-and-callback',data['frontend'][2]==base+native['actualContext']['callTargetRva']
+            and replayed_source==reference['source']
+            and reference['backendForwarder']==dict(inlined=True,providerClassCell=replayed_source['providerClassCell'],
+                providerSite=replayed_source['providerSite'],metadataReadyFlag=replayed_source['providerReadyFlag'])
+            and reference.get('closedReferenceCallerRequired')is True and reference.get('liveProviderSelectionProved')is False
+            and reference.get('wholeOwnerAdmitted')is False)
+    else:
+        need('actual-reference-frontend-zero-outlocal-and-callback',data['frontend'][2]==base+native['actualContext']['callTargetRva']
+            and norm(modelview_packable_sources.read_packable(data['frontend'][0],data['frontend'][2],rs))==reference['source']
+            and norm(modelview_packable_sources.backend_forwarder(backend,ps['backend'],base+replay['backendTargetRva']))==reference['backendForwarder']
+            and reference.get('closedReferenceCallerRequired')is True and reference.get('liveProviderSelectionProved')is False
+            and reference.get('wholeOwnerAdmitted')is False)
     need('same-typed-list-and-owned-capacity-contexts',native['typedBase']==empty['typedBase']==native['actualContext']['typedContext']
         and native['capacityContext']==native['actualContext']['capacityContext']
         and helper['constructorContext']==native['actualContext']['listContext'])
@@ -273,7 +285,9 @@ def compose(native,pins):
     own=regions(native['sourceWindows']['list'],native['sourceRegions']['list'],base,'Module-Entity-list')
     paths=[source.list_program(own,entry,symbols,count=count,new=new)for new in(False,True)for count in range(4)]
     need('all-eight-owned-list-paths-replayed',norm(paths)==selected)
-    induction=prove_induction(paths,initial='33db',increment='ffc3',comparison='413bdc',counter='ebx',
+    edi_counter=paths[0].get('counter','').startswith('EDI')
+    induction=prove_induction(paths,initial='33ff'if edi_counter else'33db',increment='ffc7'if edi_counter else'ffc3',
+        comparison='413bfc'if edi_counter else'413bdc',counter='edi'if edi_counter else'ebx',
         saved_count='R12D loaded once from the collection header output; preserved nonvolatile through callbacks.',max_count=LIMIT)
     need('own-positive-count-induction',norm(induction)==native['countInduction'])
     from scripts.game_data.memorypack.null_list_param import null_list_program

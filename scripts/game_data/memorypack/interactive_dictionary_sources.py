@@ -95,13 +95,17 @@ def source_programs(regions,source_target,offsets,key,value):
     elif value in('Beyond.Gameplay.Core.InteractiveTemplateVariant','Beyond.Gameplay.ParamListForGraph','Beyond.Gameplay.Core.AbilitySystemData+BakedMeshPointList','Beyond.Gameplay.Core.SkillCameraConfig'):
         symbols=reference_paths.symbols(regions,'reference-Montage')
         programs=[reference_paths.montage_program(regions,source_target,offsets,symbols,count=n)for n in(-1,0,1,2,3)]
-        counter='r13d';initial='448bef';increment='41ffc5';comparison='443bac2490000000';saved='signed Int32 stack144'
+        induction=reference_paths.montage_induction(programs,saved_count='signed Int32 stack144')
     else:
         integer_key=key!='string'
         symbols=paths.symbols(regions,int_key=integer_key)
         programs=[paths.program(regions,source_target,offsets,symbols,count=n,int_key=integer_key)for n in(-1,0,1,2,3)]
-        counter='eax';initial='4489bc2488000000';increment='ffc0';comparison='3b442420';saved='signed Int32 stack32; counter stack136'
-    if not enum_pair:
+        dispatched='intDispatch'in symbols
+        counter='eax'
+        initial=('44896c2470'if integer_key else'4489ac2488000000')if dispatched else'4489bc2488000000'
+        increment='ffc0'
+        comparison=('3b842488000000'if integer_key else'3b442420')if dispatched else'3b442420'
+        saved=('signed Int32 stack136; counter stack112'if integer_key else'signed Int32 stack32; counter stack136')if dispatched else'signed Int32 stack32; counter stack136'
         induction=prove_induction(programs[1:],initial=initial,increment=increment,comparison=comparison,
             counter=counter,saved_count=saved,max_count=4096,mode_key='newDictionary',backedge_sites=programs[2]['backedgeSites'])
     return symbols,programs,induction
@@ -115,13 +119,26 @@ def derive(image,pins,*,context,source_target):
     fresh=request_context(image,context['instructionRva'])
     need('same-fresh-context',json.loads(json.dumps(fresh))==json.loads(json.dumps(context)))
     key,value=request_shape(fresh['typedRequest']);actual=pointer.owned(image,source_target)
+    all_windows=list(actual['windows']);all_regions=list(actual['regions']);seen_rvas={w['startRva']for w in all_windows}
+    if(key,value)in(('int','string'),('string','int')):
+        int_key=key!='string'
+        for h in(('4c8d4c24204c8bc3488bd6e8','4c896c2428e8')if int_key else('4c8d4c24704c8bc3498bd7e8',)):
+            pref=bytes.fromhex(h)
+            for at,raw in list(actual['regions']):
+                p=raw.find(pref)
+                if p>=0:
+                    end=p+len(pref);tgt=at+end+4+int.from_bytes(raw[end:end+4],'little',signed=True)
+                    sub=pointer.owned(image,tgt)
+                    for w,reg in zip(sub['windows'],sub['regions'],strict=True):
+                        if w['startRva']not in seen_rvas:
+                            seen_rvas.add(w['startRva']);all_windows.append(w);all_regions.append(reg)
     offsets=scalar.reader_offsets(image,LABEL)
-    symbols,programs,induction=source_programs(actual['regions'],source_target,offsets,key,value)
+    symbols,programs,induction=source_programs(all_regions,source_target,offsets,key,value)
     _publication_gate(image,pins)
     return json.loads(json.dumps(dict(schema=SCHEMA,nativeInputs=pins,
         typeName=fresh['fullTypeName'],context=fresh,resultAbi='void-byref-reference8',referenceBytes=8,
         sourceTargetRva=source_target-image.pe.image_base,readerMethodDefinition=fresh['methodSpec'][0],
-        proof=dict(windows=actual['windows'],sourceRegions=[[a-image.pe.image_base,raw.hex().upper()]for a,raw in actual['regions']],
+        proof=dict(windows=all_windows,sourceRegions=[[a-image.pe.image_base,raw.hex().upper()]for a,raw in all_regions],
             symbolRvas={k:v-image.pe.image_base for k,v in symbols.items()},
             programs=programs,induction=induction,readerOffsets=offsets,
             genericClassSlots=context_slots(image)),keyGrammarAdmitted=False,valueGrammarAdmitted=False,

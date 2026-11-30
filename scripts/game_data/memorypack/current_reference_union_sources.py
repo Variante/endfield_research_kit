@@ -121,6 +121,7 @@ def _header_target(body,profile):
         'pair-bpl':'488d54243866896c2438488bcfe8',
         'pair-edi':'488d542438488bce66897c2438e8',
         'heal-pair-esi32':'488d542438488bcf6689742438e8',
+        'heal-pair-edi32':'488d542438488bce66897c2438e8',
         'poise-single-edi32':'488d542438488bce66897c2438e8'}
     pattern=bytes.fromhex(patterns[profile]);found=[]
     for at,raw in body['regions']:
@@ -185,16 +186,19 @@ def derive(image,pins,*,families=None):
         fm,=[m for m in md.methods_for(formatter)if md.string(m.name_index)=='Deserialize'
             and not m.flags&16 and m.slot==5 and m.parameter_count==2 and ctx.type_name(m.return_type)=='void']
         entry=image.method_pointer_va(fm);body=pointer.owned(image,entry)
+        actual_profile=('table-rdi'if profile=='table-rsi'and image.pe.bytes_at_va(entry+0x16,3)==bytes.fromhex('498bf0')
+            else'heal-pair-edi32'if profile=='heal-pair-esi32'and image.pe.bytes_at_va(entry+25,3)==bytes.fromhex('488bf2')
+            else profile)
         _vtable(image,formatter.index,5,fm.index,LABEL+'.slot5')
         scalar.ordinary(image,ctx.type_pointer(fm.return_type),1,LABEL+'.void')
         for parameter,type_name,kind in zip(md.parameters_for(fm),('MemoryPack.MemoryPackReader',wrapper.name),(17,18),strict=True):
             raw=image.pe.bytes_at_va(ctx.type_pointer(parameter.type_index),16)
             need('actual-instance-slot5-byrefs',(type_name,bytes((kind,32))),(ctx.type_name(parameter.type_index),raw[10:12]))
-        header=_header_target(body,profile);hs=pointer.owned(image,header)
+        header=_header_target(body,actual_profile);hs=pointer.owned(image,header)
         headers={marker:enclosing_header(hs['regions'],header,offsets,marker=marker)for marker in('short','false')}
         symbols=dict(imageBase=base,header=header,packable=packable,barrier=barrier)
         switch=None
-        if profile.startswith('table'):
+        if actual_profile.startswith('table'):
             switch=read_union_switch(image,wrapper.name,wrappers=wrappers)
             need('actual-slot5-dispatcher',entry,int(switch['dispatcherVa'],16))
             need('bounded-table-entry-domain',list(range(count)),[r['tag']for r in switch['entries']])
@@ -207,12 +211,12 @@ def derive(image,pins,*,families=None):
                 slot=table+4*tag;word=image.pe.u32_at_va(slot)
                 need('actual-unsigned-table-target',base+word,int(selected['targetVa'],16))
                 table_entry=dict(rva=slot-base,rawHex=word.to_bytes(4,'little').hex().upper(),targetRva=word)
-                program=table_program(body['regions'],entry,symbols,profile=profile,tag=tag,count=count,
+                program=table_program(body['regions'],entry,symbols,profile=actual_profile,tag=tag,count=count,
                     hot=hot,table=table,selected=int(selected['bodyVa'],16))
-            elif profile in('heal-pair-esi32','poise-single-edi32'):
+            elif actual_profile in('heal-pair-esi32','heal-pair-edi32','poise-single-edi32'):
                 from scripts.game_data.memorypack.buff_modifier_union_sources import program as buff_program
-                program=buff_program(body['regions'],entry,symbols,profile=profile,tag=tag)
-            else:program=pair_program(body['regions'],entry,symbols,profile=profile,tag=tag)
+                program=buff_program(body['regions'],entry,symbols,profile=actual_profile,tag=tag)
+            else:program=pair_program(body['regions'],entry,symbols,profile=actual_profile,tag=tag)
             usage=derive_typed_usage_context(image,program['childUsage']['instruction']-base,label=LABEL+'.child')
             arguments=usage['methodArguments'];need('one-actual-child-argument',1,len(arguments))
             child=by_name[arguments[0]]
@@ -223,10 +227,10 @@ def derive(image,pins,*,families=None):
                 source=program,typedRequest=usage,typedArgument=typed,tableEntry=table_entry,
                 originalLineage=_lineage(ctx,md,child.wrapped_type,original),
                 wrapperLineage=_lineage(ctx,md,child.name,wrapper.name),concreteGrammarAdmitted=False))
-        options=dict(profile=profile,tag=0,ff=True)
+        options=dict(profile=actual_profile,tag=0,ff=True)
         if switch is not None:
             options.update(count=count,hot=hot,table=table,selected=int(cases[0]['bodyVa'],16))
-        if profile in('heal-pair-esi32','poise-single-edi32'):
+        if actual_profile in('heal-pair-esi32','heal-pair-edi32','poise-single-edi32'):
             from scripts.game_data.memorypack.buff_modifier_union_sources import program as buff_program
             null=buff_program(body['regions'],entry,symbols,**options)
         else:null=(table_program if switch is not None else pair_program)(body['regions'],entry,symbols,**options)

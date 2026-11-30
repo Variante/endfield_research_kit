@@ -4,17 +4,17 @@
   "evidenceBoundary": "exact",
   "evidenceNote": "Selected native stored layout re-proved. sourceReceipts are historical, separately hash-gated cursor evidence; no current corpus or runtime claim.",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "route": {
     "family": "ActionBase",
-    "tag": 1245,
+    "tag": 1263,
     "typeName": "Beyond.Gameplay.Actions.StopSubGameCountDownByHandle",
     "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_StopSubGameCountDownByHandleForMemoryPack",
-    "typeDefinition": 53264,
-    "registeredTypeIndex": 99900,
+    "typeDefinition": 28675,
+    "registeredTypeIndex": 102466,
     "serializedMemberCount": 9,
     "inheritedMemberCount": 8,
     "fields": [
@@ -95,259 +95,259 @@
     ]
   },
   "dispatcher": {
-    "switchTableRva": 78241800,
-    "switchEntryCount": 1364,
-    "switchTableSha256": "82027FD5D674D2C0E33CF24E0D692B5CB516831830FDE3323E09CFE396884E79",
-    "switchTargetRva": 77862880,
-    "switchEntryHex": "E906170500",
-    "bodyRva": 78196459,
-    "usageCellRva": 275432008,
-    "usageRawHex": "790C032000000000",
+    "switchTableRva": 63559404,
+    "switchEntryCount": 1387,
+    "switchTableSha256": "C19B3C7769B05C827FC53840CDBB913A7D25D72818E3148815D846598236AB71",
+    "switchTargetRva": 63174064,
+    "switchEntryHex": "E9FE290500",
+    "bodyRva": 63512499,
+    "usageCellRva": 253058360,
+    "usageRawHex": "8520032000000000",
     "branchWindow": {
-      "startRva": 78196459,
-      "endRva": 78196501,
-      "sha256": "3E0B59940F43C026059716FF9A78B83732B0D2E21036598FB50DC338108163A9",
+      "startRva": 63512499,
+      "endRva": 63512541,
+      "sha256": "DDA0678273796A1E4E781A4F931BF60C1CFB137522DD52930B50829CD8B0B309",
       "boundary": "selected wrapper usage branch prefix"
     },
-    "typeLoadRva": 78196494,
-    "typeLoadHex": "488B153393C10B"
+    "typeLoadRva": 63512534,
+    "typeLoadHex": "488B155B3D4C0B"
   },
   "methods": [
     [
-      284510,
+      212307,
       "Beyond.MemoryPack.Beyond_Gameplay_Actions_StopSubGameCountDownByHandleForMemoryPack",
       "Deserialize",
-      207742968
+      190010696
     ],
     [
-      284511,
+      212308,
       "Beyond.MemoryPack.Beyond_Gameplay_Actions_StopSubGameCountDownByHandleForMemoryPack+Beyond_Gameplay_Actions_StopSubGameCountDownByHandleForMemoryPackFormatter",
       "Deserialize",
-      207742728
+      190010456
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 207742968,
-      "endRva": 207743552,
-      "sha256": "2E55B565C76515A96716E60E6A8C1557043FF95199D167A2E4A7FA5F934D1009",
+      "startRva": 190010696,
+      "endRva": 190011280,
+      "sha256": "413CA62A89A74E04662C8141EEE87DC52D72EE79298AE6C5F386E0E895847FAE",
       "boundary": "complete source reader hot body"
     },
     {
-      "startRva": 207742728,
-      "endRva": 207742817,
-      "sha256": "E5CEC1940D5F94B0F0886A0E1B6499FFD336F8C273FB54F0266C5322EB61A09A",
+      "startRva": 190010456,
+      "endRva": 190010545,
+      "sha256": "F8CD4ACDDC92032555785EE3BACE5BBFC0DC00E26F40D9E1A9635D7C07213676",
       "boundary": "complete forwarding formatter body"
     }
   ],
   "memberCountInstruction": {
-    "rva": 207743157,
+    "rva": 190010885,
     "hex": "807C243809"
   },
   "readerHelpers": {
-    "bool": 83754448,
-    "int32": 83752528,
-    "string": 85929408,
-    "Param<uint>": 83900608
+    "bool": 71214944,
+    "int32": 71213024,
+    "string": 71202416,
+    "Param<uint>": 67626320
   },
   "orderedReads": [
     {
       "memberIndex": 0,
       "fieldName": "dontLogWarning",
       "readKind": "bool",
-      "sourceCallsiteRva": 207743174,
-      "sourceCallHex": "E805159CF8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 190010902,
+      "sourceCallHex": "E84551EBF8",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 1,
       "fieldName": "ID",
       "readKind": "int32",
-      "sourceCallsiteRva": 207743207,
-      "sourceCallHex": "E8640D9CF8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 190010935,
+      "sourceCallHex": "E8A449EBF8",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 2,
       "fieldName": "releaseWhenExecutionFinished",
       "readKind": "bool",
-      "sourceCallsiteRva": 207743240,
-      "sourceCallHex": "E8C3149CF8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 190010968,
+      "sourceCallHex": "E80351EBF8",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 3,
       "fieldName": "uid",
       "readKind": "string",
-      "sourceCallsiteRva": 207743273,
-      "sourceCallHex": "E89244BDF8",
-      "sourceTargetRva": 85929408
+      "sourceCallsiteRva": 190011001,
+      "sourceCallHex": "E8F21FEBF8",
+      "sourceTargetRva": 71202416
     },
     {
       "memberIndex": 4,
       "fieldName": "scopeMask",
       "readKind": "int32",
-      "sourceCallsiteRva": 207743314,
-      "sourceCallHex": "E8F90C9CF8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 190011042,
+      "sourceCallHex": "E83949EBF8",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 5,
       "fieldName": "useCurrentScope",
       "readKind": "bool",
-      "sourceCallsiteRva": 207743347,
-      "sourceCallHex": "E858149CF8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 190011075,
+      "sourceCallHex": "E89850EBF8",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 6,
       "fieldName": "useGraphScope",
       "readKind": "bool",
-      "sourceCallsiteRva": 207743376,
-      "sourceCallHex": "E83B149CF8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 190011104,
+      "sourceCallHex": "E87B50EBF8",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 7,
       "fieldName": "nextID",
       "readKind": "int32",
-      "sourceCallsiteRva": 207743405,
-      "sourceCallHex": "E89E0C9CF8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 190011133,
+      "sourceCallHex": "E8DE48EBF8",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 8,
       "fieldName": "handle",
       "readKind": "Param<uint>",
-      "sourceCallsiteRva": 207743441,
-      "sourceCallHex": "E8EA4E9EF8",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 190011169,
+      "sourceCallHex": "E82A8EB4F8",
+      "sourceTargetRva": 67626320
     }
   ],
   "setters": [
     {
       "memberIndex": 0,
-      "callsiteRva": 207743196,
-      "callHex": "E87B7721FB",
-      "targetRva": 126050396,
+      "callsiteRva": 190010924,
+      "callHex": "E8637823FB",
+      "targetRva": 108449428,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268354,
+      "methodIndex": 195954,
       "setterName": "set____dontLogWarning__"
     },
     {
       "memberIndex": 1,
-      "callsiteRva": 207743229,
-      "callHex": "E8F66721FB",
-      "targetRva": 126046456,
+      "callsiteRva": 190010957,
+      "callHex": "E8A65D23FB",
+      "targetRva": 108442616,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268355,
+      "methodIndex": 195955,
       "setterName": "set____ID__"
     },
     {
       "memberIndex": 2,
-      "callsiteRva": 207743262,
-      "callHex": "E8E57621FB",
-      "targetRva": 126050312,
+      "callsiteRva": 190010990,
+      "callHex": "E8E17A23FB",
+      "targetRva": 108450132,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268356,
+      "methodIndex": 195956,
       "setterName": "set____releaseWhenExecutionFinished__"
     },
     {
       "memberIndex": 3,
-      "callsiteRva": 207743296,
-      "callHex": "E83BC6BCF8",
-      "targetRva": 85897088,
+      "callsiteRva": 190011024,
+      "callHex": "E8CB02EBF8",
+      "targetRva": 71194976,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268357,
+      "methodIndex": 195957,
       "setterName": "set____uid__"
     },
     {
       "memberIndex": 4,
-      "callsiteRva": 207743336,
-      "callHex": "E8C76821FB",
-      "targetRva": 126046772,
+      "callsiteRva": 190011064,
+      "callHex": "E833A523FB",
+      "targetRva": 108461040,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268358,
+      "methodIndex": 195958,
       "setterName": "set___scopeMask__"
     },
     {
       "memberIndex": 5,
-      "callsiteRva": 207743365,
-      "callHex": "E8F6A621FB",
-      "targetRva": 126062720,
+      "callsiteRva": 190011093,
+      "callHex": "E832A523FB",
+      "targetRva": 108461068,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268359,
+      "methodIndex": 195959,
       "setterName": "set___useCurrentScope__"
     },
     {
       "memberIndex": 6,
-      "callsiteRva": 207743394,
-      "callHex": "E8159C21FB",
-      "targetRva": 126059964,
+      "callsiteRva": 190011122,
+      "callHex": "E8ED7523FB",
+      "targetRva": 108448996,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268360,
+      "methodIndex": 195960,
       "setterName": "set___useGraphScope__"
     },
     {
       "memberIndex": 7,
-      "callsiteRva": 207743423,
-      "callHex": "E8AC3C41F9",
-      "targetRva": 94578288,
+      "callsiteRva": 190011151,
+      "callHex": "E8CC8F86F9",
+      "targetRva": 81389280,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_ActionBaseForMemoryPack",
-      "methodIndex": 258720,
+      "methodIndex": 186167,
       "setterName": "set____nextID__"
     },
     {
       "memberIndex": 8,
-      "callsiteRva": 207743460,
+      "callsiteRva": 190011188,
       "callHex": "E8FF010000",
-      "targetRva": 207743976,
+      "targetRva": 190011704,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_StopSubGameCountDownByHandleForMemoryPack",
-      "methodIndex": 284507,
+      "methodIndex": 212304,
       "setterName": "set____handle__"
     }
   ],
   "nestedContexts": [
     {
       "memberIndex": 8,
-      "instructionRva": 207743428,
-      "instructionHex": "488B155D5E0704",
-      "cellRva": 275335208,
-      "usageRawHex": "85B813C000000000",
-      "methodSpecIndex": 646210,
+      "instructionRva": 190011156,
+      "instructionHex": "488B15B576CB03",
+      "cellRva": 253677008,
+      "usageRawHex": "5F6114C000000000",
+      "methodSpecIndex": 667823,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12750
+        13092
       ],
-      "argumentRawHex": "D0CD8C90010000000000150000000000",
+      "argumentRawHex": "8039458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704353048,
-        "typeRawHex": "D0CD8C90010000000000150000000000",
-        "carrierPointerVa": 6720114128,
-        "carrierRawHex": "E0AD84900100000090B2178E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6678885008,
+        "typePointerVa": 6683855832,
+        "typeRawHex": "8039458F010000000000150000000000",
+        "carrierPointerVa": 6698645888,
+        "carrierRawHex": "C0AD308F01000000B838D68C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657816760,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 922,
-        "table_slot_va": 6679689232,
-        "record_va": 6678885008,
-        "argument_vector_va": 6727150472,
+        "index": 933,
+        "table_slot_va": 6657917864,
+        "record_va": 6657816760,
+        "argument_vector_va": 6703523824,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6718842912,
-            "raw_type_record_hex": "3E080100000000000000098000000000"
+            "type_pointer_va": 6696808288,
+            "raw_type_record_hex": "C09E0000000000000000098000000000"
           }
         ]
       },
-      "elementRawHex": "3E080100000000000000098000000000",
+      "elementRawHex": "C09E0000000000000000098000000000",
       "elementTypeKind": 9,
       "elementTypeDefinition": null,
       "elementTypeName": "uint",

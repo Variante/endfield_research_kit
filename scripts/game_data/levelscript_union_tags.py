@@ -64,6 +64,7 @@ FAMILY_BASES = {
     "ConditionRuntimeBase": "Beyond_Gameplay_ConditionRuntimeBaseForMemoryPack",
     "FunctionAreaSpecificData": "Beyond_Gameplay_LevelFunctionAreaData_FunctionAreaSpecificDataForMemoryPack",
     "SpawnerActionData": "Beyond_Gameplay_SpawnerActionDataForMemoryPack",
+    "SpawnerPreprocessData": "Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
     # The two-member sub-action union inside NPC patrol points; its formatter
     # dispatches through a compare chain rather than a jump table.
     "PatrolSubActionData": "Beyond_Gameplay_Core_PatrolSubActionDataForMemoryPack",

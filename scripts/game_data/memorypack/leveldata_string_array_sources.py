@@ -35,7 +35,7 @@ def derive(image,pins,*,typed_request,call_target,count_limit=LIMIT):
  from scripts.game_data.memorypack.pooled_string_list_sources import validate_string_components
  from scripts.game_data.memorypack.pointer_param import owned
  from scripts.game_data.memorypack.skill_cost_data_list_sources import _load
- from scripts.game_data.memorypack.skill_passive_map_sources import _barrier
+ from scripts.game_data.memorypack.skill_passive_map_sources import _barrier,sequence_array_current_symbols
  from scripts.game_data.memorypack.skill_reference_array_sources import array_program,induction,provider_program
  from scripts.game_data.memorypack.skill_root_prefix_sources import bind_typed_read
  _publication_gate(image,pins);need('finite-literal-count-limit',True,type(count_limit)is int and 3<=count_limit<=LIMIT)
@@ -52,8 +52,10 @@ def derive(image,pins,*,typed_request,call_target,count_limit=LIMIT):
   row,=[r for r in source['rows']if int(r['va'],16)==source['pointer']+offset];raw=bytes.fromhex(row['bytes'])
   need('actual-direct-source-E8',(5,232),(len(raw),raw[0]));return control_transfer(row)['target']
  s={name:call(body,offset)for name,offset in dict(arrayAllocate=247,provider=373,prepare=435).items()}
+ model=_load('model_view_state_controller_native.json',pins);barrier=_barrier(image,base+model['collector']['entryRva'])
+ ps_array=sequence_array_current_symbols(image,body,s,barrier['result'])
  offsets=scalar.reader_offsets(image,'storyStringArray');offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
- programs=[array_program(body['regions'],call_target,offsets,s,count=n,count_limit=3)for n in(-1,0,1,2,3)]
+ programs=[array_program(body['regions'],call_target,offsets,ps_array,count=n,count_limit=3)for n in(-1,0,1,2,3)]
  certificate=induction(programs,count_limit=count_limit)
  symbols=ContextSymbols(image);first=symbols.context(typed_request['methodSpec'][0],is_method=True)
  second=symbols.context(first['entries'][0]['methodSpec'][0],is_method=True)
@@ -63,6 +65,7 @@ def derive(image,pins,*,typed_request,call_target,count_limit=LIMIT):
  need('same-owned-GetFormatter-definition',reference['valueContext']['providerMethodDefinition'],second['entries'][3]['methodSpec'][0])
  provider=owned(image,s['provider'])
  ps={name:call(provider,offset)for name,offset in dict(classFromType=88,hash=145,compare=238,backend=376,indexedType=393,assignable=409).items()}
+ if 'indexedType'in ps_array:need('same-indexed-type-helper',ps['indexedType'],ps_array['indexedType'])
  provider_proof=provider_program(provider['regions'],s['provider'],ps)
  need('same-provider-cache-root',reference['source']['providerClassCell'],provider_proof['providerClassCell'])
  provider_usages=[]
@@ -77,7 +80,6 @@ def derive(image,pins,*,typed_request,call_target,count_limit=LIMIT):
  need('independent-pooled-string-source',(5,4,8,False),
   (pooled['stringFormatterSlot'],pooled['wireBytes'],pooled['managedReferenceBytes'],pooled['liveProviderSelectionProved']))
  callback,=[r for r in pooled_fact['programs']if r['role']=='string']
- model=_load('model_view_state_controller_native.json',pins);barrier=_barrier(image,base+model['collector']['entryRva'])
  for program in programs:need('same-disabled-collector',base+barrier['result']['disabledFlagRva'],program['collectorFlag'])
  _publication_gate(image,pins)
  cap=dict(typeName=ARRAY,elementType=TYPE,elementRawKind=14,capability=CAP,headerBytes=4,elementWireBytes=4,managedElementBytes=8,
@@ -90,7 +92,7 @@ def derive(image,pins,*,typed_request,call_target,count_limit=LIMIT):
   proof=dict(typedRequest=typed_request,closedElementRawHex=raw.hex(),arrayPrograms=programs,induction=certificate,
    ownedContexts=[first,second],arrayContext=array_context,commonReference=reference,pooledString=pooled,
    pooledCallback=dict(entryRva=callback['entryRva'],windows=callback['windows'],actualSelectedCallbackEqualityRequired=True),
-   provider=provider_proof,providerUsages=provider_usages,barrier=barrier,helperRvas={k:v-base for k,v in s.items()},
+   provider=provider_proof,providerUsages=provider_usages,barrier=barrier,helperRvas={k:v-base for k,v in ps_array.items()},
    sourceWindows=body['windows'],providerWindows=provider['windows']),evidenceBoundary=dict(
     exact='Actual STRING14 ReadArray request and reciprocal overload/array/provider/slot5 MVAR contexts; full selected null/empty/fresh-positive source and finite count induction. Independently current pooled-string formatter/pool programs supply element grammar.',
     conditional=__doc__,unresolved=['actual enclosing field/local/store','runtime provider/default/override selection','cold/refill/inline-string paths','whole owner/physical EOF']))))

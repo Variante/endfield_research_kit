@@ -47,6 +47,11 @@ def guarded_program(regions,entry,offsets,*,reader='rbx',output='rdi'):
     if(reader,output)==('rbp','rsi'):
         from scripts.game_data.memorypack.generated_rbp_scalar_capture_sources import program
         return program(regions,entry,offsets,reader=reader,output=output)
+    if(reader,output)==('rbx','rsi'):
+        from scripts.game_data.memorypack import generated_rbx_advance_capture_sources as rbx_advance
+        data={at+i:b for at,raw in regions for i,b in enumerate(raw)}
+        if rbx_advance.matches(lambda offset,length:bytes(data.get(entry+offset+i,0)for i in range(length)),offsets):
+            return rbx_advance.program(regions,entry,offsets,reader=reader,output=output)
     if(reader,output)==('rbx','rdi'):
         data={at+i:b for at,raw in regions for i,b in enumerate(raw)}
         def at(offset,length):return bytes(data.get(entry+offset+i,0)for i in range(length))
@@ -77,6 +82,9 @@ def guarded_program(regions,entry,offsets,*,reader='rbx',output='rdi'):
         if bytes(data.get(entry+i,0)for i in range(7))==bytes((0x83,0x7f,offsets['bufferLength'],24,0x48,0x8b,0x33)):
             from scripts.game_data.memorypack.generated_initial24_capture_sources import program
             return program(regions,entry,offsets,reader=reader,output=output)
+        if bytes(data.get(entry+i,0)for i in range(7))==bytes((0x83,0x7f,offsets['bufferLength'],36,0x48,0x8b,0x33)):
+            from scripts.game_data.memorypack.skill_animation_clip_raw_sources import capture_program
+            return capture_program(regions,entry,offsets,reader=reader,output=output)
         from scripts.game_data.memorypack.generated_color_capture_sources import program
         return program(regions,entry,offsets,reader=reader,output=output)
     if reader=='rdi'and output=='rsi':
@@ -165,7 +173,7 @@ def fast_path(rows,header,reader,offsets,*,output='rdi',terminal_target=None,cac
         and final_setter_target!=terminal_target)
     by={ec.va(r):r for r in rows};need('unique-owned-instructions',len(by)==len(rows))
     regions=[(ec.va(r),ec.raw(r))for r in rows];macros={};macro_errors={}
-    widths=('1|2|4|8|c|10'if(reader,output)==('rdi','rsi')else'1|4|8|c|10|18'if(reader,output)==('rdi','rbx')else
+    widths=('1|2|4|8|c|10'if(reader,output)==('rdi','rsi')else'1|4|8|c|10|18|24'if(reader,output)==('rdi','rbx')else
             '1|2|4|8|c|10|18|24'if(reader,output)==('rbx','rdi')else'1|4|8|c|10')
     for r in rows:
         if re.fullmatch(rf"cmp dword \[{reader}\+{offsets['bufferLength']:#x}\], 0x(?:{widths})",r['text']):

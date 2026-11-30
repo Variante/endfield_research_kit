@@ -2,9 +2,9 @@
   "schema": "endfield.animation-masks-native.v1",
   "status": "conditional-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "supportedCounts": [
     -1,
@@ -25,623 +25,623 @@
     },
     "methods": {
       "childRead": [
-        245526,
+        172415,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJson_BoneWeightMaskJsonEntryForMemoryPack",
         "Deserialize",
-        114167856
+        97832288
       ],
       "getValue": [
-        245519,
+        172408,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJson_BoneWeightMaskJsonEntryForMemoryPack",
         "GetValue",
-        71500928
+        58749248
       ],
       "default": [
-        245516,
+        172405,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJson_BoneWeightMaskJsonEntryForMemoryPack",
         ".ctor",
-        119870672
+        101853200
       ],
       "create": [
-        245520,
+        172409,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJson_BoneWeightMaskJsonEntryForMemoryPack",
         "CreateInstance",
-        119870672
+        101853200
       ],
       "childFormatter": [
-        245527,
+        172416,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJson_BoneWeightMaskJsonEntryForMemoryPack+Beyond_Gameplay_View_Animation_AnimationConfigJson_BoneWeightMaskJsonEntryForMemoryPackFormatter",
         "Deserialize",
-        114167760
+        97832192
       ],
       "rootRead": [
-        243305,
+        170057,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
         "Deserialize",
-        108498144
+        92603744
       ],
       "rootFactory": [
-        243283,
+        170035,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
         ".ctor",
-        89922832
+        76463280
       ],
       "rootCreate": [
-        243287,
+        170039,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
         "CreateInstance",
-        204989780
+        187159580
       ],
       "init": [
-        245523,
+        172412,
         "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJson_BoneWeightMaskJsonEntryForMemoryPack",
         "Init",
-        78756592
-      ],
-      "setter0": [
-        243288,
-        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
-        "set____fallbackMontages__",
-        85897728
-      ],
-      "setter1": [
-        243289,
-        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
-        "set___avatarBlendProfilePath__",
-        126061384
-      ],
-      "setter2": [
-        243290,
-        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
-        "set___bakedBindingPath__",
-        126051284
-      ],
-      "setter3": [
-        243291,
-        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
-        "set___boneWeightMasks__",
-        85899872
-      ],
-      "setter4": [
-        243292,
-        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
-        "set___controllerPath__",
-        126046528
+        64030256
       ],
       "originalConstructor": [
-        57949,
+        61086,
         "Beyond.Gameplay.View.Animation.AnimationConfigJson",
         ".ctor",
-        89922320
+        76463392
+      ],
+      "setter0": [
+        170040,
+        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
+        "set____fallbackMontages__",
+        75468144
+      ],
+      "setter1": [
+        170041,
+        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
+        "set___avatarBlendProfilePath__",
+        108465208
+      ],
+      "setter2": [
+        170042,
+        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
+        "set___bakedBindingPath__",
+        108451368
+      ],
+      "setter3": [
+        170043,
+        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
+        "set___boneWeightMasks__",
+        75486480
+      ],
+      "setter4": [
+        170044,
+        "Beyond.MemoryPack.Beyond_Gameplay_View_Animation_AnimationConfigJsonForMemoryPack",
+        "set___controllerPath__",
+        108451312
       ]
     },
     "sources": {
       "child": {
-        "entryRva": 114167856,
+        "entryRva": 97832288,
         "windows": [
           {
-            "startRva": 114167856,
-            "endRva": 114167911,
-            "sha256": "41EEAAA0B3396E53C91990FCC82986F832263D279EA781E74FB35DA38DA3B002"
+            "startRva": 97832288,
+            "endRva": 97832343,
+            "sha256": "2B12DC078BC9B810384F8282D579EA2867702F8596AC9C37641088D9EF345F5D"
           },
           {
-            "startRva": 114167911,
-            "endRva": 114168002,
-            "sha256": "D79B4F8DCB9E4C859C7C2E0B8F32D1759514CF27900C21132992F34C899ED952"
+            "startRva": 97832343,
+            "endRva": 97832434,
+            "sha256": "22CACCDFD0AB7F368EF33E7D4F709E18A8D4D87682646BD7469BCBF713A36C94"
           },
           {
-            "startRva": 114168002,
-            "endRva": 114168013,
+            "startRva": 97832434,
+            "endRva": 97832445,
             "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F"
           },
           {
-            "startRva": 114168013,
-            "endRva": 114168019,
-            "sha256": "611F63D9F4DC3E910EFE786EA8929189216E54EB9118617F5DB981511A9A0A18"
+            "startRva": 97832445,
+            "endRva": 97832451,
+            "sha256": "36C6F6A96410F41A9829624C1A8A15FAB70272B1552787D1A9EAC75822F617B2"
           },
           {
-            "startRva": 114168019,
-            "endRva": 114168079,
-            "sha256": "DB4DF263AAD3B609BE8FEB3D485941040F505AEC09682F6A316B9F6129E0EA62"
+            "startRva": 97832451,
+            "endRva": 97832511,
+            "sha256": "5DEDAF1CF6E2655D7DA917B979200780610D2BB9599E2BDE8179314844CD91BF"
           },
           {
-            "startRva": 125429122,
-            "endRva": 125429223,
-            "sha256": "D7F90647A791C93E5E7D011A746ECF3A2F831A49B9320F0840424551D6376317"
+            "startRva": 107883158,
+            "endRva": 107883259,
+            "sha256": "4CA48FC6A7FA3C470A5DE405767C14B030A57F40CB93A92D23EDBAB62CF0BD16"
           },
           {
-            "startRva": 125429223,
-            "endRva": 125429244,
-            "sha256": "E58E95470CFBD102BEF489D87E930D101873D65603EAFD40C307E0D9FF4E9350"
+            "startRva": 107883259,
+            "endRva": 107883280,
+            "sha256": "D3F0E04629FF6FDECC427A53916297494229874CCEA5906BDA7C4564CF71EF7E"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "getValue": {
-        "entryRva": 71500928,
+        "entryRva": 58749248,
         "windows": [
           {
-            "startRva": 71500928,
-            "endRva": 71500939,
+            "startRva": 58749248,
+            "endRva": 58749259,
             "sha256": "2774E758FDFC19C1D0BDB91DFE39B10E4EC46B766219D39ADAF747E39AA0EC8F"
           }
         ],
         "ownership": "closedSelectedLeaf"
       },
       "default": {
-        "entryRva": 119870672,
+        "entryRva": 101853200,
         "windows": [
           {
-            "startRva": 119870672,
-            "endRva": 119870680,
+            "startRva": 101853200,
+            "endRva": 101853208,
             "sha256": "61726F0F061D9219C8FBE6AF739FF6E12626859673809D8583CE21F376CF361E"
           }
         ],
         "ownership": "closedSelectedLeaf"
       },
       "create": {
-        "entryRva": 119870672,
+        "entryRva": 101853200,
         "windows": [
           {
-            "startRva": 119870672,
-            "endRva": 119870680,
+            "startRva": 101853200,
+            "endRva": 101853208,
             "sha256": "61726F0F061D9219C8FBE6AF739FF6E12626859673809D8583CE21F376CF361E"
           }
         ],
         "ownership": "closedSelectedLeaf"
       },
       "forwarder": {
-        "entryRva": 114167760,
+        "entryRva": 97832192,
         "windows": [
           {
-            "startRva": 114167760,
-            "endRva": 114167853,
-            "sha256": "B8293D8F08DCD913AC7953E2E37C2B869B6A04EFFE740CFECEA55CEF716A7CEF"
+            "startRva": 97832192,
+            "endRva": 97832285,
+            "sha256": "9C94429E3FFE86342F8F72D7863EAA94EB4C630E03DACED00F0594C87B47A57A"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "root": {
-        "entryRva": 108498144,
+        "entryRva": 92603744,
         "windows": [
           {
-            "startRva": 108498144,
-            "endRva": 108498214,
-            "sha256": "A8D7DB1AFAA29A89AE096BBA792957A617467913D23F068353404C82931060F6"
+            "startRva": 92603744,
+            "endRva": 92603814,
+            "sha256": "0158ED3D86ACE32F68B81383B82FFFDDD45FF86E300596195C013942319A87A1"
           },
           {
-            "startRva": 108498214,
-            "endRva": 108498921,
-            "sha256": "21BC46E080C210A4556A150C0241D513F2931C2CAB8398FF071D42768C94CD23"
+            "startRva": 92603814,
+            "endRva": 92604521,
+            "sha256": "7974B95BBB258FA19C7BCA7344A6B1E7084164964BC493ECD438006CD4D2BF0B"
           },
           {
-            "startRva": 108498921,
-            "endRva": 108498929,
+            "startRva": 92604521,
+            "endRva": 92604529,
             "sha256": "2430526324BB39BEEB5D2BFFA3BEAC25B45B4D758328DBDA8075A2BA634C12DA"
           },
           {
-            "startRva": 108498929,
-            "endRva": 108498935,
-            "sha256": "590010D4EB33D35811DA8DEF1FBA4C3215009534CE4BCA55974DBE0EC13527CB"
+            "startRva": 92604529,
+            "endRva": 92604535,
+            "sha256": "129636C023A395041AE0F5416CC967F55535064C926C61536326C687F00CECFF"
           },
           {
-            "startRva": 108498935,
-            "endRva": 108499127,
-            "sha256": "C35947262DF593B5E39F1F0867017553CDEAA214239787082727883543A4698D"
+            "startRva": 92604535,
+            "endRva": 92604727,
+            "sha256": "5E816ECDBA5BBCA9CE6D1AD5244944A5DA31F2D1CFFE05A53078423F8D19299B"
           },
           {
-            "startRva": 108499127,
-            "endRva": 108499157,
-            "sha256": "BB14A7980D888BAAD2ACC8C0866BF69AE8264585BA14C3911A7DC00C1A97BDB6"
+            "startRva": 92604727,
+            "endRva": 92604757,
+            "sha256": "85830BDC7932BF7015C7CDB92AD91DD9B49BB88648E3E3BE44DA113C438527D5"
           },
           {
-            "startRva": 124924032,
-            "endRva": 124924138,
-            "sha256": "1C5FB7645C53B75668A7549546656F4CF65110E3E1C4038DA8B1423D816F9F7D"
+            "startRva": 107273650,
+            "endRva": 107273756,
+            "sha256": "CC2182A23BEE11D36C02F899FEEF2E92F2896470737259E05B9836E37427CED8"
           },
           {
-            "startRva": 124924138,
-            "endRva": 124924155,
-            "sha256": "EC3CF7449A6474E51D583190475428DCA8D3D6E40F4A2F88E84A065B0EAD39AA"
+            "startRva": 107273756,
+            "endRva": 107273773,
+            "sha256": "765434CC4F7CD3022D63A7BE34AF845A91612BA6DD9C16D060456923E73C5E59"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "rootFactory": {
-        "entryRva": 89922832,
+        "entryRva": 76463280,
         "windows": [
           {
-            "startRva": 89922832,
-            "endRva": 89922934,
-            "sha256": "5B95A42626501F993ED0B36DF2C16EF9B2AA3E0D86D297008672AAE5D6822DC3"
+            "startRva": 76463280,
+            "endRva": 76463382,
+            "sha256": "3946ED186CC5524EF23CA7C675782DADA4CA34F76CDD5AED5E369390546ED26D"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "rootCreate": {
-        "entryRva": 204989780,
+        "entryRva": 187159580,
         "windows": [
           {
-            "startRva": 204989780,
-            "endRva": 204989880,
-            "sha256": "1EE86F830662A072063650EC4AD19FCC6B6B186773073221E3DFF25C92EC9183"
+            "startRva": 187159580,
+            "endRva": 187159680,
+            "sha256": "4D5EB16D4CCD659694FEE3B0DACAB0EE4E5E3D13F3BA6C0ACBC65CF94E2CD2A9"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "init": {
-        "entryRva": 78756592,
+        "entryRva": 64030256,
         "windows": [
           {
-            "startRva": 78756592,
-            "endRva": 78756617,
-            "sha256": "DF1B05886C449A3C1FE6761F5EF4822057C5DA6AAB648B992DBB0EBFD883C1F7"
+            "startRva": 64030256,
+            "endRva": 64030281,
+            "sha256": "2ADAF1AA448C5455A4F7E84E9F34BEF24242FBC352B8C7B14F285D8134E27B72"
           },
           {
-            "startRva": 78756617,
-            "endRva": 78756623,
+            "startRva": 64030281,
+            "endRva": 64030287,
             "sha256": "E2802F88B57D128645599ED9FCF6371F5A326CA3ADE9B59838D6C05B82A63B3D"
           },
           {
-            "startRva": 78756623,
-            "endRva": 78759383,
-            "sha256": "AC82919B27C36F1B116C0B549927A66BE5CF818DB04878BC851CA62CDD4743B0"
+            "startRva": 64030287,
+            "endRva": 64033047,
+            "sha256": "D32AFF17A62324BF6DECC5A8E32154E1F5EF26E0916856C7947216471DCEFE2E"
           },
           {
-            "startRva": 78759383,
-            "endRva": 78759423,
-            "sha256": "C49EA2A3CB0AA9013868688DC07580D26D1243B32D44B6B3A3785D690077D8C8"
+            "startRva": 64033047,
+            "endRva": 64033087,
+            "sha256": "361EB36864470D9F674B564A21E2A20B4277F6BFBC5C5170DECB0A8F5142F597"
           },
           {
-            "startRva": 78759423,
-            "endRva": 78759847,
-            "sha256": "0A5C8748886CDCDB5CA9FE01056AA1931C8AD6F2542F4862A93147B4ED01E475"
+            "startRva": 64033087,
+            "endRva": 64033511,
+            "sha256": "7201261AA24D75FBEC1C344F754E63C850357C3F9D7FABB023D5C4578105DAE2"
           },
           {
-            "startRva": 78759847,
-            "endRva": 78760760,
-            "sha256": "E11FAD87B5A33B69466AB5007D0E690FF3FF127076E918782139FA60749BA3E3"
+            "startRva": 64033511,
+            "endRva": 64034424,
+            "sha256": "045326F0A2BF82B6A2BF20C5416857AFA2334E93186F3063E7490B67DAE04BAD"
           },
           {
-            "startRva": 78760760,
-            "endRva": 78761232,
-            "sha256": "C8A4AFF2337E32FAD9C3797696A668D344EC341F437D524DA3E49EDA360480D8"
+            "startRva": 64034424,
+            "endRva": 64034896,
+            "sha256": "1E0625AD4B770D63A285321F24F26415D11E6F225FB420CBE196261D986A02DA"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "setter0": {
-        "entryRva": 85897728,
+        "entryRva": 75468144,
         "windows": [
           {
-            "startRva": 85897728,
-            "endRva": 85897764,
-            "sha256": "91DA0C44F4886FB3018A0C0AA17925B690224314DA7E501B836D38AACC5FE5FD"
+            "startRva": 75468144,
+            "endRva": 75468180,
+            "sha256": "01D2ED17C189E9A135F67641FA6CCC61462BC8E6C719A3BF4D47283FA2377E56"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "setter1": {
-        "entryRva": 126061384,
+        "entryRva": 108465208,
         "windows": [
           {
-            "startRva": 126061384,
-            "endRva": 126061412,
-            "sha256": "28803FCCA77788D92AED804D611C5005014B7913C7D34BA3CD1F9492DDB977BC"
+            "startRva": 108465208,
+            "endRva": 108465236,
+            "sha256": "191C69424DA3C21A119AADA935D28290E59D3578C1CB44AB60060A1F6577627A"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "setter2": {
-        "entryRva": 126051284,
+        "entryRva": 108451368,
         "windows": [
           {
-            "startRva": 126051284,
-            "endRva": 126051312,
-            "sha256": "3A315F705A3BC1C2B270DA015DE76D184363A9B29BB55434F123002027ABA35B"
+            "startRva": 108451368,
+            "endRva": 108451396,
+            "sha256": "D1C519C16D79CE7D72306107E6CF6E04D0B187FC33F7A11A98232405040E4650"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "setter3": {
-        "entryRva": 85899872,
+        "entryRva": 75486480,
         "windows": [
           {
-            "startRva": 85899872,
-            "endRva": 85899908,
-            "sha256": "6CBD6BF04A4E734541215455BDA5CD5BD8D90B046A3D0502FB1DAD4D97A6073F"
+            "startRva": 75486480,
+            "endRva": 75486516,
+            "sha256": "C325B4B5D539419E1777C849E90805C4803CCC9AB0AC4FD0C32C45CDD379E493"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "setter4": {
-        "entryRva": 126046528,
+        "entryRva": 108451312,
         "windows": [
           {
-            "startRva": 126046528,
-            "endRva": 126046556,
-            "sha256": "08D91B7FCC908F97A091DD5D1C21664913E39B3E13001FA5D13A0E2F7990D1E7"
+            "startRva": 108451312,
+            "endRva": 108451340,
+            "sha256": "C559ECB9EBD089EEB41821C8F701A57E7B266BEA2256A9534D7DA38640D2A272"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "hash": {
-        "entryRva": 103939152,
+        "entryRva": 87452704,
         "windows": [
           {
-            "startRva": 103939152,
-            "endRva": 103939234,
-            "sha256": "74C13BF78005DE05C4B4CDB32753A333EA2EC68F0803891AA71154E2E9B7E11A"
+            "startRva": 87452704,
+            "endRva": 87452786,
+            "sha256": "65C704529EADB11AD890A72C6465ABE2D0D02F963420109DA3C499B6C0CFB556"
           },
           {
-            "startRva": 124549542,
-            "endRva": 124549587,
-            "sha256": "9463FCF6604D62094BE2B47C51B3FA578B4F3AAD385B941C473C9F3EA608FD64"
+            "startRva": 106774454,
+            "endRva": 106774499,
+            "sha256": "C0E3C6319573FECE63221CE69D3164AD187D1FA2151376AD48A88D849A9739D7"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "peek": {
-        "entryRva": 83754304,
+        "entryRva": 71214800,
         "windows": [
           {
-            "startRva": 83754304,
-            "endRva": 83754339,
-            "sha256": "9D0352D51DB434BCFFBE158E8D9EA10DEDE1C65A3F50EBD019CDD8938E5CB541"
+            "startRva": 71214800,
+            "endRva": 71214835,
+            "sha256": "C7F8544F8FFD75A8C9CC526063F908C6FA7663322708428C97A9E61FC2967C66"
           },
           {
-            "startRva": 120410842,
-            "endRva": 120410861,
-            "sha256": "A643D289F6F40DB2A32901C5B4659EFF233704E6C6AEC72CA3EDAD620E2D8A43"
+            "startRva": 102563680,
+            "endRva": 102563699,
+            "sha256": "9B262AEE78B0B23BDAA16DE3CA81D6AA7CC5346C977990F349A3D26E2ADD954D"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "list": {
-        "entryRva": 111562208,
+        "entryRva": 94858128,
         "windows": [
           {
-            "startRva": 111562208,
-            "endRva": 111562284,
-            "sha256": "3DABD4CA89E23C334DE98000B5BA5DDA518211B04B2A02F44F4F8AF4AAD6E90A"
+            "startRva": 94858128,
+            "endRva": 94858204,
+            "sha256": "6F46B69B09E849D1224871E8F86D7857B17C84207DC2B0DB019583F80F5F91BF"
           },
           {
-            "startRva": 111562284,
-            "endRva": 111562498,
-            "sha256": "0878A9755E6AE34973A2B176AFD4C0567634BADE7F7254BB35DF9B7A36C169C0"
+            "startRva": 94858204,
+            "endRva": 94858418,
+            "sha256": "FE1A2AC48E2661E545EEE6B74C7AA2FC21E2951AC430990DBE912F6EA4905FE6"
           },
           {
-            "startRva": 111562498,
-            "endRva": 111562512,
+            "startRva": 94858418,
+            "endRva": 94858432,
             "sha256": "C9B4A152E2D21A5E4EE364B1A1094A2ABBF6E598FCD10BDA5A0F294A8EE3EE0B"
           },
           {
-            "startRva": 111562512,
-            "endRva": 111562634,
-            "sha256": "3FEF0968215926E5988D546F9C2DC30F5C94010BB0A4754EFD986D299E6429EA"
+            "startRva": 94858432,
+            "endRva": 94858554,
+            "sha256": "9831929149F277E03CB3B1E353BEFE30254D161978A3152E5D4BFB536298CE31"
           },
           {
-            "startRva": 111562634,
-            "endRva": 111562658,
-            "sha256": "C8D5ACDC5357460296A1F6C4E42C53C6E9F748E4AC3D34D9B2E832D7F9AE345E"
+            "startRva": 94858554,
+            "endRva": 94858578,
+            "sha256": "349EEE62141276A60F1DCD7DFACF18C46A29147BE7E3B51E583F1EB580287E45"
           },
           {
-            "startRva": 111562658,
-            "endRva": 111562668,
-            "sha256": "2ABDA39A335EDFDC71A5563A13398E1AF05419673A648F690D9F612956384620"
+            "startRva": 94858578,
+            "endRva": 94858588,
+            "sha256": "4052F58870B606A33CD655E4766BF7324CF2B510E0A0DCA8D8AE320BCF137EB3"
           },
           {
-            "startRva": 125177846,
-            "endRva": 125177962,
-            "sha256": "A1C074C0183CFF42934B907F62F6358CF015575841439272AA2D03D799D8319A"
+            "startRva": 107523026,
+            "endRva": 107523142,
+            "sha256": "A4B974545F56BDF6FF29B2F4F43CCD48AC794929340AC4F937D8A27A24390117"
           },
           {
-            "startRva": 125177962,
-            "endRva": 125177979,
-            "sha256": "2B3BE8BB577C717246F351DCE63FD95C70D3339691626BC768A85CB8C8A04FC1"
+            "startRva": 107523142,
+            "endRva": 107523159,
+            "sha256": "3CE1BA1B3EDB49E6E6EC11B2CA5027588CCECDF54BA916FD9D16C7E7AB3F20ED"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "adapter": {
-        "entryRva": 114477888,
+        "entryRva": 98220368,
         "windows": [
           {
-            "startRva": 114477888,
-            "endRva": 114477955,
-            "sha256": "25472B5AE520391EA124BC2DD4E66E58FD2E137B43D06BA6273426BD463517B4"
+            "startRva": 98220368,
+            "endRva": 98220435,
+            "sha256": "5BF5826321F08E7D33229851AE7DE077014FBEC7B70F3B406A0528D920DCC52B"
           },
           {
-            "startRva": 114477955,
-            "endRva": 114478011,
-            "sha256": "B16BA1F06C02CD99AEAA7937BBADE7E9E330A2DE0630FDB103B55625299CCCC1"
+            "startRva": 98220435,
+            "endRva": 98220491,
+            "sha256": "4BD0C3F11A29BA8BAA3CCBE1946790747489B637743338DE0E70607842FCA85F"
           },
           {
-            "startRva": 114478011,
-            "endRva": 114478114,
-            "sha256": "24BAAEC225F5EF527475B1501F23988920D4869B3F6FF1F3DE18B15965E331D5"
+            "startRva": 98220491,
+            "endRva": 98220594,
+            "sha256": "1808DDE1E1D511EB9AE340EFD0420C8831AF7DDF2514C526C2B2218B0F9F9356"
           },
           {
-            "startRva": 114478114,
-            "endRva": 114478124,
-            "sha256": "6B556E1FE8E488CD511E1FE9C47AD39DF53FB1D97FC221EA14BFE4697650FE46"
+            "startRva": 98220594,
+            "endRva": 98220604,
+            "sha256": "8AD02D50BC2856675F1EFA782872D175A2138CF62C49B70FEA9A884B4058C978"
           },
           {
-            "startRva": 114478124,
-            "endRva": 114478134,
-            "sha256": "32C49B15C9C72F1DAACFBE59CD067423C32C15CFDD2E411830B3EEC25F0AF97F"
+            "startRva": 98220604,
+            "endRva": 98220614,
+            "sha256": "55C5005C9F8A930B282F08C95C9818B29285A2AE09BFE27E132E2CF0CF700739"
           },
           {
-            "startRva": 125458344,
-            "endRva": 125458356,
-            "sha256": "662C49ED5617EF12A53D30195D20F9F31693F9574F2739A503A227C0B8D4E30E"
+            "startRva": 107915654,
+            "endRva": 107915666,
+            "sha256": "78B2B2D3837C344F86297F19635E01938994E8135709F3C671872B3905F804F4"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "readNull": {
-        "entryRva": 103964032,
+        "entryRva": 87802512,
         "windows": [
           {
-            "startRva": 103964032,
-            "endRva": 103964065,
-            "sha256": "2E2607A237461C2A9DC0FF606B647DABBDCEFA09F4E69BC9E22BB85B124E1F2A"
+            "startRva": 87802512,
+            "endRva": 87802545,
+            "sha256": "7521D66A9254236E70B14790FE12628475A3E41FF5F38CF28E3F38D91CD059B2"
           },
           {
-            "startRva": 121262116,
-            "endRva": 121262136,
-            "sha256": "1628474B702666BC5B5CBDE6A0F7EFDE22FE1D3FCEB6D9E3709136290291A25D"
+            "startRva": 103279566,
+            "endRva": 103279586,
+            "sha256": "8210193F32641E07EE129BA9287E0EEE81D6C1ED3A0BA9CBEB5CD7B7661A9A47"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "notNull": {
-        "entryRva": 113879456,
+        "entryRva": 97635088,
         "windows": [
           {
-            "startRva": 113879456,
-            "endRva": 113879704,
-            "sha256": "7C0CB271ACC9418FA6E1E8A96BE37907F03BDB32D3F81F2B0D89BD83690A0AEC"
+            "startRva": 97635088,
+            "endRva": 97635336,
+            "sha256": "D6CFE040761614E6C777A2522AEDC7AF2AF82E6BC5B6660A630BEE5AE3ED222D"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "capacity": {
-        "entryRva": 101005072,
+        "entryRva": 85162192,
         "windows": [
           {
-            "startRva": 101005072,
-            "endRva": 101005221,
-            "sha256": "657D3BFD0FE86D8F7765752066C4A26159141B0AFA49C9CD2F0BA7308C3635B4"
+            "startRva": 85162192,
+            "endRva": 85162341,
+            "sha256": "7E8768E04EF0F35BE87F2B15D11D81F21970AED819DBEAF969EFA47FEDC770EC"
           },
           {
-            "startRva": 121123810,
-            "endRva": 121123829,
-            "sha256": "A3FD9D1D060E40D4382A9BC882F3E8B084112814BE5DD956E3691A6C318881A2"
+            "startRva": 103151958,
+            "endRva": 103151977,
+            "sha256": "A55D886E23B2D2CCC54CB45D9CCD65911F353C2FD91040D63F77BFED2E16B259"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "clear": {
-        "entryRva": 104557376,
+        "entryRva": 88848336,
         "windows": [
           {
-            "startRva": 104557376,
-            "endRva": 104557410,
-            "sha256": "B75786364319F814330A8D0F745F655588159E0ED762A5D085452511B99DEA34"
+            "startRva": 88848336,
+            "endRva": 88848370,
+            "sha256": "E4092FEA2418E077EFB47E831CAA3E51A95923424D5897F3C7CE2435CE14A657"
           }
         ],
         "ownership": "boundedSelectedLeaf"
       },
       "add": {
-        "entryRva": 104922848,
+        "entryRva": 89101968,
         "windows": [
           {
-            "startRva": 104922848,
-            "endRva": 104922972,
-            "sha256": "3E378DB36C9A645C7201A719A15EF43CB3271435293C6E7FE885662EBEE57107"
+            "startRva": 89101968,
+            "endRva": 89102092,
+            "sha256": "258DC9F0C97C3F7EFCB3DE5F16A9FA6E09A0DDDE1DBCD0D15D9F76EC0BF59919"
           },
           {
-            "startRva": 124632938,
-            "endRva": 124633019,
-            "sha256": "74FB5204BB38AF17EB7A043FFA5E83F47473B86E90C785A88F3E282C1383260A"
+            "startRva": 106969508,
+            "endRva": 106969589,
+            "sha256": "CB35B782562A8076AADBA0A9374C5430F3430BA9A018B678CAF0B446FF054FAD"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "conversion": {
-        "entryRva": 483136,
+        "entryRva": 501120,
         "windows": [
           {
-            "startRva": 483136,
-            "endRva": 483307,
-            "sha256": "2F4C573D68D18AAD63FD6843806DB604B2854C0E4EAE2A7771CD1ACB19C4A850"
+            "startRva": 501120,
+            "endRva": 501291,
+            "sha256": "1EC715BBA431FD10CD63433A6CBF8C4F0A04DE1E86E93410A8CE352DC603469E"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "dispatch": {
-        "entryRva": 841392,
+        "entryRva": 828448,
         "windows": [
           {
-            "startRva": 841392,
-            "endRva": 841679,
-            "sha256": "7E5E0BBBB950C8921375C67BD7F4AC951BDD94A341F49E1C72AE6D58D693CE31"
+            "startRva": 828448,
+            "endRva": 828735,
+            "sha256": "F34EDBCCAEE064B0EF2FDB17809A91BF5317C033B9E662E4B0C219F94C417D1B"
           },
           {
-            "startRva": 7205798,
-            "endRva": 7205830,
-            "sha256": "6E2C8BF9625C456D3A6B9A1DAED840B271EDEBD28CB58472C71E53FA63DD515C"
+            "startRva": 3343166,
+            "endRva": 3343198,
+            "sha256": "1445EC56C065714D64ABE8041B87CF2B66D83CABBE33E0F4C49ED51590DC26B1"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "ordinaryDispatch": {
-        "entryRva": 232112,
+        "entryRva": 11552,
         "windows": [
           {
-            "startRva": 232112,
-            "endRva": 234512,
-            "sha256": "5F6117E1BF3C06C207A4704F97FD5274379D0AB87E93631557C353FF7218E8CB"
+            "startRva": 11552,
+            "endRva": 13952,
+            "sha256": "4E396E683B83B92EFA1BFAE0081B35B5F665D9125B745F2C1B93E864D0AA6FB8"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "valueProvider": {
-        "entryRva": 105422928,
+        "entryRva": 88922896,
         "windows": [
           {
-            "startRva": 105422928,
-            "endRva": 105423125,
-            "sha256": "2534EBA6DF44FB68EC56F49F6133B48369116AA799BC851E3CDCE90BB9A273B7"
+            "startRva": 88922896,
+            "endRva": 88923093,
+            "sha256": "13AF9CF1EAD3EE198C4B20D18C4EDCCAF39AD553588DE2DC5A4A25449450005A"
           },
           {
-            "startRva": 124690856,
-            "endRva": 124690894,
-            "sha256": "BBE0D78A617B0116268BBF80995A1CE22C9B1C30AEA418E7D3D1E188D4AA51BA"
+            "startRva": 106956418,
+            "endRva": 106956456,
+            "sha256": "F6401683A5C8F4DAAE0E40FA332FFC05FCB5384E7CDE7D89036E4195506E7C8D"
           },
           {
-            "startRva": 124690894,
-            "endRva": 124691017,
-            "sha256": "B96F16EB6D89CB9476DA87FA45366BDFDEC53D39AA83FFF1BF82A9ADF0CE2BCB"
+            "startRva": 106956456,
+            "endRva": 106956579,
+            "sha256": "54B9037DEFA85C3BB49C957058A0776D8954CDC22FFFAE466E0857736A1638DD"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "wrapperProvider": {
-        "entryRva": 83902352,
+        "entryRva": 67629856,
         "windows": [
           {
-            "startRva": 83902352,
-            "endRva": 83903675,
-            "sha256": "463015EFFA8E4F1FE29B44299B2165BE7CB0779D675D5C467241717957BD901D"
+            "startRva": 67629856,
+            "endRva": 67631292,
+            "sha256": "E5F340151FC906352F7427BEDD1168AA92BC087E837C299C9C0051A5A7ADDB83"
           },
           {
-            "startRva": 120421540,
-            "endRva": 120421629,
-            "sha256": "4E9948678A37F58C81E6888BE51434B7D556C8DC0738D2479DB0449C11430A09"
+            "startRva": 102419512,
+            "endRva": 102419624,
+            "sha256": "7337D49435580D35B85716B1B52A72A842EAC66F17BE9C4A4121E254B3CA89FE"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "canonicalAdd": {
-        "entryRva": 180800460,
+        "entryRva": 162397104,
         "windows": [
           {
-            "startRva": 180800460,
-            "endRva": 180800637,
-            "sha256": "AC9A02A149F8EC7C7305A33164FB445746970102A9EA301EBFF645C037DA6969"
+            "startRva": 162397104,
+            "endRva": 162397281,
+            "sha256": "583F2D93EA0E5EA66F6E34E83760BDD384F41D3C6265D1D6BCA8561BAF5E5120"
           }
         ],
         "ownership": "completeUnwindFamily"
       },
       "arrayStore": {
-        "entryRva": 662000,
+        "entryRva": 350800,
         "windows": [
           {
-            "startRva": 662000,
-            "endRva": 662050,
-            "sha256": "2135005E849556EFB9889894D569138E92F1E3F40D9A2991DA9019B64E4C3A04"
+            "startRva": 350800,
+            "endRva": 350850,
+            "sha256": "B96097EE666F6FF8BACCCD186A82400672AA1DF3DE11CE5E7E4570CE97398F4A"
           }
         ],
         "ownership": "completeUnwindFamily"
@@ -664,46 +664,46 @@
       "setter4": "setter4"
     },
     "symbols": {
-      "arrayStore": 662000,
-      "objectHeader": 83754352,
-      "collectionHeader": 83754000,
-      "pooled": 85929408,
-      "hash": 103939152,
-      "barrier": 1065824,
-      "allocate": 89616,
-      "context": 1065680,
-      "constructor": 101005072,
-      "clear": 104557376,
-      "provider": 105422928,
-      "dispatch": 841392,
-      "add": 104922848,
-      "child": 114167856,
-      "forwarder": 114167760,
-      "peek": 83754304,
-      "prepare": 19440,
-      "adapter": 114477888,
-      "readNull": 103964032,
-      "typeHandle": 83483248,
-      "creationTest": 84261392,
-      "activate": 84248448,
-      "notNull": 113879456,
-      "resolve": 1065980,
-      "wrapperProvider": 83902352,
-      "ordinaryDispatch": 232112,
-      "conversion": 483136,
-      "arrayAllocate": 88848,
-      "registerWrap": 92647504,
-      "rootConstructor": 89922832,
-      "originalConstructor": 89922320
+      "arrayStore": 350800,
+      "objectHeader": 71214848,
+      "collectionHeader": 71214496,
+      "pooled": 71202416,
+      "hash": 87452704,
+      "barrier": 83856,
+      "allocate": 80272,
+      "context": 1054292,
+      "constructor": 85162192,
+      "clear": 88848336,
+      "provider": 88922896,
+      "dispatch": 828448,
+      "add": 89101968,
+      "child": 97832288,
+      "forwarder": 97832192,
+      "peek": 71214800,
+      "prepare": 21152,
+      "adapter": 98220368,
+      "readNull": 87802512,
+      "typeHandle": 67635216,
+      "creationTest": 67923888,
+      "activate": 67922592,
+      "notNull": 97635088,
+      "resolve": 1054272,
+      "wrapperProvider": 67629856,
+      "ordinaryDispatch": 11552,
+      "conversion": 501120,
+      "arrayAllocate": 79488,
+      "registerWrap": 77749584,
+      "rootConstructor": 76463280,
+      "originalConstructor": 76463392
     },
     "rootReads": [
-      83900608,
-      103939152,
-      103939152,
-      96253232,
-      103939152
+      67626320,
+      87452704,
+      87452704,
+      79652656,
+      87452704
     ],
-    "registrationStartRva": 78760760
+    "registrationStartRva": 64034424
   },
   "evidenceBoundary": {
     "direct": "Current typed AnimationConfigJson first-five reader prefix and BoneWeightMaskJsonEntry generated MC2 layerName pool-index then raw signed64 maskPath; managed16 layout is hash8+one reference. Exact selected null/empty/one-element List, capacity/Add, wrappers, original Init key/adapter registration, canonical main/nonnull/inline and interface GetValue sources.",

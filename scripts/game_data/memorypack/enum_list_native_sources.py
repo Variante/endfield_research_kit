@@ -139,6 +139,27 @@ def full_source(image,pointer):
     return body,dict(windows=body['windows'],**graph)
 
 
+def _backend_wrapper(regions,entry):
+    """Current codegen: the registry provider calls a public wrapper that runs the
+    method-metadata and provider-class initialization, then tail-jumps to the
+    backend body. Exact bytes for every path; returns the cells and the body."""
+    from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
+    g=BytesPath(regions,entry);g.take('4053','4883ec20');flag=g.relative('803d')+1;g.take('00','488bd9');g.branch('74',False,1)
+    cls=g.relative('488b0d');g.take('83b9e000000000');g.branch('74',False,1)
+    g.take('488bcb','4883c420','5b');body=g.relative('e9')
+    return dict(selectedBytes=g.seen,entry=entry,methodMetadataFlag=flag,providerClassCell=cls,actualBackend=body)
+
+
+def _same_backend(image,canonical_backend,provider):
+    """The list provider calls the backend directly (legacy: the same entry as the registry provider)."""
+    if provider['actualBackend']==canonical_backend:return True
+    if provider.get('codegen')!='current':return False
+    from scripts.game_data.memorypack.pointer_param import owned
+    wrapper=_backend_wrapper(owned(image,canonical_backend)['regions'],canonical_backend)
+    return(wrapper['actualBackend']==provider['actualBackend']and wrapper['methodMetadataFlag']==provider['methodMetadataFlag']
+        and wrapper['providerClassCell']==provider['providerClassCell'])
+
+
 def _call(rows,index):
     row=rows[index];raw=bytes.fromhex(row['bytes'])
     need('complete-actual-E8:'+str(index),len(raw)==5 and raw[0]==0xe8)
@@ -288,28 +309,41 @@ def _derive_with_callbacks(image,pins,callbacks,*,enum_types=ENUM_TYPES,count_li
     need('same-byref-Reader-and-list-output',reader[10:12]==b'\x11\x20'and ctx.type_name(params[0].type_index)=='MemoryPack.MemoryPackReader'
         and out[10:12]==b'\x15\x20'and container[10:12]==b'\x15\x00'and out[:8]==container[:8])
     body,full=full_source(image,selected['pointer']);r=body['rows']
-    targets={name:_call(r,i)for name,i in [('header',13),('resolveClass',26),('allocate',28),('capacity',42),('barrier',45),
-        ('elementProvider',52),('elementDispatch',74),('add',89)]}
+    # Legacy codegen kept the reused-list and null-count paths inline; the
+    # current one moves them to a cold region, so the hot-loop calls sit at
+    # earlier rows. Each index row must still be an exact E8 and list_program
+    # below re-checks every target in its proved position.
+    legacy_rows=[('header',13),('resolveClass',26),('allocate',28),('capacity',42),('barrier',45),
+        ('elementProvider',52),('elementDispatch',74),('add',89)]
+    current_rows=[('header',13),('resolveClass',26),('allocate',28),('capacity',42),('barrier',45),
+        ('elementProvider',52),('elementDispatch',63),('add',78)]
+    try:targets={name:_call(r,i)for name,i in legacy_rows}
+    except ValueError:targets={name:_call(r,i)for name,i in current_rows}
     children={};families={}
     for name,target in targets.items():
         if name not in('resolveClass','allocate','barrier'):
             children[name],families[name]=full_source(image,target)
     offsets=scalar.reader_offsets(image,LABEL);offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
-    lp=[programs.list_program(body['regions'],body['pointer'],targets,count=n,new=new)for new in(False,True)for n in range(-1,4)]
+    try:lp=[programs.list_program(body['regions'],body['pointer'],targets,count=n,new=new)for new in(False,True)for n in range(-1,4)]
+    except ValueError as legacy:
+        try:lp=[programs.list_program(body['regions'],body['pointer'],targets,count=n,new=new,current=True)for new in(False,True)for n in range(-1,4)]
+        except ValueError as current:raise ValueError(f'{legacy}; current: {current}')from current
     barrier=_barrier_source(image,targets['barrier'])
     induction=counted_loop_sources.prove_induction([p for p in lp if p['countWitness']>=0],initial='458bf4',increment='41ffc6',
         comparison='443bf6',counter='r14d',saved_count='ESI')
     header=programs.buffered_header(children['header']['regions'],targets['header'],offsets)
     add=programs.spare_add(children['add']['regions'],targets['add'])
     capacity=children['capacity'];cr=capacity['rows']
-    capacity_calls={name:_call(cr,i)for name,i in [('resolveClass',30),('arrayAllocate',33)]}
-    tail=control_transfer(cr[28]);need('actual-capacity-barrier-tail',tail['kind']=='jump'and tail['target']==targets['barrier'])
+    capacity_current=lp[0]['codegen']=='current'
+    call_rows,tail_row=([('resolveClass',13),('arrayAllocate',16)],23)if capacity_current else([('resolveClass',30),('arrayAllocate',33)],28)
+    capacity_calls={name:_call(cr,i)for name,i in call_rows}
+    tail=control_transfer(cr[tail_row]);need('actual-capacity-barrier-tail',tail['kind']=='jump'and tail['target']==targets['barrier'])
     capacity_calls['barrier']=targets['barrier']
-    cp=[int_list_sources.capacity(capacity['regions'],capacity['pointer'],capacity_calls,positive=p)for p in(False,True)]
-    provider=children['elementProvider'];pp=[programs.element_provider(provider['regions'],provider['pointer'],cold_context=c)for c in(False,True)]
+    cp=[int_list_sources.capacity(capacity['regions'],capacity['pointer'],capacity_calls,positive=p,current=capacity_current)for p in(False,True)]
+    provider=children['elementProvider'];pp=[programs.element_provider(provider['regions'],provider['pointer'],cold_context=c,current=lp[0]['codegen']=='current')for c in(False,True)]
     canonical=callbacks['proof']['nominalRegistrySource']['proof']['selectedGenericProvider']
     need('same-provider-original-context-and-registry-source',pp[1]['actualMethodContextInitializer']==canonical['actualMethodContextInitializer']
-        and pp[0]['actualBackend']==canonical['actualBackend']and pp[0]['actualTypeFromHandle']==canonical['actualTypeFromHandle']
+        and _same_backend(image,canonical['actualBackend'],pp[0])and pp[0]['actualTypeFromHandle']==canonical['actualTypeFromHandle']
         and pp[0]['providerClassCell']==canonical['actualProviderClassCell']and pp[0]['systemTypeClassCell']==canonical['actualTypeClassCell'])
     provider_context=symbols.context(slots[3]['methodSpec'][0],is_method=True)
     need('same-independent-provider-formal-context',provider_context==callbacks['proof']['normalizationClassMethodAndContextSource']['proof']['staticMethodContext'])

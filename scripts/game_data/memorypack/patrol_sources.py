@@ -20,6 +20,7 @@ from scripts.game_data.memorypack.new_list_reference_sources import validate_cap
 from scripts.game_data.memorypack.list_formatter_base_context import validate_list_formatter_base_context
 from scripts.game_data.memorypack.reference_adapter_sources import conversion,validate_reference_routes
 from scripts.game_data.memorypack.union_dispatch import read_union_switch
+from scripts.game_data.il2cpp.field_events import store_events
 from scripts.game_data.memorypack import scalar_param_native as scalar,primitive_param,int_list_sources,montage_sources,pooled_string_list_sources,levelscript_interactive_sources,module_structure_models,lang_key_list_sources,patrol_source_models as models
 
 
@@ -28,10 +29,18 @@ def _direct(image,pins):
  out=[]
  for type_name in('Beyond.Gameplay.AI.Config.NpcPatrolData','Beyond.Gameplay.Core.PatrolSubAction'):
   wrapper=next(w for w in image.memorypack_wrappers.values()if w.wrapped_type==type_name);body=image.body_index.body(wrapper.name,'Deserialize');ranges=[p['runtimeTriple'][:2]for p in image.unwind_index.family(body.pointer-base)['ranges']];regions=[(base+a,image.pe.bytes_at_va(base+a,b-a))for a,b in ranges];rows=decode_type_data_initialization_instructions(image.mapper,image.pe.bytes_at_va(body.pointer,body.size),body.pointer);plan=[]
+  events=None
   for member in wrapper.members:
    field=ctx.field(type_name+'::'+member.name);mode={'bool':'bool','float32':'single','string':'reference','list':'reference','enum':'dword','scalar32':'dword'}.get(member.kind,'dword'if member.declared_type=='Beyond.Gameplay.Core.GameplayTag'else'reference')
    op='movss'if mode=='single'else'mov';value={'bool':'al','single':'xmm0','dword':'eax','reference':'rax'}[mode];matches=[i for i,r in enumerate(rows)if re.fullmatch(op+r' \[(?:rax|rcx)\+0x'+format(field[2],'x')+r'\], '+value,r['text'])]
-   if len(matches)!=1:raise ValueError('Patrol.unique-field-return-store:'+member.name+':'+str(matches))
+   if len(matches)!=1 and(mode!='dword'or matches):raise ValueError('Patrol.unique-field-return-store:'+member.name+':'+str(matches))
+   if not matches:
+    # Current codegen inlines some 4-byte members: one ordered inline store event,
+    # proved instruction by instruction by models.inline_dword_block below.
+    events=events or store_events(image,body.pointer-base,reader=dict(currentPtr=offsets['currentPtr'],bufferLength=offsets['bufferLength']),holder_base=16,holder_cache=-1)
+    ev=[e for e in events if e['offset']==field[2]]
+    if len(ev)!=1 or ev[0]['source'][0]!='inline':raise ValueError('Patrol.unique-field-return-store:'+member.name+':'+str([e['source'][0]for e in ev]))
+    plan.append(dict(name=member.name,type=member.declared_type,offset=field[2],mode='dword-inline',wireBytes=4,typed=False,target=None,typedContext=None));continue
    store=matches[0];call=max(i for i,r in enumerate(rows[:store])if r['text'].startswith('call '));target=int(rows[call]['text'].split()[1],16)
    typed=member.kind in('enum','list','object');proof=None
    if typed:
@@ -49,7 +58,17 @@ def _direct(image,pins):
   # The named direct-store address update is followed by the same actual barrier.
   store=next(i for i,r in enumerate(rows)if r['text']==f"mov [rcx+0x{next(f['offset']for f in plan if f['type']=='string'):x}], rax")
   barrier=int(rows[store+2]['text'].split()[1],16)
-  program=models.direct_record(regions,body.pointer,plan,offsets,barrier,tail_barrier=type_name.endswith('NpcPatrolData'))
+  inline=any(f['mode']=='dword-inline'for f in plan)
+  try:
+   if inline:raise ValueError('Patrol.inline-members')
+   program=models.direct_record(regions,body.pointer,plan,offsets,barrier,tail_barrier=type_name.endswith('NpcPatrolData'))
+  except ValueError:
+   # Current codegen (reader/holder register layout, inlined dword members):
+   # the exact ordered store-event program replaces the legacy byte walk.
+   events=events or store_events(image,body.pointer-base,reader=dict(currentPtr=offsets['currentPtr'],bufferLength=offsets['bufferLength']),holder_base=16,holder_cache=-1)
+   value_ref=[m.group(1)for r in rows[:16]for m in[re.fullmatch(r'mov (r\w+), rdx',r['text'])]if m]
+   if len(value_ref)!=1:raise ValueError('Patrol.events-record:value-ref')
+   program=models.events_record(rows,events,plan,offsets,len(wrapper.members),base,value_ref[0])
   out.append(dict(type=type_name,wrapper=wrapper.name,entryRva=body.pointer-base,windows=[dict(startRva=a,endRva=b,sha256=hashlib.sha256(image.pe.bytes_at_va(base+a,b-a)).hexdigest().upper())for a,b in ranges],fields=plan,barrierRva=barrier-base,program=program))
  return out
 
@@ -169,7 +188,12 @@ def _empty(image,pins,direct,declarations):
  s={k:base+v for k,v in declarations['emptySymbols'].items()};need('actual-closed-clear',clear['pointer'],s['clear'])
  # Declarations are actual owned call targets, not semantic constants inferred from size.
  ns=vars(models);offsets=scalar.reader_offsets(image,'Patrol.empty');offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
- paths=[ns['value32_empty'](regions,entry['pointer'],offsets,s,count=count,new=new)for count in(-1,0)for new in(False,True)]
+ try:paths=[ns['value32_empty'](regions,entry['pointer'],offsets,s,count=count,new=new)for count in(-1,0)for new in(False,True)]
+ except ValueError:
+  # Current codegen: ordered normal-path events with the null/reuse/count rows pinned;
+  # every captured helper must equal the declared owned call target.
+  paths=[ns['value32_empty_events'](image,entry['pointer']-base,offsets)]
+  got={k:v for k,v in paths[0]['symbols'].items()if k!='providerClass'};need('actual-empty-symbols',s,{k:v for k,v in got.items()})
  parent=dict(nativeInputs=pins,records=direct);need('parent-inputs',pins,parent['nativeInputs']);record=next(r for r in parent['records']if r['type']=='Beyond.Gameplay.Core.PatrolSubAction');field=next(f for f in record['fields']if f['name']=='eventBBDataPairs');u=field['typedContext'];validate_typed_usage_context(image,u,label='Patrol.empty');need('typed-parent',('MemoryPack.MemoryPackReader','ReadPackable',[],['System.Collections.Generic.List`1<Beyond.Blackboard+DataPair>']),tuple(u[k]for k in('typeName','methodName','classArguments','methodArguments')))
  need('same-closed-List-context',[a['raw_type_record_hex']for a in entry['classInstantiation']['arguments']],[a['raw_type_record_hex']for a in clear['classInstantiation']['arguments']]);need('same-closed-ctor-context',clear['classInstantiation'],ctor['classInstantiation'])
  value=ctx.index.types['Beyond.Blackboard+DataPair'];need('managed-value',True,ctx.is_value_type('Beyond.Blackboard+DataPair'));sizes=image.pe.u64_at_va(int(image.registration['typeDefinitionsSizes'],16)+8*value.index);need('actual-boxed-native-size',(48,32),(image.pe.u32_at_va(sizes),image.pe.u32_at_va(sizes+4)))
@@ -257,9 +281,15 @@ def _joins(image,pins,declarations,lists):
  # This source helper is generic in its own MVAR, not a width-based LangKey alias.
  ns=dict(wrapper_provider_program=lang_key_list_sources.wrapper_provider_program)
  list_fact=lists;need('list-inputs',pins,list_fact['nativeInputs']);context=list_fact['context'];validate_generic_contexts(image,[context],label='Patrol.list');typed=validate_list_element_context(image,context,entries,fail=fail);slots={x['relativeSlot']:x for x in context['entries']};provider=ContextSymbols(image).context(slots[3]['methodSpec'][0],is_method=True);validate_generic_contexts(image,[provider],label='Patrol.listProvider');ps={x['relativeSlot']:x for x in provider['entries']};need('provider-own-slots',[0,1],sorted(ps));need('provider-own-type',provider['definition'],ps[0]['type']['parameterOwner']['methodIndex']);need('provider-own-formatter-type',provider['definition'],ps[1]['type']['classArguments'][0]['parameterOwner']['methodIndex'])
- fact_path=CONTRACTS_DIR/'levelscript_int_list_native.json';fact_raw=fact_path.read_bytes();fact=json.loads(fact_raw);need('generic-inputs',pins,fact['nativeInputs']);c={k:base+v for k,v in fact['calls'].items()};symbols={k:base+v for k,v in declarations['referenceProviderSymbols'].items()};need('actual-Type-key-backend',c['backend'],symbols['backend']);need('actual-context-helper',c['resolveClass'],symbols['context']);need('actual-assignable-helper',c['assignable'],symbols['assignable']);p=base+list_fact['symbols']['provider'];pr,rs=own(p);proof=ns['wrapper_provider_program'](pr,p,symbols);proof['boundary']='Actual current initialized generic own-MVAR GetFormatter source. Actual first-probe class-to-RuntimeType cache/backend/assignability/context results coherent with exact supplied element VAR; unchanged compatible result. No concrete row/default/live selection inference from absence, and no runtime wire width assumption.'
+ fact_path=CONTRACTS_DIR/'levelscript_int_list_native.json';fact_raw=fact_path.read_bytes();fact=json.loads(fact_raw);need('generic-inputs',pins,fact['nativeInputs']);c={k:base+v for k,v in fact['calls'].items()};symbols={k:base+v for k,v in declarations['referenceProviderSymbols'].items()};need('actual-Type-key-backend',c['backend'],symbols['backend']);need('actual-context-helper',c['resolveClass'],symbols['context']);need('actual-assignable-helper',c['assignable'],symbols['assignable']);p=base+list_fact['symbols']['provider'];pr,rs=own(p);proof=_provider_program(ns,image,pr,p,symbols);proof['boundary']='Actual current initialized generic own-MVAR GetFormatter source. Actual first-probe class-to-RuntimeType cache/backend/assignability/context results coherent with exact supplied element VAR; unchanged compatible result. No concrete row/default/live selection inference from absence, and no runtime wire width assumption.'
  backend=fact['bodies']['providerBackend'];image.check_windows(backend['windows'],label='Patrol.listBackend');br=[(base+w['startRva'],image.window_bytes(w))for w in backend['windows']];backend_proof=int_list_sources.backend(br,c['backend'],{k:c[k]for k in('resolveClass','hash','equals')});validate_typed_usage_context(image,fact['backendContext'],label='Patrol.listBackend');u=fact['backendContext'];need('typed-Type-key-dictionary',('System.Collections.Concurrent.ConcurrentDictionary`2','TryGetValue',['System.Type','MemoryPack.IMemoryPackFormatter'],[]),tuple(u[k]for k in('typeName','methodName','classArguments','methodArguments')));need('same-backend-method-cell',base+u['usageCellRva'],backend_proof['methodInfoCell']);need('same-provider-class',proof['providerClassCell'],backend_proof['providerClassCell']);resolver=fact['bodies']['contextResolver'];image.check_windows(resolver['windows'],label='Patrol.listContext');resolve=int_list_sources.initialized_class([(base+w['startRva'],image.window_bytes(w))for w in resolver['windows']],c['resolveClass'],indexed=True)
  return dict(programs=programs,forwarders=forwarders,enums=enums,typedListContext=typed,providerContext=provider,providerSymbols={k:v-base for k,v in symbols.items()},providerSource=proof,backend=backend,backendContext=u,backendProof=backend_proof,contextResolver=resolver,contextResolverProof=resolve)
+
+
+def _provider_program(ns,image,regions,pointer,symbols):
+ # Legacy exact bytes, else the codegen-agnostic ordered-events form.
+ try:return ns['wrapper_provider_program'](regions,pointer,symbols)
+ except ValueError:return lang_key_list_sources.wrapper_provider_events_program(image,pointer-image.pe.image_base,symbols)
 
 
 def derive(image,contract):

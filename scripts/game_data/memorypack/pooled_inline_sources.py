@@ -59,14 +59,19 @@ def _cell(row,prefix):
     return int(row['va'],16)+7+int.from_bytes(raw[3:],'little',signed=True)
 
 def _symbols(image,fact):
-    base=image.pe.image_base;rows=[]
-    for part in image.unwind_index.family(fact['targetRva'])['ranges']:
-        a,b=part['runtimeTriple'][:2];rows.extend(decode_string_source_instructions(image.mapper,image.pe.bytes_at_va(base+a,b-a),base+a))
-    pool,={_cell(r,b'\x48\x8b\x05') for i,r in enumerate(rows[:-1]) if r['text'].startswith('mov rax, [rip') and rows[i+1]['text']=='mov rcx, [rax+0xb8]'}
-    sentinel,=[i for i,r in enumerate(rows) if r['text']=='cmp edi, -0x1'];target=control_transfer(rows[sentinel+1])['target'];empty,=[r for r in rows if int(r['va'],16)==target]
-    result=dict(pool=pool,empty=_cell(empty,b'\x48\x8b\x05'),lookup=base+fact['lookupRva'])
-    if {k:result[k]-base for k in ('pool','empty')}!=fact['inlineSymbols']:raise ValueError('inlinePooled.reviewed-symbols')
-    return result
+    """Pool and empty-literal cells of the reviewed pooled reader.
+
+    The v3 reader contract proves both on the selected image: the pool cell as
+    the typed MemoryPackReaderExtensions usage cell, the empty cell as the
+    metadata empty-string literal, plus the reader's code windows. Newer
+    codegen no longer inlines a `cmp edi, -0x1` sentinel into the reader body,
+    so the cells are not rediscovered from instruction shapes here.
+    """
+    from scripts.game_data.memorypack.pooled_source_helper import validate_on_image
+    base=image.pe.image_base
+    validate_on_image(image,base+fact['targetRva'],fact['nativeInputs'])
+    if fact['poolType']['usageCellRva']!=fact['inlineSymbols']['pool']:raise ValueError('inlinePooled.reviewed-symbols')
+    return dict(pool=base+fact['inlineSymbols']['pool'],empty=base+fact['inlineSymbols']['empty'],lookup=base+fact['lookupRva'])
 
 def _store(image,c,rows,join):
     ctx=NativeReferenceContext(image);holder=ctx.field(c['wrapperName']+'::__instance');target=ctx.field(c['wrappedType']+'::'+c['fieldName'])

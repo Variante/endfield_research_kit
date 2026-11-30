@@ -226,7 +226,19 @@ def enclosing_header(regions,entry,o,*,marker):
 
 
 def bridge_packable_return(regions,entry,dispatch):
- g=BytesPath(regions,entry);g.take('b905000000','4c8d8c2428010000','4c8bc7','488bd3');g.call(dispatch);g.take('488b842428010000','4881c4c8000000','415f','415e','415d','415c','5f','5e','5d','5b','c3')
+ try:return _bridge_packable_return_legacy(regions,entry,dispatch)
+ except ValueError as error:
+  try:return _bridge_packable_return_current(regions,entry,dispatch)
+  except ValueError as current_error:raise ValueError(f'{error}; current: {current_error}')from current_error
+
+def _bridge_packable_return_current(regions,entry,dispatch):
+ g=BytesPath(regions,entry)
+ g.take('b905000000','4c8d8c24c8000000','4d8bc7','488bd3');g.call(dispatch);g.take('488b8424c8000000','488b9c24b0000000','4883c470','415f','415e','415d','415c','5f','5e','5d','c3')
+ return dict(selectedBytes=g.seen,slot=5,reader='same saved R15 from reviewed full clone',output='same zeroed eight-byte local RSP+200',returnValue='same complete local loaded into RAX',normalReturn=True)
+
+def _bridge_packable_return_legacy(regions,entry,dispatch):
+ g=BytesPath(regions,entry)
+ g.take('b905000000','4c8d8c2428010000','4c8bc7','488bd3');g.call(dispatch);g.take('488b842428010000','4881c4c8000000','415f','415e','415d','415c','5f','5e','5d','5b','c3')
  return dict(selectedBytes=g.seen,slot=5,reader='same saved RDI from reviewed full clone',output='same zeroed eight-byte local RSP+296',returnValue='same complete local loaded into RAX',normalReturn=True)
 
 def bridge_list_callback(regions,entry,prepare):
@@ -292,11 +304,12 @@ def provider_cache_type_from_handle(regions,entry,symbols):
  return dict(selectedBytes=g.seen,typeClassCell=type_class,cache=proof,inputType='incoming RCX',result='same cached object in RAX',normalReturn=True)
 
 def provider_cache_provider(regions,entry,symbols):
- g=BytesPath(regions,entry);g.take('48895c2418','55','56','57','4154','4155','4156','4157','4883ec60','488be9','4883793800');g.branch('0f84',False);g.take('488b5d38','488b1b');type_class=g.relative('488b0d');g.take('83b9e000000000');g.branch('0f84',False);g.take('4885db');g.branch('0f84',False);g.take('83b9e000000000');g.branch('0f84',False)
+ g=BytesPath(regions,entry);current_home=g.bytes.get(entry+4)==0x20
+ g.take('48895c2420'if current_home else'48895c2418','55','56','57','4154','4155','4156','4157','4883ec60','488be9','4883793800');g.branch('0f84',False);g.take('488b5d38','488b1b');type_class=g.relative('488b0d');g.take('83b9e000000000');g.branch('0f84',False);g.take('4885db');g.branch('0f84',False);g.take('83b9e000000000');g.branch('0f84',False)
  proof=provider_cache_cache_hit(g,symbols,inline=True);provider_class=g.relative('488b0d');g.take('83b9e000000000');g.branch('0f84',False);g.take('803d');flag=g.at+5+int.from_bytes(g.read(4),'little',signed=True);g.take('00');g.branch('0f84',False)
  if g.relative('488b0d')!=provider_class:raise ValueError('providerBridge.same-provider-class')
  g.take('83b9e000000000');g.branch('0f84',False);g.take('498bce');g.call(symbols['backend']);g.take('488bd8','ba01000000','488b4d38');g.call(symbols['indexedType']);g.take('4885db');g.branch('74',False,1);g.take('488bd0','488b0b');g.call(symbols['assignable']);g.take('84c0');g.branch('74',False,1)
- g.take('488bc3','488b9c24b0000000','4883c460','415f','415e','415d','415c','5f','5e','5d','c3')
+ g.take('488bc3','488b9c24b8000000'if current_home else'488b9c24b0000000','4883c460','415f','415e','415d','415c','5f','5e','5d','c3')
  return dict(selectedBytes=g.seen,typeClassCell=type_class,providerClassCell=provider_class,providerInitFlag=flag,cache=proof,typeInput='incoming GetFormatter MethodInfo context slot zero',expectedResultType='same method context slot one',result='unchanged nonnull backend result after compatible-class check',normalReturn=True)
 
 

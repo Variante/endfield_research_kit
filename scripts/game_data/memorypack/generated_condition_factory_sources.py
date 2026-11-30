@@ -137,9 +137,13 @@ def large_program(regions, entry, *, ctor, original_ctor, base_slot, cache_slot,
     else:
         raise ValueError(LABEL + '.bounded-initialized-ancestor-program')
     base_initialization = None
-    if frame == 'constructor-frame120':
-        need('finite-inlined-base-construction', ctor and base_ctor is None and base_initializers is not None)
-        g.take('4c8b7c2470','4c8bb424a8000000','4c8ba424a0000000'); restored_extra = True
+    if frame == 'constructor-frame120' or (frame == 'constructor-frame104' and base_ctor is None and base_initializers is not None):
+        need('finite-inlined-base-construction', ctor and base_ctor is None and base_initializers is not None and not restored_extra)
+        if frame == 'constructor-frame120':
+            g.take('4c8b7c2470','4c8bb424a8000000','4c8ba424a0000000')
+        else:
+            g.take('4c8b7c2460','4c8bb42498000000','4c8ba42490000000')
+        restored_extra = True
         base_allocation, base_allocator = allocation, allocate
         from scripts.game_data.memorypack.generated_lifecycle_sources import _nonnull
         g.take('4885c0'); _nonnull(g)

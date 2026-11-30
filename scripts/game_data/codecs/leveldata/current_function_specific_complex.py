@@ -36,7 +36,7 @@ def validate(name,cap):
             raise ValueError('currentSpecificComplex.exact-enum-backing:'+typename)
     children=cap.get('childCapabilities',{})
     expected={source.OPERATIONS[k]for n,t,k in plan if k in source.OPERATIONS}
-    if name==source.CHILDREN[14]:expected.add(source.ENTRY_CAP)
+    if name==source.CHILDREN[15]:expected.add(source.ENTRY_CAP)
     if not isinstance(children,dict)or set(children)!=expected:raise ValueError('currentSpecificComplex.exact-child-set')
     if source.ENTRY_CAP in children:validate(source.ENTRY,children[source.ENTRY_CAP])
     for binding in program['childBindings']:
@@ -57,6 +57,14 @@ def validate(name,cap):
                     or binding.get('admittedRouteTags')!=list(source.conditions.TAGS)
                     or binding.get('actualCallbackEqualsProvedChildRequired')is not True):
                 raise ValueError('currentSpecificComplex.exact-condition-parent')
+        elif key==source.entity_lists.CAP:
+            from scripts.game_data.codecs.levelscript import current_module_entity_list as entity_codec
+            entity_codec.validate(child)
+            expected_binding=dict(fieldName=binding['fieldName'],typeName=source.entity_lists.TYPE,capability=key,
+                readerMethodDefinition=child['packableReaderMethodDefinition'],sourceTargetRva=child['packableReaderTargetRva'],
+                countLimit=source.LIMIT,managedElementBytes=40,wireMemberCount=3,positiveElementWireBytes=14,
+                actualCallbackEqualsProvedChildRequired=True,runtimeEntityResolutionProved=False)
+            if binding!=expected_binding:raise ValueError('currentSpecificComplex.exact-entity-ptr-list')
         else:
             if ((child.get('packableReaderMethodDefinition'),child.get('packableReaderTargetRva'))!=(binding['readerMethodDefinition'],binding['sourceTargetRva'])
                     or type(binding.get('countLimit'))is not int or binding['countLimit']!=source.LIMIT
@@ -97,6 +105,21 @@ def _read(reader,field,name,cap,budget,*,charge_node=True):
         elif kind=='bool-byte':value=reader.boolean(path)
         elif kind=='lang-key':value=current_lang_key.read(reader,path,children[source.language.CAP])
         elif kind=='condition-runtime':value=current_condition.read(reader,path,condition_for_reader(reader,children[source.conditions.CAP]))
+        elif kind=='entity-ptr-list':
+            from scripts.game_data.codecs.levelscript.entity_ptr_param import decode_entity_ptr_value
+            count=reader.number('<i',path+'.count')
+            if not -1<=count<=source.LIMIT:raise ValueError(path+':specific-count-limit')
+            reader.need(max(count,0),path+'.elements');values=[]
+            for index in range(max(count,0)):
+                item=path+f'[{index}]'
+                if budget[0]<=0:raise ValueError(item+':specific-node-limit')
+                budget[0]-=1;elem_at=reader.offset;result=decode_entity_ptr_value(reader.data,elem_at)
+                if result is None:raise ValueError(item+':specific-entity-ptr-MC3-or-FF')
+                decoded,end=result;reader.offset=end
+                values.append(dict(startOffset=elem_at,endOffset=end,logicId=str(decoded['logicId']),slotId=decoded['slotId'],
+                    useSlotId=decoded['useSlotId'],useSlotIdRawByte=decoded['useSlotIdRawByte'],defaultValue=decoded['constantWasNull'],
+                    runtimeObjectPtrSerialized=False))
+            value=dict(startOffset=at,endOffset=reader.offset,count=count,rows=None if count==-1 else values)
         elif kind in('uint64-list','pooled-string-list','vector3-list','scene-entry-list'):
             count=reader.number('<i',path+'.count')
             if not -1<=count<=source.LIMIT:raise ValueError(path+':specific-count-limit')

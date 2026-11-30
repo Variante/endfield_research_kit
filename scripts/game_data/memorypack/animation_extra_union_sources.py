@@ -14,7 +14,56 @@ TYPE='Beyond.Gameplay.View.Animation.AnimationConfigExtraData'
 LABEL='animationExtraUnion'
 
 
+def _program_five(regions,entry,symbols,*,tag,ff=False):
+    if type(tag)is not int or tag not in(0,1,2,3,4)or type(ff)is not bool:
+        raise ValueError(LABEL+'.literal-five-route-selection')
+    g=BytesPath(regions,entry);s=symbols
+    g.take('48895c2408','4889742418','57','4883ec20')
+    flag=g.relative('803d')+1;g.take('00','498bf0','488bda');g.branch('0f84',False)
+    g.take('33ff','488d542438','488bcb','66897c2438');g.call(s['header'])
+    g.take('84c0');g.branch('0f84',ff);child=None
+    if ff:
+        g.take('48893e');g.jump('e9')
+        g.take('488bce');g.call(s['barrier']);g.jump('eb',1)
+    else:
+        g.take('0fb77c2438','8bc7','83ff01');g.branch('75',tag!=1,1)
+        if tag==1:
+            g.take('488b0e','4885c9');g.branch('0f84',True)
+            site=g.at;cell=g.relative('488b15');child=dict(instruction=site,cell=cell)
+            g.take('488bcb');g.call(s['packable']);g.take('488bce','488906')
+            g.call(s['barrier']);g.jump('e9')
+        else:
+            g.take('85c0');g.branch('0f84',tag==0)
+            if tag==0:
+                g.take('488b0e','4885c9');g.branch('74',True,1)
+                site=g.at;cell=g.relative('488b15');child=dict(instruction=site,cell=cell)
+                g.take('488bcb');g.call(s['packable']);g.take('488906');g.jump('e9')
+            else:
+                g.take('83e802');g.branch('0f85',tag!=2)
+                if tag==2:
+                    g.take('488b0e','4885c9');g.branch('74',True,1)
+                    site=g.at;cell=g.relative('488b15');child=dict(instruction=site,cell=cell)
+                    g.take('488bcb');g.call(s['packable']);g.take('488906')
+                else:
+                    g.take('83e801');g.branch('0f84',tag==3)
+                    if tag==4:g.take('83f801');g.branch('74',True,1)
+                    g.take('488b0e','4885c9');g.branch('74',True,1)
+                    site=g.at;cell=g.relative('488b15');child=dict(instruction=site,cell=cell)
+                    g.take('488bcb');g.call(s['packable']);g.take('488906');g.jump('e9')
+            g.take('488bce');g.call(s['barrier']);g.jump('eb',1)
+    g.take('488b5c2430','488b742440','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,initializedFlag=flag,tag=None if ff else tag,
+        canonicalFF=ff,childUsage=child,headerTarget=s['header'],childTarget=None if ff else s['packable'],
+        barrierTarget=s['barrier'],outputInitiallyNull=not ff,clearedOutputBytes=8 if ff else 0,
+        sameReader=True,sameOutput=True,readerRegister='rbx',outputRegister='rsi',normalReturn=True,
+        entryRspRestored=True,nonvolatilesRestored=['rbx','rsi','rdi'],concreteGrammarAdmitted=False,
+        compatibleExistingWrapperAdmitted=False)
+
+
 def program(regions,entry,symbols,*,tag,ff=False):
+    probe=BytesPath(regions,entry)
+    if bytes(probe.bytes.get(entry+69+i,0)for i in range(3))==b'\x83\xff\x01':
+        return _program_five(regions,entry,symbols,tag=tag,ff=ff)
     if type(tag)is not int or tag not in(0,1,2)or type(ff)is not bool:
         raise ValueError(LABEL+'.literal-three-route-selection')
     g=BytesPath(regions,entry);s=symbols
@@ -102,7 +151,8 @@ def derive_transport(image,pins):
     header_source=pointer.owned(image,header);offsets=scalar.reader_offsets(image,LABEL)
     headers={marker:enclosing_header(header_source['regions'],header,offsets,marker=marker)for marker in('short','extended','false')}
     symbols=dict(header=header,packable=actual_packable,barrier=barrier);programs=[]
-    for tag in(0,1,2):
+    route_tags=(0,1,2,3,4)if image.pe.bytes_at_va(entry+69,3)==b'\x83\xff\x01'else(0,1,2)
+    for tag in route_tags:
         source=program(body['regions'],entry,symbols,tag=tag)
         usage=derive_typed_usage_context(image,source['childUsage']['instruction']-base,label=LABEL+'.actualChild')
         argument,=usage['methodArguments'];child=by_name[argument]
@@ -112,7 +162,7 @@ def derive_transport(image,pins):
             wrapperName=child.name,wrappedType=child.wrapped_type,
             originalLineage=_lineage(ctx,md,child.wrapped_type,TYPE),
             wrapperLineage=_lineage(ctx,md,child.name,wrapper.name),concreteGrammarAdmitted=False))
-    need('three-distinct-concrete-children',3,len({p['wrappedType']for p in programs}))
+    need('distinct-concrete-children',len(route_tags),len({p['wrappedType']for p in programs}))
     null=program(body['regions'],entry,symbols,tag=0,ff=True)
     pair=derive_pair(image,TYPE,wrapper.name)
     def forwarder(selected_image,selected_pair,selected_wrapper):
@@ -145,7 +195,7 @@ def derive_transport(image,pins):
         symbolRvas={k:v-base for k,v in symbols.items()},programs=programs,canonicalFF=null,
         headerWindows=header_source['windows'],headerPrograms=headers,referencePackable=reference,
         barrier=_barrier(image,barrier),pair=pair,adapter=adapter,baseHolder=holder,baseGetValue=getter_proof,
-        inheritedConversions=joins,admittedRouteTags=[0,1,2],nullUnionMarker=255,
+        inheritedConversions=joins,admittedRouteTags=list(route_tags),nullUnionMarker=255,
         reservedMarkersRefused=[251,252,253,254],canonicalTagEncoding=True,
         concreteChildGrammarAdmitted=False,parentFieldAdmitted=False,wholeOwnerAdmitted=False,
         evidenceBoundary=dict(exact='Own three-case compare-chain instance slot5, compact union header, exact typed concrete wrappers, matching abstract pair/getter and inherited Original conversion.',

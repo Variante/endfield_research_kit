@@ -18,7 +18,7 @@ def flag(g,store=False):
  if len(raw)!=7 or raw[:2]!=prefix or raw[-1]!=int(store):g.fail('initialized-flag',prefix,row)
  return int(row['va'],16)+7+int.from_bytes(raw[2:6],'little',signed=True)
 
-def check(rows,s):
+def check(rows,s,island=None):
  g=ProgramGrammar(rows,label='entityDeserializeNotNull')
  def take(*pairs):
   for text,raw in pairs:_exact(g,text,raw)
@@ -36,5 +36,18 @@ def check(rows,s):
  if rip(g,'488d0d')!=klass:g.fail('class-cell',klass,'different')
  g.call(s['metadataInit'])
  if flag(g,True)!=initialized:g.fail('initialized-flag-cell',initialized,'different')
- g.branch('jmp','class');g.mark('classCold');g.call(s['classInit']);g.branch('jmp','context');g.mark('missingFormatter');g.call(s['throwMissing']);take(('int3','cc'));g.mark('nullWrapper');take(('xorps xmm0, xmm0','0f57c0'),('xor eax, eax','33c0'),('movups [rbp], xmm0','0f114500'),('movups [rbp+0x10], xmm0','0f114510'),('mov [rbp+0x20], rax','48894520'));g.branch('jmp','restore');g.finish()
+ g.branch('jmp','class');g.mark('classCold');g.call(s['classInit']);g.branch('jmp','context');g.mark('missingFormatter');g.call(s['throwMissing']);take(('int3','cc'))
+ if island is None:
+  g.mark('nullWrapper');_null_wrapper(g);g.branch('jmp','restore');g.finish();return
+ # Current codegen places the null-wrapper block in its own unwind range. It is
+ # checked as a separate complete island whose only exit is the exact jump to
+ # the primary restore label; the primary je must target the island entry.
+ h=ProgramGrammar(island,label='entityDeserializeNotNull.nullWrapperIsland')
+ _null_wrapper(h);jump=h.branch('jmp');h.finish()
+ g.labels['nullWrapper']=int(island[0]['va'],16)
+ if jump['target']!=g.labels.get('restore'):h.fail('island-return','restore',jump)
+ g.finish()
+
+def _null_wrapper(g):
+ for text,raw in(('xorps xmm0, xmm0','0f57c0'),('xor eax, eax','33c0'),('movups [rbp], xmm0','0f114500'),('movups [rbp+0x10], xmm0','0f114510'),('mov [rbp+0x20], rax','48894520')):_exact(g,text,raw)
  return dict(completeOwnedProgram=True,readerForwarding='Reader RCX -> RDI -> slot5 R8',wrapperStorage='entry R8 saved to caller home/local+0x70 and passed byref as slot5 R9',contextSlots=dict(formatter=4,wrapperInterface=8),interfaceLoop=dict(indexBits=16,entryBytes=16,signedOffsetBits=32,vtableBaseBytes=320,slotBytes=16),getterAbi='hidden40 stack+0x20, wrapper RDX, method R8; returned RAX supplies16+16+8 bytes to original output RBP',directReaderWrites=0,unresolved=['actual inflated class context and helper effects','concrete formatter/virtual receiver/slot bodies','runtime provider replacement','outer Param and owner composition'])

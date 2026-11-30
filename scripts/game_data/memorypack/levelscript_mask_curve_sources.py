@@ -20,10 +20,13 @@ def need(check, condition):
 
 
 def curve_call_program(regions, entry):
-    """Actual RDX MethodInfo, same Reader RBX and current wrapper RSI."""
+    """Actual RDX MethodInfo, same Reader and current wrapper."""
     g = BytesPath(regions, entry)
     cell = g.relative('488b15')
-    g.take('488bcb', '488b37')
+    if g.bytes.get(g.at) == 0x49:
+        g.take('498bcf', '498b1e')
+    else:
+        g.take('488bcb', '488b37')
     site = g.at
     target = g.relative('e8')
     return dict(selectedBytes=g.seen, usageCellVa=cell, sourceInstructionVa=site,
@@ -57,9 +60,10 @@ def derive(image, pins, *, count_limit=4096):
          and usage['methodSpec'][0] == curve_cap['referenceReaderMethodDefinition']
          and call['sourceTargetVa'] - image.pe.image_base == curve_cap['referenceReaderTargetRva']
          and call['usageCellVa'] - image.pe.image_base == usage['usageCellRva'])
+    mask_order = [f['name'] for f in fact['positive']['fields']]
     cap = dict(schema='endfield.levelscript-mask-curve-capability.v1', typeName=TYPE,
-               memberCount=4, maskMemberCount=6, fieldOrder=['constValue', 'idRef', 'paramSource', 'path'],
-               maskFieldOrder=['audioBlackScreenBehaviour', 'curve', 'fadeInDuration', 'fadeOutDuration', 'maskType', 'useCurve'],
+               memberCount=4, maskMemberCount=len(mask_order), fieldOrder=['constValue', 'idRef', 'paramSource', 'path'],
+               maskFieldOrder=mask_order,
                audioRawBytes=16, audioFields=old['audioFields'], curveCapability=curve_cap,
                positiveMaskAndCurveAdmitted=True, curveNullOnly=False, pathEncoding='int32-pool-index',
                rawBooleanBytePreserved=True, rawFloatBitsPreserved=True,

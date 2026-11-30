@@ -4,7 +4,7 @@ import json
 from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
 
 TYPE='Beyond.Gameplay.Actions.Param`1<Beyond.GEnums.BitsetType>'
-TYPES=(TYPE,'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.View.ETrackCameraTargetType>')
+TYPES=(TYPE,'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.View.ETrackCameraTargetType>','Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.CommonMaskCustomType>')
 
 
 def need(key,condition):

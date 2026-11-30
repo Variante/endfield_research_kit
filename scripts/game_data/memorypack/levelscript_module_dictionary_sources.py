@@ -43,10 +43,31 @@ def require_carrier(carrier,value_definition):
         and type(value_definition)is int and int.from_bytes(vr[:8],'little')==value_definition)
 
 
-def parent_program(regions,instruction,*,call_target,field_offset):
+def parent_program_current(regions,instruction,*,call_target,field_offset,setter_regions,setter_entry):
+    from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
+    need('own-declared-root-modules-field',type(field_offset)is int and field_offset>=128)
+    g=BytesPath(regions,instruction);usage=g.at;cell=g.relative('488b15');g.take('488bcf','488b33')
+    call=g.at;g.call(call_target);g.take('4885f6')
+    g.branch('0f84'if g.bytes.get(g.at)==0x0f else'74',False,4 if g.bytes.get(g.at)==0x0f else 1)
+    g.take('4533c0','488bd0','488bce');setter_call=g.at;g.call(setter_entry)
+    sg=BytesPath(setter_regions,setter_entry);sg.take('4883ec28','488b4910','4885c9')
+    sg.branch('74'if sg.bytes.get(sg.at)==0x74 else'0f84',False,1 if sg.bytes.get(sg.at)==0x74 else 4)
+    off_hex=field_offset.to_bytes(4,'little').hex()
+    sg.take('488991'+off_hex,'4881c1'+off_hex,'4883c428');barrier=sg.relative('e9')
+    return dict(selectedBytes=g.seen,setterSelectedBytes=sg.seen,contextInstructionVa=usage,contextCellVa=cell,
+        callInstructionVa=call,setterCallInstructionVa=setter_call,setterTargetVa=setter_entry,barrierTargetVa=barrier,
+        fieldOffset=field_offset,sameReturnedRaxReferenceStored=True,readerRegister='rdi',wrapperOutputRegister='rbx',
+        originalHolderOffset=16,codegen='setter-call',wholeParentFrameAdmitted=False)
+
+
+def parent_program(regions,instruction,*,call_target,field_offset,setter_regions=None,setter_entry=None):
     from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
     from scripts.game_data.memorypack.pooled_string_list_sources import flag
     need('own-declared-root-modules-field',type(field_offset)is int and field_offset>=128)
+    probe=BytesPath(regions,instruction)
+    if probe.bytes.get(instruction-3)!=0x49 and setter_regions is not None and setter_entry is not None:
+        return parent_program_current(regions,instruction,call_target=call_target,field_offset=field_offset,
+            setter_regions=setter_regions,setter_entry=setter_entry)
     g=BytesPath(regions,instruction-3);g.take('498bcd');usage=g.at;cell=g.relative('488b15');g.take('498b1f')
     call=g.at;g.call(call_target);g.take('4885db');g.branch('0f84',False)
     g.take('4c8b4310','4d85c0');g.branch('0f84',False)
@@ -107,10 +128,12 @@ def verify_source(actual,pins):
         and abi['output']['parameterOwner'].get('typeIndex')==abi['declaringType']
         and abi['output']['parameterOwner'].get('ordinal')==0)
     parent=p['parent'];raw=regions(parent['windows'],parent['regions'],base,'Module-root-parent')
+    setter_raw=regions(parent['setter']['windows'],parent['setter']['regions'],base,'Module-root-setter')if'setter'in parent else None
+    setter_entry=base+parent['setter']['targetRva']if'setter'in parent else None
     need('same-actual-root-Module-call-and-reference-store',parent['typeName']==ROOT
         and parent['fieldName']=='modules'and parent['fieldType']==TYPE
         and norm(parent_program(raw,base+p['typedRequest']['instructionRva'],call_target=base+p['callTargetRva'],
-            field_offset=parent['fieldOffset']))==parent['program'])
+            field_offset=parent['fieldOffset'],setter_regions=setter_raw,setter_entry=setter_entry))==parent['program'])
     return base
 
 
@@ -154,7 +177,12 @@ def derive(image,pins,*,typed_request,call_target,count_limit=LIMIT):
     member,=[m for m in wrapper.members if m.name=='modules'];need('actual-named-Module-root-field',member.declared_type==TYPE)
     declared=ctx.field(ROOT+'::modules');need('own-declared-reference-field',declared[:2]==(ROOT,TYPE))
     parent=pointer.owned(image,image.method_pointer_va(pointer.methods(image,wrapper)['Deserialize']))
-    parent_path=parent_program(parent['regions'],base+typed_request['instructionRva'],call_target=call_target,field_offset=declared[2])
+    setter=None
+    if image.pe.bytes_at_va(base+typed_request['instructionRva']-3,3)!=b'\x49\x8b\xcd':
+        setter_method=pointer.methods(image,wrapper)['set___modules__']
+        setter=dict(methodDefinition=setter_method.index,**pointer.owned(image,image.method_pointer_va(setter_method)))
+    parent_path=parent_program(parent['regions'],base+typed_request['instructionRva'],call_target=call_target,field_offset=declared[2],
+        setter_regions=setter['regions']if setter else None,setter_entry=setter['pointer']if setter else None)
     need('same-actual-RDX-MethodInfo-cell',parent_path['contextCellVa']==base+typed_request['usageCellRva'])
     core=_load('npc_runtime_native.json',pins)['readPackable'];generic=_load('leveldata_npc_patrol_native.json',pins)['declarations']
     need('same-owned-reference-ReadPackable-entry',call_target==base+core['entryRva'])
@@ -189,7 +217,14 @@ def derive(image,pins,*,typed_request,call_target,count_limit=LIMIT):
     key_program=ulong_formatter_program(key['regions'],key['pointer'],offsets)
     observations=ge.observe(method.index,['ulong',VALUE],[])
     need('no-contradictory-closed-Module-formatter-entry',all(r.get('pointer')==body['pointer']for r in observations))
-    helpers={name:pointer.owned(image,symbols[name])for name in('valueDispatch','initialize','comparer','tryInsert','keyProvider','valueProvider')}
+    import hashlib
+    def _owned_or_thunk(ptr):
+        if ptr-base in image.unwind_index.entries:return pointer.owned(image,ptr)
+        raw5=image.pe.bytes_at_va(ptr,5);need('helper-jump-thunk',raw5[0]==0xe9)
+        tgt=ptr+5+int.from_bytes(raw5[1:],'little',signed=True);inner=pointer.owned(image,tgt)
+        w0=dict(startRva=ptr-base,endRva=ptr-base+5,sha256=hashlib.sha256(raw5).hexdigest().upper())
+        return dict(pointer=ptr,windows=[w0]+inner['windows'],regions=[(ptr,raw5)]+inner['regions'])
+    helpers={name:_owned_or_thunk(symbols[name])for name in('valueDispatch','initialize','comparer','tryInsert','keyProvider','valueProvider')}
     result=norm(dict(schema=SCHEMA,status='validated-conditional-module-ulong-dictionary-source',nativeInputs=pins,
         typeName=TYPE,keyType='ulong',valueType=VALUE,headerBytes=4,keyWireBytes=8,valueOutputBytes=8,countRange=[-1,count_limit],
         initiallyNullOutputRequired=True,valueGrammarAdmitted=False,parentFieldAdmitted=False,wholeOwnerAdmitted=False,
@@ -204,7 +239,9 @@ def derive(image,pins,*,typed_request,call_target,count_limit=LIMIT):
                 abi=dict(instance=True,slot=5,returnType='void',declaringType=key_owner.index,readerRawHex=kr.hex().upper(),output=key_output)),
             parent=dict(typeName=ROOT,wrapperName=wrapper.name,methodDefinition=pointer.methods(image,wrapper)['Deserialize'].index,
                 fieldName='modules',fieldType=TYPE,fieldOffset=declared[2],windows=parent['windows'],
-                regions=[[a-base,h.hex().upper()]for a,h in parent['regions']],program=parent_path),
+                regions=[[a-base,h.hex().upper()]for a,h in parent['regions']],program=parent_path,
+                **(dict(setter=dict(methodDefinition=setter['methodDefinition'],targetRva=setter['pointer']-base,
+                    windows=setter['windows'],regions=[[a-base,h.hex().upper()]for a,h in setter['regions']]))if setter else{})),
             helpers={name:dict(targetRva=v['pointer']-base,windows=v['windows'],regions=[[a-base,h.hex().upper()]for a,h in v['regions']])for name,v in helpers.items()}),
         evidenceBoundary=dict(exact='Actual root Module dictionary declaration/ReadPackable fragment, closed UInt64/Module carrier, own formatter contexts and raw key8/reference8/insert/frame byte programs with both comparer paths and bounded induction.',
             conditional='Fresh null frontend output, initialized coherent exact K/V contexts, selected canonical callbacks, normal typed allocation/Initialize/comparer/provider/TryInsert/preparation and disabled collector effects. Serialized duplicate entries survive; final mutation, Module child grammar and containing root/frame remain separate.')))

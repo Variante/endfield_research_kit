@@ -38,11 +38,21 @@ def replay_source(actual,pins):
         and bytes.fromhex(p['outputParameterRawHex'])[10:12]==bytes((21,32))
         and p.get('contextProof',{}).get('authenticatedSlots')==list(range(10)))
     front=p.get('referenceReader',{});front_source=front.get('source',{})
-    need('own-ReadPackable-zero-reference8-return',front.get('status')=='validated-components'
-        and front.get('packableContext',{}).get('packableDefinition')==actual['packableReaderMethodDefinition']
-        and front_source.get('selectedBytes',[[]])[0][0]==base+actual['packableReaderTargetRva']
-        and front_source.get('zeroLocalBits')==64 and front_source.get('returnValue')=='complete same local8 to RAX'
-        and front_source.get('entryRspRestored')is True and front.get('wholeOwnerAdmitted')is False)
+    if front_source.get('backendInlined')is True:
+        need('own-ReadPackable-inlined-zero-reference8-return',front.get('status')=='validated-components'
+            and front.get('packableContext',{}).get('packableDefinition')==actual['packableReaderMethodDefinition']
+            and front_source.get('profile')=='reference-read-packable-inlined-backend.v1'
+            and front_source.get('entry')==base+actual['packableReaderTargetRva']
+            and len(front_source.get('zeroLocalStores',[]))==1
+            and front_source.get('formatterSlot')==5
+            and front_source.get('returnValue')=='complete dispatch local8 to RAX'
+            and front.get('wholeOwnerAdmitted')is False)
+    else:
+        need('own-ReadPackable-zero-reference8-return',front.get('status')=='validated-components'
+            and front.get('packableContext',{}).get('packableDefinition')==actual['packableReaderMethodDefinition']
+            and front_source.get('selectedBytes',[[]])[0][0]==base+actual['packableReaderTargetRva']
+            and front_source.get('zeroLocalBits')==64 and front_source.get('returnValue')=='complete same local8 to RAX'
+            and front_source.get('entryRspRestored')is True and front.get('wholeOwnerAdmitted')is False)
     owned=regions(p['windows'],p['regions'],base,'NPC-tag-Dictionary');symbols=paths.symbols(owned,base+actual['dictionaryFormatterTargetRva'])
     need('same-actual-source-helper-targets',all(p['symbolRvas'].get(k)==v-base for k,v in symbols.items()))
     programs=[paths.program(owned,base+actual['dictionaryFormatterTargetRva'],symbols,count=n)for n in(-1,0,1,2,3)]

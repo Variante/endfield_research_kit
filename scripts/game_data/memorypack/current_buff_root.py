@@ -26,6 +26,7 @@ from scripts.game_data.skill_timeline_current_sequence_native import prepared_cu
 SCHEMA = 'endfield.current-buff-root-proof.v1'
 RECORDS = {
     'stackingSettings': 'Beyond.Gameplay.Core.BuffStackingSettings',
+    'atbGainModifierElement': 'Beyond.Gameplay.Core.AtbGainModifier+Data',
     'globalModifierElement': 'Beyond.Gameplay.Core.GlobalModifier+Data',
     'buffEventElement': 'Beyond.Gameplay.Core.BuffActionMap',
     'igniteEventElement': 'Beyond.Gameplay.Core.IgniteActionMap',
@@ -40,6 +41,7 @@ RECORDS = {
     'forceSyncElement': 'Beyond.Gameplay.Core.TimelineAction+ForceSyncAnimData',
 }
 ROOT_LISTS={name:RECORDS[key]for name,key in (
+    ('atbGainModifier','atbGainModifierElement'),
     ('globalModifier','globalModifierElement'),('buffEventAction','buffEventElement'),('igniteEventAction','igniteEventElement'),
     ('damageModifier','damageModifierElement'),('healModifier','healModifierElement'),('poiseModifier','poiseModifierElement'),
     ('shieldConfigs','shieldElement'),('timelineActions','timelineElement'))}
@@ -83,7 +85,7 @@ def prepare(image, pins, operation):
     need('root-source', root.get('status') == 'validated' and root.get('nativeInputs') == pins, root.get('detail'))
     declaration = root_native._contract()
     fields = declaration['fields']
-    need('root-thirty-distinct-fields', len(fields) == 30 and [f['index'] for f in fields] == list(range(30)))
+    need('root-thirty-distinct-fields', len(fields) in (30, 31) and [f['index'] for f in fields] == list(range(len(fields))))
     inventory = list(image.memorypack_wrappers.values())
     need('unique-selected-record-wrappers', all(sum(w.wrapped_type == typename for w in inventory) == 1
         for typename in RECORDS.values()))
@@ -106,7 +108,40 @@ def prepare(image, pins, operation):
         need('complete-concrete-child-source', item['status'] == 'complete-reader-source-proved', item.get('reason'))
         source = item['proof']; typename = source['wrappedType']; wrapper = wrappers[typename]
         pair = derive_pair(image, typename, wrapper.name)
-        adapter = derive_adapter(image, pins, pair, wrapper)
+        def prove_inline_timeline_formatter(selected_image, selected_pair, selected_wrapper):
+            from scripts.game_data.memorypack import generated_member_sources as member_sources
+            from scripts.game_data.memorypack.interactive_graph_factory_sources import formatter_source
+            from scripts.game_data.memorypack.pointer_param import methods as wrapper_methods
+            method_row = selected_pair['composition']['methods'][1]
+            body = member_sources._body(selected_image, selected_image.pe.image_base + method_row[3], pins=pins)
+            mm = wrapper_methods(selected_image, selected_wrapper)
+            reader = mm['Deserialize']
+            method = selected_image.metadata.methods[method_row[0]]
+            proof = formatter_source(selected_image, selected_wrapper, reader, method, body, pins=pins)
+            reader_row = [reader.index, selected_wrapper.name, 'Deserialize',
+                          selected_image.method_pointer_va(reader) - selected_image.pe.image_base]
+            need('same-timeline-formatter-method', source['lifecycle']['concreteFormatter']['method'] == method_row)
+            need('same-timeline-formatter-claim', proof['sourceScope']['claim'] == source['sourceScope']['claim'])
+            need('same-timeline-formatter-events',
+                [(e['memberIndex'], e['fieldName'], e['declaredType'], e['kind'], e.get('wireBytes'))
+                 for e in proof['sourceScope']['events']]
+                == [(e['memberIndex'], e['fieldName'], e['declaredType'], e['kind'], e.get('wireBytes'))
+                    for e in source['sourceScope']['events']])
+            need('same-timeline-formatter-children',
+                [(r['memberIndex'], r['fieldName'], r['typeName'], r['readMethod'], r['methodDefinition'], r['sourceTargetRva'])
+                 for r in proof['sourceScope']['childRequirements']]
+                == [(r['memberIndex'], r['fieldName'], r['typeName'], r['readMethod'], r['methodDefinition'], r['sourceTargetRva'])
+                    for r in source['sourceScope']['childRequirements']])
+            return dict(proof, method=method_row, sourceWindows=body['windows'], readerMethod=reader_row)
+        use_inline_formatter = (
+            typename in ('Beyond.Gameplay.Core.TimelineAction+TimelineActionData',
+                         'Beyond.Gameplay.Core.TimelineAction+ForceSyncAnimData')
+            and not image.pe.bytes_at_va(
+                image.pe.image_base + pair['composition']['methods'][1][3], 10
+            ).startswith(bytes.fromhex('48895c2408574883ec20'))
+        )
+        adapter = derive_adapter(image, pins, pair, wrapper,
+            forwarder_prover=prove_inline_timeline_formatter if use_inline_formatter else None)
         need('same-concrete-getter', source['lifecycle']['GetValue']['method'] == adapter['getterMethod'])
         need('same-concrete-reader', source['method'] == adapter['pairForwarder']['readerMethod'])
         arrays = {}
@@ -161,6 +196,14 @@ def prepare(image, pins, operation):
                 join=dict(typeName=declared,typedRequest=request,sourceTargetRva=read['sourceTargetRva'])
                 record['lists'][index]=bind_list(pins,join,dict(collection,referenceReaderTargetRva=binding['actualOptimizedReaderTargetRva']),
                     cap,capability=capability)
+            elif read.get('mode') == 'typed-unmanaged-primitive-array':
+                array = record['source']['sourceScope']['arraySources'][index]
+                need('array-owned-enum32-element', array.get('status') == 'validated-conditional-source'
+                    and array.get('nativeInputs') == pins and array.get('typeName') == declared
+                    and array.get('elementWireBytes') == 4 and array.get('headerBytes') == 4
+                    and array.get('collectionCounts') == [-1, 0] and array.get('positiveCountsAdmitted') is True
+                    and array.get('countLimit') == 64 and array.get('completeBufferedSourceProved') is True)
+                record['arrays'][index] = dict(array, elementGrammarAdmitted=True)
             else:
                 need('record-source-owned-member-grammar', read['kind'] in
                     ('byte','raw-byte','scalar16','scalar32','scalar64','raw4','float64','byte-payload')
@@ -276,6 +319,12 @@ class BuffReader(CurrentSequenceReader):
                     for _ in range(max(0, count)): self.concrete(declared[:-2],depth+1)
                 else:
                     need('positive-array-child-not-yet-composed', count <= 0, declared)
+            elif read.get('mode') == 'typed-unmanaged-primitive-array':
+                cap = component['arrays'][str(read['memberIndex'])]
+                count = self.count(1, nullable=True)
+                need('owned-enum32-array-count', cap['elementGrammarAdmitted'] is True and count <= cap['countLimit'])
+                if count > 0:
+                    self.take(4 * count, typename + '.' + read['fieldName'])
             elif str(read['memberIndex']) in component['lists']:
                 cap = component['lists'][str(read['memberIndex'])]; count = self.count(1,nullable=True)
                 need('owned-record-list-count', count <= cap['countLimit'])
@@ -298,7 +347,7 @@ def decode_current_buff_root(data, *, source, operation, native):
     reader = BuffReader(data, source, operation=selected, native=native)
     fields = []; reason = None
     try:
-        reader.header(30)
+        reader.header(len(native['fields']))
         for field in native['fields']:
             at = reader.pos; name = field['name']; kind = field['source']['kind']; value = None
             if name in CHILDREN:
@@ -350,7 +399,7 @@ def decode_current_buff_root(data, *, source, operation, native):
         need('physical-EOF', reader.pos == len(data), (reader.pos, len(data)))
     except ValueError as error:
         reason = str(error)
-    whole = len(fields) == 30 and reason is None and reader.pos == len(data)
+    whole = len(fields) == len(native['fields']) and reason is None and reader.pos == len(data)
     return dict(schema='endfield.current-buff-root-receipt.v1', source=source,
         rootFields=fields, parserCursor=reader.pos, hardLimit=len(data), records=reader.records,
         byteRanges=reader.ranges, wholeBuffDataExact=whole, stopReason=reason,

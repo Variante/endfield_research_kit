@@ -12,6 +12,7 @@ from scripts.game_data.memorypack.pooled_string_list_sources import flag
 LABEL='generatedInlineConstantConstructor'
 PULL_TYPE='Beyond.Gameplay.Core.PullAction+Data'
 DISABLE_TYPE='Beyond.Gameplay.Core.DisableNormalSkillWithUI+Data'
+ALL_ENEMY_FINDER_TYPE='Beyond.Gameplay.Core.Selector+AllEnemyFinder+Data'
 
 
 def need(key,condition):
@@ -23,8 +24,9 @@ def program(regions,entry,*,initialized_flag,base_slot,cache_slot,allocator,pred
     from scripts.game_data.memorypack.generated_inline_constructor_sources import _edge,_nonnull
     need('one-literal-register-and-holder-profile',(wrapper,output,base_slot,cache_slot)==('rdi','r14',16,24))
     need('independently-owned-roles',all(type(v)is int and v>0 for v in(initialized_flag,allocator,predicate,disabled)))
-    need('finite-nominal-inline-default-profile',original_type in(PULL_TYPE,DISABLE_TYPE))
+    need('finite-nominal-inline-default-profile',original_type in(PULL_TYPE,DISABLE_TYPE,ALL_ENEMY_FINDER_TYPE))
     field_roles=([('stopTolerance','float',4),('finishPullByAction','bool',1),('isEnable','bool',1)]if original_type==PULL_TYPE
+        else[]if original_type==ALL_ENEMY_FINDER_TYPE
         else[('autoFinishByAction','bool',1),('isEnable','bool',1)])
     need('finite-named-original-defaults',type(constant_stores)is list and len(constant_stores)==len(field_roles))
     roles=[]
@@ -70,4 +72,4 @@ def program(regions,entry,*,initialized_flag,base_slot,cache_slot,allocator,pred
         originalConstructorCalled=False,sameIndependentlyOwnedOriginalDefaults=True,
         completeSelectedConstructionFragment=True,sameFreshOriginalInBothHolders=True,sameFreshWrapperInOutput=True,
         callerFrameProved=False,childGrammarAdmitted=False,metadataInitializationAdmitted=False,enabledCollectorAdmitted=False,
-        condition='Exact initialized nominal classes, successful fresh allocation and compatible class predicates, independently current collector zero. The '+('three'if original_type==PULL_TYPE else'two')+' literal default writes equal the independently proved named Original constructor; this caller does not invoke that entry. Outer frame and field grammar remain separate.')
+        condition='Exact initialized nominal classes, successful fresh allocation and compatible class predicates, independently current collector zero. The '+('three'if original_type==PULL_TYPE else'zero'if original_type==ALL_ENEMY_FINDER_TYPE else'two')+' literal default writes equal the independently proved named Original constructor; this caller does not invoke that entry. Outer frame and field grammar remain separate.')

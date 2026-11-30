@@ -55,7 +55,7 @@ def verify(source,pins):
         else:need('only-untyped-primitive-root-call',usage is None and row['mode']in('bool','float'))
         if row['mode']=='out8':
             need('own-static-initial-null-out-local',row.get('initiallyNullOutputProved')is True
-                and field.get('temporarySlot')in(103,127))
+                and field.get('temporarySlot')in(32,103,104,127))
     return base
 
 

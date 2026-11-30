@@ -252,6 +252,109 @@ def parent_aliases(image,regions,call):
     row=decoder(data,offset,start_va)
     if row is not None:return row
    return image.mapper.decode_one_x64(data,offset,start_va)
- rows=decode_type_data_initialization_instructions(Mapper(),regions[0][1],regions[0][0]);at=next(i for i,r in enumerate(rows)if int(r['va'],16)==call);aliases=tuple(preserved_argument(rows[:at],reg)for reg in('rcx','rdx'))
+ # Chained unwind entries can split one contiguous body into adjacent ranges;
+ # join only byte-adjacent ranges from the entry, never across a gap.
+ start,body=regions[0]
+ for a,raw in regions[1:]:
+  if a!=start+len(body):break
+  body+=raw
+ rows=decode_type_data_initialization_instructions(Mapper(),body,start);at=next(i for i,r in enumerate(rows)if int(r['va'],16)==call);aliases=tuple(preserved_argument(rows[:at],reg)for reg in('rcx','rdx'))
  if aliases!=('r13','r15'):raise ValueError('interactive.parent-preserved-aliases:'+str(aliases))
  return rows[:at]
+
+
+def read_value_reference_events_program(image,entry_rva,s):
+ """Codegen-agnostic form of ``read_value_reference_program``.
+
+ Same ordered normal-path events as ``lang_key_list_sources.wrapper_provider_events_program``
+ preceded by the provider-class read and followed by the selector-5 reference
+ dispatch before the normal return. Proves helper/cell order only; register
+ dataflow (reader home slot, zeroed output local) is not claimed.
+ """
+ from scripts.game_data.il2cpp.ordered_events import match,normal_events
+ events=normal_events(image,entry_rva)
+ equals=sum(1 for e in events if e==('call',s['classEquals']))
+ if not 1<=equals<=2:raise ValueError('levelscriptInteractive.read-value-events.equality-probes')
+ pattern=[('mov','$provider'),('mov','$typeClass'),('call',s['classFromType']),('mov','$cache'),('icall','$enter'),('call',s['classHash'])]+[('call',s['classEquals'])]*equals+[
+  ('icall','$leave'),('mov','$provider'),('cmp','$flag'),('mov','$provider'),('call',s['backend']),('imm','edx',1),('call',s['context']),('call',s['assignable']),
+  ('imm','ecx',5),('call',s['referenceDispatcher']),('ret',)]
+ c=match(events,pattern,label='levelscriptInteractive.read-value-events')
+ return dict(typeClassCell=c['typeClass'],providerClassCell=c['provider'],readyFlag=c['flag'],classKeyCacheCell=c['cache'],enterCell=c['enter'],leaveCell=c['leave'],
+  equalityProbes=equals,dispatchSelector=5,contextSlots=dict(provider=0,expectedFormatter=1),normalReturn=True,
+  boundary='Ordered normal-path helper/cell events: provider class, wrapper ClassFromType, locked class-key cache lookup, ready flag, Type-key backend, context selector 1, assignable, selector-5 reference dispatch, return. No register dataflow, predicate or cold-path claim.')
+
+
+_RIPQ=__import__('re').compile(r'^mov (r\w+), \[rip[^\]]*=> 0x([0-9a-f]+)\]$')
+_CARD=__import__('re').compile(r'^lock cmpxchg qword \[(\w+)(?:\+\w+\*8)?\+0x([0-9a-f]+)\], rcx$')
+
+
+def _qword_rip_loads(rows):
+ out=[]
+ for i,r in enumerate(rows):
+  m=_RIPQ.match(str(r['text']))
+  if m and not m.group(1).startswith('e'):out.append((i,int(r['va'],16),m.group(1),int(m.group(2),16)))
+ return out
+
+
+def _allocation_sites(rows,allocate):
+ sites=[]
+ for i,va,reg,cell in _qword_rip_loads(rows):
+  if reg=='rcx' and i+1<len(rows) and str(rows[i+1]['text'])==f'call {allocate:#x}':sites.append(dict(instruction=va,cell=cell,call=int(rows[i+1]['va'],16)))
+ return sites
+
+
+def base_setter_events_program(image,entry_rva,s):
+ """New-codegen form of ``base_setter_program``: a frameless leaf that stores
+ its second argument to the cache holder ``[rcx+0x18]`` then the base holder
+ ``[rcx+0x10]``, each followed by an inline card-marking barrier (collector
+ flag cell, card table) instead of a barrier call."""
+ from scripts.game_data.il2cpp.ordered_events import leaf_rows
+ rows=leaf_rows(image,entry_rva);text=[str(r['text']) for r in rows];alias={'rcx':'rcx','rdx':'rdx'};stores=[];flags=set();cards=set()
+ for t in text:
+  m=__import__('re').match(r'^mov (r\w+), (rcx|rdx)$',t)
+  if m:alias[m.group(1)]=alias.get(m.group(2));continue
+  m=__import__('re').match(r'^mov \[(r\w+)\+0x([0-9a-f]+)\], (r\w+)$',t)
+  if m and alias.get(m.group(1))=='rcx' and alias.get(m.group(3))=='rdx':stores.append(int(m.group(2),16));continue
+  m=__import__('re').match(r'^mov eax, \[rip[^\]]*=> 0x([0-9a-f]+)\]$',t)
+  if m:flags.add(int(m.group(1),16))
+  if t.startswith('call') or t.startswith('jmp 0x'):raise ValueError('levelscriptInteractive.base-setter-events.call')
+  m=__import__('re').match(r'^lea (r\w+), \[rip[^\]]*=> 0x([0-9a-f]+)\]$',t)
+  if m:cards.add(int(m.group(2),16))
+ if stores!=[0x18,0x10]:raise ValueError(f'levelscriptInteractive.base-setter-events.stores: {stores}')
+ if len(flags)!=1 or len(cards)!=1 or sum('lock cmpxchg' in t for t in text)!=2:raise ValueError('levelscriptInteractive.base-setter-events.barrier')
+ return dict(stores=['cache:0x18','base:0x10'],collectorFlagCell=flags.pop(),cardTable=cards.pop(),inlineCardBarriers=2,extentBytes=int(rows[-1]['va'],16)+1-image.pe.image_base-entry_rva,normalReturn=True,
+  boundary='Frameless leaf: same incoming value stored to cache then base holder of the incoming wrapper, each guarded by the inline card-marking barrier. No call; collector semantics of the card table are not claimed.')
+
+
+def wrapper_constructor_events_program(image,entry_rva,original_rva,s):
+ """New-codegen form of ``wrapper_constructor_program``.
+
+ The wrapper constructor allocates the base (``LevelEntityData``) and original
+ (``LevelInteractiveData``) objects, runs the original constructor on the
+ latter and hands it to ``baseSetter``; the default ``properties`` list and
+ ``componentProperties`` dictionary allocations moved into the original
+ constructor. Allocation sites are ``mov rcx,[rip cell]`` immediately followed
+ by ``call allocate``; typed identity of every cell is joined by the caller
+ through usage contexts. Default constructor contexts are the remaining qword
+ RIP loads of the original constructor.
+ """
+ from scripts.game_data.il2cpp.field_events import family_rows
+ wrap=family_rows(image,entry_rva);orig=family_rows(image,original_rva)
+ wa=_allocation_sites(wrap,s['allocate']);oa=_allocation_sites(orig,s['allocate'])
+ if len(wa)!=2 or len(oa)!=2:raise ValueError(f'levelscriptInteractive.wrapper-constructor-events.allocations: {len(wa)} {len(oa)}')
+ calls=[int(str(r['text'])[5:],16) for r in wrap if str(r['text']).startswith('call 0x')]
+ want=[s['allocate'],s['allocate'],s['originalConstructor'],s['baseSetter']]
+ seq=[c for c in calls if c in want]
+ if seq[:4]!=want:raise ValueError(f'levelscriptInteractive.wrapper-constructor-events.call-order: {[hex(c) for c in seq]}')
+ text=[str(r['text']) for r in wrap]
+ if 'mov [rdi+0x10], rax' not in text or text.count('mov [rdi+0x18], rbx')<1:raise ValueError('levelscriptInteractive.wrapper-constructor-events.holders')
+ casts=[cell for _i,_va,reg,cell in _qword_rip_loads(wrap) if reg=='rsi']
+ if not casts or any(c!=wa[1]['cell'] for c in casts):raise ValueError('levelscriptInteractive.wrapper-constructor-events.cached-type')
+ alloc_ix={a['instruction'] for a in oa}
+ contexts=[va for _i,va,reg,cell in _qword_rip_loads(orig) if va not in alloc_ix]
+ otext=[str(r['text']) for r in orig]
+ for field in ('0x80','0xa8'):
+  if not any(t.startswith(f'mov [rdi+{field}], rbx') for t in otext):raise ValueError(f'levelscriptInteractive.wrapper-constructor-events.default-store:{field}')
+ return dict(allocations=[dict(role=r,instruction=a['instruction'],cell=a['cell']) for r,a in zip(('base','original','defaultProperties','defaultComponents'),wa+oa)],
+  methodContexts=contexts,sameOriginalStoredToBaseAndCache=True,originalHolder=16,cachedHolder=24,defaultsInOriginalConstructor=True,normalReturn=True,
+  boundary='Selected wrapper constructor allocation order and original-constructor default allocations/contexts, typed by usage-context joins; base/cache holder stores via the proved base setter. Inline barrier, lazy class-init and cold paths are not claimed; serialized25 fields overwrite defaults, so no default wire semantics follow.')

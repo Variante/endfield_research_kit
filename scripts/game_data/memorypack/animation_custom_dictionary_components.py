@@ -175,8 +175,31 @@ def compose(pins, actual, key_callback, value_component, *, key_dispatch=None):
     need('same-native-base-and-key-domain', base == key_base and key_callback['typeName'] == actual['keyType'])
     domain = actual['domain']
     if domain == 'montages':
-        need('direct-slot5-no-invented-dispatch', key_dispatch is None)
+        if 'keyDispatch' in actual['proof']['symbolRvas']:
+            need('own-actual-key-dispatch-required', isinstance(key_dispatch, dict))
+            replay_key_dispatch(actual, key_callback, key_dispatch, base)
+        else:
+            need('direct-slot5-no-invented-dispatch', key_dispatch is None)
         children, value_cap, callback, requirements = montage_child(value_component, pins)
+        if 'valueDispatch' in actual['proof']['helpers']:
+            from scripts.game_data.il2cpp.formatter_value_paths import BytesPath, deserialize_slot
+            from scripts.game_data.memorypack.reference_adapter_sources import dispatch as inline_dispatch
+            vh = actual['proof']['helpers']['valueDispatch']
+            need('actual-montage-value-dispatch-identity', vh.get('entryRva') == actual['proof']['symbolRvas'].get('valueDispatch'))
+            vraw = callbacks.regions(vh['windows'], vh['regions'], base, 'montage-value-dispatch')
+            vg = BytesPath(vraw, base+vh['entryRva'])
+            vg.take('48895c2408', '55', '56', '57', '4154', '4155', '4156', '4157', '4883ec70',
+                '4d8be9', '4d8bf8', '488bfa', '0fb7d9', '488b0a')
+            vprep = vg.relative('e8')
+            adapter = value_component['proof']['unionSource']['families']['montage']['adapter']
+            routes = adapter.get('canonicalRoutes', {})
+            need('own-canonical-montage-adapter-routes', adapter.get('schema') == 'endfield.reference-object-adapter-source.v1'
+                and routes.get('symbolRvas', {}).get('main') == callback)
+            vsymbols = {k: base+v for k, v in routes['symbolRvas'].items()}
+            deserialize_slot(vraw, base+vh['entryRva'], prepare=vprep, callback=base+callback,
+                inline_prover=lambda start, end, resume, cb: [
+                    inline_dispatch(vraw, base+vh['entryRva'], vsymbols, **opts)
+                    for opts in ({}, dict(create=False), dict(wrapper_null=True), dict(create=False, wrapper_null=True), dict(null=True))])
     else:
         need('own-actual-key-dispatch-required', isinstance(key_dispatch, dict))
         replay_key_dispatch(actual, key_callback, key_dispatch, base)
@@ -212,7 +235,8 @@ def _derive_on_children(image, pins, *, requests, montage, curve, count_limit=40
         actual = source.derive(image, pins, domain=domain, typed_request=request['typedRequest'],
             source_target=request['sourceTarget'], count_limit=count_limit)
         key = integer if domain == 'timeRefCurves' else string
-        dispatch = None if domain == 'montages' else callbacks.bind_dispatch(image, pins, actual, key)
+        dispatch = (callbacks.bind_dispatch(image, pins, actual, key)
+            if domain != 'montages' or 'keyDispatch' in actual['proof']['symbolRvas'] else None)
         value = montage if domain == 'montages' else curve
         joined = compose(pins, actual, key, value, key_dispatch=dispatch)
         for name, cap in joined['capabilities'].items():

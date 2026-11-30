@@ -1,5 +1,6 @@
 """Finite map-region cursor; current native/owner admission is separate."""
 from scripts.game_data.memorypack import leveldata_map_region_sources as source
+from scripts.game_data.memorypack import leveldata_levelwide_condition as condition_scope
 
 
 def validate(name,cap):
@@ -20,8 +21,22 @@ def validate(name,cap):
  children=cap.get('childCapabilities',{});keys={source.VECTORS_CAP}if name==source.SHAPE else{source.SHAPES_CAP,source.SHAPE_CAP,source.integers.CAP}
  if not isinstance(children,dict)or set(children)!=keys:raise ValueError('currentMapRegion.exact-child-set')
  if name==source.REGION:validate(source.SHAPE,children[source.SHAPE_CAP])
+ conditional=any(k=='condition-runtime'for n,t,k in source.PLANS[name])
+ if conditional!=('condition'in cap):raise ValueError('currentMapRegion.exact-condition-child')
+ if conditional:condition_scope.validate(cap['condition'])
  for binding in cap['program']['childBindings']:
-  key=binding['capability'];child=children[key]
+  key=binding['capability']
+  if key==source.CONDITION_CAP:
+   if (not conditional or binding.get('typeName')!=source.CONDITION or type(binding.get('readerMethodDefinition'))is not int
+     or binding['readerMethodDefinition']<0 or type(binding.get('sourceTargetRva'))is not int or binding['sourceTargetRva']<=0
+     or binding.get('actualCallbackEqualsProvedChildRequired')is not True):raise ValueError('currentMapRegion.literal-condition-binding')
+   join=dict(fieldName=binding['fieldName'],typeName=binding['typeName'],sourceTargetRva=binding['sourceTargetRva'],
+    typedRequest=dict(tag=6,typeName='MemoryPack.MemoryPackReader',methodName='ReadValue',classArguments=[],
+     methodArguments=[binding['typeName']],methodSpec=[binding['readerMethodDefinition'],-1,0]))
+   if condition_scope.bind_reference({},join,dict(nativeInputs={},capabilities={key:cap['condition']}),key)!=binding:
+    raise ValueError('currentMapRegion.same-condition-binding')
+   continue
+  child=children[key]
   if (type(binding.get('readerMethodDefinition'))is not int or binding['readerMethodDefinition']<0
     or type(binding.get('sourceTargetRva'))is not int or binding['sourceTargetRva']<=0
     or type(binding.get('countLimit'))is not int or binding['countLimit']!=source.LIMIT
@@ -50,6 +65,7 @@ def _read(reader,field,name,cap,budget):
   elif kind=='byte-payload':value=reader.string(path)
   elif kind=='float32-bits':value=reader.single(path)
   elif kind=='unity-vector3-raw12':value={axis:reader.single(path+'.'+axis)for axis in'xyz'}
+  elif kind=='condition-runtime':value=condition_scope.read(reader,path,cap['condition'])
   elif kind in('vector2-list','int32-list','map-shape-list'):
    count=reader.number('<i',path+'.count')
    if not -1<=count<=source.LIMIT:raise ValueError(path+':map-count-limit')

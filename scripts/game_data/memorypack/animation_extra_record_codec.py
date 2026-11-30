@@ -53,9 +53,9 @@ class AnimationExtraReader(AnimationUnionReader):
         reads=cap.get('orderedReads',[])
         need('complete-own-wire-order',len(reads)==len(PLANS[name])
             and[(r.get('memberIndex'),r.get('fieldName'))for r in reads]==[(i,f[0])for i,f in enumerate(PLANS[name])]
-            and all(r.get('kind')in ATOMS or r.get('kind')in('byte-payload','beyond-curve-value','animation-sk-morph-setting','animation-extra-value-array',
+            and all(r.get('kind')in ATOMS or r.get('kind')in('byte-payload','beyond-curve-value','skill-animation-curve','animation-sk-morph-setting','animation-extra-value-array',
                 'animation-extra-record','animation-extra-static-dictionary','animation-extra-reference-list',
-                'animation-extra-enum-list','animation-extra-int32-array')for r in reads))
+                'animation-extra-enum-list','animation-extra-weighted-sp-idle-list','animation-extra-int32-array')for r in reads))
         start=self.pos;fields=[];null=self.peek()==255
         if null:self.take(1,capability+'.null')
         else:
@@ -67,6 +67,9 @@ class AnimationExtraReader(AnimationUnionReader):
                 elif kind=='beyond-curve-value':
                     from scripts.game_data.memorypack.beyond_curve_value_codec import read_curve
                     value=dict(child=read_curve(self))
+                elif kind=='skill-animation-curve':
+                    from scripts.game_data.memorypack.skill_animation_curve_codec import read_curve as read_unity_curve
+                    value=dict(child=read_unity_curve(self,capability=read['childCapability']))
                 elif kind=='animation-extra-value-array':
                     value=dict(child=self.extra_array(read['childCapability'],depth=depth+1,budget=budget))
                 elif kind=='animation-extra-record':
@@ -77,6 +80,9 @@ class AnimationExtraReader(AnimationUnionReader):
                 elif kind=='animation-extra-enum-list':
                     from scripts.game_data.memorypack.animation_enemy_hurt_enum_lists import read as read_enum_list
                     value=dict(child=read_enum_list(self,depth=depth+1,budget=budget))
+                elif kind=='animation-extra-weighted-sp-idle-list':
+                    from scripts.game_data.memorypack.animation_weighted_sp_idle_lists import read as read_weighted_list
+                    value=dict(child=read_weighted_list(self,depth=depth+1,budget=budget))
                 elif kind=='animation-extra-int32-array':
                     from scripts.game_data.memorypack.animation_extra_int_array_codec import read as read_int_array
                     value=dict(child=read_int_array(self,depth=depth+1,budget=budget))

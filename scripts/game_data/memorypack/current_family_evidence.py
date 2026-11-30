@@ -151,7 +151,7 @@ def decode(context, family, row, data):
                 receipt = dict(receipt, wholeSkillDataExact=False, status='current-skill-root-id-refused',
                     stopReason='currentFamilyEvidence.SkillData.source-id-differs:' + str(ids)[:160])
                 whole = False
-    expected_count = 30 if family == 'BuffData' else 49
+    expected_count = len(context['buff']['fields']) if family == 'BuffData' else context['operation'].child('SkillDataContinuation')['memberCount']
     if whole:
         need('whole-root-field-and-EOF-join', receipt['parserCursor'] == receipt['hardLimit'] == len(data)
             and receipt['stopReason'] is None

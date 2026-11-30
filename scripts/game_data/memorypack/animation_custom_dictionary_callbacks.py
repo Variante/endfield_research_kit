@@ -90,7 +90,7 @@ def derive_string(image, pins):
     actual = [[w['startRva'], image.pe.bytes_at_va(base+w['startRva'], w['endRva']-w['startRva']).hex()] for w in windows]
     pool_path = CONTRACTS_DIR/'memorypack_pooled_string_reader_native.json'; pool_before = pool_path.read_bytes()
     pool = json.loads(pool_before); need('same-current-pool-native-inputs', pool.get('nativeInputs') == pins)
-    symbols = dict(pool=pool['inlineSymbols']['pool'], empty=pool['inlineSymbols']['empty'], lookup=pool['lookupRva'])
+    symbols = dict(target=pool['targetRva'], pool=pool['inlineSymbols']['pool'], empty=pool['inlineSymbols']['empty'], lookup=pool['lookupRva'])
     owned = [(base+at, bytes.fromhex(h)) for at,h in actual]
     programs = [pooled_string(owned, base+method[3], {k:base+v for k,v in symbols.items()}, mode=mode)
         for mode in ('lookup', 'empty', 'null')]

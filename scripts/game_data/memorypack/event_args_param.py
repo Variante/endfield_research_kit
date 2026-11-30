@@ -36,7 +36,7 @@ def derive(image,pins,profile):
   return dict(pointerRva=at-base,window=dict(startRva=at-base,endRva=end-base,sha256=hashlib.sha256(raw).hexdigest().upper()),instructions=[[int(r['va'],16)-base,bytes.fromhex(r['bytes']).hex().upper()] for r in rows])
  parent_entry=image.method_pointer_va(pm['Deserialize']);caller=record(parent_entry-base,fragments=True);primitive.reader_abi(image,ctx,pm['Deserialize'],parent)
  setters={n:image.method_pointer_va(pm['set___'+n+'__'])-base for n in ('constValue','idRef','paramSource','path')}
- targets=primitive.setter_call_program(image,caller,setters,width=8,vector2=True)
+ targets=(primitive.tail_setter_call_program if len(caller['instructions'])==78 else primitive.setter_call_program)(image,caller,setters,width=8,vector2=True)
  usage=derive_typed_usage_context(image,caller['instructions'][19][0],label=LABEL)
  scalar.need(LABEL,'typedValueRead',('MemoryPack.MemoryPackReader','ReadValue',[],[VALUE]),tuple(usage[k] for k in ('typeName','methodName','classArguments','methodArguments')))
  offsets=scalar.reader_offsets(image,LABEL);header=record(targets['header']);primitive.object_header_source(image,header,offsets)
@@ -54,9 +54,13 @@ def derive(image,pins,profile):
  load,=[r for r in own['.ctor']['instructions'] if bytes.fromhex(r[1])[:3]==bytes.fromhex('488b0d')]
  allocation=derive_typed_usage_context(image,load[0],label=LABEL+'.parameter')
  scalar.need(LABEL,'allocatedParam',parent.wrapped_type,allocation['typeName']);scalar.allocation_bridge(image,ctx,dict(methods=own,ownedFieldSlots=slots,allocationContext=allocation),LABEL+'.allocation')
- pointer=base+targets['null'];fragment,=[p['runtimeTriple'][:2] for p in image.unwind_index.family(parent_entry-base)['ranges'] if p['runtimeTriple'][0]<=pointer-base<p['runtimeTriple'][1]]
- a,b=fragment;rows=image.body_index._decode(pointer,base+b-pointer);null=dict(window=dict(startRva=pointer-base,endRva=b,sha256=hashlib.sha256(image.pe.bytes_at_va(pointer,base+b-pointer)).hexdigest().upper()),instructions=[[int(r['va'],16)-base,bytes.fromhex(r['bytes']).hex().upper()] for r in rows],fragmentStartRva=a,fragmentEndRva=b)
- barrier=primitive.null_output_program(image,null,caller['instructions'][57][0])
+ if 'nullBarrier' in targets:
+  barrier=targets.pop('nullBarrier');null_rows=caller['instructions'][72:];ns=null_rows[0][0];ne=caller['window']['endRva']
+  null=dict(window=dict(startRva=ns,endRva=ne,sha256=hashlib.sha256(image.pe.bytes_at_va(base+ns,ne-ns)).hexdigest().upper()),instructions=null_rows,fragmentStartRva=caller['window']['startRva'],fragmentEndRva=ne)
+ else:
+  pointer=base+targets['null'];fragment,=[p['runtimeTriple'][:2] for p in image.unwind_index.family(parent_entry-base)['ranges'] if p['runtimeTriple'][0]<=pointer-base<p['runtimeTriple'][1]]
+  a,b=fragment;rows=image.body_index._decode(pointer,base+b-pointer);null=dict(window=dict(startRva=pointer-base,endRva=b,sha256=hashlib.sha256(image.pe.bytes_at_va(pointer,base+b-pointer)).hexdigest().upper()),instructions=[[int(r['va'],16)-base,bytes.fromhex(r['bytes']).hex().upper()] for r in rows],fragmentStartRva=a,fragmentEndRva=b)
+  barrier=primitive.null_output_program(image,null,caller['instructions'][57][0])
  def tail(r):
   (at,raw),=[row for row in r['instructions'] if bytes.fromhex(row[1])[:1]==b'\xe9'];raw=bytes.fromhex(raw);return at+5+int.from_bytes(raw[1:],'little',signed=True)
  scalar.need(LABEL,'parentReferenceBarriers',[barrier,barrier],[tail(own['set___constValue__']),tail(own['set___path__'])])

@@ -33,6 +33,19 @@ def _one_call(image,body,pattern,label):
     return found[0]
 
 
+def current_inline_tag(image,body,entry):
+    """The one tag the current dispatcher compares before its table, read from its own
+    bytes (movzx eax,di; cmp eax,imm8; jne); the program then proves the whole path."""
+    pattern=bytes.fromhex('0fb7c783f8');found=[]
+    for at,raw in body['regions']:
+        pos=raw.find(pattern)
+        while pos>=0:
+            if raw[pos+6:pos+7]==b'\x75':found.append(raw[pos+5])
+            pos=raw.find(pattern,pos+1)
+    if len(found)!=1:raise ValueError(LABEL+'.current-inline-tag:'+str(len(found)))
+    return found[0]
+
+
 def derive_transport(image,pins):
     """Fresh bounded nominal union source; no concrete or enclosing admission."""
     from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
@@ -50,6 +63,7 @@ def derive_transport(image,pins):
     from scripts.game_data.memorypack.skill_passive_map_sources import _barrier
     from scripts.game_data.memorypack.skill_root_prefix_sources import bind_typed_read
     from scripts.game_data.memorypack.skill_selector_union_sources import finder_program,closed_packable_thunk_program
+    from scripts.game_data.memorypack.skill_selector_union_sources import finder_program_current,is_current_finder
     from scripts.game_data.memorypack.skill_shared_sequence_sources import _wrapper_holder
     from scripts.game_data.memorypack.union_dispatch import read_union_switch
     need=lambda k,e,a:scalar.need(LABEL,k,e,a)
@@ -58,7 +72,9 @@ def derive_transport(image,pins):
     wrappers=image.memorypack_wrappers;by_name={w.name:w for w in wrappers.values()}
     wrapper,=[w for w in wrappers.values()if w.wrapped_type==TYPE]
     switch=read_union_switch(image,wrapper.name,wrappers=wrappers)
-    need('complete-nominal-table',list(range(50)),[r['tag']for r in switch['entries']])
+    # the union grows per build (50 tags -> 51); the table must stay complete and contiguous,
+    # and the finder program proves the same bound against its own switch compare
+    count=len(switch['entries']);need('complete-nominal-table',list(range(count)),[r['tag']for r in switch['entries']])
     entry=int(switch['dispatcherVa'],16);table=int(switch['tableVa'],16);body=pointer.owned(image,entry)
     formatter_name=wrapper.name+'+'+wrapper.name.rsplit('.',1)[-1]+'Formatter'
     formatter,=image.named_type_definitions[formatter_name]
@@ -69,15 +85,24 @@ def derive_transport(image,pins):
     for p,name,kind in zip(md.parameters_for(method),('MemoryPack.MemoryPackReader',wrapper.name),(17,18),strict=True):
         raw=image.pe.bytes_at_va(ctx.type_pointer(p.type_index),16)
         need('actual-nominal-byref',(name,bytes((kind,32))),(ctx.type_name(p.type_index),raw[10:12]))
-    header=_one_call(image,body,bytes.fromhex('488d55386644896538488bcfe8'),'header')
-    barrier=_one_call(image,body,bytes.fromhex('4c8923488bcbe8'),'barrier')
-    header_source=pointer.owned(image,header);offsets=scalar.reader_offsets(image,LABEL)
-    headers={marker:enclosing_header(header_source['regions'],header,offsets,marker=marker)for marker in('short','false')}
-    first=int(switch['entries'][TAGS[0]]['bodyVa'],16)
-    raw=image.pe.bytes_at_va(first+10,5);need('actual-cast-E8',b'\xe8',raw[:1])
-    cast=first+15+int.from_bytes(raw[1:],'little',signed=True)
-    cast_source=pointer.owned(image,cast)
-    cast_program=compatible_list_cast(cast_source['regions'],cast,0,null=True)
+    offsets=scalar.reader_offsets(image,LABEL);first=int(switch['entries'][TAGS[0]]['bodyVa'],16)
+    current=is_current_finder(body['regions'],entry)
+    if current:
+        # inlined header and isinst merge: no header helper and no cast helper are called on
+        # the admitted paths; the barrier is the one call after the shared output store
+        header=None;barrier=_one_call(image,body,bytes.fromhex('498906498bcee8'),'barrier')
+        header_source=dict(windows=None);headers=dict(inline=dict(readerOffsets=offsets))
+        cast=None;cast_source=dict(windows=None);cast_program=None
+        inline=current_inline_tag(image,body,entry)
+    else:
+        header=_one_call(image,body,bytes.fromhex('488d55386644896538488bcfe8'),'header')
+        barrier=_one_call(image,body,bytes.fromhex('4c8923488bcbe8'),'barrier')
+        header_source=pointer.owned(image,header)
+        headers={marker:enclosing_header(header_source['regions'],header,offsets,marker=marker)for marker in('short','false')}
+        raw=image.pe.bytes_at_va(first+10,5);need('actual-cast-E8',b'\xe8',raw[:1])
+        cast=first+15+int.from_bytes(raw[1:],'little',signed=True)
+        cast_source=pointer.owned(image,cast)
+        cast_program=compatible_list_cast(cast_source['regions'],cast,0,null=True)
     core=json.loads((CONTRACTS_DIR/'npc_runtime_native.json').read_bytes())
     generic=json.loads((CONTRACTS_DIR/'leveldata_npc_patrol_native.json').read_bytes())
     need('current-reference-packable-build',pins,core['nativeInputs']);need('current-reference-routes-build',pins,generic['nativeInputs'])
@@ -90,12 +115,14 @@ def derive_transport(image,pins):
         need('exact-selected-nominal-leaf:'+str(tag),CHILDREN[tag],child.wrapped_type)
         need('direct-indexed-table-case',selected['targetVa'],selected['bodyVa'])
         at=int(selected['bodyVa'],16);thunk=None;selected_symbols=dict(symbols)
-        if image.pe.bytes_at_va(at+23,3)!=bytes.fromhex('488b15'):
+        if current:program=finder_program_current(body['regions'],entry,selected_symbols,tag=tag,count=count,table=table,
+            selected=at,offsets=offsets,inline_tag=inline)
+        elif image.pe.bytes_at_va(at+23,3)!=bytes.fromhex('488b15'):
             raw=image.pe.bytes_at_va(at+23,5)
             need('actual-closed-reader-E8',b'\xe8',raw[:1]);actual=at+28+int.from_bytes(raw[1:],'little',signed=True)
             thunk=closed_packable_thunk_program(image.pe.bytes_at_va(actual,12),actual,packable)
             selected_symbols['closedPackable']=actual
-        program=finder_program(body['regions'],entry,selected_symbols,tag=tag,count=50,table=table,selected=at)
+        if not current:program=finder_program(body['regions'],entry,selected_symbols,tag=tag,count=count,table=table,selected=at)
         context=program['childUsage']['instruction']if program['childUsage']is not None else thunk['contextInstruction']
         usage=derive_typed_usage_context(image,context-base,label=LABEL+'.child')
         typed=bind_typed_read(image,usage,method_name='ReadPackable',argument=child.name,kind=18,reference=True)
@@ -108,7 +135,9 @@ def derive_transport(image,pins):
             originalLineage=original_lineage(image,ctx,child,TYPE),wrapperLineage=_lineage(ctx,md,child.name,wrapper.name),
             tableEntry=dict(rva=table+4*tag-base,rawHex=word.to_bytes(4,'little').hex().upper(),unsignedTargetRva=word),
             concreteChildGrammarAdmitted=False))
-    null=finder_program(body['regions'],entry,symbols,tag=TAGS[0],count=50,table=table,selected=first,ff=True)
+    if current:null=finder_program_current(body['regions'],entry,symbols,tag=TAGS[0],count=count,table=table,
+        selected=first,offsets=offsets,ff=True,inline_tag=inline)
+    else:null=finder_program(body['regions'],entry,symbols,tag=TAGS[0],count=count,table=table,selected=first,ff=True)
     pair=derive_pair(image,TYPE,wrapper.name)
     def forwarder(selected_image,selected_pair,selected_wrapper):
         face,=selected_pair['composition']['interfaces']

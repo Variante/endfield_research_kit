@@ -27,7 +27,7 @@ DEFAULT_CONTRACT=CONTRACTS_DIR/'lipsync_native.json'
 CLONES_CONTRACT=CONTRACTS_DIR/'memorypack_reader_clones_native.json'
 WRAPPER='Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack'
 BOUNDARY={'direct':'Complete selected channel reader, member count, ordered named setter calls and closed ReadArray<float[]> contexts.',
-    'conditional':'Compatible selected array formatter, initialized metadata and valid reader/output storage; the corpus separately proves fifteen count-framed arrays of six finite floats through physical EOF.',
+    'conditional':'Compatible selected array formatter, initialized metadata and valid reader/output storage; the corpus separately proves fifteen count-framed arrays of six non-NaN floats (finite time, value and weights; finite or infinite tangents) through physical EOF.',
     'unresolved':'Live formatter/provider selection, Keyframe consumer semantics, voice ownership and playback selection.'}
 
 

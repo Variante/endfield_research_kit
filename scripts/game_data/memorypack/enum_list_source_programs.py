@@ -42,8 +42,14 @@ def disabled_barrier(regions,entry):
         entryRspRestored=True,normalReturn=True,fullPhysicalExtentProved=False)
 
 
-def list_program(regions,entry,symbols,*,count=0,new=False):
-    need('literal-count-mode',type(count)is int and -1<=count<=3 and type(new)is bool)
+def list_program(regions,entry,symbols,*,count=0,new=False,current=False):
+    """``current``: the reused-list initialized test is emitted as a taken JNE
+    to the version/count reset instead of a fallen-through JE (same ZF=0
+    condition), the empty-count test is a taken JLE to the shared epilogue
+    instead of a taken JG into the loop, and the loop exit falls into that
+    epilogue instead of jumping to it. Every other byte and target is
+    unchanged."""
+    need('literal-count-mode',type(count)is int and -1<=count<=3 and type(new)is bool and type(current)is bool)
     g=BytesPath(regions,entry)
     g.take('4053','57','4154','4157','4883ec38','4c8bfa','4533e4','498bcf',
         '4489642420','488d542420','4489642468','498bd9','498bf8')
@@ -64,12 +70,14 @@ def list_program(regions,entry,symbols,*,count=0,new=False):
             g.call(symbols['capacity']);g.take('488bcf','48892f');g.call(symbols['barrier'])
         else:
             g.take('488b4320','488b2f','488b88c0000000','488b4110','4c396020')
-            g.branch('0f84',False)
+            if current:g.branch('75',True,1)
+            else:g.branch('0f84',False)
             g.take('ff451c','44896518');g.jump('e9')
         provider_cell=g.relative('488b0d');g.take('4439a1e0000000');g.branch('0f84',False)
         g.take('488b4320','488b88c0000000','488b4918')
         g.call(symbols['elementProvider']);g.take('488be8','458bf4','85f6')
-        g.branch('7f',count>0,1)
+        if current:g.branch('7e',count<=0,1)
+        else:g.branch('7f',count>0,1)
         for i in range(count):
             g.take('4489642468','4885ed');g.branch('74',False,1)
             g.take('4c8d4c2468','4d8bc7','488bd5')
@@ -80,10 +88,10 @@ def list_program(regions,entry,symbols,*,count=0,new=False):
             g.take('488b4320','418bd5','498bcc','4c8b80c0000000','4d8b4030')
             g.call(symbols['add']);g.take('41ffc6','41bc00000000','443bf6')
             g.branch('7c',i+1<count,1)
-        if count:g.jump('e9')
+        if count and not current:g.jump('e9')
         g.take('4c8b6c2478','488b6c2460','4c8b742430','488b742470')
     g.take('4883c438','415f','415c','5f','5b','c3')
-    return dict(selectedBytes=g.seen,countWitness=count,newList=new,
+    return dict(selectedBytes=g.seen,countWitness=count,newList=new,codegen='current'if current else'legacy',
         elementCallbacks=len(element_sites),elementCallbackSites=element_sites,
         providerClassCell=provider_cell,headerWireBytes=4,signedCountBits=32,
         nullCount=-1,reader='unchanged incoming RDX saved R15 to element R8',
@@ -127,8 +135,12 @@ def spare_add(regions,entry):
         spareCapacityRequired=True,entryRspRestored=True,normalReturn=True)
 
 
-def element_provider(regions,entry,*,cold_context=False):
-    need('literal-provider-context-path',type(cold_context)is bool)
+def element_provider(regions,entry,*,cold_context=False,current=False):
+    """``current``: before the backend call the provider class is guarded by an
+    inlined method-metadata flag (selected already set) and a second
+    class-initialized test on the same provider cell; both select the
+    fall-through, so the backend still receives the unchanged type handle."""
+    need('literal-provider-context-path',type(cold_context)is bool and type(current)is bool)
     g=BytesPath(regions,entry)
     g.take('48895c2410','57','4883ec20','4883793800','488bf9')
     g.branch('74',cold_context,1)
@@ -142,7 +154,13 @@ def element_provider(regions,entry,*,cold_context=False):
     type_cell=g.relative('488b0d')
     g.take('488b5f38','83b9e000000000','488b1b');g.branch('0f84',False)
     g.take('33d2','488bcb');type_handle=g.relative('e8')
-    provider_cell=g.relative('488b0d');g.take('488bd8','83b9e000000000');g.branch('74',False,1)
+    provider_cell=g.relative('488b0d');g.take('488bd8','83b9e000000000')
+    method_flag=None
+    if current:
+        g.branch('0f84',False);method_flag=g.relative('803d')+1;g.take('00');g.branch('0f84',False)
+        need('same-provider-cell-reinitialized-check',g.relative('488b0d')==provider_cell)
+        g.take('83b9e000000000');g.branch('0f84',False)
+    else:g.branch('74',False,1)
     g.take('488bcb');backend=g.relative('e8')
     g.take('488b4f38','ba01000000','488bd8');resolve_class=g.relative('e8')
     g.take('4885db');g.branch('0f84',False)
@@ -150,7 +168,7 @@ def element_provider(regions,entry,*,cold_context=False):
     g.take('84c0');g.branch('0f84',False)
     g.take('488bc3','488b5c2438','4883c420','5f','c3')
     need('provider-cold-hot-same-usage-classes',not cold_context or metadata_cells==[provider_cell,type_cell])
-    return dict(selectedBytes=g.seen,entry=entry,coldContext=cold_context,
+    return dict(selectedBytes=g.seen,entry=entry,coldContext=cold_context,codegen='current'if current else'legacy',methodMetadataFlag=method_flag,
         metadataUsageCells=metadata_cells,actualMetadataInitializer=metadata,
         actualMethodContextInitializer=initialize,systemTypeClassCell=type_cell,
         providerClassCell=provider_cell,actualTypeFromHandle=type_handle,actualBackend=backend,

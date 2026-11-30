@@ -50,13 +50,21 @@ def require_source(native,pins,context,source_rva):
    raw=bytes.fromhex(h);matches=[w for w in windows if w.get('startRva')==at and w.get('endRva',0)-at==len(raw)]
    need('exact-'+name+'-window-hash',len(matches)==1 and hashlib.sha256(raw).hexdigest().upper()==matches[0].get('sha256'))
   regions[name]=[(base+a,bytes.fromhex(h))for a,h in items]
- symbols={k:base+v for k,v in p['sourceSymbolsRva'].items()}
- replay=child.read_value_program(regions['actual'],base+source_rva,symbols)
- need('complete-actual-ReadValue-to-RAX-byte-replay',norm(replay)==program)
- replay=child.raw8_program(regions['raw8'],symbols['raw8'],p['readerOffsets'])
- need('complete-actual-raw8-Reader-and-frame-replay',norm(replay)==p.get('raw8'))
- replay=child.callback_program(regions['callbackPrefix'],symbols['callback'],symbols['raw8'])
- need('exact-owned-callback-normal-tail',norm(replay)==p.get('canonicalCallback')and replay.get('physicalFunctionExtentProved')is False)
+ symbols={k:(None if v is None else base+v)for k,v in p['sourceSymbolsRva'].items()}
+ if symbols['raw8']is None:
+  replay=child.read_value_program_current(regions['actual'],base+source_rva,symbols,p['readerOffsets'])
+  need('complete-actual-ReadValue-to-RAX-byte-replay',norm(replay)==program and replay.get('inlineRaw8')is True)
+  replay=child.callback_inline_raw8_program(regions['raw8'],symbols['callback'],p['readerOffsets'])
+  need('complete-actual-raw8-Reader-and-frame-replay',norm(replay)==p.get('raw8'))
+  need('exact-owned-callback-normal-tail',norm(replay)==p.get('canonicalCallback')and replay.get('physicalFunctionExtentProved')is False
+   and dict(regions['callbackPrefix']).get(symbols['callback'])==dict(regions['raw8']).get(symbols['callback'],b'')[:28])
+ else:
+  replay=child.read_value_program(regions['actual'],base+source_rva,symbols)
+  need('complete-actual-ReadValue-to-RAX-byte-replay',norm(replay)==program)
+  replay=child.raw8_program(regions['raw8'],symbols['raw8'],p['readerOffsets'])
+  need('complete-actual-raw8-Reader-and-frame-replay',norm(replay)==p.get('raw8'))
+  replay=child.callback_program(regions['callbackPrefix'],symbols['callback'],symbols['raw8'])
+  need('exact-owned-callback-normal-tail',norm(replay)==p.get('canonicalCallback')and replay.get('physicalFunctionExtentProved')is False)
  return base
 
 

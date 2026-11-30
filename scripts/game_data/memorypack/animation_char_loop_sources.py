@@ -46,7 +46,7 @@ def compose(collection,union,pins,*,parent_binding,callback_binding):
         and cap.get('selectedStoredByteGrammarAdmitted')is True and cap.get('ordinaryBaseAdapterAdmitted')is True
         and cap.get('inheritedBaseConversionsAdmitted')is True
         and cap.get('compatibleExistingWrapperAdmitted')is False
-        and cap.get('declaredUnionEntries')==48 and cap.get('allDeclaredTagsCovered')is False
+        and cap.get('declaredUnionEntries')in(48,49) and cap.get('allDeclaredTagsCovered')is False
         and cap.get('collectionParentAdmitted')is False and cap.get('wholeOwnerAdmitted')is False)
     routes=cap.get('selectedRoutes',[])
     need('only-actual-char-animation-tag',len(routes)==1 and routes[0].get('tag')==8

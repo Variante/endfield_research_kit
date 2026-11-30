@@ -136,22 +136,31 @@ def owner_program(regions, entry, original, fields, offsets, *, image_base):
 
 
 def derive(image,pins):
-    """Authenticate both nominal owners and every selected source/store join."""
+    """Authenticate both nominal owners and every selected source/store join.
+
+    The current generated ``LevelScriptData`` formatter reads each member with
+    one source call and stores it through the member's ``set___X__`` setter;
+    ``record_sources.ordered_record`` proves the member-count header, the
+    ordered source calls, typed reader requests and each setter's exact field
+    store. ``LevelScriptBriefData`` is fully inlined: ``direct_store_record``
+    proves its ordered inline loads, source calls and guarded field stores,
+    using the null-failure thunk and write barrier proven by the root setters.
+    Only the selected normal path is proved; cold fallbacks are not admitted.
+    """
+    import hashlib,json
     from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext
     from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context
     from scripts.game_data.il2cpp.protocol import canonical_type_name,native_enum_members
     from scripts.game_data.levelscript_family_regenerate import Build
-    from scripts.game_data.memorypack.pointer_param import owned,methods
-    from scripts.game_data.memorypack import scalar_param_native as scalar,primitive_param,pooled_source_helper
-    from scripts.game_data.memorypack.vector_layout import vector_recorder
+    from scripts.game_data.memorypack.pointer_param import methods
+    from scripts.game_data.memorypack import pooled_source_helper,record_sources
+    from scripts.game_data.skill_custom_root_motion_regenerate import prove_primitive
     build=Build(image,pins);ctx=NativeReferenceContext(image);base=image.pe.image_base
-    offsets=scalar.reader_offsets(image,'levelscriptOwner');record=vector_recorder(image)
-    proofs={};targets={}
+    proofs={};targets={};nre=barrier=None
     for original,plan in((ROOT,ROOT_FIELDS),(BRIEF,BRIEF_FIELDS)):
         wrapper,=[w for w in build.wrappers.values()if w.wrapped_type==original]
         if ctx.is_value_type(original)or ctx.field(wrapper.name+'::__instance')!=(wrapper.name,original,16):
             raise ValueError('levelscriptOwner.reference-owner-holder')
-        mm=methods(image,wrapper);primitive_param.reader_abi(image,ctx,mm['Deserialize'],wrapper)
         fields=[]
         for member,(name,kind)in zip(wrapper.members,plan,strict=True):
             if member.name!=name:raise ValueError('levelscriptOwner.metadata-order:'+original)
@@ -159,40 +168,76 @@ def derive(image,pins):
             actual=ctx.field(owner+'::'+name)
             if actual[1]!=member.declared_type:raise ValueError('levelscriptOwner.metadata-field-type:'+name)
             fields.append(dict(name=name,typeName=member.declared_type,kind=kind,offset=actual[2]))
-        method=mm['Deserialize'];entry=image.method_pointer_va(method);body=owned(image,entry)
-        program=owner_program(body['regions'],entry,original,fields,offsets,image_base=base)
+        method=methods(image,wrapper)['Deserialize'];entry=image.method_pointer_va(method)
+        body=image.body_index.body(wrapper.name,'Deserialize')
+        if body.pointer!=entry:raise ValueError('levelscriptOwner.body-entry:'+original)
+        spans=[(body.pointer,body.size)]+sorted(image.body_index.chained_fragments.get(body.pointer,()))
+        selected=[(at,image.pe.bytes_at_va(at,size).hex().upper())for at,size in spans]
+        windows=[dict(startRva=at-base,endRva=at+size-base,
+                      sha256=hashlib.sha256(image.pe.bytes_at_va(at,size)).hexdigest().upper(),
+                      boundary='complete owned reader coverage')for at,size in spans]
+        reads=[]
+        if original==ROOT:
+            reviewed=dict(wrapperName=wrapper.name,typeName=original,fields=[[f['name'],f['typeName']]for f in fields])
+            record=record_sources.ordered_record(build,reviewed)
+            for field,row in zip(fields,record['orderedReads'],strict=True):
+                usage=row['typedContext']
+                reads.append(dict(fieldName=field['name'],kind=field['kind'],sourceCall=base+row['readRva'],
+                    sourceTarget=base+row['targetRva'],storeOffset=row['storeOffset'],setterStore=row['setterStore'],
+                    proof=row['proof'],typedUsage=None if usage is None else dict(instruction=base+usage['instructionRva'])))
+                if field['kind']=='reference':
+                    nre=nre or row['setterStore']['nullFailure'];barrier=barrier or row['setterStore']['barrier']
+            header=record['memberCountInstruction']
+        else:
+            if nre is None or barrier is None:raise ValueError('levelscriptOwner.brief-needs-root-store-thunks')
+            record=record_sources.direct_store_record(image,body.pointer,body.size,member_count=len(fields),
+                null_failure=base+nre,barrier=base+barrier)
+            for field,row in zip(fields,record['stores'],strict=True):
+                inline=row['source']=='inline'
+                if inline and (field['kind'],row['width'])not in(('path-hash64',8),('enum32',4),('int32',4),('uint64',8)):
+                    raise ValueError('levelscriptOwner.inline-width:'+field['name'])
+                if field['kind']=='reference'and not row['reference']:
+                    raise ValueError('levelscriptOwner.reference-store-barrier:'+field['name'])
+                reads.append(dict(fieldName=field['name'],kind=field['kind'],
+                    sourceCall=None if inline else base+row['callRva'],
+                    sourceTarget=None if inline else base+row['target'],
+                    inlineLoad=dict(loadRva=row['loadRva'],width=row['width'])if inline else None,
+                    storeOffset=row['storeOffset'],proof='inline-little-endian-load'if inline else'ordered-source-call',
+                    typedUsage=None if row.get('typedUsageRva')is None else dict(instruction=base+row['typedUsageRva'])))
+            header=record['header']
         usages=[]
-        for field,read in zip(fields,program['orderedReads'],strict=True):
+        for field,read in zip(fields,reads,strict=True):
             kind=field['kind'];target=read['sourceTarget']
+            if read['storeOffset']!=field['offset']:raise ValueError('levelscriptOwner.store-offset:'+field['name'])
+            if kind=='reference'and read['typedUsage']is None:
+                raise ValueError('levelscriptOwner.reference-needs-typed-request:'+field['name'])
             if read['typedUsage']is not None:
                 usage=derive_typed_usage_context(image,read['typedUsage']['instruction']-base,label='levelscriptOwner')
                 expected='ReadUnmanaged'if kind=='enum32'else'ReadValue'if field['name']=='actionMap'else'ReadPackable'
                 if (usage.get('tag'),usage.get('typeName'),usage.get('methodName'),usage.get('classArguments'),
                     [canonical_type_name(t)for t in usage.get('methodArguments',[])])!=(6,'MemoryPack.MemoryPackReader',expected,[],[canonical_type_name(field['typeName'])]):
                     raise ValueError('levelscriptOwner.exact-typed-request:'+field['name'])
-                if expected!='ReadUnmanaged':build.prove_reader_clone_target(target,'MemoryPack.MemoryPackReader.'+expected,result_abi='reference')
                 usages.append(usage)
             if kind=='enum32':
                 underlying=ctx.field(field['typeName']+'::value__')
                 if underlying[1]!='int' or not ctx.is_value_type(field['typeName']):
                     raise ValueError('levelscriptOwner.enum-int32-backing:'+field['name'])
-            if kind!='reference':targets.setdefault(kind,set()).add(target)
+            if kind!='reference'and target is not None:targets.setdefault(kind,set()).add(target)
+        program=dict(originalType=original,memberCount=len(fields),memberHeader=header,
+            selectedBytes=selected,orderedReads=reads,normalReturn=True,entryFrameRestored=True,existingWrapper=True,
+            childGrammarAdmitted=False,liveFormatterSelectionObserved=False)
         proofs[original]=dict(wrapperName=wrapper.name,fields=fields,
-            method=[method.index,wrapper.name,'Deserialize',entry-base],windows=body['windows'],
+            method=[method.index,wrapper.name,'Deserialize',entry-base],windows=windows,
             program=program,typedUsages=usages)
     primitives={}
+    shapes={'bool':'bool-byte','int32':'int32','enum32':'int32','uint64':'uint64','float':'float'}
     for kind,pointers in targets.items():
         if len(pointers)!=1:raise ValueError('levelscriptOwner.one-primitive-target:'+kind)
-        target,=pointers;source=record(target-base)
+        target,=pointers
         if kind=='pool':checked=pooled_source_helper.validate_on_image(image,target,pins)
-        elif kind=='bool':checked=scalar.boolean_source(image,source,offsets,'levelscriptOwner.bool')
-        elif kind in('int32','enum32','uint64'):
-            checked=scalar.integer_source(image,source,offsets,'levelscriptOwner.'+kind,width=8 if kind=='uint64'else 4)
-        elif kind=='float':checked=primitive_param.single_source(image,source,offsets)
-        elif kind=='path-hash64':checked=scalar.advance_source(image,record(target-base,fragments=True),offsets,'levelscriptOwner.path-hash64')
+        elif kind in shapes:prove_primitive(image,target,shapes[kind]);checked='little-endian-'+shapes[kind]+'-load'
         else:raise ValueError('levelscriptOwner.unreviewed-primitive:'+kind)
-        primitives[kind]=dict(targetRva=target-base,source=source,proof=checked)
-    import json
+        primitives[kind]=dict(targetRva=target-base,proof=checked)
     component_enum='Beyond.Gameplay.InteractiveComponentType'
     component,=[r for r in native_enum_members(image.metadata,image.body_index.enum_defaults,
         image.pe,image.registration,component_enum)if r['name']=='NarrativeComponent']

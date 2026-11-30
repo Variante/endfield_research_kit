@@ -76,6 +76,24 @@ def derive(image,fact):
   elif c['model']=='entry'and proof['typedDictionaryUsage']:
    u=derive_typed_usage_context(image,proof['typedDictionaryUsage']['site']-base,label=LABEL);d=profile['wrappers'][1];need('typed-entry-list-call',('MemoryPack.MemoryPackReader','ReadPackable',[],[d['members'][0][1]]),(u['typeName'],u['methodName'],u['classArguments'],u['methodArguments']))
  main,=[r['proof']for r in proofs if r['model']=='root'];fields=profile['fieldPlan'];need('actual-root-field-plan',fields,[dict(name=m.name,type=m.declared_type,mode='out8'if m.name in('bodyTypeActDataDict','subPerformEntries')else'reference'if m.kind in('list','object')else'enum'if m.kind=='enum'else'float'if m.kind=='float32'else m.kind,offset=ctx.field(profile['original']+'::'+m.name)[2],source=m.name if m.name in('bodyTypeActDataDict','subPerformEntries')else'packable'if m.kind=='list'else'reference'if m.kind=='object'else'enum'if m.kind=='enum'else'float'if m.kind=='float32'else m.kind)for m in build.wrappers[profile['wrapper']].members]);rec=vector_recorder(image);o=scalar.reader_offsets(image,LABEL)
+ if 'setterTargets' in main:
+  primitive_param.object_header_source(image,rec(main['headerTarget']-base,fragments=True),o)
+  w_root=build.wrappers[profile['wrapper']];root_barrier=next(c['args'][2]['barrier']for c in profile['calls']if c['program']=='rootCtor')
+  for m,f,st in zip(w_root.members,fields,main['setterTargets'],strict=True):
+   sm=md.methods[m.method_index];need('root-owned-setter:'+f['name'],image.method_pointer_va(sm),st)
+   scalar.owned_method_abi(image,ctx,sm.index,w_root.type_definition,('void',1,False),[(f['type'],21 if f['type'].startswith(('System.Collections.Generic.List`1<','Beyond.SerializeFieldDictionary`2<'))else 18 if f['mode']=='reference'else 17 if f['mode']=='enum'else 12 if f['mode']=='float'else 2,f['mode']in('reference','out8'))],LABEL+'.rootSetter')
+   off=f['offset']
+   if f['mode']in('reference','out8'):
+    sraw=image.pe.bytes_at_va(st,38)
+    need('root-ref-setter-head:'+f['name'],bytes.fromhex('4883ec28488b49104885c974'),sraw[:12])
+    if off<128:body_exp=b'\x48\x89\x51'+bytes((off,))+b'\x48\x83\xc1'+bytes((off,))+b'\x48\x83\xc4\x28'
+    elif off==128:body_exp=b'\x48\x89\x91'+off.to_bytes(4,'little')+b'\x48\x83\xe9\x80\x48\x83\xc4\x28'
+    else:body_exp=b'\x48\x89\x91'+off.to_bytes(4,'little')+b'\x48\x81\xc1'+off.to_bytes(4,'little')+b'\x48\x83\xc4\x28'
+    tail_pos=13+len(body_exp);need('root-ref-setter-body:'+f['name'],body_exp,sraw[13:tail_pos]);need('root-ref-setter-barrier:'+f['name'],(0xe9,root_barrier),(sraw[tail_pos],st+tail_pos+5+int.from_bytes(sraw[tail_pos+1:tail_pos+5],'little',signed=True)))
+   else:
+    store=((b'\x88\x50'+bytes((off,)))if off<128 else(b'\x88\x90'+off.to_bytes(4,'little')))if f['mode']=='bool'else((b'\xf3\x0f\x11\x48'+bytes((off,)))if off<128 else(b'\xf3\x0f\x11\x88'+off.to_bytes(4,'little')))if f['mode']=='float'else((b'\x89\x50'+bytes((off,)))if off<128 else(b'\x89\x90'+off.to_bytes(4,'little')))
+    store+=b'\x48\x83\xc4\x28\xc3';sraw=image.pe.bytes_at_va(st,19+len(store))
+    need('root-scalar-setter:'+f['name'],(bytes.fromhex('4883ec28488b41104885c07506'),0xe8,0xcc,store),(sraw[:13],sraw[13],sraw[18],sraw[19:]))
  for f,t in zip(fields,main['fields'],strict=True):
   contexts=[derive_typed_usage_context(image,c['instruction']-base,label=LABEL)for c in t['contextCells']]
   for u in contexts:

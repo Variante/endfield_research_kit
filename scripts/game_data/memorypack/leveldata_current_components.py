@@ -60,7 +60,6 @@ def derive(image,pins,owners,children):
     proofs['splines']=leveldata_spline_sources.derive(image,pins,owner)
     proofs['locks']=leveldata_lock_sources.derive(image,pins,owner)
     proofs['water']=leveldata_water_sources.derive(image,pins,owner)
-    proofs['mapVolumes']=leveldata_map_region_sources.derive(image,pins,owner)
     proofs['attractPoints']=leveldata_attract_point_sources.derive(image,pins,owner)
     proofs['npcGroups']=leveldata_npc_group_sources.derive(image,pins,owner)
     proofs['wayPoints']=leveldata_waypoint_sources.derive(image,pins,owner)
@@ -72,6 +71,8 @@ def derive(image,pins,owners,children):
     proofs['enemies']=leveldata_enemy_sources.derive(image,pins,owner)
     proofs['factoryConfig']=leveldata_factory_config_sources.derive(image,pins,owner)
     proofs['conditions']=leveldata_condition_components.derive(image,pins)
+    proofs['mapVolumes']=leveldata_map_region_sources.derive(image,pins,owner,
+        condition=dict(nativeInputs=pins,capabilities={leveldata_condition_components.CAP:proofs['conditions']['capability']}))
     proofs['levelWideConditions']=leveldata_condition_global_var_sources.derive_opt_in(image,pins)
     need('same-independent-LevelWide-default-condition-graph',proofs['conditions']['capability'],
         proofs['levelWideConditions']['capability']['baseCapability'])

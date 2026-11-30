@@ -75,9 +75,10 @@ def receipts_from_root(data, *, operation, source, logical_sha256, root):
     concrete = [r for r in root['records'] if r.get('kind') == TYPE]
     if concrete:
         _selected, program = current_program(operation)
+        expected_members = program['memberCount']
         for record in concrete:
             fields = record['fields']; start, end = record['start'], record['end']
-            if (not 0 <= start < end <= len(data) or data[start] != 20 or len(fields) != 20 or fields[0]['start'] != start + 1
+            if (not 0 <= start < end <= len(data) or data[start] != expected_members or len(fields) != expected_members or fields[0]['start'] != start + 1
                     or fields[-1]['end'] != end or any(a['end'] != b['start'] for a,b in zip(fields,fields[1:]))
                     or [r['fieldName'] for r in fields] != [r['fieldName'] for r in program['reads']]):
                 raise ValueError('currentAction: concrete EffectActionData source span differs')

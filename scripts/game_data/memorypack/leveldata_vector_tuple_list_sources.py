@@ -44,7 +44,10 @@ def list_program(regions,entry,s,*,count):
  else:
   g.take('4c89a424a8000000','48899c2490000000','4889bc24a0000000','4c896c2460','448ba42498000000','49392e');g.branch('0f85',False)
   g.take('488b4e20','33d2','488b89c0000000');g.call(s['context']);g.take('488bc8');g.call(s['allocate'])
-  g.take('488bd8','4885c0');g.branch('75',True,1)
+  g.take('488bd8','4885c0')
+  # legacy: JNE over the inline null-allocation throw; current: JE to an out-of-line throw
+  if g.bytes.get(g.at)==0x0f:g.branch('0f84',False)
+  else:g.branch('75',True,1)
   g.take('488b4e20','488b91c0000000','488b4a08','48396920');g.branch('0f84',False)
   g.take('488b4620','418bd4','488bcb','4c8b80c0000000','4d8b4008');g.call(s['constructor'])
   g.take('498bce','49891e');g.call(s['barrier']);provider=g.relative('488b0d')
@@ -53,7 +56,9 @@ def list_program(regions,entry,s,*,count):
   if count:
    selected=g.relative('4c8d2d')
    if selected!=s['callback']:raise ValueError('storyVectorTupleList.exact-compared-ValueTuple-callback')
-   g.take('6690')
+   # loop-head alignment padding: legacy 2-byte NOP, current 4-byte NOP; head is 16-aligned
+   g.take('0f1f4000' if g.bytes.get(g.at)==0x0f else '6690')
+   if g.at%16:raise ValueError('storyVectorTupleList.aligned-loop-head')
   for index in range(count):
    g.take('33c0','0f57c0','4889442450','0f11442440','4885db');g.branch('0f84',False)
    g.take('488b0b');g.call(s['prepare'])
@@ -180,11 +185,13 @@ def derive(image,pins,*,typed_request,call_target):
  constructor_registration=ge.resolve(slots[1]['methodSpec'][0],[TYPE],[])
  check('actual-exact-closed-constructor-entry',constructor_registration['pointer'],symbols['constructor'])
  provider=sources['provider'];calls=normal_call_targets(provider['rows'])
- check('provider-complete-normal-call-scope',9,len(calls))
+ # legacy owns its inline cold initializers (9 normal calls, typeHandle fifth);
+ # the current layout moves them out of line (4 warm calls, typeHandle first).
+ check('provider-complete-normal-call-scope',True,len(calls)in(9,4))
  provider_symbols=dict(zip(('backend','indexed','cast'),calls[-3:],strict=True))
  # Full actual provider program checks these concrete call positions, not an
  # equivalence with the differently registered GetFormatter specialization.
- provider_symbols['typeHandle']=calls[4]
+ provider_symbols['typeHandle']=calls[4]if len(calls)==9 else calls[0]
  provider_program=value_provider48_program(provider['regions'],provider['pointer'],provider_symbols)
  provider_context=sy.context(slots[3]['methodSpec'][0],is_method=True);validate_generic_contexts(image,[provider_context],label='storyVectorTupleList.provider')
  ps={r['relativeSlot']:r for r in provider_context['entries']};check('provider-owned-slots',[0,1],sorted(ps))

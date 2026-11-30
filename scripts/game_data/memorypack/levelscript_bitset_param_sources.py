@@ -11,7 +11,7 @@ from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
 
 TYPE='Beyond.Gameplay.Actions.Param`1<Beyond.GEnums.BitsetType>'
 VALUE='Beyond.GEnums.BitsetType'
-VALUES=(VALUE,'Beyond.Gameplay.View.ETrackCameraTargetType')
+VALUES=(VALUE,'Beyond.Gameplay.View.ETrackCameraTargetType','Beyond.Gameplay.CommonMaskCustomType')
 TYPES=tuple('Beyond.Gameplay.Actions.Param`1<'+value+'>'for value in VALUES)
 LABEL='levelscriptBitsetParam'
 SCHEMA='endfield.levelscript-bitset-param-source.v1'

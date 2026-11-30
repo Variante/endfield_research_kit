@@ -14,6 +14,54 @@ def read_packable(regions,entry,s):
 
 
 
+PACKABLE_EVENTS=[('mov','$providerClass'),('mov','$typeClass'),('call','$classFromType'),('mov','$cache'),
+    ('icall','$enter'),('call','$hash'),('call','$compare'),('call','$compare'),('icall','$leave'),
+    ('mov','$providerClass'),('cmp','$providerReady'),('mov','$providerClass'),('call','$backend'),
+    ('imm','edx',1),('call','$context'),('call','$assignable'),('imm','ecx',5),('call','$dispatch'),('ret',)]
+
+
+def read_packable_events_from_rows(family_decoded_rows,entry_va,s):
+    from scripts.game_data.il2cpp.ordered_events import events_from_rows,match
+    va=lambda r:int(r['va'],16)if isinstance(r['va'],str)else r['va']
+    ordered=sorted(family_decoded_rows,key=va)
+    got=match(events_from_rows(ordered,label='modelViewPackable.events'),PACKABLE_EVENTS,label='modelViewPackable.events')
+    for key in('classFromType','hash','compare','backend','assignable','dispatch'):
+        if got[key]!=s[key]:raise ValueError(f'modelViewPackable.events.symbol:{key}:{got[key]:#x}!={s[key]:#x}')
+    rows=[]
+    for r in ordered:
+        rows.append(r)
+        if str(r['text']).startswith('ret'):break
+    texts=[str(r['text'])for r in rows]
+    def at_call(target):
+        hits=[i for i,t in enumerate(texts)if t==f'call {target:#x}']
+        if len(hits)!=1:raise ValueError(f'modelViewPackable.events.call-site:{target:#x}:{len(hits)}')
+        return hits[0]
+    b=at_call(s['backend']);a=at_call(s['assignable']);d=at_call(s['dispatch'])
+    need=lambda name,ok:None if ok else(_ for _ in()).throw(ValueError('modelViewPackable.events.'+name))
+    need('backend-argument',texts[b-1].startswith('mov rcx, ')and texts[b-1]!='mov rcx, rax')
+    holder=texts[b+1].split()[1].rstrip(',');need('backend-result',texts[b+1]=='mov '+holder+', rax')
+    need('assignable-arguments',texts[a-2:a]==['mov rdx, rax',f'mov rcx, [{holder}]'])
+    need('assignable-predicate',texts[a+1:a+3]==['test al, al',texts[a+2]]and texts[a+2].startswith('je '))
+    local=texts[d-3].split(', ',1)
+    need('dispatch-arguments',texts[d-4]=='mov ecx, 0x5'and local[0]=='lea r9'and texts[d-1]==f'mov rdx, {holder}'and texts[d-2].startswith('mov r8, '))
+    need('dispatch-result',texts[d+1]=='mov rax, '+local[1])
+    zero=[t for t in texts if t==f'mov qword {local[1]}, 0x0']
+    need('zero-local',len(zero)==1)
+    site=next(va(rows[i])for i in range(b-1,-1,-1)if f'=> {got["providerClass"]:#x}]'in texts[i])
+    return dict(profile='reference-read-packable-inlined-backend.v1',entry=entry_va,eventsMatched=len(PACKABLE_EVENTS),
+        providerClassCell=got['providerClass'],providerSite=site,providerReadyFlag=got['providerReady'],
+        typeClassCell=got['typeClass'],cache=dict(cell=got['cache'],enterCell=got['enter'],leaveCell=got['leave']),
+        contextHelper=got['context'],formatterSlot=5,zeroLocalStores=zero,dispatchLocal=local[1],
+        backendInlined=True,returnValue='complete dispatch local8 to RAX',evidenceBoundary='direct structural',
+        condition='T is a reference type and compatible initialized current MethodInfo contexts are supplied; coherent current type cache whose probe matches T; normal noninterfering hash/compare/monitor/backend/context/predicate/callback Win64 effects. Register dataflow outside the pinned rows, cache contents, runtime inflation/live/default provider choice and all unselected paths remain unproved.')
+
+
+def read_packable_events(image,entry_rva,s):
+    """Codegen-agnostic proof of the reference ReadPackable clone whose backend forwarder is inlined."""
+    from scripts.game_data.il2cpp.field_events import family_rows
+    return read_packable_events_from_rows(family_rows(image,entry_rva),image.pe.image_base+entry_rva,s)
+
+
 def backend_forwarder(regions,entry,backend):
  g=BytesPath(regions,entry);g.take('4053','4883ec20');flag=g.relative('803d');g.take('00','488bd9');g.branch('74',False,1);site=g.at;provider=g.relative('488b0d');g.take('83b9e000000000');g.branch('74',False,1);g.take('488bcb','4883c420','5b')
  if g.relative('e9')!=backend:raise ValueError('modelViewPackable.backend-tail-target')
@@ -32,8 +80,12 @@ def validate_components(image,pins,fact,reference_routes):
  from scripts.game_data.memorypack.reference_adapter_sources import validate_reference_routes
  def check(name,expected,actual):need('modelViewPackable',name,expected,actual)
  def fail(name,expected,actual):raise ValueError(f'modelViewPackable.{name}:expected={str(expected)[:260]}:actual={str(actual)[:260]}')
- check('schema','endfield.modelview-packable-source-component.v1',fact.get('schema'));check('selected-pins',pins,fact['nativeInputs']);base=image.pe.image_base;entry=base+fact['entryRva'];expected=sorted(tuple(r['runtimeTriple'][:2])for r in image.unwind_index.family(fact['entryRva'])['ranges']);check('complete-owned-ranges',expected,sorted((w['startRva'],w['endRva'])for w in fact['ownedWindows']));image.check_windows(fact['ownedWindows'],label='modelViewPackable')
- core=copy.deepcopy(reference_routes);core['wrappers']=[];common=validate_reference_routes(image,core,[]);symbols={k:base+v for k,v in core['symbolRvas'].items()};regions=[(base+w['startRva'],image.pe.bytes_at_va(base+w['startRva'],w['endRva']-w['startRva']))for w in fact['ownedWindows']];forward=fact['backendForwarder'];check('backend-owned-ranges',sorted(tuple(r['runtimeTriple'][:2])for r in image.unwind_index.family(forward['entryRva'])['ranges']),sorted((w['startRva'],w['endRva'])for w in forward['windows']));image.check_windows(forward['windows'],label='modelViewPackable.backend');backend_regions=[(base+w['startRva'],image.pe.bytes_at_va(base+w['startRva'],w['endRva']-w['startRva']))for w in forward['windows']];forward_proof=backend_forwarder(backend_regions,base+forward['entryRva'],symbols['backend']);symbols['backend']=base+forward['entryRva'];proof=read_packable(regions,entry,symbols);check('same-backend-provider',proof['providerClassCell'],forward_proof['providerClassCell'])
+ check('schema',True,fact.get('schema')in('endfield.modelview-packable-source-component.v1','endfield.modelview-packable-source-component.v2'));check('selected-pins',pins,fact['nativeInputs']);base=image.pe.image_base;entry=base+fact['entryRva'];expected=sorted(tuple(r['runtimeTriple'][:2])for r in image.unwind_index.family(fact['entryRva'])['ranges']);check('complete-owned-ranges',expected,sorted((w['startRva'],w['endRva'])for w in fact['ownedWindows']));image.check_windows(fact['ownedWindows'],label='modelViewPackable')
+ core=copy.deepcopy(reference_routes);core['wrappers']=[];common=validate_reference_routes(image,core,[]);symbols={k:base+v for k,v in core['symbolRvas'].items()};regions=[(base+w['startRva'],image.pe.bytes_at_va(base+w['startRva'],w['endRva']-w['startRva']))for w in fact['ownedWindows']];forward=fact.get('backendForwarder')
+ if forward is None:
+  proof=read_packable_events(image,fact['entryRva'],symbols);forward_proof=dict(inlined=True,providerClassCell=proof['providerClassCell'],providerSite=proof['providerSite'],metadataReadyFlag=proof['providerReadyFlag'])
+ else:
+  check('backend-owned-ranges',sorted(tuple(r['runtimeTriple'][:2])for r in image.unwind_index.family(forward['entryRva'])['ranges']),sorted((w['startRva'],w['endRva'])for w in forward['windows']));image.check_windows(forward['windows'],label='modelViewPackable.backend');backend_regions=[(base+w['startRva'],image.pe.bytes_at_va(base+w['startRva'],w['endRva']-w['startRva']))for w in forward['windows']];forward_proof=backend_forwarder(backend_regions,base+forward['entryRva'],symbols['backend']);symbols['backend']=base+forward['entryRva'];proof=read_packable(regions,entry,symbols);check('same-backend-provider',proof['providerClassCell'],forward_proof['providerClassCell'])
  ctx=NativeReferenceContext(image);md=image.metadata;reader=ctx.index.types['MemoryPack.MemoryPackReader'];provider=ctx.index.types['MemoryPack.MemoryPackFormatterProvider'];methods={}
  for name,owner in(('ReadPackable',reader),('ReadValue',reader),('GetFormatter',provider)):
   method,=[m for m in md.methods_for(owner)if md.string(m.name_index)==name and m.parameter_count==0];methods[name]=method

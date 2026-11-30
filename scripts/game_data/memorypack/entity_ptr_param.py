@@ -73,7 +73,7 @@ def _adapter(image,pins,profile):
  return dict(status='current-entity-shared-and-invoker-selected-transfers-pass-not-admitted',nativeInputs=pins,symbols=symbols,paths=paths,peekSource=peek,nullConsumeSource=consume,boundary='Exact current selected initialized null/positive paths, both factory-bit arms, same reader/output/slot3 context forwarding and unchanged normal returns. Peek consumes zero, null header consumes one and clears40 output bytes. DeserializeNotNull, concrete context/inflater/provider and outer Param remain separate.')
 
 def _conversion(image,pins,profile):
- base=image.pe.image_base;source=profile['actualAdapter'];_require(source['nativeInputs']==pins,"source['nativeInputs']==pins");record=next(r for r in source['records'] if sum(len(p['rows']) for p in r['parts'])==95)
+ base=image.pe.image_base;source=profile['actualAdapter'];_require(source['nativeInputs']==pins,"source['nativeInputs']==pins");record,=[r for r in source['records'] if r['role']=='called-value-or-wrapper-transfer' and 'Beyond.MemoryPack.GenericMemoryPackFormatter`2.DeserializeNotNull' in r['names']]
  actual=sorted(tuple(p['runtimeTriple'][:2]) for p in image.unwind_index.family(record['entryRva'])['ranges']);_require(actual==sorted((p['startRva'],p['endRva']) for p in record['parts']),"actual==sorted((p['startRva'],p['endRva']) for p in record['parts'])");rows=[];windows=[]
  for a,b in actual:
   raw=image.pe.bytes_at_va(base+a,b-a);rows+=decode_string_source_instructions(image.mapper,raw,base+a);windows.append(dict(startRva=a,endRva=b,sha256=hashlib.sha256(raw).hexdigest().upper()))
@@ -81,8 +81,11 @@ def _conversion(image,pins,profile):
  for key,value in zip(keys,calls,strict=True):
   if key in symbols:_require(symbols[key]==value,'symbols[key]==value')
   symbols[key]=value
- proof=conversion_program(rows,symbols);
- return dict(status='complete-current-not-null-transfer-program-pass-not-admitted',nativeInputs=pins,windows=windows,instructions=rows,symbols=symbols,proof=proof,boundary='Complete current transfer program and all local edges, including cold initialization, interface scan/fallback,40-byte result copy and null-wrapper output. Class-context inflation, helper effects, actual typed callee/provider and outer Param remain separate.')
+ island=None
+ if len(actual)>1 and actual[-1][0]>actual[-2][1] and all(actual[i][1]==actual[i+1][0] for i in range(len(actual)-2)):
+  cut=sum(1 for r in rows if int(r['va'],16)<base+actual[-1][0]);island=rows[cut:];rows=rows[:cut]
+ proof=conversion_program(rows,symbols,island=island);
+ return dict(status='complete-current-not-null-transfer-program-pass-not-admitted',nativeInputs=pins,windows=windows,instructions=rows+(island or[]),symbols=symbols,proof=proof,boundary='Complete current transfer program and all local edges, including cold initialization, interface scan/fallback,40-byte result copy and null-wrapper output. Class-context inflation, helper effects, actual typed callee/provider and outer Param remain separate.')
 
 
 def derive(image,pins,profile):

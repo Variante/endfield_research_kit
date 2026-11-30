@@ -61,6 +61,24 @@ def forwarder_program(regions,entry,canonical):
   fullFunctionExtentClaimed=False,pointerEquivalenceClaimed=False)
 
 
+def rgctx_ready_program(regions,entry):
+ g=BytesPath(regions,entry);g.take('4883793800');cold=g.relative('0f84');g.take('c3')
+ return dict(selectedBytes=g.seen,exactSelectedSourceBytes=12,readyRgctxOffset=56,coldInitTargetVa=cold,
+  normalReturn=True,entryRspRestored=True,nonvolatileRegistersUntouched=True,fullFunctionExtentClaimed=False)
+
+
+def slot_zero_load_program(regions,entry):
+ g=BytesPath(regions,entry);g.take('4863c2','488b04c1','c3')
+ return dict(selectedBytes=g.seen,exactSelectedSourceBytes=8,indexedSlotLoad='[rcx+sxd(edx)*8] -> rax',
+  normalReturn=True,entryRspRestored=True,nonvolatileRegistersUntouched=True,fullFunctionExtentClaimed=False)
+
+
+def jump_thunk_program(regions,entry,expected_target):
+ g=BytesPath(regions,entry);target=g.relative('e9');need('exact-read-value-jump-tail',target==expected_target)
+ return dict(selectedBytes=g.seen,nestedTargetVa=target,exactSelectedSourceBytes=5,
+  sameReader=True,nonvolatileRegistersUntouched=True,normalTailReturn=True,fullFunctionExtentClaimed=False)
+
+
 def derive_common(image,pins,selection,core,routes):
  from scripts.game_data.il2cpp.context import method_parameter_owner
  from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context,validate_generic_contexts
@@ -115,6 +133,25 @@ def bind_returning(image,path,typed_request,bound,helpers,*,canonical):
    and bound['methodDefinition']==helpers['readValue']['packableContext']['packableDefinition'])
   return dict(mode=mode,actualTargetRva=target-base,nestedReadValueDefinition=helpers['readValue']['valueContext']['readerMethodDefinition'],
    actualSource=helpers['readValue'],closedInflationObserved=False,pointerEquivalenceClaimed=False)
+ if mode=='ready-rbx-rgctx56-slot0-helpers':
+  need('exact-ready-nested-ReadValue-definition',bound['methodDefinition']==helpers['readValue']['packableContext']['packableDefinition'])
+  chk_va=path['childUsage']['rgctxCheckTargetVa'];slot_va=path['childUsage']['slotLoadTargetVa']
+  chk_raw=image.pe.bytes_at_va(chk_va,12);slot_raw=image.pe.bytes_at_va(slot_va,8)
+  chk_prog=rgctx_ready_program([(chk_va,chk_raw)],chk_va);slot_prog=slot_zero_load_program([(slot_va,slot_raw)],slot_va)
+  rv_va=base+helpers['readValue']['entryRva'];thunk=None
+  if target!=rv_va:
+   thunk_raw=image.pe.bytes_at_va(target,5);thunk_prog=jump_thunk_program([(target,thunk_raw)],target,rv_va)
+   thunk=dict(entryRva=target-base,program=thunk_prog,
+    windows=[_window(image,target,target+5,'actual complete one-instruction selected jump source; no unwind extent claimed')],
+    sourceRegions=[(target,thunk_raw.hex().upper())])
+  return dict(mode=mode,actualTargetRva=target-base,nestedReadValueDefinition=helpers['readValue']['valueContext']['readerMethodDefinition'],
+   actualSource=helpers['readValue'],rgctxReadyHelper=dict(entryRva=chk_va-base,program=chk_prog,
+    windows=[_window(image,chk_va,chk_va+12,'actual complete selected ready-RGCTX check leaf; no unwind extent claimed')],
+    sourceRegions=[(chk_va,chk_raw.hex().upper())]),
+   slotZeroHelper=dict(entryRva=slot_va-base,program=slot_prog,
+    windows=[_window(image,slot_va,slot_va+8,'actual complete selected indexed slot-zero load leaf; no unwind extent claimed')],
+    sourceRegions=[(slot_va,slot_raw.hex().upper())]),
+   readValueThunk=thunk,closedInflationObserved=False,pointerEquivalenceClaimed=False)
  need('actual-direct-MethodInfo-source-mode',mode=='direct-rdx')
  if target==canonical:return dict(mode='actual-canonical-returning-reader',actualTargetRva=target-base,pointerEquivalenceClaimed=False)
  raw=image.pe.bytes_at_va(target,12);program=forwarder_program([(target,raw)],target,canonical)

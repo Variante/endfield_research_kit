@@ -31,15 +31,22 @@ def scalar_result(regions,entry,kind,receiver,setter):
     return dict(selectedBytes=g.seen,end=g.at,nullTarget=failure,unchangedSourceResult=True,sameNamedSetter=True,condition='Nonnull current typed wrapper and compatible normal named setter preserving Win64 ABI; setter storage/own getter and child wire source are separately proved.')
 
 
-def vector_result(regions,entry,*,direct,getter=None,setter=None,field=None,frame=False,receiver="rsi"):
+def vector_result(regions,entry,*,direct,getter=None,setter=None,field=None,frame=False,receiver="rsi",prefetch_reader=False,early_restore_rsi=None):
     """Exact current hidden12→owned field or declared Vector3 setter transfer."""
     if receiver not in('rsi','rbx','rdi'):raise ValueError('modelView.vector-receiver')
+    if (prefetch_reader or early_restore_rsi is not None)and not direct:raise ValueError('modelView.vector-direct-only')
     g=BytesPath(regions,entry);g.take({'rsi':'4885f6','rbx':'4885db','rdi':'4885ff'}[receiver]);first=g.relative('74',1)if g.bytes.get(g.at)==0x74 else g.relative('0f84')
     if direct:
         if type(field)is not int or not 0<=field<116:raise ValueError('modelView.vector-field')
         g.take('33d2','488bce'if receiver=='rsi'else'488bcb');g.call(getter);g.take('4885c0');second=g.relative('74',1)if g.bytes.get(g.at)==0x74 else g.relative('0f84')
         if first!=second:raise ValueError('modelView.vector-null-join')
-        g.take('f20f10442420','8b4c2428','f20f1140'+bytes((field,)).hex(),'8948'+bytes((field+8,)).hex())
+        if prefetch_reader:g.take('8b4c2428','488bd7','f20f10442420')
+        else:
+            g.take('f20f10442420','8b4c2428')
+            if early_restore_rsi is not None:
+                if receiver!='rbx'or early_restore_rsi not in(56,64):raise ValueError('modelView.vector-early-restore')
+                g.take('488b7424'+bytes((early_restore_rsi,)).hex())
+        g.take('f20f1140'+bytes((field,)).hex(),'8948'+bytes((field+8,)).hex())
     else:
         g.take('f20f1000','488d55e0'if frame else'488d542420','8b4008','4533c0','488bce'if receiver=='rsi'else'488bcb','f20f1145e0'if frame else'f20f11442420','8945e8'if frame else'89442428');g.call(setter)
-    return dict(selectedBytes=g.seen,end=g.at,nullTarget=first,wireBytes=12,completeValueCopy=True,condition='Separately proved hidden12 source returns same complete output pointer; stable disjoint stack, same saved Reader/typed wrapper and normal compatible actual getter/setter. Direct mode requires current typed original field ownership; runtime/cache/provider/storage effects remain conditional.')
+    return dict(selectedBytes=g.seen,end=g.at,nullTarget=first,wireBytes=12,completeValueCopy=True,**(dict(prefetched=['reader'])if prefetch_reader else{}),condition='Separately proved hidden12 source returns same complete output pointer; stable disjoint stack, same saved Reader/typed wrapper and normal compatible actual getter/setter. Direct mode requires current typed original field ownership; runtime/cache/provider/storage effects remain conditional.')

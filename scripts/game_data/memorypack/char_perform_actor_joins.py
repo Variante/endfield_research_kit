@@ -24,8 +24,16 @@ def validate_one(image,pins,claim,profile,root):
  def method(owner,n):
   found=[m for m in md.methods_for(ctx.index.types[owner])if md.string(m.name_index)==n];need('method:'+n,1,len(found));return found[0]
  need('actor-reader-entry',fact['readerMethod'][3],programs['actorReader']['entryRva']);rr,rp=load('actorReader');transfer=source.existing(rr,rp,fact['fields'],offsets);record=vector_recorder(image);primitive_count=0
+ if transfer.get('setterMode')=='owned-wrapper-setters':
+  primitive_param.object_header_source(image,record(transfer['headerTarget']-base,fragments=True),offsets)
+  w_actor=build.wrappers[name];w_setters={m.name:md.methods[m.method_index]for m in w_actor.members}
+  for f,t in zip(fact['fields'],transfer['fields'],strict=True):
+   sm=w_setters[f['name']];need('actor-owned-setter:'+f['name'],image.method_pointer_va(sm),t['setterTarget'])
+   scalar.owned_method_abi(image,ctx,sm.index,w_actor.type_definition,('void',1,False),[(f['type'],17 if f['wire']=='enum32'else 14 if f['wire']=='pooledStringIndex'else 2 if f['wire']=='boolByte'else 12 if f['wire']=='float32'else 11 if f['wire']=='uint64'else 10,f['wire']=='pooledStringIndex')],'charPerformActor.setter')
  for f,t in zip(fact['fields'],transfer['fields'],strict=True):
-  need('field-call:'+f['name'],(base+f['sourceCall'][0],base+f['sourceTargetRva']),(t['sourceCall'],t['sourceTarget']));wire=f['wire'];r=record(f['sourceTargetRva'],fragments=True)
+  need('field-call:'+f['name'],(base+f['sourceCall'][0],base+f['sourceTargetRva']),(t['sourceCall'],t['sourceTarget']));wire=f['wire']
+  if wire=='pooledStringIndex':continue
+  r=record(f['sourceTargetRva'],fragments=True)
   if wire=='enum32':
    u,=[derive_typed_usage_context(image,c['site']-base,label='charPerformActor')for c in t['contexts']];need('enum-source',('MemoryPack.MemoryPackReader','ReadUnmanaged',[],[f['type']]),(u['typeName'],u['methodName'],u['classArguments'],u['methodArguments']));td=ctx.index.types[f['type']];fs=[ctx.field(f['type']+'::'+md.string(x.name_index))for x in md.fields_for(td)if not ctx.field_attributes(x.type_index)&16];need('Int32-enum',True,ctx.is_enum(f['type']));need('enum-field',[(f['type'],'int',16)],fs);scalar.integer_source(image,r,offsets,f['name'],width=4)
   elif wire in('int64','uint64'):scalar.integer_source(image,r,offsets,f['name'],width=8)
@@ -35,7 +43,11 @@ def validate_one(image,pins,claim,profile,root):
   else:raise ValueError('charPerformActor.unproved-child:'+wire)
   primitive_count+=1
  need('primitive-domain',9,primitive_count)
- pf=pooled_source_helper._contract();target=base+pf['targetRva'];pooled_source_helper.validate_on_image(image,target,pins);ps=pooled_inline_sources._symbols(image,pf);pr,pp=load('directPool');need('pool-entry',target,pp);poolproof=[source.direct_pool(pr,pp,ps,offsets,mode)for mode in('null','empty','lookup')];need('four-string-sources',[target]*4,[t['sourceTarget']for f,t in zip(fact['fields'],transfer['fields'],strict=True)if f['wire']=='pooledStringIndex']);pm=md.methods[pf['equivalentMethod'][0]];need('pool-static-arity',(True,1,'string'),(bool(pm.flags&16),pm.parameter_count,ctx.type_name(pm.return_type)));scalar.ordinary(image,ctx.type_pointer(pm.return_type),14,'charPerformActor.string-return');parameter,=md.parameters_for(pm);need('pool-Reader-BYREF',('MemoryPack.MemoryPackReader',17,32),(ctx.type_name(parameter.type_index),*image.pe.bytes_at_va(ctx.type_pointer(parameter.type_index),16)[10:12]))
+ pf=pooled_source_helper._contract();target=base+pf['targetRva'];pooled_source_helper.validate_on_image(image,target,pins);ps=pooled_inline_sources._symbols(image,pf);pr,pp=load('directPool');need('pool-entry',target,pp);poolproof=[source.direct_pool(pr,pp,ps,offsets,mode)for mode in('null','empty','lookup')];need('four-string-sources',[target]*4,[t['sourceTarget']for f,t in zip(fact['fields'],transfer['fields'],strict=True)if f['wire']=='pooledStringIndex'])
+ if 'equivalentMethod'in pf:
+  pm=md.methods[pf['equivalentMethod'][0]];need('pool-static-arity',(True,1,'string'),(bool(pm.flags&16),pm.parameter_count,ctx.type_name(pm.return_type)));scalar.ordinary(image,ctx.type_pointer(pm.return_type),14,'charPerformActor.string-return');parameter,=md.parameters_for(pm);need('pool-Reader-BYREF',('MemoryPack.MemoryPackReader',17,32),(ctx.type_name(parameter.type_index),*image.pe.bytes_at_va(ctx.type_pointer(parameter.type_index),16)[10:12]))
+ else:
+  image.validate_method_row(pf['lookupMethod'],label='charPerformActor');pm=md.methods[pf['lookupMethod'][0]];need('pool-lookup-arity',(False,1,'string'),(bool(pm.flags&16),pm.parameter_count,ctx.type_name(pm.return_type)));scalar.ordinary(image,ctx.type_pointer(pm.return_type),14,'charPerformActor.string-return');parameter,=md.parameters_for(pm);need('pool-index-int32',('int',8,128),(ctx.type_name(parameter.type_index),*image.pe.bytes_at_va(ctx.type_pointer(parameter.type_index),16)[10:12]))
  factories=[]
  for n,role in(('.ctor','actorCtor'),('CreateInstance','actorCreate')):
   m=method(name,n);scalar.owned_method_abi(image,ctx,m.index,m.declaring_type,('void',1,False),[],'charPerformActor.factory');re,p=load(role);need('factory-entry',image.method_pointer_va(m),p);s={k:base+v for k,v in claim['factorySymbolRvas'][role].items()};proof=source.factory(re,p,s,create=n=='CreateInstance');u=derive_typed_usage_context(image,proof['allocationUsageSite']-base,label='charPerformActor');need('factory-original',original,u['typeName']);need('factory-cell',base+u['usageCellRva'],proof['allocationClassCell']);factories.append(proof)

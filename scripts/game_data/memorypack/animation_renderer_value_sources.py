@@ -183,7 +183,7 @@ def derive(image,pins):
         raw=bytes.fromhex(row['bytes']);need('actual-provider-E8:'+role,len(raw)==5 and raw[0]==232)
         provider_symbols[role]=control_transfer(row)['target']
     pool_fact=pooled_source_helper._contract();pool=pooled_source_helper.validate_on_image(image,base+pool_fact['targetRva'],pins)
-    pool_symbols=dict(pool=base+pool_fact['inlineSymbols']['pool'],empty=base+pool_fact['inlineSymbols']['empty'],lookup=base+pool_fact['lookupRva'])
+    pool_symbols=dict(pool=base+pool_fact['inlineSymbols']['pool'],empty=base+pool_fact['inlineSymbols']['empty'],lookup=base+pool_fact['lookupRva'],target=base+pool_fact['targetRva'])
     callback=base+array['proof']['pooledCallback']['entryRva'];sources['stringCallback']=pointer.owned(image,callback)
     string_callback=dict(entryRva=callback-base,symbols=pool_symbols,programs=[pooled_string(sources['stringCallback']['regions'],callback,pool_symbols,mode=mode)for mode in('lookup','empty','null')])
     setter=mm['set___rendererNamePrefixes__'];scalar.owned_method_abi(image,ctx,setter.index,wrapper.type_definition,('void',1,False),[('string[]',29,False)],'animationRenderer.setter')

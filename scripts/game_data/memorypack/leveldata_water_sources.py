@@ -12,11 +12,11 @@ PARENT_FIELDS=('waterVolumes','riftVolumes')
 from scripts.game_data.memorypack import leveldata_lang_key_components as language
 from scripts.game_data.memorypack import leveldata_vector3_list_sources as vectors
 
-PLAN=(('amountCurrent','int','scalar32'),('amountMax','int','scalar32'),
+PLAN=(('amountCurrent','int','scalar32'),('amountMax','int','scalar32'),('customConfigPathHash','long','scalar64-bits'),
  ('fillEase','Beyond.Gameplay.Core.TweenManager+TweenEase','scalar32'),
  ('fillSpeed','float','float32-bits'),('flowDirection','float','float32-bits'),('flowSpeed','float','float32-bits'),
  ('heightMax','float','float32-bits'),('id','ulong','scalar64-bits'),('intContainedWater','bool','bool-byte'),
- ('isConnectNavMesh','bool','bool-byte'),('isInfinite','bool','bool-byte'),('isPrototype','bool','bool-byte'),
+ ('isConnectNavMesh','bool','bool-byte'),('isInfinite','bool','bool-byte'),('isPrototype','bool','bool-byte'),('isUseCustomConfig','bool','bool-byte'),
  ('isUseLunaConfig','bool','bool-byte'),('lunaConfigPathHash','long','scalar64-bits'),
  ('meshPathHash','long','scalar64-bits'),('navMeshEntityId','long','scalar64-bits'),
  ('obbCenter','UnityEngine.Vector3','unity-vector3-raw12'),('obbRotation','UnityEngine.Quaternion','unity-quaternion-raw16'),
@@ -24,6 +24,9 @@ PLAN=(('amountCurrent','int','scalar32'),('amountMax','int','scalar32'),
  ('pivot','UnityEngine.Vector3','unity-vector3-raw12'),('points',vectors.LIST,'vector3-list'),
  ('waterItemType','string','byte-payload'),('waterNameLangKey',language.TYPE,'lang-key'),
  ('waterStartAudio','string','byte-payload'),('waterStopAudio','string','byte-payload'))
+
+
+ENUM_TYPE,=[t for n,t,k in PLAN if n=='fillEase']
 
 
 def operation(kind):
@@ -113,7 +116,7 @@ def derive(image,pins,host):
  need('full-owned-original-reference',True,source['lifecycle']['GetValue']['program'].get('fullReferenceOutput'))
  pools={read['fieldName']:pooled_source_helper.validate_on_image(image,base+read['sourceTargetRva'],pins)
   for read in source['orderedSourceReads']if read['kind']=='byte-payload'}
- ctx=NativeReferenceContext(image);enum_type=PLAN[2][1];need('nominal-TweenEase-parent','System.Enum',ctx.parent(enum_type))
+ ctx=NativeReferenceContext(image);enum_type=ENUM_TYPE;need('nominal-TweenEase-parent','System.Enum',ctx.parent(enum_type))
  field=ctx.field(enum_type+'::value__');need('nominal-TweenEase32',True,field[1]in('int','uint'))
  enum=dict(typeName=enum_type,backing=field[1],field=list(field))
  parents={}
@@ -133,5 +136,5 @@ def derive(image,pins,host):
  return json.loads(json.dumps(dict(schema='endfield.story-water-volume-components.v2',status='validated-finite-current-water-profile',
   nativeInputs=pins,capability=cap,source=source,pair=pair,adapter=adapter,pooled=pools,children=child_proofs,
   parent=parents['waterVolumes'],additionalParents={'riftVolumes':parents['riftVolumes']},
-  parentFieldAdmitted=False,wholeOwnerAdmitted=False,evidenceBoundary=dict(exact='Complete current WaterVolume26 generated source/lifecycle/ordinary adapter/GetValue, finite primitive/vector/quaternion transfers, dedicated two-reference LangKey and exact Vector3 list/count/callback; waterVolumes and riftVolumes have independently current actual LevelData typed requests, E8 targets and list-source joins to this same nominal record.',
+  parentFieldAdmitted=False,wholeOwnerAdmitted=False,evidenceBoundary=dict(exact='Complete current WaterVolume'+str(len(PLAN))+' generated source/lifecycle/ordinary adapter/GetValue, finite primitive/vector/quaternion transfers, dedicated two-reference LangKey and exact Vector3 list/count/callback; waterVolumes and riftVolumes have independently current actual LevelData typed requests, E8 targets and list-source joins to this same nominal record.',
    conditional=__doc__,unresolved=['runtime provider/formatter selection','enclosing whole owner/physical EOF']))))

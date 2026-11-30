@@ -1,13 +1,14 @@
-"""Finite cursors for source-owned Npc tag and Forbid phase constants."""
-from scripts.game_data.memorypack.levelscript_action_nominal_param_sources import NPC,FORBID,PHASE,SCHEMA,RECORD_SCHEMA
+"""Finite cursors for source-owned Npc tag, Forbid phase, PhaseRedirect and PhaseForbiddenOverride constants."""
+from scripts.game_data.memorypack.levelscript_action_nominal_param_sources import NPC,FORBID,PHASE,REDIRECT,OVERRIDE,SCHEMA,RECORD_SCHEMA
 
 
 def need(check,value):
  if not value:raise ValueError('currentNominalActionParam.'+check)
 
 
-def _records(records):
- need('exact-finite-record-domain',type(records)is dict and set(records)=={FORBID,PHASE})
+def _records(records,root=FORBID):
+ expected_set={FORBID,PHASE}if root==FORBID else{root}
+ need('exact-finite-record-domain',type(records)is dict and root in(FORBID,REDIRECT,OVERRIDE)and set(records)==expected_set)
  allowed={'bool':'bool-byte','byte':'byte','int':'scalar32','uint':'scalar32','long':'scalar64-bits','ulong':'scalar64-bits',
   'float':'float32-bits','double':'float64-bits','string':'byte-payload',PHASE:'actionmap-nominal-record'}
  for name,cap in records.items():
@@ -34,7 +35,7 @@ def _records(records):
    need('exact-source-compiled-record-operation',kind is not None and read.get('kind')==kind
     and(read.get('memberIndex'),read.get('fieldName'))==(field['memberIndex'],field['fieldName']))
    if kind=='actionmap-nominal-record':
-    need('only-root-to-Phase-child',name==FORBID and typ==PHASE and child==PHASE);required.add(PHASE);bindings.append(field)
+    need('only-root-to-Phase-child',root==FORBID and name==FORBID and typ==PHASE and child==PHASE);required.add(PHASE);bindings.append(field)
    elif kind=='byte-payload':need('pooled-string-child',child=='byte-payload');required.add('byte-payload')
    else:need('atomic-operation-no-child',child is None)
   need('exact-record-child-set',program.get('requiredCapabilities')==sorted(required))
@@ -44,20 +45,31 @@ def _records(records):
    need('exact-record-child-reader-binding',(binding.get('fieldName'),binding.get('typeName'),binding.get('capability'))==(field['fieldName'],PHASE,PHASE)
     and binding.get('readerMethodDefinition')==child['referenceReaderMethodDefinition']and type(binding.get('readerMethodDefinition'))is int
     and binding.get('sourceTargetRva')==child['referenceReaderTargetRva']and type(binding.get('sourceTargetRva'))is int)
- root=records[FORBID]
- need('exact-Forbid-root-order',[(f['fieldName'],f['declaredType'])for f in root['fields']]==[('forbidPhaseParams',PHASE),('phaseName','string')])
+ top=records[root]
+ expected_fields={
+  FORBID:[('forbidPhaseParams',PHASE),('phaseName','string')],
+  REDIRECT:[('sourcePhaseName','string'),('targetPhaseName','string')],
+  OVERRIDE:[('forbidden','bool'),('forbidStyle','Beyond.Gameplay.PhaseForbidStyle'),('phaseName','string')],
+ }[root]
+ need('exact-nominal-root-order',[(f['fieldName'],f['declaredType'])for f in top['fields']]==expected_fields)
 
 
 def validate_constant(cap,value_type):
- need('own-nominal-source',type(cap)is dict and cap.get('schema')==SCHEMA and cap.get('valueType')==value_type and value_type in(NPC,FORBID))
+ need('own-nominal-source',type(cap)is dict and cap.get('schema')==SCHEMA and cap.get('valueType')==value_type and value_type in(NPC,FORBID,REDIRECT,OVERRIDE))
  need('complete-independent-source-flags',all(cap.get(k)is True for k in('constantSourceProved','fullParamSourceProved','actualCallbackEqualsProvedChildRequired'))
   and all(cap.get(k)is False for k in('liveFormatterSelectionObserved','runtimeValueEvaluationAdmitted','wholeOwnerAdmitted')))
  if value_type==NPC:
   need('exact-Npc-raw4-grammar',cap.get('wireKind')=='npc-behavior-tag-raw4'and type(cap.get('wireBytes'))is int and cap['wireBytes']==4
    and cap.get('fieldOrder')==['tag']and cap.get('rawBitsPreserved')is True and cap.get('wrapperFramingUsed')is False and cap.get('firstFFIsRawData')is True)
- else:
+ elif value_type==FORBID:
   need('own-Forbid-record-grammar',cap.get('wireKind')=='forbid-phase-record'and cap.get('rootRecord')==FORBID)
-  _records(cap.get('records'))
+  _records(cap.get('records'),FORBID)
+ elif value_type==REDIRECT:
+  need('own-PhaseRedirect-record-grammar',cap.get('wireKind')=='phase-redirect-record'and cap.get('rootRecord')==REDIRECT)
+  _records(cap.get('records'),REDIRECT)
+ else:
+  need('own-PhaseForbiddenOverride-record-grammar',cap.get('wireKind')=='phase-forbidden-override-record'and cap.get('rootRecord')==OVERRIDE)
+  _records(cap.get('records'),OVERRIDE)
  return cap
 
 
@@ -84,4 +96,4 @@ def read_constant(reader,field,cap,value_type):
    else:raise ValueError(part+':unproved-nominal-operation')
    fields[key]=value;spans[key]=[start,reader.offset]
   return dict(typeName=name,startOffset=at,endOffset=reader.offset,fields=fields,fieldRanges=spans)
- return record(FORBID,field)
+ return record(cap['rootRecord'],field)

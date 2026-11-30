@@ -61,7 +61,71 @@ def positive_program(regions,entry,offsets,*,count):
         entryRspRestored=True,normalReturn=True,childGrammarAdmitted=False,runtimeProviderSelectionObserved=False)
 
 
+def delegated_positive_program(regions,entry,*,barrier):
+    g=BytesPath(regions,entry);g.take('4080fe02');g.branch('0f85',False)
+    g.take('488b37','488bcb');boolean=g.relative('e8');g.take('4885f6');g.branch('0f84',False)
+    g.take('884610','488bcb');context_site=g.at;g.relative('488b15');g.take('488b3f')
+    call_site=g.at;array_target=g.relative('e8');g.take('4885ff');g.branch('74',False,1)
+    g.take('48894718','488d4f18','488b5c2430','488b6c2438','488b742440','4883c420','5f')
+    tail=g.relative('e9');need('same-barrier-tail',tail==barrier)
+    return dict(selectedBytes=g.seen,booleanTargetVa=boolean,arrayContextInstructionVa=context_site,
+        arrayCallInstructionVa=call_site,arrayTargetVa=array_target,barrierTargetVa=tail,
+        fieldOffsets=[16,24],sameBooleanAndArrayReferenceStoredUnchanged=True,
+        entryRspRestored=True,normalReturnViaBarrier=True,childGrammarAdmitted=False)
+
+
+def _derive_delegated(image,pins,wrapper,targets,barrier,disabled_flag):
+    from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
+    from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext
+    from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context
+    from scripts.game_data.memorypack import generated_action_sources as actions,generated_header_sources as headers
+    from scripts.game_data.memorypack import generated_reader_sources as readers,generated_primitive_sources as primitive
+    from scripts.game_data.memorypack import generated_lifecycle_sources as life,interactive_value_layouts as layouts,pointer_param as pointer
+    from scripts.game_data.memorypack.generated_owned_code_sources import source_family
+    from scripts.game_data.memorypack.generated_vector_member_sources import selected_rows
+    from scripts.game_data.memorypack.interactive_value_wrapper_sources import prefix_program
+    from scripts.game_data.memorypack.skill_gameplay_tag_array_sources import derive as derive_tag_array
+    _publication_gate(image,pins);need('finite-own-wrapper',wrapper.wrapped_type==TYPE)
+    ctx=NativeReferenceContext(image);base=image.pe.image_base;mm=pointer.methods(image,wrapper)
+    layout=layouts.derive(image,pins,TYPE,barrier=base+barrier);offsets=actions.ec.source_offsets(image)
+    entry=image.method_pointer_va(mm['Deserialize']);family,windows,rows,partition=source_family(image,pins,entry_rva=entry-base,tail_targets=(base+barrier,))
+    header,count_row=headers.derive(image,rows,entry,2,offsets,barrier,disabled_flag=disabled_flag,owned_partition=partition)
+    regions=[(actions.ec.va(r),actions.ec.raw(r))for r in rows]
+    positive=delegated_positive_program(regions,actions.ec.va(count_row),barrier=base+barrier)
+    boolean=primitive.derive(image,positive['booleanTargetVa'],'bool',offsets)
+    usage=derive_typed_usage_context(image,positive['arrayContextInstructionVa']-base,label='interactiveTagOptional.array')
+    tag_array=derive_tag_array(image,pins,typed_request=usage,call_target=positive['arrayTargetVa'],count_limit=LIMIT)
+    allocators=[]
+    for i,row in enumerate(rows[:-1]):
+        if actions.ec.raw(row)[:3]!=bytes.fromhex('488b0d')or len(actions.ec.raw(row))!=7 or actions.ec.raw(rows[i+1])[:1]!=b'\xe8':continue
+        u=derive_typed_usage_context(image,actions.ec.va(row)-base,label='interactiveTagOptional.allocation')
+        if(u.get('tag'),u.get('typeName'))==(1,wrapper.name):allocators.append(actions.control_transfer(rows[i+1])['target'])
+    need('one-exact-wrapper-allocator',len(set(allocators))==1);allocate=allocators[0];programs=[]
+    for existing,ff in((False,False),(True,False),(False,True),(True,True)):
+        prefix=prefix_program(rows,entry,header,base=base,barrier=base+barrier,existing=existing,ff=ff,
+            wrapper_name=wrapper.name,allocate=allocate)
+        prefix_rows=prefix.pop('selectedRows')
+        if prefix['allocation']is not None:
+            u=derive_typed_usage_context(image,prefix['allocation']['usageInstruction'][0],label='interactiveTagOptional.selectedAllocation')
+            need('same-selected-own-allocation',(u.get('tag'),u.get('typeName'))==(1,wrapper.name));prefix['allocation']['typedRequest']=u
+        path=prefix_rows+([]if ff else selected_rows(rows,positive['selectedBytes']))
+        frame=readers.frame_program(path,header_local=header.get('headerLocalDisplacement'),base=base,tail_barrier=base+barrier)
+        programs.append(dict(**prefix,frame=frame,selectedProgram=[actions.ec.site(r,base)for r in path]))
+    formatter=life._concrete_formatter(image,ctx,wrapper,mm['Deserialize'],pins=pins)
+    _publication_gate(image,pins)
+    return dict(schema='endfield.interactive-tag-optional-source.v1',nativeInputs=pins,typeName=TYPE,wrapperName=wrapper.name,
+        layout=layout,header=header,codeWindows=windows,programs=programs,positiveProgram=positive,
+        booleanSource=boolean,arraySource=tag_array,formatterSource=formatter,
+        completeSelectedCallerAdmitted=True,childGrammarAdmitted=False,wholeOwnerAdmitted=False,
+        countRange=[-1,LIMIT],runtimeProviderSelectionObserved=False)
+
+
 def derive(image,pins,wrapper,targets,barrier,disabled_flag):
+    try:return _derive_inlined(image,pins,wrapper,targets,barrier,disabled_flag)
+    except ValueError:return _derive_delegated(image,pins,wrapper,targets,barrier,disabled_flag)
+
+
+def _derive_inlined(image,pins,wrapper,targets,barrier,disabled_flag):
     from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
     from scripts.game_data.contracts import CONTRACTS_DIR
     from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext

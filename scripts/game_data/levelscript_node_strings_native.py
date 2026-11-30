@@ -73,10 +73,14 @@ def derive_record(build, reviewed):
     check_reader_ref_wrapper_abi(image,{"readerMethod":method,"wrapperTypeDefinition":wrapper.type_definition},fail=fail)
     body = image.body_index.body(wrapper.name,"Deserialize")
     from scripts.game_data.il2cpp.type_data_initialization_instructions import decode_type_data_initialization_instructions
-    rows = decode_type_data_initialization_instructions(image.mapper,image.pe.bytes_at_va(body.pointer,body.size),body.pointer) if reviewed.get("inlinePrefix") is True else body.rows
+    inline=reviewed.get("inlinePrefix",False)
+    inline_scalar=reviewed.get("inlineScalarPrefix",False)
+    if type(inline) is not bool or type(inline_scalar) is not bool or (inline and inline_scalar):
+        raise ValueError("nodeStrings.inlinePrefix:explicit-boolean")
+    rows = decode_type_data_initialization_instructions(image.mapper,image.pe.bytes_at_va(body.pointer,body.size),body.pointer) if (inline or inline_scalar) else body.rows
     selection = None
     if reviewed.get("initializedCachedPrefix") is True:
-        if reviewed.get("inlinePrefix") is not True:raise ValueError("nodeStrings.cachedPrefix:requires-inline-profile")
+        if not (inline or inline_scalar):raise ValueError("nodeStrings.cachedPrefix:requires-inline-profile")
         from scripts.game_data.memorypack.record_prefix_sources import selected_initialized_prefix
         rows,selection=selected_initialized_prefix(build,wrapper)
     elif "initializedCachedPrefix" in reviewed:raise ValueError("nodeStrings.cachedPrefix:explicit-true-profile")
@@ -87,24 +91,24 @@ def derive_record(build, reviewed):
         if protocol.canonical_type_name(member.declared_type)!=kind:
             raise ValueError(f"nodeStrings.prefixDeclaration:{wrapper.name}:{member.name}:expected={kind}:actual={member.declared_type}")
     setters = [_method_row(image,[0,m.declaring_wrapper,f"set___{m.name}__",0]) for m in wrapper.members[:4]]
-    inline=reviewed.get("inlinePrefix",False)
-    if type(inline) is not bool:raise ValueError("nodeStrings.inlinePrefix:explicit-boolean")
+    inline_set = range(4) if inline else range(3) if inline_scalar else ()
     header,reads,writes,_ = select_calls(normal_source_rows(rows),len(wrapper.members),
-        [image.pe.image_base+row[3] for row in setters],inline_members=range(4) if inline else (),prefix_count=4)
+        [image.pe.image_base+row[3] for row in setters],inline_members=inline_set,prefix_count=4)
     prefix_reads = []
     helper_spans = set()
-    for (field,kind),read,write,setter in zip(prefix,reads,writes,setters,strict=True):
+    for idx,((field,kind),read,write,setter) in enumerate(zip(prefix,reads,writes,setters,strict=True)):
         pointer = int(read["text"].split()[1],16)
         if kind != "string":
             prove_primitive(image,pointer,"bool-byte" if kind=="bool" else "int32")
             helper_spans.add((pointer,image.body_index.extents[pointer]))
             helper_spans.update((p,p+n) for p,n in image.body_index.chained_fragments.get(pointer,()))
         transfer={}
-        if inline:
+        member_inlined = idx in inline_set
+        if member_inlined:
             from scripts.game_data.il2cpp.reference_field_programs import inlined_base_setter
             transfer["inlineSetter"]=inlined_base_setter(image,build.body,build.wrappers,wrapper.members[len(prefix_reads)],rows,read,write)
         prefix_reads.append({"field":field,"kind":kind,"callRva":int(read["va"],16)-image.pe.image_base,
-            "targetRva":pointer-image.pe.image_base,"setter":setter,"setterCallRva":None if inline else int(write["va"],16)-image.pe.image_base,**transfer})
+            "targetRva":pointer-image.pe.image_base,"setter":setter,"setterCallRva":None if member_inlined else int(write["va"],16)-image.pe.image_base,**transfer})
     sources = []
     for wire,native in reviewed["stringFields"]:
         if [wire,"string"] not in reviewed["fields"]:
@@ -122,7 +126,8 @@ def derive_record(build, reviewed):
         build.prove_pooled_string_target(image.pe.image_base+fact["targetRva"])
         sources.append({"field":wire,"source":fact})
     spans = {(body.pointer,body.pointer+body.size)}|{(p,p+n) for p,n in image.body_index.chained_fragments.get(body.pointer,())}
-    return {**{k:reviewed[k] for k in ("wrapperName","fields","nativeDeclaredTypes","stringFields")},**({"inlinePrefix":True} if inline else {}),
+    return {**{k:reviewed[k] for k in ("wrapperName","fields","nativeDeclaredTypes","stringFields")},
+        **({"inlinePrefix":True} if inline else {"inlineScalarPrefix":True} if inline_scalar else {}),
         **({"initializedCachedPrefix":True,"prefixSelection":selection} if selection is not None else {}),
         "method":method,"stringSources":sources,
         "prefixReads":prefix_reads,"memberCountInstruction":[int(header['va'],16)-image.pe.image_base,header['bytes']],
@@ -142,7 +147,8 @@ def derive_added_record(build, wrapper_name):
         "nativeDeclaredTypes":[[m.name,canonical_type_name(m.declared_type)] for m in wrapper.members],
         "stringFields":[["uid","_uid"]]}
     failures=[]
-    for name,profile in (("direct",{}),("inline",{"inlinePrefix":True}),
+    for name,profile in (("direct",{}),("inline-scalar",{"inlineScalarPrefix":True}),("inline",{"inlinePrefix":True}),
+                         ("initialized-cached-scalar",{"inlineScalarPrefix":True,"initializedCachedPrefix":True}),
                          ("initialized-cached",{"inlinePrefix":True,"initializedCachedPrefix":True})):
         try:
             return derive_record(build,{**seed,**profile})

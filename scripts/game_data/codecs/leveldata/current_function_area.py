@@ -8,11 +8,11 @@ def validate(cap):
     if type(positive)is not bool:raise ValueError('functionArea.exact-factory-hide-profile')
     plan=source.plan(positive_factory_hide=positive);hide_key=hide_source.CAP if positive else source.HIDE_CAP
     program=cap.get('program',{});child=lambda t:hide_key if t==source.HIDE else source.VECTOR_CAP if t==source.VECTORS else None
-    if (cap.get('typeName')!=source.TYPE or type(cap.get('memberCount'))is not int or cap['memberCount']!=15
+    if (cap.get('typeName')!=source.TYPE or type(cap.get('memberCount'))is not int or cap['memberCount']!=len(source.PLAN)
             or any(cap.get(k)is not True for k in('nullAdmitted','positiveAdmitted','profileAdmitted','finiteFloatProfile','actualCallbackEqualsProvedChildRequired'))
             or any(cap.get(k)is not False for k in('wholeGrammarAdmitted','liveFormatterSelectionObserved'))
             or type(cap.get('countLimit'))is not int or cap['countLimit']!=source.LIMIT
-            or program.get('memberCount')!=15
+            or program.get('memberCount')!=len(source.PLAN)
             or any(type(r.get('memberIndex'))is not int for r in program.get('reads',[]))
             or [(r.get('memberIndex'),r.get('fieldName'),r.get('kind'),r.get('childCapability'))for r in program.get('reads',[])]!=[
                 (i,n,k,child(t))for i,(n,t,k)in enumerate(plan)]
@@ -51,8 +51,9 @@ def validate(cap):
 
 def read(reader,field,cap):
     validate(cap);start=reader.offset
-    if not reader.header(source.TYPE,15,field):return None
-    out=dict(startOffset=start,recordType=source.TYPE,memberCount=15);spans={}
+    count=len(source.PLAN)
+    if not reader.header(source.TYPE,count,field):return None
+    out=dict(startOffset=start,recordType=source.TYPE,memberCount=count);spans={}
     for name,declared,kind in source.plan(positive_factory_hide=cap['positiveFactoryHideDescAdmitted']):
         at=reader.offset;path=field+'.'+name
         if kind=='float32-bits':value=reader.single(path)

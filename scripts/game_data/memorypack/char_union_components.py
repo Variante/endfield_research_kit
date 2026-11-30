@@ -62,11 +62,11 @@ def _top(value,pins):
     from scripts.game_data.memorypack.animation_union_sources import char_animation_program,_target
     need('own-full-action-source',value.get('schema')=='endfield.animation-selected-union-sources.v1'
         and value.get('status')=='validated-conditional-selected-animation-union-sources'and value.get('nativeInputs')==pins)
-    source=value['families']['char-animation'];rows=source['selectedRoutes'];switch=source['switch']
+    source=value['families']['char-animation'];rows=source['selectedRoutes'];switch=source['switch'];count=switch.get('entryCount')
     need('all-physical-action-routes',source.get('typeName')==TYPE and source.get('completePhysicalFamilyRequested')is True
-        and source.get('wholeUnionAdmitted')is False and switch.get('entryCount')==48
-        and len(rows)==48 and[r['tag']for r in rows]==list(range(48))
-        and len({r['wrappedType']for r in rows})==48)
+        and source.get('wholeUnionAdmitted')is False and count in(48,49)
+        and len(rows)==count and[r['tag']for r in rows]==list(range(count))
+        and len({r['wrappedType']for r in rows})==count)
     entry=int(switch['dispatcherVa'],16);base=rows[0]['programs'][0]['source']['imageBase']
     raw=regions(source['codeWindows'],source['actualSourceRegions'],base,'char-action-union')
     first=rows[0]['programs'][0]['source'];site=first['childUsage']['instruction']+10
@@ -78,14 +78,14 @@ def _top(value,pins):
         need('same-physical-table-route',row['route']==slot and row['tag']==slot['tag']and row['wrapperName']==slot['wrapperName'])
         need('both-selected-wrapper-preconditions',len(row['programs'])==2)
         for actual,existing in zip(row['programs'],(False,True),strict=True):
-            expected=char_animation_program(raw,entry,symbols,tag=row['tag'],count=48,table=table,
+            expected=char_animation_program(raw,entry,symbols,tag=row['tag'],count=count,table=table,
                 selected=int(slot['targetVa'],16),existing=existing)
             expected['childUsage']=expected['childContext'];_typed(dict(row,**{k:actual[k]for k in('typedRequest','typedArgument')}))
             need('whole-own-selected-action-bytes',norm(expected)==actual['source'])
-    need('whole-canonical-action-FF',norm(char_animation_program(raw,entry,symbols,tag=0,count=48,table=table,
+    need('whole-canonical-action-FF',norm(char_animation_program(raw,entry,symbols,tag=0,count=count,table=table,
         selected=int(switch['entries'][0]['targetVa'],16),ff=True))==null)
     conversions=source['derivedBaseConversions']
-    need('all-own-inherited-action-conversions',len(conversions)==48
+    need('all-own-inherited-action-conversions',len(conversions)==count
         and{r['wrapperName']for r in conversions}=={r['wrapperName']for r in rows}
         and source['baseHolder'].get('declaredType')==TYPE and source['baseHolder'].get('offset')==16)
     for row in conversions:
@@ -101,7 +101,7 @@ def _nested(value,pins):
     source=value.get('source',value);name=source.get('wrappedType');rows=source.get('cases',[])
     need('own-complete-nested-transport',name in NESTED and source.get('status')=='complete-nested-union-transport-source'
         and source.get('concreteChildGrammarAdmitted')is False and source.get('wholeOwnerAdmitted')is False
-        and 1<=len(rows)<=48 and[r['tag']for r in rows]==list(range(len(rows)))
+        and 1<=len(rows)<=49 and[r['tag']for r in rows]==list(range(len(rows)))
         and len({r['wrappedType']for r in rows})==len(rows))
     method=source['slot5Method'];first=rows[0]['source']['nonnullChild'];entry=first['selectedBytes'][0][0];base=entry-method[3]
     raw=regions(source['sourceWindows'],[[a-base,h]for a,h in source['sourceRegions']],base,'char-nested-union')

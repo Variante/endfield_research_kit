@@ -59,7 +59,9 @@ def prefix_program(rows,entry,header,*,base,barrier,existing,ff,wrapper_name,all
     from scripts.game_data.il2cpp.initializer_control import control_transfer
     need('finite-literal-entry-path',type(existing)is bool and type(ff)is bool)
     need('finite-called-constructor-owner',constructor is None or type(constructor)is int and constructor>base
-        and wrapper_name=='Beyond.MemoryPack.Beyond_Gameplay_ParamListForGraphForMemoryPack')
+        and wrapper_name in('Beyond.MemoryPack.Beyond_Gameplay_ParamListForGraphForMemoryPack',
+            'Beyond.MemoryPack.Beyond_Gameplay_Core_TimelineAction_TimelineActionDataForMemoryPack',
+            'Beyond.MemoryPack.Beyond_Gameplay_Core_TimelineAction_ForceSyncAnimDataForMemoryPack'))
     g=_Path(rows,entry);reader=header['readerRegister'];output=header['outputRegister']
     for at,h in header['prologue']:g.take(site=[base+at,h])
     saves={base+header[role+'Save'][0]:header[role+'Save']for role in('reader','output')}

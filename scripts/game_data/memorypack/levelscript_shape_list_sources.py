@@ -56,10 +56,19 @@ def add_program(regions,entry):
     g=BytesPath(regions,entry)
     g.take('48895c2408','4889742410','57','4883ec50','ff411c','488bd9','4c8b4910',
         '498bf0','48634918','488bfa','4d85c9');g.branch('0f84',False)
-    g.take('413b4918');g.branch('72',True,1)
-    g.take('8d4101','894318','413b4918');g.branch('73',False,1)
+    g.take('413b4918')
+    # Older codegen jumps to the in-capacity block (JB taken) and back to a shared
+    # epilogue; current codegen falls through JAE (not taken) into the same block,
+    # uses a near bounds-check JAE and returns directly. Same instructions run.
+    fallthrough=g.bytes.get(g.at)==0x73
+    if fallthrough:g.branch('73',False,1)
+    else:g.branch('72',True,1)
+    g.take('8d4101','894318','413b4918')
+    if fallthrough:g.branch('0f83',False)
+    else:g.branch('73',False,1)
     g.take('0f1002','8b4228','0f104a10','486bc92c','420f11440920','f20f104220',
-        '420f114c0930','f2420f11440940','4289440948');g.jump('eb',1)
+        '420f114c0930','f2420f11440940','4289440948')
+    if not fallthrough:g.jump('eb',1)
     g.take('488b5c2460','488b742468','4883c450','5f','c3')
     return dict(selectedBytes=g.seen,arrayStride=44,arrayDataOffset=32,
         input='incoming RDX pointer to unchanged caller-owned value44',completeCopiedBytes=44,

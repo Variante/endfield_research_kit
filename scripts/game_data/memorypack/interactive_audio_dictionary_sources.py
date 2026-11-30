@@ -77,15 +77,17 @@ def derive(image,pins,*,typed_request,call_target,count_limit=4096,enum_source=N
     need('separate-int-object-witness',declaration[2:]==[['int','object'],[]])
     registered=entries.resolve(declaration[1],declaration[2],declaration[3]);body=pointer.owned(image,registered['pointer'])
     need('exact-current-physical-source',body['pointer']==base+fact['sources']['intDictionary']['entryRva'])
+    from scripts.game_data.il2cpp.formatter_value_paths import jump_thunks
     symbols={k:base+v for k,v in fact['symbols'].items()}
-    programs=[paths.dictionary_i32_program(body['regions'],body['pointer'],symbols,fact['readerFields'],count=n,new=True)
-        for n in(-1,0,1,2,3)]
-    counted=induction(programs,count_limit=count_limit)
-    if enum_source is None:enum_source=enums.derive(image,pins)
-    enums.validate(enum_source,pins)
-    callback=enum_source['capabilities']['skill-enum-callback:'+KEY]
-    enum_programs=[paths.dictionary_i32_program(body['regions'],body['pointer'],symbols,fact['readerFields'],
-        count=n,new=True,key_profile='enum')for n in(-1,0,1,2,3)]
+    with jump_thunks(image):
+        programs=[paths.dictionary_i32_program(body['regions'],body['pointer'],symbols,fact['readerFields'],count=n,new=True)
+            for n in(-1,0,1,2,3)]
+        counted=induction(programs,count_limit=count_limit)
+        if enum_source is None:enum_source=enums.derive(image,pins)
+        enums.validate(enum_source,pins)
+        callback=enum_source['capabilities']['skill-enum-callback:'+KEY]
+        enum_programs=[paths.dictionary_i32_program(body['regions'],body['pointer'],symbols,fact['readerFields'],
+            count=n,new=True,key_profile='enum')for n in(-1,0,1,2,3)]
     enum_counted=induction(enum_programs,count_limit=count_limit)
     need('exact-separately-derived-enum-secondary-callback',callback.get('typeName')==KEY
         and callback.get('nativeInputs')==pins and callback.get('wireBytes')==4

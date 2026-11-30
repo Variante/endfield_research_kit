@@ -95,17 +95,28 @@ def derive(image,pins,leveldata):
     need('reference-original',False,ctx.is_value_type(TYPE))
     mm=methods(image,wrapper);source=owned(image,image.method_pointer_va(mm['Deserialize']))
     ctor=owned(image,image.method_pointer_va(mm['.ctor']));offsets=scalar.reader_offsets(image,'levelSpawner')
-    s=dict(uint64=_body_target(source,'mov [rcx+0x18], rax',before=True),
-        pool=_body_target(source,'mov [rcx+0x38], rax',before=True),
-        bool=_body_target(source,'mov [rcx+0x40], al',before=True),
-        vector3=_body_target(source,'movsd [rcx+0x20], xmm0',before=True),
-        constructor=ctor['pointer'],barrier=_body_target(source,'add rcx, 0x38'),
-        allocate=_body_target(ctor,'test rax, rax',before=True))
-    programs=[record_program(source['regions'],source['pointer'],offsets,s,**p)
-        for p in(dict(null=True),dict(new=True),dict(new=False))]
+    try:
+        s=dict(uint64=_body_target(source,'mov [rcx+0x18], rax',before=True),
+            pool=_body_target(source,'mov [rcx+0x38], rax',before=True),
+            bool=_body_target(source,'mov [rcx+0x40], al',before=True),
+            vector3=_body_target(source,'movsd [rcx+0x20], xmm0',before=True),
+            constructor=ctor['pointer'],barrier=_body_target(source,'add rcx, 0x38'),
+            allocate=_body_target(ctor,'test rax, rax',before=True))
+        programs=[record_program(source['regions'],source['pointer'],offsets,s,**p)
+            for p in(dict(null=True),dict(new=True),dict(new=False))]
+    except (ValueError,StopIteration):
+        # Current codegen inlines the base setters and the Vector3 reads.
+        from scripts.game_data.il2cpp.initializer_control import control_transfer
+        from scripts.game_data.memorypack.inlined_setter_events import ordered_store_program
+        allocate=_body_target(ctor,'test rax, rax',before=True)
+        events=ordered_store_program(image,source['pointer']-base,[(n,t,o)for n,t,o in FIELDS],
+            allocate=allocate,label='levelSpawner')
+        barrier=next(control_transfer(r)['target']for r in ctor['rows']if control_transfer(r)['kind']=='jump')
+        s=dict(events['symbols'],constructor=ctor['pointer'],barrier=barrier,allocate=allocate)
+        programs=[events]
     constructor=constructor_program(ctor['regions'],ctor['pointer'],s)
     allocations=[]
-    for role,allocation,type_name in(('wrapper',programs[1]['typedAllocation'],wrapper.name),
+    for role,allocation,type_name in(('wrapper',programs[1 if len(programs)>1 else 0]['typedAllocation'],wrapper.name),
             ('original',constructor['typedAllocation'],TYPE)):
         usage=derive_typed_usage_context(image,allocation['instruction']-base,label='levelSpawner.'+role)
         need('typed-allocation:'+role,(1,type_name),(usage['tag'],usage['typeName']));allocations.append(usage)
@@ -119,7 +130,7 @@ def derive(image,pins,leveldata):
     pool=pooled_source_helper.validate_on_image(image,s['pool'],pins)
     vector=[]
     for read in programs[-1]['orderedReads']:
-        if read['kind']!='vector3':continue
+        if read['kind']!='vector3' or read.get('inlineSpan'):continue
         usage=derive_typed_usage_context(image,read['typedUsage']['instruction']-base,label='levelSpawner.vector3')
         vector.append(dict(typedRequest=usage,source=validate_vector3_source(image,usage,s['vector3']-base)))
     barrier,barrier_proof,_=_fast_barrier(image,s['barrier'])

@@ -4455,7 +4455,7 @@
     },
     {
       "family": "ActionBase",
-      "memberCount": 41,
+      "memberCount": 43,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_EnterDollyTrackCameraForMemoryPack",
       "fields": [
         [
@@ -4553,6 +4553,14 @@
         [
           "lookAt",
           "Param<EntityPtr>"
+        ],
+        [
+          "lookAtMode",
+          "Param<EnterDollyTrackCamera.LookAtMode>"
+        ],
+        [
+          "lookAtPosition",
+          "Param<Vector3>"
         ],
         [
           "lookAtTargetType",
@@ -8431,7 +8439,7 @@
     },
     {
       "family": "ActionBase",
-      "memberCount": 14,
+      "memberCount": 15,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_LoadLevelSequenceActionForMemoryPack",
       "fields": [
         [
@@ -8489,6 +8497,10 @@
         [
           "optionOperation",
           "Param<CinematicOptionBrain.EOperation>"
+        ],
+        [
+          "releaseWithLevelScript",
+          "bool"
         ]
       ],
       "generatedDeclaration": "public class Beyond_Gameplay_Actions_LoadLevelSequenceActionForMemoryPack : Beyond_Gameplay_Actions_ActionBaseForMemoryPack, IMemoryPackDeSerializeWrapper, IMemoryPackDeSerializeWrapper<LoadLevelSequenceAction>, IMemoryPackDeSerializeType",
@@ -9807,7 +9819,7 @@
     },
     {
       "family": "ActionBase",
-      "memberCount": 14,
+      "memberCount": 15,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_NpcPlayMontageForMemoryPack",
       "fields": [
         [
@@ -9841,6 +9853,10 @@
         [
           "nextID",
           "int32"
+        ],
+        [
+          "forceCloseBodyLookAt",
+          "Param<bool>"
         ],
         [
           "montageMaskType",
@@ -12358,7 +12374,7 @@
     },
     {
       "family": "ActionBase",
-      "memberCount": 16,
+      "memberCount": 17,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayLevelSequenceActionForMemoryPack",
       "fields": [
         [
@@ -12418,6 +12434,10 @@
           "int32"
         ],
         [
+          "releaseWithLevelScript",
+          "bool"
+        ],
+        [
           "shouldWaitForFinish",
           "Param<bool>"
         ],
@@ -12466,7 +12486,7 @@
     },
     {
       "family": "ActionBase",
-      "memberCount": 19,
+      "memberCount": 20,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayLevelSequenceAndControlSceneObjectsActionForMemoryPack",
       "fields": [
         [
@@ -12540,6 +12560,10 @@
         [
           "preloadPriority",
           "int32"
+        ],
+        [
+          "releaseWithLevelScript",
+          "bool"
         ],
         [
           "showAfterPreload",
@@ -13116,7 +13140,7 @@
     },
     {
       "family": "ActionBase",
-      "memberCount": 10,
+      "memberCount": 11,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_PreloadLevelSeqActionForMemoryPack",
       "fields": [
         [
@@ -13154,6 +13178,10 @@
         [
           "levelSeqId",
           "Param<string>"
+        ],
+        [
+          "releaseWithLevelScript",
+          "bool"
         ],
         [
           "showAfterPreload",
@@ -13358,7 +13386,7 @@
     },
     {
       "family": "ActionBase",
-      "memberCount": 13,
+      "memberCount": 17,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_RegisterBountyEnemyForMemoryPack",
       "fields": [
         [
@@ -13398,6 +13426,14 @@
           "Param<List<BlackboardKVPair>>"
         ],
         [
+          "bountyGroupIconPath",
+          "Param<string>"
+        ],
+        [
+          "bountyGroupNameTextId",
+          "Param<string>"
+        ],
+        [
           "bountyKey",
           "Param<string>"
         ],
@@ -13412,6 +13448,14 @@
         [
           "enemyTemplateId",
           "Param<string>"
+        ],
+        [
+          "useCustomBountyGroupIcon",
+          "bool"
+        ],
+        [
+          "useCustomBountyGroupName",
+          "bool"
         ]
       ],
       "nativeGate": "levelscript_stored_routes_current_native",
@@ -21427,7 +21471,7 @@
     },
     {
       "family": "ActionBase",
-      "memberCount": 12,
+      "memberCount": 13,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_SwitchTempAbilityForMemoryPack",
       "fields": [
         [
@@ -21464,6 +21508,10 @@
         ],
         [
           "active",
+          "Param<bool>"
+        ],
+        [
+          "deactivateOnRelease",
           "Param<bool>"
         ],
         [
@@ -42674,7 +42722,7 @@
     {
       "family": "ActionBase",
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_BlackScreenFadeInForMemoryPack",
-      "memberCount": 17,
+      "memberCount": 18,
       "fields": [
         [
           "dontLogWarning",
@@ -42729,6 +42777,10 @@
           "Param<AudioBlackScreenBehaviour.EPresetBehaviour>"
         ],
         [
+          "transitionStyle",
+          "Param<EBlackScreenTransitionStyle>"
+        ],
+        [
           "isOverrideFadeInTime",
           "Param<bool>"
         ],
@@ -42750,7 +42802,7 @@
     {
       "family": "ActionBase",
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_BlackScreenFadeOutForMemoryPack",
-      "memberCount": 11,
+      "memberCount": 12,
       "fields": [
         [
           "dontLogWarning",
@@ -42795,6 +42847,10 @@
         [
           "duration",
           "Param<float>"
+        ],
+        [
+          "transitionStyle",
+          "Param<EBlackScreenTransitionStyle>"
         ]
       ],
       "nativeGate": "levelscript_black_screen_fades_native"

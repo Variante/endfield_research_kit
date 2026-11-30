@@ -69,7 +69,7 @@ def _records(image,pins,c,build,ctx,proofs):
     elif not loads and'holder'in carried:receiver=previous_receiver
     else:raise ValueError('modelView.field-holder-alias:'+str(texts))
     if hidden or vector:
-     need('hidden-same-reader',True,'mov rdx, '+reader in texts);outputs=[t for t in texts if t.startswith('lea rcx, [rsp+')or t.startswith('lea rcx, [rbp-')];need('hidden-one-output',1,len(outputs))
+     need('hidden-same-reader',True,'mov rdx, '+reader in texts or'reader'in carried);outputs=[t for t in texts if t.startswith('lea rcx, [rsp+')or t.startswith('lea rcx, [rbp-')];need('hidden-one-output',1,len(outputs))
      if hidden or contexts:need('hidden-disjoint-copy-alias','lea rcx, [rsp+0x20]',outputs[0])
      allowed={f'mov {receiver}, [{holder}]',f'mov rdx, {reader}'}
      if any(t not in allowed and not t.startswith(('lea rcx, [rsp+','lea rcx, [rbp-','mov r8, [rip+'))for t in texts):raise ValueError('modelView.hidden-argument-program:'+str(texts))
@@ -85,12 +85,13 @@ def _records(image,pins,c,build,ctx,proofs):
      if contexts:validate_vector3_source(image,contexts[0],source-base)
      else:validate_vector3_reader(image,source-base)
     elif(source,member.kind)not in primitives:
-     body=rec(source-base,fragments=True)
-     if member.kind=='bool':scalar.boolean_source(image,body,o,f['name'])
-     elif member.kind=='float32':primitive_param.single_source(image,body,o)
-     elif member.kind in('scalar32','enum'):scalar.integer_source(image,body,o,f['name'],width=4)
-     elif member.kind=='scalar64':scalar.integer_source(image,body,o,f['name'],width=8)
-     elif member.kind=='string':build.prove_pooled_string_target(source)
+     if member.kind=='string':build.prove_pooled_string_target(source)
+     elif member.kind in('bool','float32','scalar32','enum','scalar64'):
+      body=rec(source-base,fragments=True)
+      if member.kind=='bool':scalar.boolean_source(image,body,o,f['name'])
+      elif member.kind=='float32':primitive_param.single_source(image,body,o)
+      elif member.kind in('scalar32','enum'):scalar.integer_source(image,body,o,f['name'],width=4)
+      elif member.kind=='scalar64':scalar.integer_source(image,body,o,f['name'],width=8)
      primitives.add((source,member.kind))
     previous_receiver=receiver
    start=q['end'];carried=q.get('prefetched',[])
@@ -205,7 +206,7 @@ def _envelope(image,c,ctx,ge):
  for role,p in provider['programs'].items():
   entries[role]=base+p['entryRva'];windows=p['parts'];image.check_windows(windows,label='modelViewEnvelopeProvider');regions[role]=[(base+z['startRva'],image.window_bytes(z))for z in windows]
   if role not in('indexed','entry'):need('provider-complete-owned:'+role,sorted(tuple(z['runtimeTriple'][:2])for z in image.unwind_index.family(p['entryRva'])['ranges']),sorted((z['startRva'],z['endRva'])for z in windows))
- need('value-canonical-provider',entries['canonical'],ge.resolve(pc['definition'],[],[body])['pointer']);ss={k:base+v for k,v in provider['symbols'].items()};hot=providers.provider(regions['actual'],entries['actual'],ss);th=providers.type_from_handle(regions['typeFromHandle'],entries['typeFromHandle'],ss);need('same-Type-cache',{k:v for k,v in hot['cache'].items()if k!='returnedObjectRegister'},{k:v for k,v in th['cache'].items()if k!='returnedObjectRegister'});need('same-Type-class',hot['typeClassCell'],th['typeClassCell']);providers.validate_provider_success(regions,entries,ss,hot);ps={k:entries[v]for k,v in dict(typeHandle='typeFromHandle',backend='providerByType',indexed='indexed',assignable='assignableClass').items()};need('value-provider-symbols',d['providerSymbols'],ps)
+ need('value-canonical-provider',entries['canonical'],ge.resolve(pc['definition'],[],[body])['pointer']);ss={k:base+v for k,v in provider['symbols'].items()};hot=providers.provider(regions['actual'],entries['actual'],ss);th=providers.type_from_handle(regions['typeFromHandle'],entries['typeFromHandle'],ss);need('same-Type-cache',{k:v for k,v in hot['cache'].items()if k!='returnedObjectRegister'},{k:v for k,v in th['cache'].items()if k!='returnedObjectRegister'});need('same-Type-class',hot['typeClassCell'],th['typeClassCell']);providers.validate_provider_success(regions,entries,ss,hot);ps_map=dict(typeHandle='typeFromHandle',backend='providerByType',indexed='indexed',assignable='assignableClass',**({'cast':'castObject'}if'cast'in d['providerSymbols']else{}));ps={k:entries[v]for k,v in ps_map.items()};need('value-provider-symbols',d['providerSymbols'],ps)
  from scripts.game_data.memorypack import modelview_envelope_sources as value
  re,p=_regions(image,d['programs']['typedProvider']);need('same-actual-typed-provider',lead['readValueSymbols']['provider'],p);tp=value.typed_provider(re,p,ps);need('value-provider-classes',(hot['typeClassCell'],hot['providerClassCell']),(tp['typeClassCell'],tp['providerClassCell']));face,=comp['interfaces'];fm=md.methods[face['formatterDeserializeMethodIndex']];fr,fp=_regions(image,d['programs']['wrapperForwarder']);need('value-forwarder-entry',image.method_pointer_va(fm),fp);rows=[z for a,b in fr for z in image.body_index._decode(a,len(b))];calls=[int(z['va'],16)+5+int.from_bytes(bytes.fromhex(z['bytes'])[1:],'little',signed=True)for z in rows if len(bytes.fromhex(z['bytes']))==5 and bytes.fromhex(z['bytes'])[0]==232];need('value-forwarder-two-helpers',2,len(set(calls)));reader=image.method_pointer_va(_method(image,ctx,w,'Deserialize'));prove_zero_wrapper_forwarder(rows,dict(metadataInit=calls[0],classInit=calls[1]),reader);_vtable(image,fm.declaring_type,5,fm.index,'modelViewEnvelope');dr,dp=_regions(image,d['programs']['wrapperDispatcher']);need('value-same-wrapper-dispatch',lead['notNullSymbols']['wrapperDispatch'],dp);deserialize_slot(dr,dp,prepare=lead['mainSymbols']['prepare'],callback=fp)
  for n,getter in(('.ctor',False),('CreateInstance',False),('GetValue',True)):

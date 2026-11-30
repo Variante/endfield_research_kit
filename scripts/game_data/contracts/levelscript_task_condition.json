@@ -2,9 +2,9 @@
   "schema": "endfield.levelscript-task-condition-native.v1",
   "status": "validated",
   "nativeInputs": {
-    "GameAssembly.dll": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
-    "global-metadata.dat": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca",
-    "UnityPlayer.dll": "9aa9397a6c5ee4fa083ea379b81ff14019eeba26a76d15446318d5947fb3d2d0"
+    "GameAssembly.dll": "92a1dc8de00d43a18b62f4042f5d87df8a069d71ea9a71762c97677451a9e616",
+    "global-metadata.dat": "37c838f5ec9f5bee914b2b88b0ea7684a1b61b87b1cf13d5fd5d86b9778d794f",
+    "UnityPlayer.dll": "e8289cd6380840d758bff40731f5f039adf26d2f9cf870ace57b5df6e831fc3c"
   },
   "evidenceBoundary": {
     "exact": "Selected GameCondition switch entry, type usage, registered type pointer, wrapper parent, member declarations and setter order.",
@@ -13,24 +13,24 @@
     "unresolved": "Complete reader wire operations, condition evaluation, server authority, entity resolution and gameplay outcome are not established by this declaration and dispatch proof."
   },
   "dispatcher": {
-    "typeDefinition": 47651,
-    "methodToken": "0x06000a5b",
-    "methodRva": "0x66932c0",
-    "switchTableRva": "0x669cb74",
-    "maxTag": "0x157"
+    "typeDefinition": 22934,
+    "methodToken": "0x06000b02",
+    "methodRva": "0x56dc830",
+    "switchTableRva": "0x56e67f4",
+    "maxTag": "0x167"
   },
   "codeWindows": [
     {
-      "name": "GameCondition.tag_0x14d.branch",
-      "rva": "0x669c7cd",
+      "name": "GameCondition.tag_0x15d.branch",
+      "rva": "0x56e644d",
       "length": 77,
-      "sha256": "408ccf1ccc8d99a65f1fbbb0b2ef4df68c5e63d5b3c00f08ac703e33e91a9274",
+      "sha256": "e3cb7d4a550dbf1ef353986486c7ddc6f960f24bae72ca274568d00ab2227091",
       "boundary": "Exact switch target through the next unique switch target."
     }
   ],
   "rows": [
     {
-      "tag": "0x14d",
+      "tag": "0x15d",
       "memberCount": 8,
       "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_InteractiveCheckBoolForMemoryPack",
       "generatedDeclaration": "public class Beyond_Gameplay_InteractiveCheckBoolForMemoryPack : Beyond_Gameplay_GameConditionServerForMemoryPack, IMemoryPackDeSerializeWrapper, IMemoryPackDeSerializeWrapper<InteractiveCheckBool>, IMemoryPackDeSerializeType",
@@ -76,12 +76,12 @@
         ]
       ],
       "nativeIdentity": {
-        "switchTargetRva": "0x669c7cd",
-        "usageCellRva": "0x106eceb8",
-        "usageRawHex": "4319032000000000",
-        "registeredTypeIndex": 101537,
-        "typePointerRva": "0x10953650",
-        "typeDefinition": 48860
+        "switchTargetRva": "0x56e644d",
+        "usageCellRva": "0xf19d220",
+        "usageRawHex": "B12D032000000000",
+        "registeredTypeIndex": 104152,
+        "typePointerRva": "0xf2bb5c0",
+        "typeDefinition": 24193
       },
       "conditionType": "InteractiveCheckBool"
     }

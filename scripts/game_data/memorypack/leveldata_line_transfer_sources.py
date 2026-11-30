@@ -83,6 +83,51 @@ def nonnull_program(regions,entry,s,*,wrapper_null=False):
   frame=dict(entryRspDelta=-56,callShadow=[0,32],savedEntryHomes=dict(rbx=[8,16],rsi=[16,24],wrapperLocal=[24,32]),pushedNonvolatiles=['rdi']))
 
 
+def is_current_nonnull(regions,entry):
+ """Current codegen inlines the interface conversion into DeserializeNotNull."""
+ g=BytesPath(regions,entry);return bytes(g.bytes.get(entry+i,0)for i in range(5))==bytes.fromhex('48895c2410')
+
+
+def nonnull_program_current(regions,entry,s,*,ordinal,wrapper_null=False):
+ """Current DeserializeNotNull: the same provider/invoke/indexed roles, with the
+ wrapper's own interface lookup and hidden12 getter call inlined. The selected
+ path is the found entry at the metadata ordinal; the lookup miss helper is an
+ owned edge that is recorded, not admitted."""
+ need('literal-wrapper-null',type(wrapper_null)is bool)
+ need('literal-bounded-interface-ordinal',type(ordinal)is int and 0<=ordinal<=16)
+ g=BytesPath(regions,entry)
+ g.take('48895c2410','48897c2420','4c89442418','4156','4883ec30');ready=flag(g)
+ g.take('498bd9','4c8bf2','488bf9');g.branch('0f84',False)
+ provider=g.relative('488b0d');g.take('83b9e000000000');g.branch('0f84',False)
+ g.take('488b4b20');g.call(s['resolve']);g.take('488b88c0000000','488b4920');g.call(s['wrapperProvider'])
+ g.take('4885c0');g.branch('0f84',False)
+ g.take('b905000000','4889742440','4c8d4c2450','4c8bc7','488bd0');g.call(s['wrapperInvoke'])
+ g.take('488b742450','4885f6');g.branch('0f84',wrapper_null)
+ getter=None;miss=None
+ if wrapper_null:
+  g.take('33c0','498906','41894608');g.jump('e9')
+ else:
+  g.take('488b4b20');g.call(s['resolve']);g.take('ba08000000','488b88c0000000');g.call(s['indexed'])
+  g.take('488b3e','488bd8','488bcf');g.call(s['prepare'])
+  g.take('440fb78730010000','33c9','66413bc8');g.branch('73',False,1);g.take('488b97b0000000')
+  for index in range(ordinal+1):
+   g.take('0fb7c1','4803c0','48391cc2');g.branch('74',index==ordinal,1)
+   if index<ordinal:g.take('66ffc1','66413bc8');g.branch('72',True,1)
+  g.take('488b87b0000000','0fb7d1','4803d2','486344d008','4883c014','48c1e004','4803c7',
+   '4c8b08','488d4c2420','4c8b4008','488bd6');getter=g.at
+  g.take('41ffd1','f20f1000','8b4808','f2410f1106','41894e08')
+ g.take('488b742440','488b5c2448','488b7c2458','4883c430','415e','c3')
+ return dict(selectedBytes=g.seen,metadataReadyFlag=ready,providerClassCell=provider,wrapperNull=wrapper_null,
+  managedBytes=12,defaultZeroBytes=12 if wrapper_null else 0,copiedSourceSlices=[]if wrapper_null else[[0,8],[8,4]],
+  wrapperOutputHomeFromFrame=[80,88],conversionOutputLocal=None if wrapper_null else[32,44],referenceLaneOffsets=[],
+  wrapperProviderContextSlot=4,conversionInterfaceContextSlot=8,sameIncomingReaderAndHiddenOutput=True,
+  inlineConversion=None if wrapper_null else dict(interfaceOrdinal=ordinal,methodSlot=0,hiddenGetterCall=getter,
+   getterArguments=dict(rcx='local output12',rdx='own returned wrapper',r8='own GetValue MethodInfo'),
+   interfaceLookupMissAdmitted=False,getterReturnsSameLocalOutputRequired=True),
+  normalReturn=True,entryRspRestored=True,allIntegerNonvolatilesRestored=True,
+  frame=dict(entryRspDelta=-56,callShadow=[0,32],savedEntryHomes=dict(rbx=[16,24],rdi=[32,40],readerHome=[24,32],conditionalRsi=[8,16]),pushedNonvolatiles=['r14']))
+
+
 def conversion_program(regions,entry,prepare,*,ordinal):
  need('literal-bounded-interface-ordinal',type(ordinal)is int and 0<=ordinal<=16)
  g=BytesPath(regions,entry)
@@ -133,14 +178,25 @@ def derive(image,pins):
   s[role]=target
  ff=BytesPath(sources['adapter']['regions'],s['adapter']+53).relative('0f85')
  s['header']=BytesPath(sources['adapter']['regions'],ff+8).relative('e8')
- for role,offset in dict(resolve=66,wrapperProvider=82,wrapperInvoke=112,indexed=152,conversion=168).items():s[role]=call(sources['nonnull'],offset)
- need('same-context-resolver',s['resolve']==call(sources['nonnull'],135))
- for role in('conversion','wrapperInvoke','peek','header'):sources[role]=pointer.owned(image,s[role])
- need('same-interface-prepare',s['prepare']==call(sources['conversion'],36))
+ current=is_current_nonnull(sources['nonnull']['regions'],s['nonnull'])
+ if current:
+  for role,offset in dict(resolve=67,wrapperProvider=83,wrapperInvoke=118,indexed=158).items():s[role]=call(sources['nonnull'],offset)
+  need('same-context-resolver',s['resolve']==call(sources['nonnull'],141))
+  need('same-interface-prepare',s['prepare']==call(sources['nonnull'],172))
+  for role in('wrapperInvoke','peek','header'):sources[role]=pointer.owned(image,s[role])
+ else:
+  for role,offset in dict(resolve=66,wrapperProvider=82,wrapperInvoke=112,indexed=152,conversion=168).items():s[role]=call(sources['nonnull'],offset)
+  need('same-context-resolver',s['resolve']==call(sources['nonnull'],135))
+  for role in('conversion','wrapperInvoke','peek','header'):sources[role]=pointer.owned(image,s[role])
+  need('same-interface-prepare',s['prepare']==call(sources['conversion'],36))
  paths={role:[adapter_program(sources[role]['regions'],s[role],s,dispatch=role=='dispatch',**options)
   for options in({},{'create':False},{'null':True})]for role in('adapter','dispatch')}
- paths['nonnull']=[nonnull_program(sources['nonnull']['regions'],s['nonnull'],s,wrapper_null=n)for n in(False,True)]
- paths['conversion']=conversion_program(sources['conversion']['regions'],s['conversion'],s['prepare'],ordinal=ordinal)
+ if current:
+  paths['nonnull']=[nonnull_program_current(sources['nonnull']['regions'],s['nonnull'],s,ordinal=ordinal,wrapper_null=n)for n in(False,True)]
+  paths['conversion']=dict(inlinedIntoNonnull=True,**paths['nonnull'][0]['inlineConversion'])
+ else:
+  paths['nonnull']=[nonnull_program(sources['nonnull']['regions'],s['nonnull'],s,wrapper_null=n)for n in(False,True)]
+  paths['conversion']=conversion_program(sources['conversion']['regions'],s['conversion'],s['prepare'],ordinal=ordinal)
  need('same-owned-type-handle',s['typeHandle']==base+pair['registration']['helperMethods']['typeFromHandle'][3])
  need('same-ready-adapter-flag',paths['adapter'][0]['metadataReadyFlag']==paths['dispatch'][0]['metadataReadyFlag'])
  invocation=deserialize_slot(sources['wrapperInvoke']['regions'],s['wrapperInvoke'],prepare=s['prepare'],

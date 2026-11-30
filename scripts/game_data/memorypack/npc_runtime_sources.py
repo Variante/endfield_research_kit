@@ -49,8 +49,8 @@ def validate_components(image,pins,fact,dependencies):
     tag_type='Beyond.Gameplay.Core.GameplayTag';ai_type='Beyond.Gameplay.Core.NpcAiInstanceData';env_type='Beyond.Gameplay.Core.NpcRuntimeEnvTalkData';entity_type='Beyond.Gameplay.AI.EntityAttractData';lang='Beyond.LangKey'
     records={name:[m.row()for m in next(w for w in build.wrappers.values()if w.wrapped_type==name).members]for name in(tag_type,ai_type,env_type,entity_type,lang)}
     if [[r['name'],r['declaredType']]for r in records[lang]]!=[['key','string']]:raise ValueError('npcRuntime.nominal-key-wire')
-    profile=dict(tagType=tag_type,aiType=ai_type,aiDictionaryType=types['overrideAIBehaviorDataDictionary'],inlineInt32Types=[tag_type,'Beyond.Audio.AudioId'],nullableRecords=[entity_type,env_type],nullOnlyTypes=sorted(expected),groups={m.declaring_wrapper:'levelEntityData'if i<14 else'levelNpcData'if i<93 else'npcRuntimeProxyData'for i,m in enumerate(root.members)},collections={})
-    for name in('envTalkIds','envTalkOdd','idleBreakTags','preloadMontages','exDatas','npcGamePlayDataKeyList'):
+    profile=dict(tagType=tag_type,aiType=ai_type,aiDictionaryType=types['overrideAIBehaviorDataDictionary'],inlineInt32Types=[tag_type,'Beyond.Audio.AudioId'],nullableRecords=[entity_type,env_type],nullOnlyTypes=sorted(expected),groups={m.declaring_wrapper:{'Beyond.Gameplay.LevelEntityData':'levelEntityData','Beyond.Gameplay.LevelNpcData':'levelNpcData'}.get(build.wrappers[m.declaring_wrapper].wrapped_type,'npcRuntimeProxyData')for m in root.members},collections={})
+    for name in('envTalkIds','envTalkOdd','idleBreakTags','preloadMontages','exDatas','npcGamePlayDataKeyList')+(('stateMontageConfigs',)if'stateMontageConfigs'in types else()):
         wire=dict(wire='pool')if name=='envTalkIds'else dict(wire='i32')if name=='envTalkOdd'else dict(wire='record',type=tag_type)if name in('idleBreakTags','preloadMontages')else dict(wire='unproved')
         profile['collections'][types[name]]=dict(countLimit=5 if name in('envTalkIds','envTalkOdd')else 2 if name in('idleBreakTags','preloadMontages')else-1,element=wire)
     profile['collections']['System.Collections.Generic.List`1<ulong>']=dict(countLimit=53,element=dict(wire='u64'))
@@ -60,4 +60,10 @@ def validate_components(image,pins,fact,dependencies):
     from scripts.game_data.memorypack import levelscript_positive_string_sources as positive_strings
     proof['positiveNpcStringList']=positive_strings.derive_npc(image,pins,fact)
     result=positive_strings.compose_npc_plan(result,proof['positiveNpcStringList'],pins)
+    if 'additionalSRConfigIds'in types:
+        proof['positiveNpcAdditionalSRStringList']=positive_strings.derive_npc_additional_sr(image,pins,fact,proof['parent'])
+        result=positive_strings.compose_npc_additional_sr_plan(result,proof['positiveNpcAdditionalSRStringList'],pins)
+    if 'stateMontageConfigs'in types:
+        proof['emptyNpcStateMontageList']=positive_strings.derive_npc_empty_state_montage_list(image,pins,fact,proof['parent'])
+        result=positive_strings.compose_npc_empty_state_montage_plan(result,proof['emptyNpcStateMontageList'],pins)
     return result,proof

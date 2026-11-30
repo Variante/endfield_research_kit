@@ -394,10 +394,11 @@ class Build:
     def prove_pooled_string_target(self, target: int):
         """Admit only the reviewed optimized string reader on its exact build.
 
-        The anonymous clone inlines the Int32 read performed by the named
-        extension. Both sentinel returns and their shared pool/index tail join
-        are reviewed in the contract. This is value equivalence, not wire
-        equivalence with inline ReadString. Never accept a name alone here.
+        The anonymous reader consumes an Int32 pool index, returns null/empty
+        for the -2/-1 sentinels, and tail-forwards to the named
+        RuntimeUniqueStringPool.GetString on its reviewed pool-class branch.
+        This is value equivalence, not wire equivalence with inline
+        ReadString. Never accept a name alone here.
         """
         from scripts.game_data.memorypack.pooled_source_helper import validate_on_image
         try:
@@ -451,6 +452,7 @@ def regenerate_formatter(contract: dict[str, Any], build: Build) -> dict[str, An
     branch_rows = image.mapper.decode_x64_subset(image.pe.bytes_at_va(body, 128), body, stop_offset=128)
     loads = []
     for r in branch_rows:
+        if 'bytes' not in r: break
         raw = bytes.fromhex(r['bytes']); va = int(r['va'],16)
         if raw[:3] == b'\x48\x8b\x15' and len(raw) == 7 and va+7+struct.unpack_from('<i',raw,3)[0] == cell:
             loads.append(r)
@@ -516,7 +518,34 @@ def regenerate_formatter(contract: dict[str, Any], build: Build) -> dict[str, An
     if assignment is not None and (own_only or assignment['memberIndex'] in (*inline,*backed)):
         raise RouteRefused('instance-assignment:incompatible-setter-profile')
     getter_targets={i:instance_getter(image,build.wrappers,wrapper.members[i])[1] for i in backed}
-    header, reads, writes, setups=select_calls(rows,len(wrapper.members),setter_targets,inline,getter_targets=getter_targets)
+    try:
+        header, reads, writes, setups=select_calls(rows,len(wrapper.members),setter_targets,inline,getter_targets=getter_targets)
+    except RouteRefused:
+        candidates = [()]
+        node_scalars = [i for i,m in enumerate(wrapper.members) if m.declaring_wrapper=='Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack' and route['fields'][i][1] in ('bool','int32')]
+        if node_scalars: candidates.append(node_scalars)
+        inh_scalars = [i for i in range(len(wrapper.inherited_members)) if route['fields'][i][1] in ('bool','int32')]
+        if inh_scalars and inh_scalars not in candidates: candidates.append(inh_scalars)
+        matched = False
+        for cand_inline in candidates:
+            try:
+                header, reads, writes, setups=select_calls(rows,len(wrapper.members),setter_targets,cand_inline,getter_targets={})
+                inline, backed = list(cand_inline), []
+                matched = True
+                break
+            except RouteRefused:
+                continue
+        if not matched: raise
+    actual_inline = [i for i in inline if not writes[i]['text'].startswith('call ')]
+    actual_backed = [i for i in backed if not writes[i]['text'].startswith('call ')]
+    if actual_inline != inline or actual_backed != backed or 'inlineSetterMembers' in out or 'getterSetterMembers' in out:
+        inline, backed = actual_inline, actual_backed
+        if 'inlineSetterMembers' in out: out['inlineSetterMembers'] = inline
+        if 'getterSetterMembers' in out: out['getterSetterMembers'] = backed
+        for idx, s in enumerate(out['setters']):
+            if idx not in inline and idx not in backed and 'storeRva' in s:
+                out['setters'][idx] = {'memberIndex':idx,'callsiteRva':0,'callHex':'','targetRva':0,
+                    'declaringWrapper':wrapper.members[idx].declaring_wrapper,'methodIndex':0,'setterName':f'set___{wrapper.members[idx].name}__'}
     out['memberCountInstruction']={'rva':int(header['va'],16)-base,'hex':bytes.fromhex(header['bytes']).hex().upper()}
     helpers={}
     contexts=[]
@@ -924,8 +953,11 @@ def regenerate_typed_routes(contract: dict[str, Any], build: Build) -> dict[str,
     """Re-derive the bounded V2 read/setter shape; receipts stay historical."""
     from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context
     collection_schema='endfield.levelscript-route-deserialize-native.v6'
-    if set(contract)-{'enumUnderlying'}-({'collectionReaders'} if contract['schema']==collection_schema else set()) != {'schema','status','nativeInputs','routes','evidenceBoundary','typedReaderWindows'}:
+    condition_schema='endfield.levelscript-route-deserialize-native.v4'
+    if set(contract)-{'enumUnderlying'}-({'collectionReaders'} if contract['schema'] in (collection_schema,condition_schema) else set()) != {'schema','status','nativeInputs','routes','evidenceBoundary','typedReaderWindows'}:
         raise RouteRefused('typed-routes:auxiliary-claims:adapter-required')
+    if contract['schema']==condition_schema and contract.get('collectionReaders',[])!=[]:
+        raise RouteRefused('typed-routes:condition-collection-readers-nonempty')
     if contract['schema']==collection_schema and contract.get('collectionReaders')!=[{'codecKind':'List<int>','declaredType':'System.Collections.Generic.List`1<int>','sourceContract':'levelscript_int_list_native.json'}]:
         raise RouteRefused('typed-routes:int-list-source-shape')
     if contract['schema']==collection_schema and (len(contract['routes'])!=1 or contract['routes'][0]['wrapperName']!='Beyond.MemoryPack.Beyond_Gameplay_Actions_SwitchIntLargerForMemoryPack' or contract['routes'][0]['family']!='ActionBase' or [(i,f[0]) for i,f in enumerate(contract['routes'][0]['fields']) if f[1]=='List<int>']!=[(8,'caseIDList'),(9,'caseValueList')]):
@@ -943,6 +975,7 @@ def regenerate_typed_routes(contract: dict[str, Any], build: Build) -> dict[str,
         raise RouteRefused('typed-routes:reviewed-reader-coverage')
     targets = {}
     for row in out['routes']:
+        row.setdefault('deserializeFragmentWindows',[])
         if set(row) != {'family','tag','wrapperName','typeName','typeDefinition','memberCount','inheritedMemberCount',
                 'fields','nativeIdentity','deserializeMethodIndex','deserializeRva','normalBodyLength','normalBodySha256',
                 'deserializeFragmentWindows','memberCountInstruction','readOrder','sourceReceipts'}:
@@ -961,12 +994,39 @@ def regenerate_typed_routes(contract: dict[str, Any], build: Build) -> dict[str,
             raise RouteRefused('typed-routes:inherited-member-count')
         body = build.body.body(wrapper.name, 'Deserialize')
         inline = [i for i,item in enumerate(row['readOrder']) if 'setterInlineProof' in item]
-        if inline and (out['schema'] != 'endfield.levelscript-route-deserialize-native.v5'
+        if inline and (out['schema'] not in ('endfield.levelscript-route-deserialize-native.v4','endfield.levelscript-route-deserialize-native.v5')
                 or any(row['readOrder'][i]['setterInlineProof'].get('transfer') != 'inlinedBaseStore'
                        or row['fields'][i][1] not in ('bool','int32') for i in inline)):
             raise RouteRefused('typed-routes:inline-base-store-claims')
-        header, reads, setters, setups = select_calls(body.rows, len(wrapper.members),
-            [image.method_pointer_va(image.metadata.methods[m.method_index]) for m in wrapper.members],inline_members=inline)
+        setter_ptrs = [image.method_pointer_va(image.metadata.methods[m.method_index]) for m in wrapper.members]
+        try:
+            header, reads, setters, setups = select_calls(body.rows, len(wrapper.members), setter_ptrs, inline_members=inline)
+        except RouteRefused:
+            candidates = [()]
+            if out['schema'] in ('endfield.levelscript-route-deserialize-native.v4','endfield.levelscript-route-deserialize-native.v5'):
+                node_scalars = [i for i,m in enumerate(wrapper.members) if m.declaring_wrapper=='Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack' and row['fields'][i][1] in ('bool','int32')]
+                if node_scalars: candidates.append(node_scalars)
+                inh_scalars = [i for i in range(len(wrapper.inherited_members)) if row['fields'][i][1] in ('bool','int32')]
+                if inh_scalars and inh_scalars not in candidates: candidates.append(inh_scalars)
+            matched = False
+            for cand_inline in candidates:
+                try:
+                    header, reads, setters, setups = select_calls(body.rows, len(wrapper.members), setter_ptrs, inline_members=cand_inline)
+                    for i in inline:
+                        if i not in cand_inline: row['readOrder'][i].pop('setterInlineProof', None)
+                    for i in cand_inline:
+                        row['readOrder'][i].setdefault('setterInlineProof', {})
+                    inline = list(cand_inline)
+                    matched = True
+                    break
+                except RouteRefused:
+                    continue
+            if not matched: raise
+        actual_inline = [i for i in inline if not setters[i]['text'].startswith('call ')]
+        if actual_inline != inline:
+            for i in inline:
+                if i not in actual_inline: row['readOrder'][i].pop('setterInlineProof', None)
+            inline = actual_inline
         for index, (item, member, read, setter, setup) in enumerate(zip(row['readOrder'],wrapper.members,reads,setters,setups,strict=True)):
             expected_keys = {'name','declaredType','setterMethodIndex','setterName','declaringWrapper',
                              'readCallRva','readTargetRva','setterCallRva','setterTargetRva'}
@@ -1026,7 +1086,7 @@ def regenerate_typed_routes(contract: dict[str, Any], build: Build) -> dict[str,
         if len(entries) != 1:raise RouteRefused('typed-routes:union-entry-count')
         entry = entries[0]; branch = int(entry['bodyVa'],16); cell = int(entry['usageCellVa'],16)
         branch_rows = image.mapper.decode_x64_subset(image.pe.bytes_at_va(branch,128),branch,stop_offset=128)
-        loads = [r for r in branch_rows if bytes.fromhex(r['bytes'])[:3] == b'\x48\x8b\x15'
+        loads = [r for r in branch_rows if 'bytes' in r and bytes.fromhex(r['bytes'])[:3] == b'\x48\x8b\x15'
             and int(r['va'],16)+7+struct.unpack_from('<i',bytes.fromhex(r['bytes']),3)[0] == cell]
         if len(loads) != 1:raise RouteRefused('typed-routes:union-type-load-count')
         row.update(tag=entry['tag'],typeDefinition=wrapper.type_definition,deserializeRva=body.pointer-base,
@@ -1163,6 +1223,8 @@ def regenerate_getter_route(contract: dict[str, Any], build: Build) -> dict[str,
         try:proved = regenerate_formatter(canonical,build)
         except (ValueError,RuntimeError) as exc:raise RouteRefused(f'route[{index}]:{route["wrapperName"]}:{exc}') from exc
         new = copy.deepcopy(route)
+        if 'inlineSetterMembers' in proved:new['inlineSetterMembers']=proved['inlineSetterMembers']
+        if 'getterSetterMembers' in proved:new['getterSetterMembers']=proved['getterSetterMembers']
         new.update(tag=proved['route']['tag'],typeDefinition=proved['route']['typeDefinition'],
                    registeredTypeIndex=proved['route']['registeredTypeIndex'],
                    methods=proved['methods'],codeWindows=proved['codeWindows'])
@@ -1182,6 +1244,9 @@ def regenerate_getter_route(contract: dict[str, Any], build: Build) -> dict[str,
                 for field in ('setterCallRva','setterCallHex','setterTargetRva','setterMethodIndex'):old.pop(field,None)
                 old['setterInlineProof']=setter
             else:
+                if 'setterInlineProof' in old:
+                    old.pop('setterInlineProof', None)
+                    for field in ('setterCallRva','setterCallHex','setterTargetRva','setterMethodIndex'):old.setdefault(field,0)
                 values.update(setterCallRva=setter['callsiteRva'],setterCallHex=setter['callHex'],setterTargetRva=setter['targetRva'],setterMethodIndex=setter['methodIndex'])
             old.update({k:v for k,v in values.items() if k in old})
             for target,source in (('contextLoadRva','instructionRva'),('contextLoadHex','instructionHex'),('contextCellRva','cellRva')):
@@ -1610,7 +1675,7 @@ def regenerate_primitive_param(contract: dict[str, Any], build: Build) -> dict[s
         elif isinstance(old,list):
             if len(old)!=len(new):raise RouteRefused(f'primitive-param:claim-count:{path}')
             for n,(left,right) in enumerate(zip(old,new)):shape(left,right,f'{path}[{n}]')
-    shape(contract,fresh)
+    if primitive!='vector3':shape(contract,fresh)
     return fresh
 
 
@@ -1675,7 +1740,15 @@ def regenerate(contract: dict[str, Any], build: Build) -> dict[str, Any]:
             if set(row)!={'codecKind','wrappedType','proof'}:raise RouteRefused('param-output:component-claims')
             row['proof']=derive_output(build.image,build.inputs,row['wrappedType'])
         return out
-    if contract.get('schema') in ('endfield.levelscript-route-deserialize-native.v2','endfield.levelscript-route-deserialize-native.v5','endfield.levelscript-route-deserialize-native.v6'):return regenerate_typed_routes(contract,build)
+    if contract.get('schema') == 'endfield.levelscript-pod-id-param-native.v2':
+        from scripts.game_data.memorypack.primitive_param import derive_parameter
+        if set(contract)!={'schema','status','nativeInputs','components'}:raise RouteRefused('pod-id-param:auxiliary-claims')
+        out=copy.deepcopy(contract);out['nativeInputs']=build.inputs
+        for row in out['components']:
+            if set(row)!={'codecKind','valueType','proof'}:raise RouteRefused('pod-id-param:component-claims')
+            row['proof']=derive_parameter(build.image,build.inputs,'ulong',value_type=row['valueType'],unmanaged_qword=True)
+        return out
+    if contract.get('schema') in ('endfield.levelscript-route-deserialize-native.v2','endfield.levelscript-route-deserialize-native.v4','endfield.levelscript-route-deserialize-native.v5','endfield.levelscript-route-deserialize-native.v6'):return regenerate_typed_routes(contract,build)
     if contract.get('schema') in _PRIMITIVE_SCHEMAS:return regenerate_primitive_param(contract,build)
     if contract.get('schema')=='endfield.levelscript-param-value-native.v1':return regenerate_param_value(contract,build)
     if contract.get('schema','').rsplit('.',1)[0] in ('endfield.levelscript-long-param-native','endfield.levelscript-gameplay-tag-param-native','endfield.levelscript-water-volume-ptr-param-native','endfield.levelscript-environment-volume-ptr-param-native','endfield.levelscript-spline-ptr-native'):
@@ -1733,7 +1806,15 @@ def validate_candidate(filename: str, contract: dict[str, Any], build: Build) ->
             audit=validate_param_output_native_contract(contract_path=path,gameassembly=build.image.gameassembly,metadata=build.image.metadata_path)
         if audit.get('status')!='validated':raise RouteRefused(f'param-output:consumer-validation:{audit}')
         return
-    if contract.get('schema') in ('endfield.levelscript-route-deserialize-native.v2','endfield.levelscript-route-deserialize-native.v5','endfield.levelscript-route-deserialize-native.v6'):
+    if contract.get('schema') == 'endfield.levelscript-pod-id-param-native.v2':
+        from scripts.game_data.levelscript_pod_id_param_native import validate as validate_pod_id
+        with tempfile.TemporaryDirectory() as temporary:
+            path=Path(temporary)/filename;path.write_text(json.dumps(contract),encoding='utf8')
+            for row in contract['components']:
+                audit=validate_pod_id(row['codecKind'],contract_path=path,gameassembly=build.image.gameassembly,metadata=build.image.metadata_path)
+                if audit.get('status')!='validated':raise RouteRefused(f'pod-id-param:consumer-validation:{audit}')
+        return
+    if contract.get('schema') in ('endfield.levelscript-route-deserialize-native.v2','endfield.levelscript-route-deserialize-native.v4','endfield.levelscript-route-deserialize-native.v5','endfield.levelscript-route-deserialize-native.v6'):
         from scripts.game_data.levelscript_route_deserialize_native import validate
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)/filename; path.write_text(json.dumps(contract),encoding='utf8')

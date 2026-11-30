@@ -46,6 +46,21 @@ def list_source(regions,entry,offsets,symbols,*,count=1,new=True,grow=False,coun
 
 def pooled_string(regions,entry,symbols,*,mode='lookup'):
  if mode not in('lookup','null','empty'):raise ValueError('pooledStringFormatter.mode')
+ if 'target' in symbols:
+  try:return pooled_string_delegate(regions,entry,symbols,mode=mode)
+  except ValueError:pass
+ return _pooled_string_inline(regions,entry,symbols,mode=mode)
+
+def pooled_string_delegate(regions,entry,symbols,*,mode):
+ """Current codegen: the formatter forwards Reader to the proved pooled reader and stores its result.
+
+ Every mode (lookup/empty/null) is decided inside ``symbols['target']``, the reader whose
+ lookup, empty literal and null paths memorypack_pooled_string_reader_native.json proves.
+ """
+ g=BytesPath(regions,entry);g.take('4053','4883ec20','488bca','498bd8');g.call(symbols['target']);collector=flag(g,'833d');g.take('488903');g.branch('74',True,1);g.take('4883c420','5b','c3')
+ return dict(selectedBytes=g.seen,mode=mode,delegate=symbols['target'],collectorZeroCondition=collector,normalReturn=True,result='pooled reader result stored unchanged into the incoming string output',condition='Disabled collector; reader modes are proved by the pooled reader contract.')
+
+def _pooled_string_inline(regions,entry,symbols,*,mode='lookup'):
  g=BytesPath(regions,entry);g.take('48895c2420','57','4883ec20');flag(g);g.take('498bf8','488bda');g.branch('75',True,1)
  if g.relative('488b05')!=symbols['pool']:raise ValueError('pooledStringFormatter.pool-cell')
  g.take('4889742440','488b88b8000000','48833900');g.branch('0f84',False);g.take('48896c2430','837b3004');g.branch('7d',True,1)
@@ -74,8 +89,18 @@ def local_registration(regions,entry,s):
  g.take('488bcf');g.call(s['forceRegister']);return dict(selectedBytes=g.seen,metadataReadyFlag=flag,providerClassCell=provider,formatter='unchanged fresh allocator RAX preserved in nonvolatile RDI',registrationContext='actual closed ForceRegister<string> MethodSpec',condition='Control reaches this owned local block with R12 zero and initialization flag set; matching typed allocation returns exact class normally; class/provider ready, normal Win64 callees. Complete initializer reachability, execution, dictionary state and live selection remain separate.')
 
 def force_register(regions,entry,s):
+ # Ready-guard layouts: older codegen jumps over each cold init with a taken
+ # JNE; current codegen falls through a not-taken JE to the same hot path.
+ # Either way exactly the same hot instructions run.
+ last=None
+ for guard in (('75',True),('74',False)):
+  try:return _force_register(regions,entry,s,guard)
+  except ValueError as error:last=error
+ raise last
+
+def _force_register(regions,entry,s,guard):
  g=BytesPath(regions,entry);g.take('48895c2408','4889742410','57','4883ec20','48837a3800','488bda','488bf1');g.branch('75',True,1)
- provider=g.relative('488b05');g.take('83b8e000000000');g.branch('75',True,1);type_cell=g.relative('488b0d');g.take('488b80b8000000','488b5b38','83b9e000000000','488b7818','488b1b');g.branch('75',True,1);g.take('33d2','488bcb');g.call(s['typeFromHandle']);g.take('4885ff');g.branch('75',True,1)
+ provider=g.relative('488b05');g.take('83b8e000000000');g.branch(guard[0],guard[1],1);type_cell=g.relative('488b0d');g.take('488b80b8000000','488b5b38','83b9e000000000','488b7818','488b1b');g.branch(guard[0],guard[1],1);g.take('33d2','488bcb');g.call(s['typeFromHandle']);g.take('4885ff');g.branch(guard[0],guard[1],1)
  cell=g.relative('4c8b0d');g.take('4c8bc6','488bd0','488bcf','488b5c2430','488b742438','4883c420','5f')
  if g.relative('e9')!=s['setItem']:raise ValueError('stringList.force-register-dictionary-tail')
  return dict(selectedBytes=g.seen,providerClassCell=provider,typeClassCell=type_cell,setItemCell=cell,dictionaryStaticOffset=24,originalTypeContextSlot=0,formatter='unchanged incoming RCX through RSI to R8',key='TypeFromHandle of own method context slot0',output='same dictionary receiver+type key+incoming formatter reach set_Item with its exact MethodInfo',condition='Initialized method/provider/Type contexts and nonnull matching formatter dictionary, normal TypeFromHandle and tail ABI. Dictionary write effects/contents, initializer execution and live formatter selection remain separate.')
@@ -215,7 +240,7 @@ def validate_string_components(image,fact):
  force,provider,dictionary=fact['contexts'][2:];validate_generic_contexts(image,[force,provider,dictionary],label='pooledStringCallback');paths=[]
  need('context-owners',[('MemoryPack.MemoryPackFormatterProvider','ForceRegister'),('MemoryPack.MemoryPackFormatterProvider','GetFormatter'),('System.Collections.Concurrent.ConcurrentDictionary`2',None)],[(c['typeName'],c['methodName'])for c in(force,provider,dictionary)])
  ps={e['relativeSlot']:e for e in provider['entries']};need('provider-context-slots',[0,1],sorted(ps));need('provider-own-MVAR',provider['definition'],ps[0]['type']['parameterOwner']['methodIndex']);need('provider-formatter-own-MVAR',provider['definition'],ps[1]['type']['classArguments'][0]['parameterOwner']['methodIndex'])
- pool_raw=(CONTRACTS_DIR/'memorypack_pooled_string_reader_native.json').read_bytes();pool=json.loads(pool_raw);pooled_source_helper.validate_on_image(image,base+pool['targetRva'],fact['nativeInputs']);symbols=dict(pool=base+pool['inlineSymbols']['pool'],empty=base+pool['inlineSymbols']['empty'],lookup=base+pool['lookupRva']);paths.extend(pooled_string(*args('string'),symbols,mode=mode)for mode in('lookup','empty','null'))
+ pool_raw=(CONTRACTS_DIR/'memorypack_pooled_string_reader_native.json').read_bytes();pool=json.loads(pool_raw);pooled_source_helper.validate_on_image(image,base+pool['targetRva'],fact['nativeInputs']);symbols=dict(pool=base+pool['inlineSymbols']['pool'],empty=base+pool['inlineSymbols']['empty'],lookup=base+pool['lookupRva'],target=base+pool['targetRva']);paths.extend(pooled_string(*args('string'),symbols,mode=mode)for mode in('lookup','empty','null'))
  owner=ctx.index.types['MemoryPack.BeyondStringFormatter'];need('closed-string-parent','MemoryPack.MemoryPackFormatter`1<string>',ctx.parent('MemoryPack.BeyondStringFormatter'));need('formatter-reference',False,ctx.is_value_type('MemoryPack.BeyondStringFormatter'));sm,=[m for m in md.methods_for(owner)if md.string(m.name_index)=='Deserialize'];need('string-source-entry',base+programs['string']['entryRva'],image.method_pointer_va(sm));need('string-slot-ABI',(5,False,2,'void'),(sm.slot,bool(sm.flags&16),sm.parameter_count,ctx.type_name(sm.return_type)));_vtable(image,owner.index,5,sm.index,'pooledStringList')
  for p,name,kind in zip(md.parameters_for(sm),('MemoryPack.MemoryPackReader','string'),(17,14),strict=True):
   raw=image.pe.bytes_at_va(ctx.type_pointer(p.type_index),16);need('string-byref-parameter',(name,kind,32),(ctx.type_name(p.type_index),raw[10],raw[11]))

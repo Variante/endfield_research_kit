@@ -33,16 +33,36 @@ def derive(image,pins,profile,value_type,*,collection_counts):
 def null_list_program(regions,entry,header,barrier):
  g=BytesPath(regions,entry)
  if bytes(g.bytes.get(entry+i,0) for i in range(3))==bytes.fromhex('4c8bdc'):
-  g.take('4c8bdc','53','55','56','57','4881eca8000000','488bf2','0f57c0','33c0','498d5310','0f11442440','33db','488bce','0f11442450','49894398','498be9','498bf8','41895b10');g.call(header);g.take('84c0');g.branch('75',False,1)
-  g.take('488bcf','48891f');g.call(barrier);g.take('4881c4a8000000','5f','5e','5d','5b','c3')
+  if bytes(g.bytes.get(entry+31+i,0) for i in range(2))==bytes.fromhex('33ff'):
+   g.take('4c8bdc','53','55','56','57','4881eca8000000','488bf2','0f57c0','33c0','498d5310','0f11442440','33ff','488bce','0f11442450','49894398','498be9','498bd8','41897b10');g.call(header);g.take('84c0');g.branch('75',False,1)
+   g.take('488bcb','48893b');g.call(barrier);g.take('4881c4a8000000','5f','5e','5d','5b','c3')
+  else:
+   g.take('4c8bdc','53','55','56','57','4881eca8000000','488bf2','0f57c0','33c0','498d5310','0f11442440','33db','488bce','0f11442450','49894398','498be9','498bf8','41895b10');g.call(header);g.take('84c0');g.branch('75',False,1)
+   g.take('488bcf','48891f');g.call(barrier);g.take('4881c4a8000000','5f','5e','5d','5b','c3')
  else:
   g=BytesPath(regions,entry);g.take('4053','55','4154','4157','4883ec48','488bda','33c0','4533e4','4889442420','488bcb','4489642478','488d542478','89442428','498be9','4d8bf8');g.call(header);g.take('84c0');g.branch('0f84',True)
   g.take('498bcf','4d8927');g.call(barrier);g.take('4883c448','415f','415c','5d','5b','c3')
  return dict(selectedBytes=g.seen,wireBytes=4,collectionCount=-1,returnedReference=0)
 
 
+def empty_entity_program_current(regions,entry,symbols,*,new):
+ g=BytesPath(regions,entry)
+ g.take('4c8bdc','53','55','56','57','4881eca8000000','488bf2','0f57c0','33c0','498d5310','0f11442440','33ff','488bce','0f11442450','49894398','498be9','498bd8','41897b10');g.call(symbols['header']);g.take('84c0');g.branch('75',True,1)
+ g.take('4c89a424d0000000','4c89b424e0000000','4c89bc24a0000000','448ba424d8000000','48393b');g.branch('0f85',not new)
+ if new:
+  g.take('488b4d20','33d2','488b89c0000000');g.call(symbols['context']);g.take('488bc8');g.call(symbols['allocate']);g.take('4c8bf0','4885c0');g.branch('0f84',False)
+  g.take('488b4d20','488b91c0000000','488b4a08','48397920');g.branch('0f84',False);g.take('488b4520','418bd4','498bce','4c8b80c0000000','4d8b4008');g.call(symbols['constructor']);g.take('488bcb','4c8933');g.call(symbols['barrier'])
+ else:
+  g.take('488b4520','4c8b33','488b90c0000000','488b4210','48397820');g.branch('75',True,1);g.take('488b4520','498bce','488b90c0000000','488b5210');g.call(symbols['clear']);g.take('90');g.jump('e9')
+ provider_owner=g.relative('488b0d');g.take('39b9e0000000');g.branch('0f84',False);g.take('488b4520','488b88c0000000','488b4918');g.call(symbols['provider']);g.take('4c8bf0','4585e4');g.branch('0f8e',True)
+ g.take('4c8bb424e0000000','4c8bbc24a0000000','4c8ba424d0000000');g.jump('e9');g.take('4881c4a8000000','5f','5e','5d','5b','c3')
+ return dict(selectedBytes=g.seen,wireBytes=4,collectionCount=0,newList=new,providerStaticOwnerCell=provider_owner,elementCallbacks=0,providerResultUsed=False,headerOutputStackOffset=216,entryRspRestored=True,nonvolatileRestored=['rbx','rbp','rsi','rdi','r12','r14','r15'],condition='Selected coherent initialized closed ListFormatter<EntityPtr> context; normal compatible context/allocation/constructor/Clear/provider/barrier helpers; sufficient disjoint reader/source/output/frame storage. New calls constructor(capacity=0), existing calls Clear; provider returns normally without modifying those disjoint inputs and its formatter result is unused. No positive element or live provider selection follows.')
+
+
 def empty_entity_program(regions,entry,symbols,*,new):
  g=BytesPath(regions,entry)
+ if bytes(g.bytes.get(entry+31+i,0) for i in range(2))==bytes.fromhex('33ff'):
+  return empty_entity_program_current(regions,entry,symbols,new=new)
  g.take('4c8bdc','53','55','56','57','4881eca8000000','488bf2','0f57c0','33c0','498d5310','0f11442440','33db','488bce','0f11442450','49894398','498be9','498bf8','41895b10');g.call(symbols['header']);g.take('84c0');g.branch('75',True,1)
  g.take('4c89a424d0000000','4c89b424e0000000','4c89bc24a0000000','448ba424d8000000','48391f');g.branch('0f85',not new)
  if new:
@@ -65,10 +85,10 @@ def derive_empty_entity(image,ctx,source,entry):
  scalar.need(LABEL,'reader-byval-kind',b'\x11\x80',byval[10:12]);scalar.need(LABEL,'reader-byref-kind',b'\x11\x20',formal[10:12]);scalar.need(LABEL,'reader-type',('MemoryPack.MemoryPackReader','System.ValueType',byval[:8]),(ctx.type_name(parameters[0].type_index),ctx.parent('MemoryPack.MemoryPackReader'),formal[:8]))
  formal=image.pe.bytes_at_va(ctx.type_pointer(parameters[1].type_index),16);byval=image.pe.bytes_at_va(ctx.type_pointer(slots[0]['index']),16);scalar.need(LABEL,'list-byref-kind',b'\x15\x20',formal[10:12]);scalar.need(LABEL,'list-owned-type',(b'\x15\x00',formal[:8]),(byval[10:12],byval[:8]))
  rows=source['rows'];symbols={}
- for role,previous in [('header','mov [r11+0x10], ebx'),('context','mov rcx, [rcx+0xc0]'),('allocate','mov rcx, rax'),('constructor','mov r8, [r8+0x8]'),('clear','mov rdx, [rdx+0x10]'),('provider','mov rcx, [rcx+0x18]')]:
-  found=[r for i,r in enumerate(rows) if i and bytes.fromhex(r['bytes'])[:1]==b'\xe8' and rows[i-1]['text']==previous]
+ for role,previous in [('header',('mov [r11+0x10], ebx','mov [r11+0x10], edi')),('context',('mov rcx, [rcx+0xc0]',)),('allocate',('mov rcx, rax',)),('constructor',('mov r8, [r8+0x8]',)),('clear',('mov rdx, [rdx+0x10]',)),('provider',('mov rcx, [rcx+0x18]',))]:
+  found=[r for i,r in enumerate(rows) if i and bytes.fromhex(r['bytes'])[:1]==b'\xe8' and rows[i-1]['text'] in previous]
   scalar.need(LABEL,'empty-helper-unique.'+role,1,len(found));r=found[0];raw=bytes.fromhex(r['bytes']);symbols[role]=int(r['va'],16)+5+int.from_bytes(raw[1:],'little',signed=True)
- barriers={int(r['va'],16)+5+int.from_bytes(bytes.fromhex(r['bytes'])[1:],'little',signed=True) for i,r in enumerate(rows) if i and bytes.fromhex(r['bytes'])[:1]==b'\xe8' and rows[i-1]['text'] in ('mov [rdi], rbx','mov [rdi], r14')};scalar.need(LABEL,'empty-barrier-unique',1,len(barriers));symbols['barrier']=next(iter(barriers));element='Beyond.Gameplay.Core.EntityPtr'
+ barriers={int(r['va'],16)+5+int.from_bytes(bytes.fromhex(r['bytes'])[1:],'little',signed=True) for i,r in enumerate(rows) if i and bytes.fromhex(r['bytes'])[:1]==b'\xe8' and rows[i-1]['text'] in ('mov [rdi], rbx','mov [rdi], r14','mov [rbx], rdi','mov [rbx], r14')};scalar.need(LABEL,'empty-barrier-unique',1,len(barriers));symbols['barrier']=next(iter(barriers));element='Beyond.Gameplay.Core.EntityPtr'
  scalar.need(LABEL,'element-value-type',True,ctx.is_value_type(element));scalar.need(LABEL,'list-constructor-declaration',('System.Collections.Generic.List`1','.ctor'),(slots[1]['typeName'],slots[1]['methodName']))
  constructor_spec=slots[1]['methodSpec'];clear_spec=slots[2]['methodSpec'];scalar.need(LABEL,'constructor-no-method-arguments',-1,constructor_spec[2]);scalar.need(LABEL,'constructor-owned-var',[a.type_pointer_va for a in image.instantiations.resolve(clear_spec[1]).arguments],[a.type_pointer_va for a in image.instantiations.resolve(constructor_spec[1]).arguments])
  constructor=md.methods[constructor_spec[0]];scalar.need(LABEL,'constructor-abi',(False,'void',['int']),(bool(constructor.flags&16),ctx.type_name(constructor.return_type),[ctx.type_name(p.type_index) for p in md.parameters_for(constructor)]))

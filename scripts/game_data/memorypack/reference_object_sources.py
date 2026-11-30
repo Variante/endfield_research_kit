@@ -11,6 +11,7 @@ import struct
 
 from scripts.game_data.contracts import CONTRACTS_DIR
 from scripts.game_data.il2cpp.formatter_value_paths import deserialize_slot
+from scripts.game_data.il2cpp import inlined_slot_body
 from scripts.game_data.il2cpp.formatter_composition import validate_registered_formatter_composition
 from scripts.game_data.il2cpp.formatter_registration import validate_eager_wrap_registration
 from scripts.game_data.il2cpp.generic_entries import GenericEntries
@@ -98,8 +99,9 @@ def derive_adapter(image,pins,pair,wrapper,*,forwarder_prover=None,conversion_pr
     convert=(adapter.conversion(conversion['regions'],symbols['conversion'],base+routes['conversionPrepareRva'],
         image.method_pointer_va(getter),ordinal=ordinal)if conversion_prover is None else
         conversion_prover(image,pair,wrapper,conversion,dict(symbols,conversionPrepare=base+routes['conversionPrepareRva']),ordinal))
+    inline=lambda start,end,resume,target:inlined_slot_body.prove(image,start=start-base,end=end-base,resume=resume-base,callback=target-base)
     callback=(deserialize_slot(dispatch['regions'],symbols['dispatch'],prepare=symbols['prepare'],
-        callback=image.method_pointer_va(md.methods[face['formatterDeserializeMethodIndex']]))if wrapper_callback_prover is None else
+        callback=image.method_pointer_va(md.methods[face['formatterDeserializeMethodIndex']]),inline_prover=inline)if wrapper_callback_prover is None else
         wrapper_callback_prover(image,pair,wrapper,dispatch,symbols))
     entries=GenericEntries(image)
     constructor,=[m for m in md.methods_for(ctx.index.types['Beyond.MemoryPack.GenericMemoryPackFormatter`2'])

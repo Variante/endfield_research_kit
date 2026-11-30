@@ -194,6 +194,61 @@ def large_header_prefix(g):
  return dict(stackBytes=stack,headerLocalOffset=local,imageBase=image_base,initializedFlagCellVa=flag)
 
 
+def client_selection_current(regions,entry,*,tag,extended=False,ff=False):
+ """Current RSI-reader / RBP-collector inline header and child call selection."""
+ need('literal-inline-header-selection',type(tag)is int and 0<=tag<65536
+  and type(extended)is bool and type(ff)is bool and not(ff and extended)
+  and(extended or ff or tag<250))
+ g=BytesPath(regions,entry)
+ g.take('48895c2408','48896c2418','56','57','4154','4156','4157','4883ec30','4533e4','498bf8')
+ flag=g.relative('443825');g.take('488bf2');_branch(g,True)
+ header_flag=g.relative('443825');g.take('664489642468');_branch(g,True)
+ g.take('4533c0','488bce','418d5001');before_site=g.at;before=g.relative('e8')
+ g.take('488b4650','4533c0','488bce','0fb618','418d5001');advance_site=g.at;advance=g.relative('e8')
+ g.take('80fbfa');g.branch('0f82',not(ff or extended));raw_usage=None;raw_site=None;raw_target=None
+ if ff:
+  g.branch('0f84',False)
+  return dict(selectedBytes=g.seen,codegen='current',initializedFlagCellVa=flag,headerFlagCellVa=header_flag,
+   beforeInstructionVa=before_site,beforeTargetVa=before,advanceInstructionVa=advance_site,advanceTargetVa=advance,
+   canonicalFF=True,continuationVa=g.at,wholeCallerAdmitted=False)
+ if extended:
+  g.branch('0f84',True);site=g.at;cell=g.relative('4c8b05');raw_usage=dict(instructionVa=site,cellVa=cell)
+  g.take('488d542468','488bce');raw_site=g.at;raw_target=g.relative('e8')
+  g.take('440fb77c2468');_jump(g)
+ else:g.take('440fb7fb','66895c2468')
+ g.take('410fb7cf');collector_base=g.relative('488d2d');g.take('41beffff1f00')
+ selected=discriminator(g,tag,initial_register=1)
+ cast_usage=None;cast_site=None;cast=None
+ if _peek(g,3)==bytes.fromhex('488b0f'):
+  g.take('488b0f','4885c9');_branch(g,True)
+ else:
+  usage_site=g.at;cast_cell=g.relative('488b15');cast_usage=dict(instructionVa=usage_site,cellVa=cast_cell)
+  g.take('488b0f');cast_site=g.at;cast=g.relative('e8');g.take('4885c0');_branch(g,False)
+ child_usage_site=g.at;context_mode='direct-rdx';rgctx_check=None;slot_load=None
+ if _peek(g,3)==bytes.fromhex('488b1d'):
+  cell=g.relative('488b1d');g.take('488bcb');rgctx_check=g.relative('e8')
+  g.take('488b4b38','33d2');slot_load=g.relative('e8');g.take('488bd0','488bce')
+  context_mode='ready-rbx-rgctx56-slot0-helpers'
+ else:cell=g.relative('488b15');g.take('488bce')
+ child_site=g.at;child=g.relative('e8')
+ jumps=set()
+ while _peek(g,1)in(b'\xeb',b'\xe9'):
+  need('bounded-owned-result-jump-chain',g.at not in jumps and len(jumps)<4);jumps.add(g.at);_jump(g)
+ need('owned-client-returned-result-store',_peek(g,3)in(bytes.fromhex('488bd0'),bytes.fromhex('443925')))
+ child_usage=dict(instructionVa=child_usage_site,cellVa=cell,contextMode=context_mode)
+ if context_mode=='ready-rbx-rgctx56-slot0-helpers':
+  child_usage.update(rgctxCheckTargetVa=rgctx_check,slotLoadTargetVa=slot_load)
+ return dict(selectedBytes=g.seen,codegen='current',initializedFlagCellVa=flag,headerFlagCellVa=header_flag,
+  beforeInstructionVa=before_site,beforeTargetVa=before,advanceInstructionVa=advance_site,advanceTargetVa=advance,
+  canonicalFF=False,tag=tag,extendedHeader=extended,rawHeaderUsage=raw_usage,
+  rawHeaderInstructionVa=raw_site,rawHeaderTargetVa=raw_target,collectorBaseVa=collector_base,
+  discriminator=selected,nullableCastUsage=cast_usage,
+  nullableCastInstructionVa=cast_site,nullableCastTargetVa=cast,
+  childUsage=child_usage,childInstructionVa=child_site,childTargetVa=child,
+  resultStoreEntryVa=g.at,outputInitiallyNullRequired=True,wholeCallerAdmitted=False,
+  concreteChildGrammarAdmitted=False)
+
+
 def client_selection(regions,entry,*,tag,extended=False,ff=False):
  """Own the distinct inline header and null-output returning-reader call site.
 
@@ -204,6 +259,8 @@ def client_selection(regions,entry,*,tag,extended=False,ff=False):
   and type(extended)is bool and type(ff)is bool and not(ff and extended)
   and(extended or ff or tag<250))
  g=BytesPath(regions,entry)
+ if all(entry+0x23+i in g.bytes for i in range(3))and bytes(g.bytes[entry+0x23+i]for i in range(3))==bytes.fromhex('488bf2'):
+  return client_selection_current(regions,entry,tag=tag,extended=extended,ff=ff)
  g.take('48895c2408','48896c2418','56','57','4154','4156','4157','4883ec30','4533e4','498bf8')
  flag=g.relative('443825');g.take('488bda');_branch(g,True)
  header_flag=g.relative('443825');g.take('664489642468');_branch(g,True)
@@ -259,7 +316,10 @@ def client_program(regions,entry,*,tag,barrier,disabled_flag,cast=None,extended=
  used_barrier=None
  if ff:
   need('same-disabled-client-FF-collector',g.relative('443925')==disabled_flag)
-  collector=g.relative('488d35');g.take('664489642468','bdffff1f00','4c8927');_branch(g,True)
+  if selected.get('codegen')=='current':
+   collector=g.relative('488d2d');g.take('664489642468','41beffff1f00','4c8927');_branch(g,True)
+  else:
+   collector=g.relative('488d35');g.take('664489642468','bdffff1f00','4c8927');_branch(g,True)
  else:
   if selected['nullableCastTargetVa']is not None:need('actual-client-nullable-cast-source',selected['nullableCastTargetVa']==cast)
   if _peek(g,3)==bytes.fromhex('488bd0'):
@@ -371,10 +431,17 @@ def program(regions,entry,*,tag,header,packable,barrier,cast,disabled_flag,ff=Fa
   if _peek(g,3)==bytes.fromhex('488b0b'):
    need('independently-selected-nullable-cast-target',type(cast)is int)
    cast_usage=dict(instructionVa=usage_site,cellVa=cell);g.take('488b0b');g.call(cast)
-   g.take('488bce'if reader=='rsi'else'488bcf','4885c0');_branch(g,False)
-   usage_site=g.at;cell=g.relative('488b15')
-   if _peek(g,1)in(b'\xeb',b'\xe9'):_jump(g)
-   child_site=g.at;g.call(packable)
+   mov_reader='488bce'if reader=='rsi'else'488bcf'
+   if _peek(g,3)==bytes.fromhex('4885c0'):
+    g.take('4885c0');_branch(g,False)
+    usage_site=g.at;cell=g.relative('488b15')
+    if _peek(g,1)in(b'\xeb',b'\xe9'):_jump(g)
+    g.take(mov_reader);child_site=g.at;g.call(packable)
+   else:
+    g.take(mov_reader,'4885c0');_branch(g,False)
+    usage_site=g.at;cell=g.relative('488b15')
+    if _peek(g,1)in(b'\xeb',b'\xe9'):_jump(g)
+    child_site=g.at;g.call(packable)
   else:
    if _peek(g,1)in(b'\xeb',b'\xe9'):_jump(g)
    g.take('488bce'if reader=='rsi'else'488bcf');child_site=g.at;g.call(packable)
@@ -491,7 +558,7 @@ def derive_many(image,pins,wrapper_names):
    if previous in(bytes.fromhex('488bcb'),bytes.fromhex('488bcf'),bytes.fromhex('488903'))and target not in barriers:
     try:barriers[target]=_barrier(image,target)
     except(ValueError,KeyError,IndexError):barriers[target]=None
-   if previous==bytes.fromhex('488b0b')and image.pe.bytes_at_va(at-10,3)==bytes.fromhex('488b15')and target not in nullable:
+   if previous in(bytes.fromhex('488b0b'),bytes.fromhex('488b0f'))and image.pe.bytes_at_va(at-10,3)==bytes.fromhex('488b15')and target not in nullable:
     try:
      source=pointer.owned(image,target)
      nullable[target]=dict(windows=source['windows'],program=compatible_list_cast(source['regions'],target,0,null=True))

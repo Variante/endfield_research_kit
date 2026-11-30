@@ -79,7 +79,7 @@ def derive_world(image,pins):
  def usage(site,expected):
   fact=derive_typed_usage_context(image,site-base,label='subgame.world');need('type-usage',expected,fact['typeName']);usages.append(fact);return fact
  area='Beyond.Gameplay.Core.FunctionAreaPtr';area_td=ctx.index.types[area];need('area-value',True,ctx.is_value_type(area));af=[f for f in md.fields_for(area_td)if not ctx.field_attributes(f.type_index)&16];need('area-fields',[(area,'ulong',16)],[ctx.field(area+'::'+md.string(f.name_index))for f in af]);scalar.ordinary(image,ctx.type_pointer(af[0].type_index),11,'subgame.areaField');need('area-size-index',True,0<=area_td.index<image.registration['typeDefinitionsSizesCount']);sizes=image.pe.u64_at_va(int(image.registration['typeDefinitionsSizes'],16)+8*area_td.index);need('area-boxed-native-size',(24,8),(image.pe.u32_at_va(sizes),image.pe.u32_at_va(sizes+4)))
- need('world-reference',False,ctx.is_value_type(original));need('world-parent','Beyond.Gameplay.Core.SubGameInstanceData',ctx.parent(original));need('typed-holder',(world.name,original,24),ctx.field(world.name+'::__realInstance'));need('base-holder',(parent.name,parent.wrapped_type,16),ctx.field(parent.name+'::___instance'));need('wrapper-parent',parent.name,ctx.parent(world.name));need('member-count',36,len(world.members))
+ need('world-reference',False,ctx.is_value_type(original));need('world-parent','Beyond.Gameplay.Core.SubGameInstanceData',ctx.parent(original));need('typed-holder',(world.name,original,24),ctx.field(world.name+'::__realInstance'));need('base-holder',(parent.name,parent.wrapped_type,16),ctx.field(parent.name+'::___instance'));need('wrapper-parent',parent.name,ctx.parent(world.name));member_count=len(world.members);need('member-count',True,member_count in(35,36))
  m,getter,gr,gs=program(world,'get___instance');scalar.owned_method_abi(image,ctx,m.index,world.type_definition,(original,18,True),[],'subgame.worldGetter');cs=calls(gs);caster=cs[1];write_barrier=cs[-1]
  for cached,same in((False,False),(True,False),(True,True)):
   result=rolling_holder(gr,getter,cast=caster,barrier=write_barrier,cached=cached,same=same);results.append(dict(role='getter',proof=result))
@@ -98,7 +98,7 @@ def derive_world(image,pins):
  for target,strict in((caster,False),(factory_casts[0],True)):
   re,rs=owned(target);predicate=calls(rs)[0];predicates.append(predicate);results.append(dict(role='compatible-cast',proof=cast(re,target,predicate,strict=strict)))
  need('same-class-predicate',predicates[0],predicates[1]);prefix=image.pe.bytes_at_va(write_barrier,12);need('disabled-barrier-branch',b'\x74',prefix[10:11]);end=write_barrier+12+int.from_bytes(prefix[11:12],'little',signed=True);results.append(dict(role='disabled-barrier',proof=barrier([(write_barrier,prefix),(end,image.pe.bytes_at_va(end,1))],write_barrier)))
- m,p,re,rs=program(world,'Deserialize');primitive_param.reader_abi(image,ctx,m,world);count=next(i for i,r in enumerate(rs)if bytes.fromhex(r['bytes'])==bytes.fromhex('807d2824'));c=calls(rs[count:]);setters=[image.method_pointer_va(md.methods[m.method_index])for m in world.members];need('current36-named-setter-targets',setters,c[1:72:2]);plan=[];field_rows=[]
+ m,p,re,rs=program(world,'Deserialize');primitive_param.reader_abi(image,ctx,m,world);header_off=0x18 if any(bytes.fromhex(r['bytes'])==bytes.fromhex('488d5518')for r in rs)else 0x28;header_cmp=bytes.fromhex(f'807d{header_off:02x}')+bytes((member_count,));count=next(i for i,r in enumerate(rs)if bytes.fromhex(r['bytes'])==header_cmp);c=calls(rs[count:]);setters=[image.method_pointer_va(md.methods[m.method_index])for m in world.members];need('current-named-setter-targets',setters,c[1:2*member_count:2]);plan=[];field_rows=[]
  for member in world.members:
   kind=('lang'if member.declared_type=='Beyond.LangKey'else'list'if member.declared_type.startswith('System.Collections.Generic.List`1<')else'area'if member.declared_type=='Beyond.Gameplay.Core.FunctionAreaPtr'else {'enum':'enum','bool':'bool','scalar32':'int','scalar64':'qword','string':'string'}.get(member.kind))
   if kind is None:raise ValueError('subgame.world.unreviewed-field:'+member.name)
@@ -108,7 +108,13 @@ def derive_world(image,pins):
   elif kind in('string','list','lang'):proof=model.base_reference(srows,field=slot,barrier=write_barrier,wide=kind=='lang')
   else:proof=model.base_scalar(srows,field=slot,mode='byte'if kind=='bool'else'qword'if kind=='qword'else'dword')
   field_rows.append(dict(name=member.name,type=member.declared_type,kind=kind,field=field,setter=[setter.index,owner.name,md.string(setter.name_index),setter_p-base],proof=proof))
- header_at=next(i for i,r in enumerate(rs)if bytes.fromhex(r['bytes'])==bytes.fromhex('488d5528'));header=calls(rs[header_at:])[0];ctor=method(world,'.ctor')[1];i=next(i for i,r in enumerate(rs)if calls([r])==[ctor]);s=dict(header=header,prehook=hook,allocate=calls(rs[:i])[-1],ctor=ctor,reads=c[:72:2],setters=setters);offsets=scalar.reader_offsets(image,'subgame.world')
+ header_at=next(i for i,r in enumerate(rs)if bytes.fromhex(r['bytes'])==bytes.fromhex(f'488d55{header_off:02x}'));header=calls(rs[header_at:])[0];ctor=method(world,'.ctor')[1];i=next(i for i,r in enumerate(rs)if calls([r])==[ctor]);reads=c[:2*member_count:2];extra={}
+ lang_reads={t for t,k in zip(reads,plan)if k=='lang'}
+ if len(lang_reads)==1:
+  lt=next(iter(lang_reads));lraw=image.pe.bytes_at_va(lt,30)
+  if lraw[:9]==bytes.fromhex('40534883ec204c8b05')and lraw[16]==0xe8:
+   extra['langThunk']=lt+21+int.from_bytes(lraw[17:21],'little',signed=True);programs.append(dict(entryRva=lt-base,windows=[dict(startRva=lt-base,endRva=lt-base+30,sha256=hashlib.sha256(lraw).hexdigest().upper())]));re.append((lt,lraw))
+ s=dict(header=header,prehook=hook,allocate=calls(rs[:i])[-1],ctor=ctor,reads=reads,setters=setters,**({'barrier':write_barrier}if header_off==0x18 else{}),**extra);offsets=scalar.reader_offsets(image,'subgame.world')
  for existing,null in((False,False),(True,False),(False,True),(True,True)):
   result=model.world(re,p,s,plan,existing=existing,null=null);results.append(dict(role='caller',proof=result))
   if result['allocation']:usage(result['allocation']['site'],world.name)
@@ -118,9 +124,8 @@ def derive_world(image,pins):
  for kind in('bool','int','enum','qword','string','area'):
   targets={t for t,k in zip(s['reads'],plan)if k==kind}
   for target in targets:
-   r=rec(target-base,fragments=True)
-   if kind=='bool':scalar.boolean_source(image,r,offsets,'subgame.worldBool')
-   elif kind in('int','enum','qword'):scalar.integer_source(image,r,offsets,'subgame.worldInteger',width=8 if kind=='qword'else 4)
+   if kind=='bool':scalar.boolean_source(image,rec(target-base,fragments=True),offsets,'subgame.worldBool')
+   elif kind in('int','enum','qword'):scalar.integer_source(image,rec(target-base,fragments=True),offsets,'subgame.worldInteger',width=8 if kind=='qword'else 4)
    elif kind=='string':pooled_source_helper.validate_on_image(image,target,pins)
    else:qword(image,target,offsets)
  return json.loads(json.dumps(dict(fields=field_rows,programs=programs,methods=methods,usages=usages,results=results,plan=plan,symbols=s)))

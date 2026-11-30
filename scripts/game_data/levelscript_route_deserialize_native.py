@@ -100,7 +100,9 @@ PARAM_ENUM_UNDERLYING = {'Beyond.Gameplay.Actions.Param`1<Beyond.GEnums.GeneralA
     'Beyond.Gameplay.Actions.Param`1<Beyond.GEnums.ServerGameVarEnum>': ('Beyond.GEnums.ServerGameVarEnum', 'int'),
     'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Core.MovementSettingName>': ('Beyond.Gameplay.Core.MovementSettingName', 'int'),
     'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Core.ScriptEndReason>': ('Beyond.Gameplay.Core.ScriptEndReason', 'int'),
-    'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.TeleportUIType>': ('Beyond.Gameplay.TeleportUIType', 'int')}
+    'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.TeleportUIType>': ('Beyond.Gameplay.TeleportUIType', 'int'),
+    'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.EBlackScreenTransitionStyle>': ('Beyond.Gameplay.EBlackScreenTransitionStyle', 'int'),
+    'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Actions.EnterDollyTrackCamera+LookAtMode>': ('Beyond.Gameplay.Actions.EnterDollyTrackCamera+LookAtMode', 'int')}
 PARAM_ENUM_UNDERLYING.update({
     'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Audio.Utils.AudioBlackScreenBehaviour+'+name+'>':
         ('Beyond.Gameplay.Audio.Utils.AudioBlackScreenBehaviour+'+name,'byte')
@@ -265,6 +267,11 @@ def _typed_route(image: NativeImage, bodies: BodyIndex, wrapper: Any, row: dict[
         'Beyond.Gameplay.Actions.ParamOutput`1<Beyond.ObjectPtr`1<Beyond.Gameplay.Core.GlobalBuff>>': 'ParamOutput<ObjectPtr<GlobalBuff>>',
     })
     aliases.update({'Beyond.Gameplay.Actions.Param`1<System.Collections.Generic.List`1<Beyond.PosRot>>': 'Param<List<PosRot>>', 'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.CommonBlendCamResetType>': 'Param<CommonBlendCamResetType>'})
+    aliases.update({
+        'Beyond.Gameplay.EBlackScreenTransitionStyle': 'Param<EBlackScreenTransitionStyle>',
+        'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.EBlackScreenTransitionStyle>': 'Param<EBlackScreenTransitionStyle>',
+        'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Actions.EnterDollyTrackCamera+LookAtMode>': 'Param<EnterDollyTrackCamera.LookAtMode>',
+    })
     aliases.update({
         'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Audio.Utils.AudioBlackScreenBehaviour+'+name+'>':
             'Param<AudioBlackScreenBehaviour.'+name+'>'
@@ -451,7 +458,7 @@ def _validate(
     if contract.get("schema") not in (SCHEMA, TYPED_SCHEMA, COLLECTION_SCHEMA, CONDITION_SCHEMA, INLINE_SCHEMA, INT_LIST_SCHEMA):
         raise ValueError("levelscriptRouteDeserialize.contract:unsupported-schema")
     typed = contract["schema"] in (TYPED_SCHEMA, COLLECTION_SCHEMA, CONDITION_SCHEMA, INLINE_SCHEMA, INT_LIST_SCHEMA)
-    if contract['schema'] != INLINE_SCHEMA and any('setterInlineProof' in item for row in contract['routes'] for item in row['readOrder']):
+    if contract['schema'] not in (CONDITION_SCHEMA, INLINE_SCHEMA) and any('setterInlineProof' in item for row in contract['routes'] for item in row['readOrder']):
         raise ValueError('levelscriptRouteDeserialize.contract:inline-store-v5-required')
     if any(row.get('family') == 'GameCondition' for row in contract.get('routes', [])) and contract['schema'] != CONDITION_SCHEMA:
         raise ValueError('levelscriptRouteDeserialize.contract:condition-domain-v4-required')

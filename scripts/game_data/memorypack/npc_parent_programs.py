@@ -175,7 +175,7 @@ def selected_array(regions, entry, symbols, *, count):
 from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
 
 
-def root_prefix(regions, entry, symbols, *, allocated=False, null=False):
+def root_prefix(regions, entry, symbols, *, allocated=False, null=False, member_count=121):
     g = BytesPath(regions, entry)
     g.take('48895c2408','55','56','57','4154','4155','4156','4157','488bec','4881ec80000000','4533ed')
     image_base = g.relative('4c8d3d')
@@ -202,11 +202,11 @@ def root_prefix(regions, entry, symbols, *, allocated=False, null=False):
             g.take('488bd8','4885c0'); g.branch('0f84',False)
             g.take('33d2','488bc8'); g.call(symbols['constructor'])
             g.take('488bce','48891e'); g.call(symbols['barrier'])
-        g.take('4180fe79'); g.branch('0f85',False)
+        g.take('4180fe'+bytes((member_count,)).hex()); g.branch('0f85',False)
     return dict(selectedBytes=g.seen,imageBaseVA=image_base,initializedFlagVA=init,
                 cacheInitializedFlagVA=cache_init,allocationTypeCellVA=allocation_cell,
                 sourceReaderRegister='rdi',wrapperOutputRegister='rsi',zeroRegister='r13',
-                headerBytes=1,expectedMemberCount=None if null else 121,null=null,allocated=allocated,
+                headerBytes=1,expectedMemberCount=None if null else member_count,null=null,allocated=allocated,
                 nextInstructionVA=g.at,returnsNormally=null,wholeOwnerAdmitted=False,
                 condition='Initialized metadata and buffered disjoint Reader/output/frame; header FF or121, nonwrapping pointer/counters, normal ABI-preserving barrier/allocation/constructor calls. Existing path requires nonnull wrapper and nonnull RuntimeProxy cache; base/cache coherence and any cache refresh remain independent. Allocated path requires null incoming wrapper and normal typed constructor effects independently established. Cold initialization/refill/fallback/mismatched-count paths are excluded.')
 

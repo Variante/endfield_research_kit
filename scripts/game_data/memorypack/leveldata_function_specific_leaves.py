@@ -2,7 +2,7 @@
 
 from scripts.game_data.memorypack.leveldata_function_specific_sources import CHILDREN
 
-TAGS=(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 17)
+TAGS=(0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 13, 14, 18)
 PLANS={
  'Beyond.Gameplay.LevelFunctionAreaData+AmbienceCameraData':(
   ('blendInStyle', 'Cinemachine.CinemachineBlendDefinition+Style', 'scalar32'),

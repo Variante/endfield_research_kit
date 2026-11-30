@@ -21,7 +21,8 @@ PLANS={
   ('enterRootMotion','bool','bool-byte'),('enterSeqAnimList',LIST(SEQ),'enemy-reference-list'),('enterSkillId','string','byte-payload'),
   ('exitAnimId','string','byte-payload'),('exitAnimSpeed','float','float32-bits'),('exitBuffId','string','byte-payload'),
   ('exitMode','Beyond.Gameplay.AI.EnemyCommonPlayTemplate+PlayMode','scalar32'),('exitRootMotion','bool','bool-byte'),
-  ('exitSkillId','string','byte-payload'),('randomExitAnimId','bool','bool-byte'),('randomExitAnimIds',STRINGS,'pooled-string-list')),
+  ('exitSkillId','string','byte-payload'),('randomExitAnimId','bool','bool-byte'),('randomExitAnimIds',STRINGS,'pooled-string-list'),
+  ('skipBattleTransitionAnim','bool','bool-byte')),
  BUFF:(('blackboard',LIST(KV),'enemy-reference-list'),('buffId','string','byte-payload'))}
 
 

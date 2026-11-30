@@ -20,7 +20,7 @@ def _layout(image,proof):
    if kind=='string':wire='pool'
    elif kind=='bool':wire='bool'
    elif mode=='single'or kind=='float':wire='f32'
-   elif mode=='dword'or kind in('int','Beyond.Gameplay.Core.GameplayTag','Beyond.Audio.AudioId')or row.get('kind')=='enum':wire='i32'
+   elif mode in('dword','dword-inline')or kind in('int','Beyond.Gameplay.Core.GameplayTag','Beyond.Audio.AudioId')or row.get('kind')=='enum':wire='i32'
    elif kind=='UnityEngine.Vector3':wire='vector3'
    elif kind=='Beyond.Gameplay.Core.PatrolSubActionData':wire='union'
    elif kind.startswith('System.Collections.Generic.List`1<'):

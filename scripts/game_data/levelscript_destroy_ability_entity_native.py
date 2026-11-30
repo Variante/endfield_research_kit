@@ -84,7 +84,7 @@ def _contract(path: Path) -> dict[str, Any]:
         != [_PARAM_ELEMENTS[fields[index][1]][3] for index in parameter_indexes]
         or [row.get("readerMethodName") for row in contexts] != ["ReadValue"] * len(contexts)
         or len(data.get("methods", [])) != 2
-        or len(data.get("codeWindows", [])) != 2
+        or len(data.get("codeWindows", [])) < 2
         or not data.get("sourceReceipts")
         or any(len(row) != 5 for row in data["sourceReceipts"])
         or len({(row[0], row[2]) for row in data["sourceReceipts"]}) != len(data["sourceReceipts"])
@@ -248,15 +248,19 @@ def _validate_native(image: Any, contract: dict[str, Any]) -> None:
     reader_ptr = image.method_pointer_va(image.metadata.methods[methods[0]])
     formatter_ptr = image.method_pointer_va(image.metadata.methods[methods[1]])
     body = BodyIndex(image)
-    if (
-        windows[0]["startRva"] != reader_ptr-base
-        or windows[0]["endRva"] != body.extents.get(reader_ptr, 0)-base
-        or windows[1]["startRva"] != formatter_ptr-base
-        or windows[1]["endRva"] != body.extents.get(formatter_ptr, 0)-base
-        or body.chained_fragments.get(reader_ptr)
-    ):
+    expected_windows = [
+        (reader_ptr-base, body.extents.get(reader_ptr, 0)-base),
+        *((va-base, va+size-base) for va, size in body.chained_fragments.get(reader_ptr, ())),
+        (formatter_ptr-base, body.extents.get(formatter_ptr, 0)-base),
+    ]
+    if [(w["startRva"], w["endRva"]) for w in windows] != expected_windows:
         raise ValueError(f"{LABEL}.native:complete-method-windows")
-    source_window = windows[0]
+    contiguous_end = windows[0]["endRva"]
+    for w in windows[1:-1]:
+        if w["startRva"] != contiguous_end:
+            break
+        contiguous_end = w["endRva"]
+    source_window = {"startRva": windows[0]["startRva"], "endRva": contiguous_end}
     count = contract["memberCountInstruction"]["rva"]
     if not source_window["startRva"] < count < source_window["endRva"]:
         raise ValueError(f"{LABEL}.native:member-count-range")

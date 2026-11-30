@@ -786,6 +786,11 @@ def levelscript_action_map_membership(
     records: list[dict[str, Any]],
 ) -> tuple[dict[str, Any], dict[int, str]]:
     """Return serialized action-map membership labels keyed by record start."""
+    if records is not None and not records:
+        # No decoded records (a selected-build native skip yields none): no
+        # record can be a list member, and the lists cannot be framed from an
+        # empty record sequence. Report that rather than a framing failure.
+        return {"status": "no_decoded_records", "serializedLists": []}, {}
     action_map = decode_levelscript_action_map_lists(data, records)
     sorted_records = sorted(records or [], key=_record_start)
     memberships: dict[int, str] = {}

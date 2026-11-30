@@ -92,14 +92,16 @@ def formatter_source(image,wrapper,reader,method,body,*,pins):
     from scripts.game_data.memorypack.generated_owned_code_sources import source_family
     from scripts.game_data.memorypack.interactive_value_wrapper_sources import prefix_program
     from scripts.game_data.memorypack.reference_param_profile import _method_row
-    need('finite-own-formatter',wrapper.wrapped_type==TYPE)
+    need('finite-own-formatter',wrapper.wrapped_type in(TYPE,
+        'Beyond.Gameplay.Core.TimelineAction+TimelineActionData',
+        'Beyond.Gameplay.Core.TimelineAction+ForceSyncAnimData'))
     # The opened image has one authenticated selected build. Reuse only its
     # freshly checked preparation; no diagnostic receipt supplies these pins.
     targets,barrier,disabled=actions._prepare(image,pins);base=image.pe.image_base;entry=body['pointer']
     family,windows,rows,partition=source_family(image,pins,entry_rva=entry-base,tail_targets=(base+barrier,))
     need('same-current-formatter-windows',windows==body['windows'])
     claim,enums=actions._claim(image,wrapper)
-    header,count=headers.derive(image,rows,entry,1,actions.ec.source_offsets(image),barrier,
+    header,count=headers.derive(image,rows,entry,len(wrapper.members),actions.ec.source_offsets(image),barrier,
         disabled_flag=disabled,owned_partition=partition,argument_registers=('rdx','r8'))
     scope=derive_scope(image,pins,wrapper,targets,barrier,claim,enums,_method_row(image,method),family,windows,rows,header,count,program_prover=complete_program)
     allocators=[]
@@ -122,7 +124,8 @@ def formatter_source(image,wrapper,reader,method,body,*,pins):
             need('same-selected-formatter-wrapper',(usage.get('tag'),usage.get('typeName'))==(1,wrapper.name))
             selected['allocation']['typedRequest']=usage
         path=selected.pop('selectedRows')+([]if ff else positive)
-        frame=readers.frame_program(path,header_local=header.get('headerLocalDisplacement'),base=base,tail_barrier=base+barrier)
+        frame=readers.frame_program(path,header_local=header.get('headerLocalDisplacement'),base=base,
+            tail_barrier=base+barrier if ff or scope.get('referenceBarrierTargetRva')==barrier else None)
         programs.append(dict(**selected,frame=frame,selectedProgram=[actions.ec.site(r,base)for r in path]))
     return dict(completeSelectedFormatterAdmitted=True,childGrammarAdmitted=False,programs=programs,
         sourceScope=scope,wrapperConstructorMethod=_method_row(image,mm['.ctor']),

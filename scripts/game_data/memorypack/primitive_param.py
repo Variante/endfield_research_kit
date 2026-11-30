@@ -43,13 +43,15 @@ def reader_abi(image,ctx,method,wrapper):
         scalar.need(LABEL,'byrefDefinition',ctx.index.types[expected].index,int.from_bytes(raw[:8],'little'))
 
 
-def inline_program(image,record,slots,offsets,*,width=1,reference=False,floating=False,vector3=False):
+def inline_program(image,record,slots,offsets,*,width=1,reference=False,floating=False,vector3=False,setters=None):
     """Prove every hot read/store, saved alias, null/count edge and frame exit."""
     cur,rem,adv,used=(offsets[n] for n in ('currentPtr','bufferLength','advancedCount','consumed'))
     slot=lambda name:bytes((slots[name],))
     rows=record['instructions']
     scalar.need(LABEL,'supportedConstWidth',True,(vector3 and width==12 and not reference and not floating) or (not vector3 and
         ((reference and width==8 and not floating) or (not reference and width in (1,4) and (not floating or width==4)))))
+    setter_path=(not reference and not vector3 and setters is not None and len(rows)>58
+        and bytes.fromhex(rows[58][1])==b'\x45\x33\xc0')
     expected=[b'\x48\x89\x5c\x24\x08',b'\x48\x89\x6c\x24\x10',b'\x48\x89\x74\x24\x18',b'\x57',b'\x48\x83\xec\x20',None,
         b'\x48\x8b\xfa',b'\x48\x8b\xd9',None,b'\x83\x7b'+bytes((rem,1)),None,b'\x48\x8b\x43'+bytes((cur,)),b'\x0f\xb6\x30',
         b'\x8b\x6b'+bytes((rem,)),b'\x83\xed\x01',None,b'\x48\xff\x43'+bytes((cur,)),b'\xff\x43'+bytes((adv,)),b'\xff\x43'+bytes((used,)),
@@ -62,6 +64,10 @@ def inline_program(image,record,slots,offsets,*,width=1,reference=False,floating
         b'\x48\xc7\x07\x00\x00\x00\x00',b'\x48\x8b\xcf',None,None,b'\xcc',None,None,None,None,None,None,None,None]
     # The reference profile stores/barriers RAX before scheduling the Int32
     # read; the scalar profile stores AL/EAX and has no first barrier.
+    if setter_path:
+        expected[58:72]=[b'\x45\x33\xc0',b'\x48\x8b\xd0',b'\x48\x8b\xcf',None,
+            b'\x48\x8b\x5c\x24\x30',b'\x48\x8b\x6c\x24\x38',b'\x48\x8b\x74\x24\x40',b'\x48\x83\xc4\x20',b'\x5f',b'\xc3',
+            b'\x48\x8b\xcf',b'\x48\xc7\x07\x00\x00\x00\x00',None,None]
     if reference:
         expected[34:37]=[b'\x48\x89\x41'+slot('constValue'),b'\x48\x83\xc1'+slot('constValue'),None,b'\x48\x8b\x37',b'\x48\x8b\xcb']
     if floating:
@@ -81,11 +87,13 @@ def inline_program(image,record,slots,offsets,*,width=1,reference=False,floating
         target=rva+len(raw)+int.from_bytes(raw[len(opcode):],'little',signed=True)
         if destination is None:scalar.need(LABEL,'coldGuardOutsidePrimary',False,record['window']['startRva']<=target<record['window']['endRva'])
         else:scalar.need(LABEL,'branchTarget',rows[destination][0],target)
-    for n,opcode,dest in ((8,b'\x0f\x84',74),(10,b'\x0f\x8c',None),(15,b'\x0f\x88',None),(21,b'\x0f\x84',69),
-            (23,b'\x0f\x84',None),(25,b'\x0f\x85',None),(30,b'\x0f\x84',72),(33,b'\x0f\x84',72),
-            *[(at,b'\x74',72) for at in (39,42,48,51,57,60)],(71,b'\xeb',63),(81,b'\xe9',9)):
+    short_nulls=(39,42,48,51,57) if setter_path else (39,42,48,51,57,60)
+    guard33=b'\x74' if setter_path and bytes.fromhex(rows[at(33)][1])[:1]==b'\x74' else b'\x0f\x84'
+    for n,opcode,dest in ((8,b'\x0f\x84',74),(10,b'\x0f\x8c',None),(15,b'\x0f\x88',None),(21,b'\x0f\x84',68 if setter_path else 69),
+            (23,b'\x0f\x84',None),(25,b'\x0f\x85',None),(30,b'\x0f\x84',72),(33,guard33,72),
+            *[(idx,b'\x74',72) for idx in short_nulls],(71,b'\xeb',62 if setter_path else 63),(81,b'\xe9',9)):
         branch(at(n),opcode,at(dest) if dest is not None else None)
-    for n in (28,37,46,55,72,75,77,79,*((36,) if reference else ())):
+    for n in (28,37,46,55,72,75,77,79,*((61,70) if setter_path else ()),*((36,) if reference else ())):
         raw=bytes.fromhex(rows[36 if reference and n==36 else at(n)][1]);scalar.need(LABEL,'callShape',(5,0xe8),(len(raw),raw[0]))
     for n in (74,76,78):
         raw=bytes.fromhex(rows[at(n)][1]);scalar.need(LABEL,'initializerLoadShape',(7,b'\x48\x8d\x0d'),(len(raw),raw[:3]))
@@ -99,12 +107,53 @@ def inline_program(image,record,slots,offsets,*,width=1,reference=False,floating
     scalar.need(LABEL,'initFlagShapes',(b'\x80\x3d',0,b'\xc6\x05',1),(flag[:2],flag[-1],store[:2],store[-1]))
     scalar.need(LABEL,'initFlagWidths',(7,7),(len(flag),len(store)))
     scalar.need(LABEL,'sharedInitFlag',rows[5][0]+7+int.from_bytes(flag[2:6],'little',signed=True),rows[at(80)][0]+7+int.from_bytes(store[2:6],'little',signed=True))
-    tail=bytes.fromhex(rows[at(68)][1]);scalar.need(LABEL,'barrierTailShape',(5,0xe9),(len(tail),tail[0]))
+    if setter_path:
+        path_call=rows[61];scalar.need(LABEL,'ownedInlinePathSetter',setters['path'],path_call[0]+5+int.from_bytes(bytes.fromhex(path_call[1])[1:],'little',signed=True))
+    else:
+        tail=bytes.fromhex(rows[at(68)][1]);scalar.need(LABEL,'barrierTailShape',(5,0xe9),(len(tail),tail[0]))
     targets={name:rows[at(n)][0]+5+int.from_bytes(bytes.fromhex(rows[at(n)][1])[1:],'little',signed=True)
-            for name,n in (('constValue',28),('idRef',37),('paramSource',46),('path',55),('barrier',68))}
+            for name,n in (('constValue',28),('idRef',37),('paramSource',46),('path',55),('barrier',70 if setter_path else 68))}
     if reference:
         call=rows[36];scalar.need(LABEL,'sameConstantBarrier',targets['barrier'],call[0]+5+int.from_bytes(bytes.fromhex(call[1])[1:],'little',signed=True))
     return targets
+
+
+def vector3_header_program(image,record,slots,setters):
+    """Prove the buffered-header Vector3 caller with inline value/binding stores and path setter."""
+    rows=record['instructions']
+    expected=[b'\x48\x89\x5c\x24\x18',b'\x57',b'\x48\x83\xec\x30',None,b'\x48\x8b\xda',b'\x48\x8b\xf9',None,
+        b'\x48\x8d\x54\x24\x40',b'\xc6\x44\x24\x40\x00',b'\x48\x8b\xcf',None,b'\x84\xc0',None,b'\x48\x89\x74\x24\x48',
+        b'\x48\x83\x3b\x00',None,b'\x0f\xb6\x74\x24\x40',b'\x40\x80\xfe\x04',None,
+        None,b'\x48\x8d\x4c\x24\x20',b'\x48\x8b\x33',b'\x48\x8b\xd7',None,
+        b'\x48\x85\xf6',None,b'\x48\x8b\x4e\x10',b'\x48\x85\xc9',None,
+        b'\xf2\x0f\x10\x44\x24\x20',b'\x8b\x44\x24\x28',
+        b'\xf2\x0f\x11\x41'+bytes((slots['constValue'],)),b'\x89\x41'+bytes((slots['constValue']+8,)),
+        b'\x48\x8b\xcf',b'\x48\x8b\x33',None,b'\x48\x85\xf6',None,b'\x48\x8b\x4e\x10',b'\x48\x85\xc9',None,b'\x89\x41'+bytes((slots['idRef'],)),
+        b'\x48\x8b\xcf',b'\x48\x8b\x33',None,b'\x48\x85\xf6',None,b'\x48\x8b\x4e\x10',b'\x48\x85\xc9',None,b'\x89\x41'+bytes((slots['paramSource'],)),
+        b'\x48\x8b\xcf',b'\x48\x8b\x1b',None,b'\x48\x85\xdb',None,b'\x45\x33\xc0',b'\x48\x8b\xd0',b'\x48\x8b\xcb',None,
+        b'\x48\x8b\x74\x24\x48',b'\x48\x8b\x5c\x24\x50',b'\x48\x83\xc4\x30',b'\x5f',b'\xc3',None,b'\xcc',
+        None,None,None,None,None,None,None,None,None,None]
+    scalar.program_extent(rows,record['window'],LABEL+'.vector3Header');scalar.program(image,rows,expected,LABEL+'.vector3Header')
+    def target(n,opcode):
+        rva,encoded=rows[n];raw=bytes.fromhex(encoded);size=2 if opcode==b'\x74' else len(opcode)+4
+        scalar.need(LABEL,'vector3HeaderControl',(size,opcode),(len(raw),raw[:len(opcode)]))
+        return rva+size+int.from_bytes(raw[len(opcode):],'little',signed=True)
+    for n,opcode,dest in ((6,b'\x0f\x84',67),(25,b'\x0f\x84',65),*[(idx,b'\x74',65) for idx in (28,37,40,46,49,55)],(76,b'\xe9',7)):
+        scalar.need(LABEL,'vector3HeaderBranch',rows[dest][0],target(n,opcode))
+    for n,opcode in ((15,b'\x0f\x84'),(18,b'\x0f\x85')):
+        scalar.need(LABEL,'vector3HeaderColdGuard',False,record['window']['startRva']<=target(n,opcode)<record['window']['endRva'])
+    scalar.need(LABEL,'vector3HeaderPathSetter',setters['path'],target(59,b'\xe8'))
+    for n in (65,68,70,72,74):target(n,b'\xe8')
+    scalar.need(LABEL,'vector3HeaderSameInitializer',1,len({target(n,b'\xe8') for n in (68,70,72,74)}))
+    for n in (67,69,71,73):
+        raw=bytes.fromhex(rows[n][1]);scalar.need(LABEL,'vector3HeaderInitLoad',(7,b'\x48\x8d\x0d'),(len(raw),raw[:3]))
+    load=bytes.fromhex(rows[19][1]);init=bytes.fromhex(rows[71][1])
+    scalar.need(LABEL,'vector3HeaderMethodInfo',(7,b'\x4c\x8b\x05'),(len(load),load[:3]))
+    scalar.need(LABEL,'vector3HeaderSameMethodInfo',rows[19][0]+7+int.from_bytes(load[3:],'little',signed=True),rows[71][0]+7+int.from_bytes(init[3:],'little',signed=True))
+    flag,store=(bytes.fromhex(rows[n][1]) for n in (3,75))
+    scalar.need(LABEL,'vector3HeaderInitFlag',(7,b'\x80\x3d',0,7,b'\xc6\x05',1),(len(flag),flag[:2],flag[-1],len(store),store[:2],store[-1]))
+    scalar.need(LABEL,'vector3HeaderSharedFlag',rows[3][0]+7+int.from_bytes(flag[2:6],'little',signed=True),rows[75][0]+7+int.from_bytes(store[2:6],'little',signed=True))
+    return {name:target(n,b'\x0f\x84' if name=='null' else b'\xe8') for name,n in (('header',10),('null',12),('constValue',23),('idRef',35),('paramSource',44),('path',53))}
 
 
 def single_source(image,record,offsets):
@@ -193,6 +242,44 @@ def setter_call_program(image,record,setters,*,width=4,vector2=False,output=Fals
     scalar.need(LABEL,'setterCallSharedInitFlag',rows[3][0]+7+int.from_bytes(flag[2:6],'little',signed=True),rows[at(68)][0]+7+int.from_bytes(store[2:6],'little',signed=True))
     calls=(('header',10),('null',12),('paramTarget',21),('path',48)) if output else (('header',10),('null',12),('constValue',21),('idRef',30),('paramSource',39),('path',48))
     return {name:target(n,b'\x0f\x84' if name=='null' else b'\xe8') for name,n in calls}
+
+
+def tail_setter_call_program(image,record,setters,*,width=8,vector2=True):
+    """Typed QWORD setter-call caller with tail-jumped path setter and inline null block."""
+    scalar.need(LABEL,'tailSetterCallProfile',True,width==8 and vector2 is True)
+    rows=record['instructions']
+    expected=[b'\x48\x89\x5c\x24\x18',b'\x57',b'\x48\x83\xec\x20',None,b'\x48\x8b\xda',b'\x48\x8b\xf9',None,
+        b'\x48\x8d\x54\x24\x30',b'\xc6\x44\x24\x30\x00',b'\x48\x8b\xcf',None,b'\x84\xc0',None,b'\x48\x89\x74\x24\x38',
+        b'\x48\x83\x3b\x00',None,b'\x0f\xb6\x74\x24\x30',b'\x40\x80\xfe\x04',None,
+        None,b'\x48\x8b\xcf',b'\x48\x8b\x33',None,b'\x48\x85\xf6',None,b'\x45\x33\xc0',b'\x48\x8b\xd0',b'\x48\x8b\xce',None]
+    for _ in range(2):expected.extend([b'\x48\x8b\x33',b'\x48\x8b\xcf',None,b'\x48\x85\xf6',None,b'\x45\x33\xc0',b'\x8b\xd0',b'\x48\x8b\xce',None])
+    expected.extend([b'\x48\x8b\x1b',b'\x48\x8b\xcf',None,b'\x48\x85\xdb',None,b'\x45\x33\xc0',b'\x48\x8b\xd0',b'\x48\x8b\xcb',
+        b'\x48\x8b\x74\x24\x38',b'\x48\x8b\x5c\x24\x40',b'\x48\x83\xc4\x20',b'\x5f',None,
+        None,b'\xcc',None,None,None,None,None,None,None,None,None,None,
+        b'\x48\x8b\xcb',b'\x48\xc7\x03\x00\x00\x00\x00',b'\x48\x8b\x5c\x24\x40',b'\x48\x83\xc4\x20',b'\x5f',None])
+    scalar.program_extent(rows,record['window'],LABEL+'.tailSetterCalls');scalar.program(image,rows,expected,LABEL+'.tailSetterCalls')
+    def target(n,opcode):
+        rva,encoded=rows[n];raw=bytes.fromhex(encoded);size=2 if opcode==b'\x74' else len(opcode)+4
+        scalar.need(LABEL,'tailSetterCallControlShape',(size,opcode),(len(raw),raw[:len(opcode)]))
+        return rva+size+int.from_bytes(raw[len(opcode):],'little',signed=True)
+    for n,opcode,dest in ((6,b'\x0f\x84',62),(12,b'\x0f\x84',72),(24,b'\x74',60),(33,b'\x74',60),(42,b'\x74',60),(51,b'\x74',60),(71,b'\xe9',7)):
+        scalar.need(LABEL,'tailSetterCallBranchTarget',rows[dest][0],target(n,opcode))
+    for n,opcode in ((15,b'\x0f\x84'),(18,b'\x0f\x85')):
+        scalar.need(LABEL,'tailSetterCallColdGuardOutsidePrimary',False,record['window']['startRva']<=target(n,opcode)<record['window']['endRva'])
+    for name,n,opcode in (('constValue',28,b'\xe8'),('idRef',37,b'\xe8'),('paramSource',46,b'\xe8'),('path',59,b'\xe9')):
+        scalar.need(LABEL,'tailOwnedSetter:'+name,setters[name],target(n,opcode))
+    for n in (60,63,65,67,69):target(n,b'\xe8')
+    scalar.need(LABEL,'tailSetterCallSameInitializer',1,len({target(n,b'\xe8') for n in (63,65,67,69)}))
+    for n in (62,64,66,68):
+        raw=bytes.fromhex(rows[n][1]);scalar.need(LABEL,'tailSetterCallInitializerLoad',(7,b'\x48\x8d\x0d'),(len(raw),raw[:3]))
+    load=bytes.fromhex(rows[19][1]);init=bytes.fromhex(rows[66][1])
+    scalar.need(LABEL,'tailVector2MethodInfoLoad',(7,b'\x48\x8b\x15'),(len(load),load[:3]))
+    scalar.need(LABEL,'tailVector2SameInitializedCell',rows[19][0]+7+int.from_bytes(load[3:],'little',signed=True),rows[66][0]+7+int.from_bytes(init[3:],'little',signed=True))
+    flag,store=(bytes.fromhex(rows[n][1]) for n in (3,70))
+    scalar.need(LABEL,'tailSetterCallInitFlag',(7,b'\x80\x3d',0,7,b'\xc6\x05',1),(len(flag),flag[:2],flag[-1],len(store),store[:2],store[-1]))
+    scalar.need(LABEL,'tailSetterCallSharedInitFlag',rows[3][0]+7+int.from_bytes(flag[2:6],'little',signed=True),rows[70][0]+7+int.from_bytes(store[2:6],'little',signed=True))
+    return dict(header=target(10,b'\xe8'),null=target(12,b'\x0f\x84'),constValue=target(22,b'\xe8'),
+        idRef=target(31,b'\xe8'),paramSource=target(40,b'\xe8'),path=target(49,b'\xe8'),nullBarrier=target(77,b'\xe9'))
 
 
 def null_output_program(image,record,restore_rva):
@@ -317,9 +404,12 @@ def derive_parameter(image,inputs,primitive,*,value_type=None,enum_byte=False,un
     if enum or unmanaged_qword:kind=17;called=True
     wrapped='Beyond.Gameplay.Actions.Param`1<'+typename+'>'
     base=image.pe.image_base;md=image.metadata;ctx=NativeReferenceContext(image);index=image.body_index
-    unwind=image.unwind_index if called else None
     matches=[w for w in derive_from_image(image).values() if w.wrapped_type==wrapped]
     scalar.need(LABEL,'wrapperCount',1,len(matches));wrapper=matches[0]
+    deser_method,=[m for m in md.methods_for(md.types[wrapper.type_definition]) if md.string(m.name_index)=='Deserialize']
+    vector3_called=vector3 and image.pe.bytes_at_va(image.method_pointer_va(deser_method),5)==b'\x48\x89\x5c\x24\x18'
+    if vector3_called:called=True
+    unwind=image.unwind_index if called else None
     scalar.need(LABEL,'memberTypes',[('constValue',typename),('idRef','int'),('paramSource','int'),('path','string')],[(m.name,m.declared_type) for m in wrapper.members])
     if unmanaged_qword:
         definition=ctx.index.types[typename]
@@ -375,13 +465,14 @@ def derive_parameter(image,inputs,primitive,*,value_type=None,enum_byte=False,un
     parameter={'methods':methods,'ownedFieldSlots':slots,'allocationContext':derive_typed_usage_context(image,loads[0][0],label=LABEL)}
     scalar.need(LABEL,'allocationType',wrapped,parameter['allocationContext']['typeName']);scalar.allocation_bridge(image,ctx,parameter,LABEL)
     offsets=scalar.reader_offsets(image,LABEL);extra={}
+    owned_setters={n:methods['set___'+n+'__']['pointerRva'] for n in slots}
     if called:
         typed_enum=enum and len(methods['Deserialize']['instructions'])==73
         initialized_typed=(enum or unmanaged_qword) and len(methods['Deserialize']['instructions'])==72
-        owned_setters={n:methods['set___'+n+'__']['pointerRva'] for n in slots}
-        targets=(initialized_enum_program(image,methods['Deserialize'],owned_setters,width=width) if initialized_typed else
+        targets=(vector3_header_program(image,methods['Deserialize'],slots,owned_setters) if vector3_called else
+            initialized_enum_program(image,methods['Deserialize'],owned_setters,width=width) if initialized_typed else
             enum_call_program(image,methods['Deserialize'],owned_setters,methods['.ctor']['pointerRva'],width=width) if enum and not typed_enum else
-            setter_call_program(image,methods['Deserialize'],{n:methods['set___'+n+'__']['pointerRva'] for n in slots},width=width,vector2=vector2,typed_enum=typed_enum,typed_qword=unmanaged_qword))
+            setter_call_program(image,methods['Deserialize'],owned_setters,width=width,vector2=vector2,typed_enum=typed_enum,typed_qword=unmanaged_qword))
         extra['headerSource']=record(base+targets['header']);object_header_source(image,extra['headerSource'],offsets)
         if enum or unmanaged_qword:
             context=derive_typed_usage_context(image,methods['Deserialize']['instructions'][28 if initialized_typed else 19 if typed_enum or unmanaged_qword else 38][0],label=LABEL)
@@ -397,13 +488,13 @@ def derive_parameter(image,inputs,primitive,*,value_type=None,enum_byte=False,un
             ranges=[tuple(r['runtimeTriple'][:2]) for r in unwind.family(owner-base)['ranges'] if r['runtimeTriple'][0]<=pointer-base<r['runtimeTriple'][1]]
             scalar.need(LABEL,'oneOwnedNullFragment',1,len(ranges));start,end=ranges[0];size=end-start;start+=base
             extra['nullBranch']={**record(pointer,start+size-pointer),'ownerRva':owner-base,'fragmentStartRva':start-base,'fragmentEndRva':start+size-base}
-            targets['barrier']=null_output_program(image,extra['nullBranch'],methods['Deserialize']['instructions'][68 if initialized_typed else 57 if vector2 or typed_enum or unmanaged_qword else 56][0])
-    else:targets=inline_program(image,methods['Deserialize'],slots,offsets,width=width,reference=reference,floating=floating,vector3=vector3)
+            targets['barrier']=null_output_program(image,extra['nullBranch'],methods['Deserialize']['instructions'][61 if vector3_called else 68 if initialized_typed else 57 if vector2 or typed_enum or unmanaged_qword else 56][0])
+    else:targets=inline_program(image,methods['Deserialize'],slots,offsets,width=width,reference=reference,floating=floating,vector3=vector3,setters=owned_setters)
     scalar.need(LABEL,'sameIntegerSource',targets['idRef'],targets['paramSource'])
     if vector2 or vector3:
         from scripts.game_data.memorypack.vector3_source import validate_vector3_source
         from scripts.game_data.memorypack.vector2_source import validate_vector2_source
-        context=derive_typed_usage_context(image,methods['Deserialize']['instructions'][19 if vector2 else 26][0],label=LABEL)
+        context=derive_typed_usage_context(image,methods['Deserialize']['instructions'][19 if vector2 or vector3_called else 26][0],label=LABEL)
         constant=(validate_vector2_source if vector2 else validate_vector3_source)(image,context,targets['constValue'])
     else:constant=pooled_source_helper.validate_on_image(image,base+targets['constValue'],inputs) if reference else record(base+targets['constValue'])
     if enum_byte:

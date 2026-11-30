@@ -68,8 +68,68 @@ def vector2_setter_program(regions,entry,offset):
         originalRange=[offset,offset+8],runtimeProviderSelectionObserved=False)
 
 
+def _polyline_program_current(regions,entry,s,*,null=False,new=False):
+    g=BytesPath(regions,entry);allocation=None;reads=[]
+    peek=lambda:bytes(g.bytes.get(g.at+i,0)for i in range(2))
+    def edge():g.branch('0f84',False)if peek()==b'\x0f\x84'else g.branch('74',False,1)
+    def holder(*,final=False,rax=False):
+        g.take('4885ff'if final else'4885f6');edge()
+        g.take(('488b4710'if final else'488b4610')if rax else('488b4f10'if final else'488b4e10'),
+            '4885c0'if rax else'4885c9');edge()
+    def source(name,role,*,typed=False):
+        context=None
+        if typed:context=dict(instruction=g.at,cell=g.relative('488b15'))
+        g.take('488bcb','488b37');call=g.at;g.call(s[role])
+        reads.append(dict(fieldName=name,kind=role,sourceCall=call,sourceTarget=s[role],typedUsage=context))
+    g.take('48895c2410','48896c2418','4889742420','57','4883ec20');ready=flag(g)
+    g.take('488bfa','488bd9');g.branch('0f84',False)
+    g.take('837b3001');g.branch('0f8c',False)
+    g.take('488b4350','0fb630','8b6b30','83ed01');g.branch('0f88',False)
+    g.take('48ff4350','ff4340','ff4344','896b30','4080feff');g.branch('0f84',null)
+    if null:g.take('488bcf','48c70700000000');g.call(s['barrier']);g.jump('eb',1)
+    else:
+        g.take('48833f00');g.branch('0f84',new)
+        if new:
+            allocation=dict(instruction=g.at,cell=g.relative('488b0d'))
+            g.call(s['allocate']);g.take('488be8','4885c0');g.branch('0f84',False)
+            g.take('33d2','488bc8');g.call(s['constructor'])
+            g.take('488bcf','48892f');g.call(s['barrier']);g.take('90');g.jump('e9')
+        g.take('4080fe0a');g.branch('0f85',False)
+        source('bounds','reference',typed=True);holder();g.take('48894110','4883c110');g.call(s['barrier'])
+        g.take('488b37','488bcb');call=g.at;g.call(s['bool']);holder();g.take('884148')
+        reads.append(dict(fieldName='disableDefaultEffect',kind='bool',sourceCall=call,sourceTarget=s['bool']))
+        g.take('488bcb','488b37');call=g.at;g.call(s['bool']);holder();g.take('884149')
+        reads.append(dict(fieldName='enableNavObstacle',kind='bool',sourceCall=call,sourceTarget=s['bool']))
+        g.take('488bcb');context=dict(instruction=g.at,cell=g.relative('488b15'));g.take('488b37')
+        call=g.at;g.call(s['vector2']);g.take('4889442430');holder(rax=True)
+        g.take('f30f10442430','488bcb','f30f104c2434','f30f114020','f30f114824','488b37')
+        reads.append(dict(fieldName='heightRange',kind='vector2',sourceCall=call,sourceTarget=s['vector2'],typedUsage=context))
+        call=g.at;g.call(s['pool']);holder()
+        g.take('48894138','4883c138');g.call(s['barrier'])
+        reads.append(dict(fieldName='overrideEffectId',kind='pool',sourceCall=call,sourceTarget=s['pool']))
+        source('posList','list',typed=True);holder();g.take('48894118','4883c118');g.call(s['barrier'])
+        g.take('488b37','488bcb');call=g.at;g.call(s['single']);holder(rax=True)
+        g.take('488b37','488bcb','f30f114040')
+        reads.append(dict(fieldName='pushDis',kind='single',sourceCall=call,sourceTarget=s['single']))
+        call=g.at;g.call(s['single']);holder(rax=True);g.take('488b37','488bcb','f30f114044')
+        reads.append(dict(fieldName='pushWarnDis',kind='single',sourceCall=call,sourceTarget=s['single']))
+        call=g.at;g.call(s['int32']);holder();g.take('894130')
+        reads.append(dict(fieldName='usage',kind='int32',sourceCall=call,sourceTarget=s['int32']))
+        g.take('488bcb');context=dict(instruction=g.at,cell=g.relative('488b15'));g.take('488b3f')
+        call=g.at;g.call(s['vector2']);g.take('4889442430');holder(final=True,rax=True)
+        g.take('f30f10442430','f30f104c2434','f30f114028','f30f11482c')
+        reads.append(dict(fieldName='visualHeightRange',kind='vector2',sourceCall=call,sourceTarget=s['vector2'],typedUsage=context))
+    g.take('488b5c2438','488b6c2440','488b742448','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,initializedFlag=ready,null=null,newWrapper=None if null else new,
+        typedAllocation=allocation,orderedReads=reads,headerBytes=1,recordMemberCount=None if null else 10,
+        nullWireBytes=1,normalReturn=True,entryFrameRestored=True,
+        childGrammarAdmitted=False,wholeOwnerAdmitted=False,liveFormatterSelectionObserved=False)
+
+
 def polyline_program(regions,entry,s,*,null=False,new=False):
     if type(null)is not bool or type(new)is not bool:raise ValueError('airwallPolyline.literal-profile')
+    if BytesPath(regions,entry).bytes.get(entry+4)==0x10:
+        return _polyline_program_current(regions,entry,s,null=null,new=new)
     g=BytesPath(regions,entry);allocation=None;reads=[]
     peek=lambda:bytes(g.bytes.get(g.at+i,0)for i in range(2))
     def edge():g.branch('0f84',False)if peek()==b'\x0f\x84'else g.branch('74',False,1)
@@ -125,6 +185,19 @@ def polyline_program(regions,entry,s,*,null=False,new=False):
         typedAllocation=allocation,orderedReads=reads,headerBytes=1,recordMemberCount=None if null else 10,
         nullWireBytes=1,normalReturn=True,entryFrameRestored=True,
         childGrammarAdmitted=False,wholeOwnerAdmitted=False,liveFormatterSelectionObserved=False)
+
+
+def polyline_events_program(image,body,plan,allocate):
+    """PolyLineWall on builds that inline its base setters; see ``inlined_setter_events``."""
+    from scripts.game_data.memorypack.inlined_setter_events import ordered_store_program
+    return ordered_store_program(image,body['pointer']-image.pe.image_base,plan,allocate=allocate,
+        label='airwallGeometry',references={'Beyond.Gameplay.ThreeDimRange':'reference'})
+
+
+def scalar_reader_offsets(image):
+    from scripts.game_data.memorypack import scalar_param_native as scalar
+    o=scalar.reader_offsets(image,'airwallGeometry')
+    return dict(currentPtr=o['currentPtr'],bufferLength=o['bufferLength'])
 
 
 def polyline_constructor(regions,entry,s):
@@ -184,23 +257,32 @@ def derive(image,pins,airwalls):
         symbols=dict(constructor=ctor['pointer'],allocate=_body_target(ctor,'test rax, rax',before=True),
             barrier=next(control_transfer(r)['target']for r in ctor['rows']if control_transfer(r)['kind']=='jump'))
         setter_sources={};setters={}
+        events_program=None
         if not is_range:
+          try:
             for kind,text in (('reference','mov [rcx+0x10], rax'),('bool','mov [rcx+0x48], al'),
                     ('pool','mov [rcx+0x38], rax'),('list','mov [rcx+0x18], rax'),
                     ('single','movss [rax+0x40], xmm0'),('int32','mov [rcx+0x30], eax')):
                 symbols[kind]=_body_target(body,text,before=True)
-            symbols['vector2']=_body_target(body,'xor r8d, r8d',before=True)
+            symbols['vector2']=(_body_target(body,'mov [rsp+0x30], rax',before=True)
+                if BytesPath(body['regions'],body['pointer']).bytes.get(body['pointer']+4)==0x10
+                else _body_target(body,'xor r8d, r8d',before=True))
             for role,name,offset in (('heightSetter','heightRange',32),('visualHeightSetter','visualHeightRange',40)):
                 member,=[m for m in wrapper.members if m.name==name];method=md.methods[member.method_index]
                 scalar.owned_method_abi(image,ctx,method.index,wrapper.type_definition,('void',1,False),
                     [('UnityEngine.Vector2',17,False)],'airwallGeometry.'+name)
                 symbols[role]=image.method_pointer_va(method);setter=owned(image,symbols[role]);setter_sources[name]=setter['windows']
                 setters[name]=vector2_setter_program(setter['regions'],setter['pointer'],offset)
-        program=range_program if is_range else polyline_program
-        programs=[program(body['regions'],body['pointer'],symbols,**kw)for kw in(dict(null=True),dict(new=True),dict(new=False))]
+            programs=[polyline_program(body['regions'],body['pointer'],symbols,**kw)for kw in(dict(null=True),dict(new=True),dict(new=False))]
+          except (ValueError,StopIteration):
+            # Current codegen inlines the base setters into Deserialize.
+            events_program=polyline_events_program(image,body,plan,symbols['allocate'])
+            symbols.update(events_program['symbols']);programs=[events_program];setters={};setter_sources={}
+        else:
+            programs=[range_program(body['regions'],body['pointer'],symbols,**kw)for kw in(dict(null=True),dict(new=True),dict(new=False))]
         constructor=(range_constructor if is_range else polyline_constructor)(ctor['regions'],ctor['pointer'],symbols)
         allocations=[]
-        for role,allocation,type_name in(('wrapper',programs[1]['typedAllocation'],wrapper.name),
+        for role,allocation,type_name in(('wrapper',programs[-1]['typedAllocation']if events_program else programs[1]['typedAllocation'],wrapper.name),
                 ('original',constructor['typedAllocation'],original)):
             usage=derive_typed_usage_context(image,allocation['instruction']-base,label='airwallGeometry.'+role)
             need('actual-allocation:'+role,(1,type_name),(usage['tag'],usage['typeName']));allocations.append(usage)

@@ -60,6 +60,22 @@ def callback_program(regions,entry,target):
         sameReaderAndOutput=True,stackAndNonvolatilesUntouched=True)
 
 
+def callback_inline_raw8_program(regions,entry,offsets):
+    """Current codegen: the registered callback carries the raw8 copy inline
+    (reader incoming rdx, output incoming r8) instead of tail-forwarding."""
+    cur,rem,adv,used=(bytes((offsets[n],)).hex()for n in('currentPtr','bufferLength','advancedCount','consumed'))
+    g=BytesPath(regions,entry)
+    g.take('48895c2408','57','4883ec20','837a'+rem+'08','498bf8','488bda');g.branch('0f8c',False)
+    g.take('488b42'+cur,'488b00','488907','8b7b'+rem,'83c7f8');g.branch('0f88',False)
+    g.take('488343'+cur+'08','8343'+adv+'08','8343'+used+'08','897b'+rem,
+        '488b5c2430','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,tailTarget=None,inlineRaw8=True,wireBytes=8,outputBytes=8,
+        readerRegister='incoming rdx',outputRegister='incoming r8',rawOutputBitsUnchanged=True,headerBytes=0,
+        normalReturn=True,savedRbxRestored=True,savedRdiRestored=True,entryFrameRestored=True,
+        physicalFunctionExtentProved=False,completeNormalTailProgram=True,sameReaderAndOutput=True,
+        originalOutputMustNotAliasInputOrFrame=True)
+
+
 def read_value_program(regions,entry,s):
     """Complete selected provider/callback-equality/raw8/full-RAX path."""
     g=BytesPath(regions,entry)
@@ -162,6 +178,33 @@ def derive_layout(image,*,type_pointer):
         layout=dict(hasValue=0,single=4,managedBytes=8,fieldParameter=parameter,directWitnesses=direct))))
 
 
+def read_value_program_current(regions,entry,s,offsets):
+    """Current codegen: provider/callback-equality path with the raw8 copy inline
+    (reader rbx=incoming rcx, provider rdi); the loaded qword stays in RAX."""
+    cur,rem,adv,used=(bytes((offsets[n],)).hex()for n in('currentPtr','bufferLength','advancedCount','consumed'))
+    g=BytesPath(regions,entry)
+    g.take('48895c2408','57','4883ec20','48837a3800','488bfa','488bd9');g.branch('0f84',False)
+    provider_site=g.at;provider_cell=g.relative('488b0d')
+    g.take('48c744243800000000','83b9e000000000');g.branch('0f84',False)
+    g.take('488b4f38','488b09');g.call(s['provider'])
+    g.take('488bf8','4885c0');g.branch('0f84',False)
+    g.take('488b08');g.call(s['prepare'])
+    g.take('488b0f','488b8190010000','4c8b8998010000')
+    need('selected-callback-exact-registered-entry',s['callback'],g.relative('488d0d'))
+    g.take('483bc1');g.branch('0f85',False)
+    g.take('837b'+rem+'08');g.branch('0f8c',False)
+    g.take('488b43'+cur,'488b00','4889442438','8b7b'+rem,'83c7f8');g.branch('0f88',False)
+    g.take('488343'+cur+'08','8343'+adv+'08','8343'+used+'08','897b'+rem,'488b5c2430','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,providerClassCell=provider_cell,providerClassInstruction=provider_site,readerRegister='incoming rcx',
+        inputMethodInfoRegister='incoming rdx',providerContextSlot=0,formatterContextSlot=0,
+        managedBytes=8,resultAbi='rax-managed-value',zeroedOutputBytes=8,outputHomeEntryOffset=16,
+        savedRbxHomeEntryOffset=8,savedRdiHomeEntryOffset=-8,shadowHomeRelativeRsp=[0,32],
+        temporaryAndSavedHomesDisjoint=True,selectedFrameBytes=40,inlineRaw8=True,wireBytes=8,
+        callbackEqualsRegisteredEntryRequired=True,normalReturn=True,mismatchCallbackPathAdmitted=False,
+        savedRbxRestored=True,savedRdiRestored=True,entryFrameRestored=True,
+        copiedCompleteOutputToRax=True,wireBytesAdmittedHere=True)
+
+
 def derive_read_value(image,pins,*,typed_request,source_target):
     from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
     from scripts.game_data.il2cpp.formatter_composition import _vtable,validate_typed_usage_context,validate_generic_contexts,derive_typed_usage_context
@@ -197,14 +240,22 @@ def derive_read_value(image,pins,*,typed_request,source_target):
     # The exact registered callback is a call-free tail forwarder. Its tail
     # destination is independently owned in full by the selected unwind data.
     callback_prefix=image.pe.bytes_at_va(callback,28)
-    g=BytesPath([(callback,callback_prefix)],callback)
-    g.take('498b4120','4d8bd0','488bca','498bd2','4c8b80c0000000','4d8b00');raw_target=g.relative('e9')
-    canonical=callback_program([(callback,callback_prefix)],callback,raw_target)
-    inner=own_body(image,raw_target);actual=own_body(image,source_target)
-    offsets=scalar.reader_offsets(image,LABEL);raw_program=raw8_program(inner['regions'],inner['pointer'],offsets)
+    offsets=scalar.reader_offsets(image,LABEL)
+    if callback_prefix[:4]==bytes.fromhex('498b4120'):
+        g=BytesPath([(callback,callback_prefix)],callback)
+        g.take('498b4120','4d8bd0','488bca','498bd2','4c8b80c0000000','4d8b00');raw_target=g.relative('e9')
+        canonical=callback_program([(callback,callback_prefix)],callback,raw_target)
+        inner=own_body(image,raw_target);raw_program=raw8_program(inner['regions'],inner['pointer'],offsets)
+    else:
+        # current codegen: the callback is itself the complete raw8 leaf
+        inner=own_body(image,callback);raw_target=None
+        canonical=callback_inline_raw8_program(inner['regions'],inner['pointer'],offsets);raw_program=canonical
+    actual=own_body(image,source_target)
     calls=[control_transfer(r)['target']for r in actual['rows']if control_transfer(r)['kind']=='call'and bytes.fromhex(r['bytes'])[:1]==b'\xe8']
     need('actual-main-helper-calls',True,len(calls)>=3)
-    source_program=read_value_program(actual['regions'],actual['pointer'],dict(provider=calls[0],prepare=calls[1],callback=callback,raw8=raw_target))
+    symbols=dict(provider=calls[0],prepare=calls[1],callback=callback,raw8=raw_target)
+    source_program=(read_value_program(actual['regions'],actual['pointer'],symbols)if raw_target is not None
+        else read_value_program_current(actual['regions'],actual['pointer'],symbols,offsets))
     rc=sy.context(typed_request['methodSpec'][0],is_method=True);validate_generic_contexts(image,[rc],label=LABEL+'.reader')
     return_symbol=sy.type(ctx.type_pointer(md.methods[typed_request['methodSpec'][0]].return_type))
     owned_parameter(return_symbol,owner_kind='method',owner=typed_request['methodSpec'][0])
@@ -233,7 +284,7 @@ def derive_read_value(image,pins,*,typed_request,source_target):
             formatterRegistration=registered,formatterContext=fc,readerContext=rc,providerClass=provider_class,
             canonicalCallback=canonical,raw8=raw_program,actualReadValue=source_program,
             readerOffsets=offsets,sourceSymbolsRva=dict(provider=calls[0]-base,prepare=calls[1]-base,
-                callback=callback-base,raw8=raw_target-base),
+                callback=callback-base,raw8=None if raw_target is None else raw_target-base),
             sourceRegions=dict(actual=[[at-base,raw.hex().upper()]for at,raw in actual['regions']],
                 raw8=[[at-base,raw.hex().upper()]for at,raw in inner['regions']],
                 callbackPrefix=[[callback-base,callback_prefix.hex().upper()]]),

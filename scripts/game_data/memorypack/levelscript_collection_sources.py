@@ -81,6 +81,42 @@ def ulong_list_program(regions,entry,o,s,*,count):
         condition='Initialized coherent List<UInt64> contexts; initially null output; normal zeroed typed list/count-sized array allocation, shared context/provider/preparation/barrier ABI and callback equality to the independently proved closed UnmanagedFormatter<UInt64>; stable disjoint sufficient buffered bytes/counters, no wrapping or live-provider/default-selection claim.')
 
 
+ULONG_LIST_EVENTS=[('call','$context'),('call','$allocate'),('imm','edx',1),('call','$context'),
+    ('call','$arrayAllocate'),('call','$barrier'),('call','$barrier'),('mov','$providerClass'),
+    ('call','$provider'),('lea','$callback'),('call','$prepare'),('lea','$callback'),('ret',)]
+
+
+def ulong_list_events(image,entry,o):
+    """Codegen-agnostic proof of ListFormatter<UInt64>.Deserialize (RVA ``entry``).
+
+    Newer builds reallocate registers and reorder the list body, so the byte
+    template refuses. This proof matches the normal-path ordered events of the
+    whole unwind family (context/allocate, count-sized array allocation, two
+    barriers, provider, prepare and the selected element callback compared
+    twice), and pins by exact instruction text the 4-byte count read, the -1
+    null profile, the slot compare against the callback, the raw 64-bit element
+    store and the single increment/compare loop backedge. It returns the
+    captured symbols; callers compare them with independently proved targets.
+    Evidence tier: ``direct`` structural; register dataflow is not proved.
+    """
+    from scripts.game_data.il2cpp.ordered_events import match,normal_events
+    from scripts.game_data.il2cpp.field_events import family_rows
+    got=match(normal_events(image,entry,whole_family=True),ULONG_LIST_EVENTS,label='levelscriptUlongList.events')
+    texts=[str(r['text'])for r in family_rows(image,entry)]
+    rem,cur=o['bufferLength'],o['currentPtr']
+    def one(t):
+        if texts.count(t)<1:raise ValueError('levelscriptUlongList.events.row:'+t)
+        return t
+    rows=[one(f'cmp dword [rdx+{rem:#x}], 0x4'),one('cmp edi, -0x1'),one('cmp r10, rsi'),
+        one('mov [rdx+rcx*8+0x20], r15'),one('inc ebp'),one('cmp ebp, edi')]
+    reads=[t for t in texts if t.startswith('add qword [rbx+'+f'{cur:#x}'+'], ')]
+    if sorted(reads)!=sorted([f'add qword [rbx+{cur:#x}], 0x4',f'add qword [rbx+{cur:#x}], 0x8']):
+        raise ValueError(f'levelscriptUlongList.events.advances:{reads}')
+    return dict(symbols=got,pinnedRows=rows,headerBytes=4,elementBytes=8,elementBitsPreserved=64,
+        countProfiles=['null','zero','all-positive-Int32'],normalReturn=True,evidenceBoundary='direct',
+        condition='Ordered normal-path events of the whole unwind family match the List<UInt64> read; cold refill/grow/indirect-slot paths are not proved.')
+
+
 def ulong_formatter_program(regions,entry,o):
     cur,rem,adv,used=(bytes((o[k],)).hex()for k in
         ('currentPtr','bufferLength','advancedCount','consumed'))
@@ -189,13 +225,19 @@ def _derive_ulong_list_source(image,pins):
         i=next(i for i,r in enumerate(body['rows'])if r['text']==text)
         return next(control_transfer(r)['target']for r in body['rows'][i+1:]
             if control_transfer(r)['kind']=='call')
-    symbols=dict(context=after('mov rcx, [rcx+0xc0]'),allocate=after('mov rcx, rax'),
-        barrier=after('mov [rdi+0x10], rax'),arrayAllocate=after('mov rdx, rbp'),
-        provider=after('mov rcx, [rcx+0x18]'),prepare=after('mov rcx, [r15]'),
-        callback=element_entry['pointer'])
     offsets=scalar.reader_offsets(image,'levelscriptUlongList')
     offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
-    programs=[ulong_list_program(body['regions'],body['pointer'],offsets,symbols,count=n)for n in(-1,0,1)]
+    try:
+        symbols=dict(context=after('mov rcx, [rcx+0xc0]'),allocate=after('mov rcx, rax'),
+            barrier=after('mov [rdi+0x10], rax'),arrayAllocate=after('mov rdx, rbp'),
+            provider=after('mov rcx, [rcx+0x18]'),prepare=after('mov rcx, [r15]'),
+            callback=element_entry['pointer'])
+        programs=[ulong_list_program(body['regions'],body['pointer'],offsets,symbols,count=n)for n in(-1,0,1)]
+    except (StopIteration,ValueError):
+        events=ulong_list_events(image,body['pointer']-base,offsets)
+        symbols={k:v for k,v in events['symbols'].items()if k!='providerClass'}
+        need('selected-callback',element_entry['pointer'],symbols['callback'])
+        programs=[events]
     formatter=ulong_formatter_program(element['regions'],element['pointer'],offsets)
     declared='System.Collections.Generic.List`1<ulong>'
     core=load('npc_runtime_native.json')['readPackable']

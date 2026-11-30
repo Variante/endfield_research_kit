@@ -24,6 +24,8 @@ PLANS={
 }
 VALUES={'Beyond.FAnimationCurve':('beyond-curve-value','beyond-curve-value'),
     'Beyond.Gameplay.Core.SkMorphPlaySetting':('animation-sk-morph-setting','animation-sk-morph-setting')}
+UNITY_CURVE='UnityEngine.AnimationCurve'
+UNITY_CURVE_CAP='skill-animation-curve'
 from scripts.game_data.memorypack.animation_extra_record_plans import ADDITIONAL
 PLANS.update(ADDITIONAL)
 
@@ -66,10 +68,11 @@ def compose_record(source,pins,*,children=None,value_binder=None,typed_requests=
     from scripts.game_data.memorypack import animation_extra_dictionary_components as dictionaries
     from scripts.game_data.memorypack import animation_extra_int_array_components as int_arrays
     from scripts.game_data.memorypack import animation_enemy_hurt_enum_lists as enum_lists
+    from scripts.game_data.memorypack import animation_weighted_sp_idle_lists as weighted_lists
     from scripts.game_data.memorypack import animation_extra_reference_lists as ref_lists
     array_types={t+'[]'for t in value_arrays.TYPES}
-    list_types={ref_lists.list_type(t)for t in ref_lists.TYPES}|{enum_lists.LIST}
-    supported=set(VALUES)|array_types|set(PLANS)|set(dictionaries.CAPABILITIES)|{'int[]'}|list_types
+    list_types={ref_lists.list_type(t)for t in ref_lists.TYPES}|{enum_lists.LIST,weighted_lists.LIST}
+    supported=set(VALUES)|array_types|set(PLANS)|set(dictionaries.CAPABILITIES)|{'int[]',UNITY_CURVE}|list_types
     need('owned-member-child-map',len(children)==len(set(children))and set(children)<={r['memberIndex']for r in reads if r['declaredType']in supported})
     requests={}if typed_requests is None else{int(k):v for k,v in typed_requests.items()}
     selected={};operations={};raw8={};arrays={};array_children={};references={};reference_children={};static={};static_children={};collections={};collection_children={}
@@ -78,6 +81,14 @@ def compose_record(source,pins,*,children=None,value_binder=None,typed_requests=
         if typ in VALUES and index in children:
             cap,wire=VALUES[typ];operations[typ]=(cap,wire,cap);selected[index]=children[index]
             requests[index]=scope['managedValueSources'][str(index)]['proof']['typedRequest']
+        elif typ==UNITY_CURVE and index in children:
+            from scripts.game_data.memorypack.skill_animation_curve_codec import require_capability as require_curve
+            component=children[index]
+            need('own-Unity-AnimationCurve-child',component.get('schema')=='endfield.skill-animation-curve-sources.v1'
+                and component.get('status')=='validated-conditional-unity-animation-curve'and component.get('nativeInputs')==pins)
+            require_curve(component.get('capabilities',{}).get(UNITY_CURVE_CAP,{}))
+            need('fresh-own-Unity-curve-member-request',index in requests)
+            references[typ]=(UNITY_CURVE_CAP,UNITY_CURVE_CAP,UNITY_CURVE_CAP);reference_children[typ]=component;selected[index]=component
         elif typ=='UnityEngine.Vector2':raw8.setdefault(typ,{})[str(index)]=scope['primitiveSources'][str(index)]
         elif typ in array_types and index in children:
             component=children[index];own=value_arrays.validate_component(component,pins);cap=own['capability']
@@ -92,6 +103,9 @@ def compose_record(source,pins,*,children=None,value_binder=None,typed_requests=
             if typ==enum_lists.LIST:
                 enum_lists.validate_component(pins,component);cap=enum_lists.CAPABILITY;wire='animation-extra-enum-list'
                 requests[index]=component['actualBindings'][r['fieldName']]['typedRequest']
+            elif typ==weighted_lists.LIST:
+                own=weighted_lists.validate_component(component,pins);cap=own['capability'];wire=weighted_lists.WIRE
+                requests[index]=component['actualBinding']['typedRequest']
             else:
                 own=ref_lists.validate_component(component,pins);cap=own['capability'];wire=ref_lists.WIRE
                 requests[index]=component['proof']['listSource']['proof']['source']['witnessComponent']['typedRequest']
@@ -121,6 +135,8 @@ def compose_record(source,pins,*,children=None,value_binder=None,typed_requests=
         if read['declaredType']==enum_lists.LIST:
             binding=enum_lists.bind_member(source,scope,read,selected_pins,join['typedRequest'],child,capability)
             return dict(binding,capability=capability,readerMethodDefinition=binding['packableReaderMethodDefinition'])
+        if read['declaredType']==weighted_lists.LIST:
+            return weighted_lists.bind_member(source,scope,read,selected_pins,join['typedRequest'],child,capability)
         return ref_lists.bind_member(source,scope,read,selected_pins,join['typedRequest'],child,capability)
     compiled,pending=compile_member_program(source,pins,wrapper_name=source['wrapperName'],type_name=name,
         value4={},value8=raw8,typed_requests=requests,typed_values=operations,
@@ -205,7 +221,7 @@ def derive_selected(image,pins,*,source,children=None,value_binder=None):
     from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context
     _publication_gate(image,pins);requests={}
     for read in source['orderedSourceReads']:
-        if read['declaredType']in PLANS and read['memberIndex']in(children or{}):
+        if (read['declaredType']in PLANS or read['declaredType']==UNITY_CURVE)and read['memberIndex']in(children or{}):
             context=read.get('context',{});need('actual-reference-context',type(context.get('instructionRva'))is int)
             requests[read['memberIndex']]=derive_typed_usage_context(image,context['instructionRva'],label='animationExtraRecord.reference')
     record=compose_record(source,pins,children=children,value_binder=value_binder,typed_requests=requests)

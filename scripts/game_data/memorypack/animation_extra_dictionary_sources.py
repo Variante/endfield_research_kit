@@ -178,10 +178,7 @@ def derive(image,pins,*,context,source_target):
     if profile=='string-reference':
         symbols=string_paths.symbols(actual['regions'],'reference-Montage')
         programs=[string_paths.montage_program(actual['regions'],source_target,offsets,symbols,count=n)for n in(-1,0,1,2,3)]
-        from scripts.game_data.memorypack.counted_loop_sources import prove_induction
-        induction=prove_induction(programs[1:],initial='448bef',increment='41ffc5',comparison='443bac2490000000',
-            counter='r13d',saved_count='signed Int32 stack144',max_count=4096,mode_key='newDictionary',
-            backedge_sites=programs[2]['backedgeSites'])
+        induction=string_paths.montage_induction(programs,count_limit=4096,saved_count='signed Int32 stack144')
         header=None
     else:
         symbols=paths.symbols(actual['regions'],key_bytes=width)

@@ -69,7 +69,7 @@ def current_main_files(export_root,*,gameassembly=None,metadata=None,cli=None,ex
             raise ValueError(f'dynamicComponents.corpus.complete-source:{source["path"]}: sha256={hashlib.sha256(data).hexdigest().upper()}: {str(error)[:1400]}')from error
         need('complete-source-admission',frame['schemaStatus']=='named_exact'and frame['wholeSchemaExact']is True
              and frame['physicalEOF']is True and frame['bytesConsumed']==len(data)
-             and frame['rootFieldCount']==5 and frame['gridFieldCount']==61,source['path'])
+             and frame['rootFieldCount']==5 and frame['gridFieldCount']==63,source['path'])
         rows.append(dict(source=source,rawPath=path,decoded=frame))
         fingerprints.append(dict(path=str(path),bytes=len(data),sha256=frame['sourceSha256']))
     expected=[(outer_path,provenance['outerReportSha256']),(ledger_path,provenance['ledgerSha256']),
@@ -95,7 +95,7 @@ def current_main_files(export_root,*,gameassembly=None,metadata=None,cli=None,ex
         currentCorpus=provenance,nativePaddingProof=native['padding'],
         nativeStructTypeCount=len(native['records']),nativeNamedFieldCount=sum(len(r['fields'])for r in native['records'].values()),
         nativeSourceReaderExitBookendsPassed=True,allAttemptedOwnersClosed=True,
-        allFiveRootFieldsAdmitted=True,allSixtyOneGridFieldsAdmitted=True,
+        allFiveRootFieldsAdmitted=True,allSixtyThreeGridFieldsAdmitted=True,
         allReachedStructFieldsAdmitted=True,physicalEOFRequired=True,
         positiveDescriptorTablesAdmitted=False,runtimeActivationProved=False)
 

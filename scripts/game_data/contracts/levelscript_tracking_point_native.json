@@ -4,17 +4,17 @@
   "evidenceBoundary": "exact",
   "evidenceNote": "Selected native stored layout re-proved. sourceReceipts are historical, separately hash-gated cursor evidence; no current corpus or runtime claim.",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "route": {
     "family": "ActionBase",
-    "tag": 21,
+    "tag": 23,
     "typeName": "Beyond.Gameplay.Actions.AddTrackingPointForEntity",
     "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack",
-    "typeDefinition": 53568,
-    "registeredTypeIndex": 97166,
+    "typeDefinition": 28983,
+    "registeredTypeIndex": 99694,
     "serializedMemberCount": 14,
     "inheritedMemberCount": 8,
     "fields": [
@@ -135,393 +135,393 @@
     ]
   },
   "dispatcher": {
-    "switchTableRva": 78241800,
-    "switchEntryCount": 1364,
-    "switchTableSha256": "82027FD5D674D2C0E33CF24E0D692B5CB516831830FDE3323E09CFE396884E79",
-    "switchTargetRva": 77850640,
-    "switchEntryHex": "E93E4A0000",
-    "bodyRva": 77869651,
-    "usageCellRva": 275443904,
-    "usageRawHex": "1DF7022000000000",
+    "switchTableRva": 63559404,
+    "switchEntryCount": 1387,
+    "switchTableSha256": "C19B3C7769B05C827FC53840CDBB913A7D25D72818E3148815D846598236AB71",
+    "switchTargetRva": 63161664,
+    "switchEntryHex": "E9264D0000",
+    "bodyRva": 63181419,
+    "usageCellRva": 253073712,
+    "usageRawHex": "DD0A032000000000",
     "branchWindow": {
-      "startRva": 77869651,
-      "endRva": 77869693,
-      "sha256": "3EF508C6BA8DA1DF06B34106DB21D3676F08660AEB0557F61218EE70F8C53FF8",
+      "startRva": 63181419,
+      "endRva": 63181461,
+      "sha256": "0888D51C659646BD8881239BDBB2962EA63CDD6ED72BFA58D9BA93256E8779CF",
       "boundary": "selected wrapper usage branch prefix"
     },
-    "typeLoadRva": 77869686,
-    "typeLoadHex": "488B1543BEC60B"
+    "typeLoadRva": 63181454,
+    "typeLoadHex": "488B159B86510B"
   },
   "methods": [
     [
-      286654,
+      214490,
       "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack",
       "Deserialize",
-      207894724
+      190172108
     ],
     [
-      286655,
+      214491,
       "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack+Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPackFormatter",
       "Deserialize",
-      207894484
+      190171868
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 207894724,
-      "endRva": 207895561,
-      "sha256": "49F2232240D69EE02961B0B6952584453EBF7C04429164649A38B4C6ED03235A",
+      "startRva": 190172108,
+      "endRva": 190172945,
+      "sha256": "92404F6F58918027EBE2BD41B959D03DDCE559BC95A930F51F6F2F397DC92516",
       "boundary": "complete source reader body"
     },
     {
-      "startRva": 207894484,
-      "endRva": 207894573,
-      "sha256": "8C4D6E22D15C452C089F88FB5AE11F07916AA1C7E0D0ED85078BC0090A2AB271",
+      "startRva": 190171868,
+      "endRva": 190171957,
+      "sha256": "B380BB1B3C58EB2EC7EBF38B65210E736D0F1FA925122855DBC00E844FA97DE8",
       "boundary": "complete forwarding formatter body"
     }
   ],
   "memberCountInstruction": {
-    "rva": 207894961,
+    "rva": 190172345,
     "hex": "807C24380E"
   },
   "readerHelpers": {
-    "bool": 83754448,
-    "int32": 83752528,
-    "string": 85929408,
-    "Param<EntityPtr>": 83900608,
-    "Param<float>": 83900608,
-    "Param<string>": 83900608,
-    "Param<CommonTrackingPointStyleType>": 83900608,
-    "Param<CommonTrackingType>": 83900608
+    "bool": 71214944,
+    "int32": 71213024,
+    "string": 71202416,
+    "Param<EntityPtr>": 67626320,
+    "Param<float>": 67626320,
+    "Param<string>": 67626320,
+    "Param<CommonTrackingPointStyleType>": 67626320,
+    "Param<CommonTrackingType>": 67626320
   },
   "orderedReads": [
     {
       "memberIndex": 0,
       "fieldName": "dontLogWarning",
       "readKind": "bool",
-      "sourceCallsiteRva": 207894978,
-      "sourceCallHex": "E809C499F8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 190172362,
+      "sourceCallHex": "E891DAE8F8",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 1,
       "fieldName": "ID",
       "readKind": "int32",
-      "sourceCallsiteRva": 207895011,
-      "sourceCallHex": "E868BC99F8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 190172395,
+      "sourceCallHex": "E8F0D2E8F8",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 2,
       "fieldName": "releaseWhenExecutionFinished",
       "readKind": "bool",
-      "sourceCallsiteRva": 207895044,
-      "sourceCallHex": "E8C7C399F8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 190172428,
+      "sourceCallHex": "E84FDAE8F8",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 3,
       "fieldName": "uid",
       "readKind": "string",
-      "sourceCallsiteRva": 207895077,
-      "sourceCallHex": "E896F3BAF8",
-      "sourceTargetRva": 85929408
+      "sourceCallsiteRva": 190172461,
+      "sourceCallHex": "E83EA9E8F8",
+      "sourceTargetRva": 71202416
     },
     {
       "memberIndex": 4,
       "fieldName": "scopeMask",
       "readKind": "int32",
-      "sourceCallsiteRva": 207895118,
-      "sourceCallHex": "E8FDBB99F8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 190172502,
+      "sourceCallHex": "E885D2E8F8",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 5,
       "fieldName": "useCurrentScope",
       "readKind": "bool",
-      "sourceCallsiteRva": 207895151,
-      "sourceCallHex": "E85CC399F8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 190172535,
+      "sourceCallHex": "E8E4D9E8F8",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 6,
       "fieldName": "useGraphScope",
       "readKind": "bool",
-      "sourceCallsiteRva": 207895184,
-      "sourceCallHex": "E83BC399F8",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 190172568,
+      "sourceCallHex": "E8C3D9E8F8",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 7,
       "fieldName": "nextID",
       "readKind": "int32",
-      "sourceCallsiteRva": 207895217,
-      "sourceCallHex": "E89ABB99F8",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 190172601,
+      "sourceCallHex": "E822D2E8F8",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 8,
       "fieldName": "entityPtr",
       "readKind": "Param<EntityPtr>",
-      "sourceCallsiteRva": 207895257,
-      "sourceCallHex": "E8E2FD9BF8",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 190172641,
+      "sourceCallHex": "E86A17B2F8",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 9,
       "fieldName": "guidingArea",
       "readKind": "Param<float>",
-      "sourceCallsiteRva": 207895298,
-      "sourceCallHex": "E8B9FD9BF8",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 190172682,
+      "sourceCallHex": "E84117B2F8",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 10,
       "fieldName": "levelId",
       "readKind": "Param<string>",
-      "sourceCallsiteRva": 207895339,
-      "sourceCallHex": "E890FD9BF8",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 190172723,
+      "sourceCallHex": "E81817B2F8",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 11,
       "fieldName": "styleType",
       "readKind": "Param<CommonTrackingPointStyleType>",
-      "sourceCallsiteRva": 207895376,
-      "sourceCallHex": "E86BFD9BF8",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 190172760,
+      "sourceCallHex": "E8F316B2F8",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 12,
       "fieldName": "trackingPointId",
       "readKind": "Param<string>",
-      "sourceCallsiteRva": 207895413,
-      "sourceCallHex": "E846FD9BF8",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 190172797,
+      "sourceCallHex": "E8CE16B2F8",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 13,
       "fieldName": "trackingType",
       "readKind": "Param<CommonTrackingType>",
-      "sourceCallsiteRva": 207895450,
-      "sourceCallHex": "E821FD9BF8",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 190172834,
+      "sourceCallHex": "E8A916B2F8",
+      "sourceTargetRva": 67626320
     }
   ],
   "setters": [
     {
       "memberIndex": 0,
-      "callsiteRva": 207895000,
-      "callHex": "E87F261FFB",
-      "targetRva": 126050396,
+      "callsiteRva": 190172384,
+      "callHex": "E8AF0121FB",
+      "targetRva": 108449428,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268354,
+      "methodIndex": 195954,
       "setterName": "set____dontLogWarning__"
     },
     {
       "memberIndex": 1,
-      "callsiteRva": 207895033,
-      "callHex": "E8FA161FFB",
-      "targetRva": 126046456,
+      "callsiteRva": 190172417,
+      "callHex": "E8F2E620FB",
+      "targetRva": 108442616,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268355,
+      "methodIndex": 195955,
       "setterName": "set____ID__"
     },
     {
       "memberIndex": 2,
-      "callsiteRva": 207895066,
-      "callHex": "E8E9251FFB",
-      "targetRva": 126050312,
+      "callsiteRva": 190172450,
+      "callHex": "E82D0421FB",
+      "targetRva": 108450132,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268356,
+      "methodIndex": 195956,
       "setterName": "set____releaseWhenExecutionFinished__"
     },
     {
       "memberIndex": 3,
-      "callsiteRva": 207895100,
-      "callHex": "E83F75BAF8",
-      "targetRva": 85897088,
+      "callsiteRva": 190172484,
+      "callHex": "E8178CE8F8",
+      "targetRva": 71194976,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268357,
+      "methodIndex": 195957,
       "setterName": "set____uid__"
     },
     {
       "memberIndex": 4,
-      "callsiteRva": 207895140,
-      "callHex": "E8CB171FFB",
-      "targetRva": 126046772,
+      "callsiteRva": 190172524,
+      "callHex": "E87F2E21FB",
+      "targetRva": 108461040,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268358,
+      "methodIndex": 195958,
       "setterName": "set___scopeMask__"
     },
     {
       "memberIndex": 5,
-      "callsiteRva": 207895173,
-      "callHex": "E8F6551FFB",
-      "targetRva": 126062720,
+      "callsiteRva": 190172557,
+      "callHex": "E87A2E21FB",
+      "targetRva": 108461068,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268359,
+      "methodIndex": 195959,
       "setterName": "set___useCurrentScope__"
     },
     {
       "memberIndex": 6,
-      "callsiteRva": 207895206,
-      "callHex": "E8114B1FFB",
-      "targetRva": 126059964,
+      "callsiteRva": 190172590,
+      "callHex": "E831FF20FB",
+      "targetRva": 108448996,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_NodeBaseForMemoryPack",
-      "methodIndex": 268360,
+      "methodIndex": 195960,
       "setterName": "set___useGraphScope__"
     },
     {
       "memberIndex": 7,
-      "callsiteRva": 207895239,
-      "callHex": "E8A4EB3EF9",
-      "targetRva": 94578288,
+      "callsiteRva": 190172623,
+      "callHex": "E80C1984F9",
+      "targetRva": 81389280,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_ActionBaseForMemoryPack",
-      "methodIndex": 258720,
+      "methodIndex": 186167,
       "setterName": "set____nextID__"
     },
     {
       "memberIndex": 8,
-      "callsiteRva": 207895280,
+      "callsiteRva": 190172664,
       "callHex": "E8BF020000",
-      "targetRva": 207895988,
+      "targetRva": 190173372,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack",
-      "methodIndex": 286646,
+      "methodIndex": 214482,
       "setterName": "set____entityPtr__"
     },
     {
       "memberIndex": 9,
-      "callsiteRva": 207895321,
+      "callsiteRva": 190172705,
       "callHex": "E8CA020000",
-      "targetRva": 207896040,
+      "targetRva": 190173424,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack",
-      "methodIndex": 286647,
+      "methodIndex": 214483,
       "setterName": "set____guidingArea__"
     },
     {
       "memberIndex": 10,
-      "callsiteRva": 207895358,
+      "callsiteRva": 190172742,
       "callHex": "E8D9020000",
-      "targetRva": 207896092,
+      "targetRva": 190173476,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack",
-      "methodIndex": 286648,
+      "methodIndex": 214484,
       "setterName": "set____levelId__"
     },
     {
       "memberIndex": 11,
-      "callsiteRva": 207895395,
+      "callsiteRva": 190172779,
       "callHex": "E8E8020000",
-      "targetRva": 207896144,
+      "targetRva": 190173528,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack",
-      "methodIndex": 286649,
+      "methodIndex": 214485,
       "setterName": "set____styleType__"
     },
     {
       "memberIndex": 12,
-      "callsiteRva": 207895432,
+      "callsiteRva": 190172816,
       "callHex": "E8F7020000",
-      "targetRva": 207896196,
+      "targetRva": 190173580,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack",
-      "methodIndex": 286650,
+      "methodIndex": 214486,
       "setterName": "set____trackingPointId__"
     },
     {
       "memberIndex": 13,
-      "callsiteRva": 207895469,
+      "callsiteRva": 190172853,
       "callHex": "E806030000",
-      "targetRva": 207896248,
+      "targetRva": 190173632,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_AddTrackingPointForEntityForMemoryPack",
-      "methodIndex": 286651,
+      "methodIndex": 214487,
       "setterName": "set____trackingType__"
     }
   ],
   "nestedContexts": [
     {
       "memberIndex": 8,
-      "instructionRva": 207895244,
-      "instructionHex": "488B154DDE1304",
-      "cellRva": 276306208,
-      "usageRawHex": "0BB813C000000000",
-      "methodSpecIndex": 646149,
+      "instructionRva": 190172628,
+      "instructionHex": "488B151D05C303",
+      "cellRva": 253285112,
+      "usageRawHex": "E16014C000000000",
+      "methodSpecIndex": 667760,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12688
+        13028
       ],
-      "argumentRawHex": "E0D78C90010000000000150000000000",
+      "argumentRawHex": "D043458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704353528,
-        "typeRawHex": "E0D78C90010000000000150000000000",
-        "carrierPointerVa": 6720116704,
-        "carrierRawHex": "E0AD849001000000E0C5178E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6678889952,
+        "typePointerVa": 6683856616,
+        "typeRawHex": "D043458F010000000000150000000000",
+        "carrierPointerVa": 6698648528,
+        "carrierRawHex": "C0AD308F01000000E84BD68C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657821672,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 825,
-        "table_slot_va": 6679688456,
-        "record_va": 6678889952,
-        "argument_vector_va": 6727154104,
+        "index": 834,
+        "table_slot_va": 6657917072,
+        "record_va": 6657821672,
+        "argument_vector_va": 6703526304,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6719194240,
-            "raw_type_record_hex": "0F330000000000000000118000000000"
+            "type_pointer_va": 6699537472,
+            "raw_type_record_hex": "38350000000000000000118000000000"
           }
         ]
       },
-      "elementRawHex": "0F330000000000000000118000000000",
+      "elementRawHex": "38350000000000000000118000000000",
       "elementTypeKind": 17,
-      "elementTypeDefinition": 13071,
+      "elementTypeDefinition": 13624,
       "elementTypeName": "Beyond.Gameplay.Core.EntityPtr",
       "baseTypeName": "Beyond.Gameplay.Actions.Param`1"
     },
     {
       "memberIndex": 9,
-      "instructionRva": 207895285,
-      "instructionHex": "488B15D4E91304",
-      "cellRva": 276309200,
-      "usageRawHex": "6FB813C000000000",
-      "methodSpecIndex": 646199,
+      "instructionRva": 190172669,
+      "instructionHex": "488B156419C303",
+      "cellRva": 253290344,
+      "usageRawHex": "496114C000000000",
+      "methodSpecIndex": 667812,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12738
+        13080
       ],
-      "argumentRawHex": "20C58C90010000000000150000000000",
+      "argumentRawHex": "5040458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704350840,
-        "typeRawHex": "20C58C90010000000000150000000000",
-        "carrierPointerVa": 6720111904,
-        "carrierRawHex": "E0AD849001000000A0B4178E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6678885536,
+        "typePointerVa": 6683856120,
+        "typeRawHex": "5040458F010000000000150000000000",
+        "carrierPointerVa": 6698647632,
+        "carrierRawHex": "C0AD308F01000000083BD68C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657817352,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 904,
-        "table_slot_va": 6679689088,
-        "record_va": 6678885536,
-        "argument_vector_va": 6727150864,
+        "index": 915,
+        "table_slot_va": 6657917720,
+        "record_va": 6657817352,
+        "argument_vector_va": 6703524128,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6718842816,
-            "raw_type_record_hex": "1C0801000000000000000C8000000000"
+            "type_pointer_va": 6696808144,
+            "raw_type_record_hex": "9E9E00000000000000000C8000000000"
           }
         ]
       },
-      "elementRawHex": "1C0801000000000000000C8000000000",
+      "elementRawHex": "9E9E00000000000000000C8000000000",
       "elementTypeKind": 12,
       "elementTypeDefinition": null,
       "elementTypeName": "float",
@@ -529,44 +529,44 @@
     },
     {
       "memberIndex": 10,
-      "instructionRva": 207895326,
-      "instructionHex": "488B15B3E91304",
-      "cellRva": 276309208,
-      "usageRawHex": "7FB813C000000000",
-      "methodSpecIndex": 646207,
+      "instructionRva": 190172710,
+      "instructionHex": "488B155B19C303",
+      "cellRva": 253290376,
+      "usageRawHex": "596114C000000000",
+      "methodSpecIndex": 667820,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12746
+        13088
       ],
-      "argumentRawHex": "C0CB8C90010000000000150000000000",
+      "argumentRawHex": "203A458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704352424,
-        "typeRawHex": "C0CB8C90010000000000150000000000",
-        "carrierPointerVa": 6720113600,
-        "carrierRawHex": "E0AD84900100000000B5178E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6678885632,
+        "typePointerVa": 6683855608,
+        "typeRawHex": "203A458F010000000000150000000000",
+        "carrierPointerVa": 6698646048,
+        "carrierRawHex": "C0AD308F01000000E838D68C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657816808,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 913,
-        "table_slot_va": 6679689160,
-        "record_va": 6678885632,
-        "argument_vector_va": 6727151064,
+        "index": 924,
+        "table_slot_va": 6657917792,
+        "record_va": 6657816808,
+        "argument_vector_va": 6703523848,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6718844112,
-            "raw_type_record_hex": "7B0701000000000000000E0000000000"
+            "type_pointer_va": 6696811120,
+            "raw_type_record_hex": "FD9D00000000000000000E0000000000"
           }
         ]
       },
-      "elementRawHex": "7B0701000000000000000E0000000000",
+      "elementRawHex": "FD9D00000000000000000E0000000000",
       "elementTypeKind": 14,
       "elementTypeDefinition": null,
       "elementTypeName": "string",
@@ -574,89 +574,89 @@
     },
     {
       "memberIndex": 11,
-      "instructionRva": 207895363,
-      "instructionHex": "488B15BEB90504",
-      "cellRva": 275379464,
-      "usageRawHex": "EBB713C000000000",
-      "methodSpecIndex": 646133,
+      "instructionRva": 190172747,
+      "instructionHex": "488B1516EFBF03",
+      "cellRva": 253082984,
+      "usageRawHex": "BB6014C000000000",
+      "methodSpecIndex": 667741,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12672
+        13009
       ],
-      "argumentRawHex": "10D08C90010000000000150000000000",
+      "argumentRawHex": "006A458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704354488,
-        "typeRawHex": "10D08C90010000000000150000000000",
-        "carrierPointerVa": 6720114704,
-        "carrierRawHex": "E0AD849001000000B06D1E8E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6679326128,
+        "typePointerVa": 6683857736,
+        "typeRawHex": "006A458F010000000000150000000000",
+        "carrierPointerVa": 6698658304,
+        "carrierRawHex": "C0AD308F01000000A8FBD18C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657538984,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 9186,
-        "table_slot_va": 6679755344,
-        "record_va": 6679326128,
-        "argument_vector_va": 6727532920,
+        "index": 9567,
+        "table_slot_va": 6657986936,
+        "record_va": 6657538984,
+        "argument_vector_va": 6703290928,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6719652720,
-            "raw_type_record_hex": "470B0000000000000000118000000000"
+            "type_pointer_va": 6696658496,
+            "raw_type_record_hex": "8D0B0000000000000000118000000000"
           }
         ]
       },
-      "elementRawHex": "470B0000000000000000118000000000",
+      "elementRawHex": "8D0B0000000000000000118000000000",
       "elementTypeKind": 17,
-      "elementTypeDefinition": 2887,
+      "elementTypeDefinition": 2957,
       "elementTypeName": "Beyond.Gameplay.CommonTrackingPointStyleType",
       "baseTypeName": "Beyond.Gameplay.Actions.Param`1"
     },
     {
       "memberIndex": 12,
-      "instructionRva": 207895400,
-      "instructionHex": "488B1569E91304",
-      "cellRva": 276309208,
-      "usageRawHex": "7FB813C000000000",
-      "methodSpecIndex": 646207,
+      "instructionRva": 190172784,
+      "instructionHex": "488B151119C303",
+      "cellRva": 253290376,
+      "usageRawHex": "596114C000000000",
+      "methodSpecIndex": 667820,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12746
+        13088
       ],
-      "argumentRawHex": "C0CB8C90010000000000150000000000",
+      "argumentRawHex": "203A458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704352424,
-        "typeRawHex": "C0CB8C90010000000000150000000000",
-        "carrierPointerVa": 6720113600,
-        "carrierRawHex": "E0AD84900100000000B5178E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6678885632,
+        "typePointerVa": 6683855608,
+        "typeRawHex": "203A458F010000000000150000000000",
+        "carrierPointerVa": 6698646048,
+        "carrierRawHex": "C0AD308F01000000E838D68C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657816808,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 913,
-        "table_slot_va": 6679689160,
-        "record_va": 6678885632,
-        "argument_vector_va": 6727151064,
+        "index": 924,
+        "table_slot_va": 6657917792,
+        "record_va": 6657816808,
+        "argument_vector_va": 6703523848,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6718844112,
-            "raw_type_record_hex": "7B0701000000000000000E0000000000"
+            "type_pointer_va": 6696811120,
+            "raw_type_record_hex": "FD9D00000000000000000E0000000000"
           }
         ]
       },
-      "elementRawHex": "7B0701000000000000000E0000000000",
+      "elementRawHex": "FD9D00000000000000000E0000000000",
       "elementTypeKind": 14,
       "elementTypeDefinition": null,
       "elementTypeName": "string",
@@ -664,46 +664,46 @@
     },
     {
       "memberIndex": 13,
-      "instructionRva": 207895437,
-      "instructionHex": "488B157CB90504",
-      "cellRva": 275379472,
-      "usageRawHex": "EDB713C000000000",
-      "methodSpecIndex": 646134,
+      "instructionRva": 190172821,
+      "instructionHex": "488B158CEEBF03",
+      "cellRva": 253082920,
+      "usageRawHex": "BD6014C000000000",
+      "methodSpecIndex": 667742,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12673
+        13010
       ],
-      "argumentRawHex": "40D08C90010000000000150000000000",
+      "argumentRawHex": "206A458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704354536,
-        "typeRawHex": "40D08C90010000000000150000000000",
-        "carrierPointerVa": 6720114752,
-        "carrierRawHex": "E0AD849001000000D0A9228E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6679603664,
+        "typePointerVa": 6683857256,
+        "typeRawHex": "206A458F010000000000150000000000",
+        "carrierPointerVa": 6698658336,
+        "carrierRawHex": "C0AD308F010000007834EA8C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6659126392,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 26209,
-        "table_slot_va": 6679891528,
-        "record_va": 6679603664,
-        "argument_vector_va": 6727754592,
+        "index": 26888,
+        "table_slot_va": 6658125504,
+        "record_va": 6659126392,
+        "argument_vector_va": 6704115904,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6720471520,
-            "raw_type_record_hex": "440B0000000000000000118000000000"
+            "type_pointer_va": 6699279968,
+            "raw_type_record_hex": "8A0B0000000000000000118000000000"
           }
         ]
       },
-      "elementRawHex": "440B0000000000000000118000000000",
+      "elementRawHex": "8A0B0000000000000000118000000000",
       "elementTypeKind": 17,
-      "elementTypeDefinition": 2884,
+      "elementTypeDefinition": 2954,
       "elementTypeName": "Beyond.Gameplay.CommonTrackingType",
       "baseTypeName": "Beyond.Gameplay.Actions.Param`1"
     }
@@ -712,76 +712,76 @@
     {
       "memberIndex": 11,
       "typeName": "Beyond.Gameplay.CommonTrackingPointStyleType",
-      "typeDefinition": 2887,
+      "typeDefinition": 2957,
       "backingType": "int",
       "members": [
         {
           "id": 0,
           "name": "Common",
-          "fieldIndex": 17799,
-          "token": "0x04004588"
+          "fieldIndex": 18340,
+          "token": "0x040047a5"
         },
         {
           "id": 1,
           "name": "Blackbox",
-          "fieldIndex": 17800,
-          "token": "0x04004589"
+          "fieldIndex": 18341,
+          "token": "0x040047a6"
         },
         {
           "id": 2,
           "name": "Campfire",
-          "fieldIndex": 17801,
-          "token": "0x0400458a"
+          "fieldIndex": 18342,
+          "token": "0x040047a7"
         },
         {
           "id": 3,
           "name": "MapPoint",
-          "fieldIndex": 17802,
-          "token": "0x0400458b"
+          "fieldIndex": 18343,
+          "token": "0x040047a8"
         },
         {
           "id": 4,
           "name": "Mission",
-          "fieldIndex": 17803,
-          "token": "0x0400458c"
+          "fieldIndex": 18344,
+          "token": "0x040047a9"
         },
         {
           "id": 5,
           "name": "Inn",
-          "fieldIndex": 17804,
-          "token": "0x0400458d"
+          "fieldIndex": 18345,
+          "token": "0x040047aa"
         }
       ]
     },
     {
       "memberIndex": 13,
       "typeName": "Beyond.Gameplay.CommonTrackingType",
-      "typeDefinition": 2884,
+      "typeDefinition": 2954,
       "backingType": "int",
       "members": [
         {
           "id": 0,
           "name": "None",
-          "fieldIndex": 17783,
-          "token": "0x04004578"
+          "fieldIndex": 18324,
+          "token": "0x04004795"
         },
         {
           "id": 1,
           "name": "Building",
-          "fieldIndex": 17784,
-          "token": "0x04004579"
+          "fieldIndex": 18325,
+          "token": "0x04004796"
         },
         {
           "id": 2,
           "name": "Entity",
-          "fieldIndex": 17785,
-          "token": "0x0400457a"
+          "fieldIndex": 18326,
+          "token": "0x04004797"
         },
         {
           "id": 3,
           "name": "Pos",
-          "fieldIndex": 17786,
-          "token": "0x0400457b"
+          "fieldIndex": 18327,
+          "token": "0x04004798"
         }
       ]
     }

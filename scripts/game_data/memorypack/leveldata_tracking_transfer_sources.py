@@ -55,7 +55,7 @@ def adapter_program(regions,entry,s,*,type_name,null=False,create=True):
   actualCallbackSelectionObserved=False,wrapperWireGrammarAdmitted=False)
 
 
-def nonnull_program(regions,entry,s,*,type_name,wrapper_null=False):
+def nonnull_program(regions,entry,s,*,type_name,wrapper_null=False,selector_free=False):
  """Slot5 wrapper invocation, then default or complete hidden getter output."""
  need('finite-type-and-wrapper-result',type_name in SPECS and type(wrapper_null)is bool)
  bounds=type_name==BOUNDS;size=80 if bounds else 48;g=BytesPath(regions,entry)
@@ -75,7 +75,10 @@ def nonnull_program(regions,entry,s,*,type_name,wrapper_null=False):
   g.jump('eb',1)
  else:
   g.take('488b4e20');g.call(s['resolve']);g.take('488b88c0000000','488b4940');g.call(s['resolve'])
-  if bounds:g.take('4c8bcf','488d4c2420','4c8bc0')
+  # Current codegen: the non-bounds conversion takes no selector, so no RDX
+  # zeroing precedes it. Admitted only with conversion_program(current=True),
+  # whose scan uses a local DX counter and never reads incoming RDX.
+  if bounds or selector_free:g.take('4c8bcf','488d4c2420','4c8bc0')
   else:g.take('33d2','488d4c2420','4c8bcf','4c8bc0')
   conversion=g.at;g.call(s['conversion'])
   if bounds:g.take('0f1000','8b4820','0f104810','0f1103','0f114b10','894b20')
@@ -93,34 +96,51 @@ def nonnull_program(regions,entry,s,*,type_name,wrapper_null=False):
   entryRspRestored=True,allNonvolatilesRestored=True,normalReturn=True)
 
 
-def conversion_program(regions,entry,prepare,*,type_name,ordinal):
+def conversion_program(regions,entry,prepare,*,type_name,ordinal,current=False):
  """Exact selected interface-table hit; unresolved/fallback paths stay closed."""
  need('finite-conversion',type_name in SPECS and type(ordinal)is int and 0<=ordinal<=32)
  bounds=type_name==BOUNDS;g=BytesPath(regions,entry)
+ need('current-selector-free-is-non-bounds',not(current and bounds))
+ # current: the non-bounds helper shares the bounds-shaped selector-free scan
+ # (local DX loop counter, no incoming DX read) with a 0x30 frame.
+ sf=bounds or current
  g.take('48895c2408','48896c2410','4889742418')
  if bounds:g.take('57','4883ec50','498b19','488be9','488bcb','498bf9','498bf0')
+ elif current:g.take('57','4883ec30','498b19','488be9','488bcb','498bf9','498bf0')
  else:g.take('48897c2420','4156','4883ec30','498b19','4c8bf1','488bcb','0fb7ea','498bf9','498bf0')
  g.call(prepare)
- if bounds:g.take('440fb78330010000','33d2','66413bd0')
+ if sf:g.take('440fb78330010000','33d2','66413bd0')
  else:g.take('0fb79330010000','4533d2','66443bd2')
  g.branch('73',False,1);g.take('488b8bb0000000')
  for i in range(ordinal+1):
-  g.take('0fb7c2'if bounds else'410fb7c2','4803c0','483934c1');g.branch('74',i==ordinal,1)
-  if i<ordinal:g.take('66ffc2'if bounds else'6641ffc2','66413bd0'if bounds else'66443bd2');g.branch('72',True,1)
- if bounds:g.take('488b83b0000000','0fb7ca','4803c9','486344c808')
+  g.take('0fb7c2'if sf else'410fb7c2','4803c0','483934c1');g.branch('74',i==ordinal,1)
+  if i<ordinal:g.take('66ffc2'if sf else'6641ffc2','66413bd0'if sf else'66443bd2');g.branch('72',True,1)
+ if sf:g.take('488b83b0000000','0fb7ca','4803c9','486344c808')
  else:g.take('410fb7d2','4803d2','8b44d108','03c5','4898')
  g.take('4883c014','48c1e004','4803c3');g.jump('eb',1)
  g.take('4c8b08','488d4c2420','4c8b4008','488bd7');getter=g.at;g.take('41ffd1')
  if bounds:g.take('488b5c2460','488b742470','0f1000','0f104810','8b4020','0f114500','0f114d10','894520',
   '488bc5','488b6c2468','4883c450','5f','c3')
+ elif current:g.take('488b5c2440','488b742450','0f1000','488bc5','0f114500','488b6c2448','4883c430','5f','c3')
  else:g.take('488b5c2440','488b6c2448','488b742450','0f1000','488b7c2458','498bc6','410f1106','4883c430','415e','c3')
  width=SPECS[type_name]['managedBytes']
  return dict(selectedBytes=g.seen,typeName=type_name,interfaceOrdinal=ordinal,getValueMethodSlot=0,
-  incomingSelectorRequired=0 if not bounds else None,managedOutputBytes=width,
+  incomingSelectorRequired=0 if not sf else None,managedOutputBytes=width,
   getterCallInstructionVa=getter,hiddenGetterArguments=dict(rcx='owned local',rdx='same wrapper R9',r8='selected getter MethodInfo'),
   copiedSlices=[[0,16],[16,16],[32,4]]if bounds else[[0,16]],sameOutputReturnedInRax=True,
   referenceLaneOffsets=[],frame=dict(entryRspDelta=-88 if bounds else-56,shadow=[0,32],getterLocal=[32,32+width]),
   entryRspRestored=True,allNonvolatilesRestored=True,normalReturn=True,interfaceFallbackAdmitted=False)
+
+
+def _transfer_pair(sources,s,type_name,ordinal):
+ """Legacy selector-passing pair, else the current selector-free pair; never mixed."""
+ def pair(current):
+  return dict(nonnull=[nonnull_program(sources['nonnull']['regions'],s['nonnull'],s,type_name=type_name,wrapper_null=v,selector_free=current)for v in(False,True)],
+   conversion=conversion_program(sources['conversion']['regions'],s['conversion'],s['prepare'],type_name=type_name,ordinal=ordinal,current=current))
+ try:return pair(False)
+ except ValueError:
+  if type_name==BOUNDS:raise
+  return pair(True)
 
 
 def null_program(regions,entry,s,*,null=False):
@@ -167,8 +187,7 @@ def derive(image,pins,type_name):
  null_calls=calls(sources['readNull']);need('exact-null-helper-calls',len(null_calls)==2);s.update(peek=null_calls[0],header=null_calls[1])
  need('named-TypeFromHandle',s['typeHandle']==base+pair['registration']['helperMethods']['typeFromHandle'][3])
  programs=dict(adapter=[adapter_program(sources['adapter']['regions'],s['adapter'],s,type_name=type_name,**p)
-  for p in({},dict(create=False),dict(null=True))],nonnull=[nonnull_program(sources['nonnull']['regions'],s['nonnull'],s,type_name=type_name,wrapper_null=v)for v in(False,True)],
-  conversion=conversion_program(sources['conversion']['regions'],s['conversion'],s['prepare'],type_name=type_name,ordinal=ordinal),
+  for p in({},dict(create=False),dict(null=True))],**_transfer_pair(sources,s,type_name,ordinal),
   readNull=[null_program(sources['readNull']['regions'],s['readNull'],s,null=v)for v in(False,True)])
  invocation=deserialize_slot(sources['wrapperInvoke']['regions'],s['wrapperInvoke'],prepare=s['prepare'],
   callback=image.method_pointer_va(md.methods[face['formatterDeserializeMethodIndex']]))

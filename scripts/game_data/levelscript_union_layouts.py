@@ -962,12 +962,24 @@ def derive(
     *,
     require_native: bool = True,
     manifest_path: Path | None = None,
+    previous_dummydll_root: Path | None = None,
 ) -> dict[str, Any]:
     """Derive every family's layout table, or fail closed.
 
     The reviewed rows are recomputed first.  A single disagreement raises,
     because a derivation that cannot reproduce what is already proved has no
     standing to state what is not.
+
+    The one exception is build drift. Reviewed rows were proved on one client
+    build; after an update a row can genuinely change (a member added or
+    replaced). ``previous_dummydll_root`` names the retained DummyDll set of
+    another build. When the same derivation over that set reproduces every
+    reviewed row exactly, the derivation is shown correct on the build the
+    rows were reviewed on, so each disagreement on the selected build is a
+    build change rather than a derivation error: it is recorded under
+    ``reviewedContract.buildDrift`` (the derived row stands, the reviewed row
+    is superseded for this build) instead of raising. A previous set that is
+    the selected build, or that fails to reproduce the contract, refuses.
     """
 
     native, manifest = _native_gate(
@@ -1043,6 +1055,10 @@ def derive(
           for row in contract.get("conditionLayouts") or []),
     ]
     disagreements, divergences = _cross_check(reviewed, derived, universe.enums)
+    drift: dict[str, Any] | None = None
+    if disagreements and previous_dummydll_root is not None:
+        drift = _previous_build_drift(previous_dummydll_root, manifest, disagreements)
+        disagreements = []
     if disagreements:
         raise UnionLayoutError(
             "derived layouts contradict the reviewed contract on "
@@ -1075,8 +1091,9 @@ def derive(
         "reviewedContract": {
             "path": str(REVIEWED_CONTRACT.relative_to(REPO_ROOT)).replace("\\", "/"),
             "rows": len(reviewed),
-            "reproduced": len(reviewed),
+            "reproduced": len(reviewed) - (len(drift["rows"]) if drift else 0),
             "spellingDivergences": divergences,
+            **({"buildDrift": drift} if drift else {}),
         },
         "families": families,
         "structs": structs,
@@ -1105,6 +1122,41 @@ def _wire_form(declared: str, enums: dict[str, str]) -> str:
     return {"int": "int32", "uint": "uint32", "long": "int64",
             "ulong": "uint64", "short": "int16", "ushort": "uint16",
             "sbyte": "int8", "byte": "uint8"}.get(declared, declared)
+
+
+def _previous_build_drift(
+    previous_root: Path,
+    manifest: dict[str, Any],
+    disagreements: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Accept selected-build disagreements only as proven build drift."""
+
+    previous_manifest = _native_gate(Path(previous_root) / GENERATION_MANIFEST.name)[1]
+    keys = ("gameAssemblySha256", "metadataSha256")
+    if all(previous_manifest.get(k) == manifest.get(k) for k in keys):
+        raise UnionLayoutError(
+            "levelscriptUnionLayouts.build-drift: previous DummyDll set is the "
+            f"selected build ({previous_root})"
+        )
+    try:
+        derive(previous_root, require_native=False)
+    except UnionLayoutError as error:
+        raise UnionLayoutError(
+            "levelscriptUnionLayouts.build-drift: previous DummyDll set does not "
+            f"reproduce the reviewed contract either: {error}"
+        ) from error
+    return {
+        "evidenceBoundary": "conditional",
+        "interpretation": (
+            "Reviewed rows reproduced exactly from the previous build's DummyDll "
+            "set but differ on the selected build: the member list changed in "
+            "the client update. The derived selected-build row stands; the "
+            "reviewed row and any nativeGate route proved for it describe the "
+            "previous build only."
+        ),
+        "previousDummyDll": {"root": str(Path(previous_root)), **previous_manifest},
+        "rows": disagreements,
+    }
 
 
 def _cross_check(
@@ -1159,11 +1211,19 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="derive even when the DummyDll set is not the selected build",
     )
+    parser.add_argument(
+        "--previous-dummydll-root",
+        type=Path,
+        help="retained DummyDll set of the build the reviewed rows were proved on; "
+        "selected-build disagreements it proves are client changes are recorded "
+        "as reviewedContract.buildDrift instead of failing",
+    )
     args = parser.parse_args(argv)
 
     try:
         report = derive(
-            args.dummydll_root, require_native=not args.allow_build_drift
+            args.dummydll_root, require_native=not args.allow_build_drift,
+            previous_dummydll_root=args.previous_dummydll_root,
         )
     except (UnionLayoutError, DummyDllMetadataError) as error:
         print(f"LevelScript union layouts unavailable: {error}", file=sys.stderr)
@@ -1181,6 +1241,9 @@ def main(argv: list[str] | None = None) -> int:
         f"reviewed rows reproduced: {report['reviewedContract']['reproduced']}"
         f"/{report['reviewedContract']['rows']}"
     )
+    drift = report["reviewedContract"].get("buildDrift")
+    if drift:
+        print(f"reviewed rows superseded by build drift: {len(drift['rows'])}")
     print(f"-> {args.report}")
     return 0
 

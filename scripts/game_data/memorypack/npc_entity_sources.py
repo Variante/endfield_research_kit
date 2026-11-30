@@ -49,12 +49,13 @@ def validate_components(image,pins,fact,reference_fact):
     suffix=models.positive(source['regions'],next(iter(positive_starts)),[base+r['targetRva']for r in ordered['orderedReads']],[image.method_pointer_va(md.methods[m.method_index])for m in w.members])
     owner=ctx.index.types['MemoryPack.Formatters.ListFormatter`1'];method,=[m for m in md.methods_for(owner)if md.string(m.name_index)=='Deserialize'];entry=entries.resolve(method.index,['ulong'],[]);body=owned(entry['pointer']);nullzero=ulong.derive(image,pins,ctx,entry,body,constructor_program=null_list_param.empty_list_constructor);ls={k:base+v for k,v in nullzero['helperRvas'].items()};rows=body['rows']
     def target(r):raw=bytes.fromhex(r['bytes']);return int(r['va'],16)+len(raw)+int.from_bytes(raw[-4:],'little',signed=True)
-    callback={target(r)for r in rows if bytes.fromhex(r['bytes'])[:3]==bytes.fromhex('488d3d')}
+    current=image.pe.bytes_at_va(body['pointer'],5)==bytes.fromhex('48895c2420');lea,arr_prev,prep_prev=('488d35','mov rdx, rdi','mov rcx, [r13]')if current else('488d3d','mov rdx, rbp','mov rcx, [r15]')
+    callback={target(r)for r in rows if bytes.fromhex(r['bytes'])[:3]==bytes.fromhex(lea)}
     if len(callback)!=1:raise ValueError('npcEntity.callback-unique')
-    ls['callback']=callback.pop();ls['arrayAllocate']=next(target(r)for i,r in enumerate(rows)if bytes.fromhex(r['bytes'])[:1]==b'\xe8'and i>1 and rows[i-1]['text']=='mov rcx, rax'and rows[i-2]['text']=='mov rdx, rbp');ls['prepare']=next(target(r)for i,r in enumerate(rows)if bytes.fromhex(r['bytes'])[:1]==b'\xe8'and i and rows[i-1]['text']=='mov rcx, [r15]');co=ctx.index.types['MemoryPack.Formatters.UnmanagedFormatter`1'];cm,=[m for m in md.methods_for(co)if md.string(m.name_index)=='Deserialize'];closed=entries.resolve(cm.index,['ulong'],[])
+    ls['callback']=callback.pop();ls['arrayAllocate']=next(target(r)for i,r in enumerate(rows)if bytes.fromhex(r['bytes'])[:1]==b'\xe8'and i>1 and rows[i-1]['text']=='mov rcx, rax'and rows[i-2]['text']==arr_prev);ls['prepare']=next(target(r)for i,r in enumerate(rows)if bytes.fromhex(r['bytes'])[:1]==b'\xe8'and i and rows[i-1]['text']==prep_prev);co=ctx.index.types['MemoryPack.Formatters.UnmanagedFormatter`1'];cm,=[m for m in md.methods_for(co)if md.string(m.name_index)=='Deserialize'];closed=entries.resolve(cm.index,['ulong'],[])
     if closed['pointer']!=ls['callback']or cm.slot!=5:raise ValueError('npcEntity.actual-ulong-slot5')
     cb=owned(ls['callback']);list64.formatter(cb['regions'],cb['pointer'],offsets)
-    for count in range(1,fact['countLimit']+1):list64.positive_list(body['regions'],body['pointer'],offsets,ls,count=count,count_limit=fact['countLimit'])
+    for count in range(1,fact['countLimit']+1):(list64.positive_list_current if current else list64.positive_list)(body['regions'],body['pointer'],offsets,ls,count=count,count_limit=fact['countLimit'])
     for m in w.members:
         field=ctx.field(original+'::'+m.name);instance=ctx.field(wrapper+'::__instance');b=owned(image.method_pointer_va(md.methods[m.method_index]));nulls={target(r)for i,r in enumerate(b['rows'])if bytes.fromhex(r['bytes'])[:1]==b'\xe8'and i+1<len(b['rows'])and b['rows'][i+1]['text']=='int3'}
         if len(nulls)!=1:raise ValueError('npcEntity.setter-null-failure')

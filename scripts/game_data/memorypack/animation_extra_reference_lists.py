@@ -59,7 +59,7 @@ def verify_source(actual,pins):
         own=regions(windows,p[role+'Regions'],base,'extra-reference-list-'+role)
         need('independent-'+role+'-empty-program',norm(common.reference_clear_zero(own,target,canonical=canonical))==expected)
     provider=regions(w['providerWindows'],p['providerRegions'],base,'extra-reference-list-provider')
-    need('exact-own-context-and-provider',norm(lang.wrapper_provider_program(provider,symbols['provider'],{k:base+v for k,v in w['providerSymbols'].items()}))==w['providerProgram']
+    need('exact-own-context-and-provider',norm(lang.verify_wrapper_provider(provider,symbols['provider'],{k:base+v for k,v in w['providerSymbols'].items()},w['providerProgram'],pins))==w['providerProgram']
         and w['typedRequest']['methodSpec'][0]>=0 and w['closedCarrier'].get('name')==actual['closedListType']
         and tuple(w['typedRequest'].get(k)for k in('tag','typeName','methodName','classArguments','methodArguments'))==
             (6,'MemoryPack.MemoryPackReader','ReadPackable',[],[actual['closedListType']]))

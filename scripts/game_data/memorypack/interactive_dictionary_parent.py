@@ -18,6 +18,20 @@ ROSTERS={PARENT:FIELDS,BUNDLE:{
         31:('skillCameraConfig','Beyond.SerializeFieldDictionary`2<string,Beyond.Gameplay.Core.SkillCameraConfig>',56)},
     VARIANT:{2:('componentDiffProperties','Beyond.SerializeFieldDictionary`2<string,Beyond.Gameplay.ParamListForGraph>',96)}}
 REGISTERS={PARENT:('rbx','rdi','r14'),BUNDLE:('rdi','rbx','rbp'),ABILITY:('rdi','rbx','rbp'),VARIANT:('rdi','rsi','literal')}
+CURRENT_ROSTERS=dict(ROSTERS,**{
+    PARENT:{18:('propertyIdToKeyMap','Beyond.SerializeFieldDictionary`2<int,string>',104),
+        19:('propertyKeyToIdMap','Beyond.SerializeFieldDictionary`2<string,int>',32),
+        22:('templateVariant','Beyond.SerializeFieldDictionary`2<string,Beyond.Gameplay.Core.InteractiveTemplateVariant>',40)},
+    VARIANT:{2:('componentDiffProperties','Beyond.SerializeFieldDictionary`2<string,Beyond.Gameplay.ParamListForGraph>',80)}})
+CURRENT_REGISTERS=dict(REGISTERS,**{PARENT:('rdi','rbx','rbp'),VARIANT:('rbx','rdi','r14')})
+
+
+def roster_for(parent_type,displacements=None):
+    if parent_type not in ROSTERS:return {}
+    legacy=ROSTERS[parent_type]
+    if displacements is not None and[legacy[k][2]for k in legacy]!=list(displacements):
+        return CURRENT_ROSTERS[parent_type]
+    return legacy
 
 
 def validate_literal_zero(row,item,base):
@@ -34,7 +48,7 @@ def validate_zero(row,item,base):
     proof=item.get('zeroSource',{});home=item['displacement']
     register={'interactive-r14-null':'r14','interactive-rbp-null':'rbp'}.get(item.get('zeroProfile'))
     encoded=bytes.fromhex('4889ac24')+home.to_bytes(4,'little')if home==136 and register=='rbp'else bytes.fromhex('4c897424'if register=='r14'else'48896c24')+bytes((home,))
-    need('own-null-register-local',register is not None and home in(32,40,48,56,104,120,136)
+    need('own-null-register-local',register is not None and home in(32,40,48,56,80,104,120,136)
         and ec.site(row,base)==item['instruction']and ec.raw(row)==encoded
         and proof.get('register')==register and type(proof.get('value'))is int and proof['value']==0
         and proof.get('zeroOnEveryOrdinaryPath')is True and ec.va(row)in proof.get('sites',[]))
@@ -56,7 +70,8 @@ def validate_guard(row,item,base):
 
 def validate_setup(setup,events):
     selected=[e for e in events if e.get('mode')=='typed-static-out-reference']
-    roster=ROSTERS.get(setup.get('parentType'),{})
+    actual_homes=[z.get('displacement')for z in setup.get('initializedZeroLocals',[])]
+    roster=roster_for(setup.get('parentType'),actual_homes)
     need('own-parent-and-field-roster',setup.get('schema')==SCHEMA and bool(roster)
         and [e['memberIndex']for e in selected]==list(roster)
         and all((e['fieldName'],e['declaredType'])==roster[e['memberIndex']][:2]for e in selected)
@@ -70,8 +85,12 @@ def parent_setup(image,rows,path,events,header,*,base,parent_type):
     from scripts.game_data.memorypack.generated_header_sources import _owned_zero_source
     from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context
     from scripts.game_data.il2cpp.initializer_control import control_transfer
-    need('own-parent-registers',parent_type in REGISTERS and(header['readerRegister'],header['outputRegister'])==REGISTERS[parent_type][:2])
-    register=REGISTERS[parent_type][2];fields=ROSTERS[parent_type]
+    pair=(header['readerRegister'],header['outputRegister'])
+    if parent_type in REGISTERS and pair==REGISTERS[parent_type][:2]:
+        register=REGISTERS[parent_type][2];fields=ROSTERS[parent_type]
+    else:
+        need('own-parent-registers',parent_type in CURRENT_REGISTERS and pair==CURRENT_REGISTERS[parent_type][:2])
+        register=CURRENT_REGISTERS[parent_type][2];fields=CURRENT_ROSTERS[parent_type]
     zeros=[];guards=[];graph=header.get('ordinaryZeroFamily');entry=None if register=='literal'else base+graph['entryRva']
     for e in [e for e in events if e.get('mode')=='typed-static-out-reference']:
         index=e['memberIndex'];need('finite-parent-dictionary-field',index in fields)

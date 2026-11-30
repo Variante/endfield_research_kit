@@ -193,7 +193,7 @@ def bind_root(root,pins,request,component,capability):
         and request['typedRequest']['methodSpec'][0]==cap['staticReaderMethodDefinition']
         and request.get('instruction')==p['proof']['actualParent']['sourceInstruction']
         and request.get('actualFieldTransfer')==p['proof']['actualParent']['fieldEvent']
-        and request['actualFieldTransfer'].get('temporarySlot')in(103,127)
+        and request['actualFieldTransfer'].get('temporarySlot')in(32,103,104,127)
         and request['actualFieldTransfer'].get('sourceTarget')==base+cap['sourceTargetRva'])
     return dict(fieldName=field,typeName=cap['typeName'],capability=capability,memberIndex=index,
         readerMethodDefinition=cap['staticReaderMethodDefinition'],sourceTargetRva=cap['sourceTargetRva'],

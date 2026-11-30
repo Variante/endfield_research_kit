@@ -132,8 +132,9 @@ def validate_native_layout(gameassembly: Path, metadata: Path) -> tuple[dict[str
 
     layout = contract["layout"]
     vectors = layout["vectors"]
-    if len(vectors) != 59 or {row["fieldIndex"] for row in vectors} != set(range(1, 60)):
-        raise DynamicMainNativeError("SingleGrid vector fields must cover 1..59 exactly")
+    mask_field = int(layout.get("gridDataMaskFieldIndex", 62))
+    if mask_field not in (60, 62) or len(vectors) != mask_field - 1 or {row["fieldIndex"] for row in vectors} != set(range(1, mask_field)):
+        raise DynamicMainNativeError(f"SingleGrid vector fields must cover 1..{mask_field - 1} exactly")
     allocation = methods[int(layout["vectorAllocationMethodIndex"])]
     if (allocation["type"], allocation["method"], allocation["parameters"], allocation["returnType"]) != (
             "Google.FlatBuffers.FlatBufferBuilder", "StartVector",
@@ -193,7 +194,7 @@ def validate_native_layout(gameassembly: Path, metadata: Path) -> tuple[dict[str
         used.update((getter["index"], builder["index"]))
     for owner, entries, required in (
         (layout["rootType"], layout["rootAccessors"], set(range(5))),
-        (layout["gridType"], layout["gridScalars"], {0, 60}),
+        (layout["gridType"], layout["gridScalars"], {0, mask_field}),
     ):
         if {entry["fieldIndex"] for entry in entries} != required:
             raise DynamicMainNativeError(f"scalar/root accessor fields differ: {owner}")

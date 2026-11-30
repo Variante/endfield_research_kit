@@ -126,13 +126,22 @@ def decode_complete_main(data,*,native,source):
         allocations.append((start,end,4,end-start-4,'string','shared string'))
         strings.append(dict(byteOffset=start,text=data[start+4:end-1].decode('utf-8'),utf8Bytes=end-start-5))
     grid_body,grid_count,_=vector(root,3,4,4,'Grids');grids=[];components=[];by_type={}
+    mask_index=int(main.get('gridDataMaskFieldIndex',62))
     for ordinal in range(grid_count):
         slot=grid_body+ordinal*4;target=slot+struct.unpack_from('<I',data,slot)[0]
         grid=_table_layout(data,target);table_allocation(grid,'SingleGrid['+str(ordinal)+']')
-        uid_at=_field_span(data,grid,0,4);mask_at=_field_span(data,grid,60,8)
-        need('selected-grid-scalar-fields',uid_at is not None and mask_at is not None,(path,ordinal))
-        uid=struct.unpack_from('<I',data,uid_at)[0];mask=struct.unpack_from('<Q',data,mask_at)[0]
-        table_pads.extend(_table_bytes(data,grid,{0:(4,4),60:(8,8),**{i:(4,4)for i in vectors}},'SingleGrid['+str(ordinal)+']'))
+        if mask_index==62:
+            mask_def=records['Beyond.Gameplay.Core.DynamicScene.FBDynamicSceneDataMask']
+            need('selected-DataMask-struct',(mask_def['width'],mask_def['alignment'])==(16,8))
+            uid_at=_field_span(data,grid,0,4);mask_at=_field_span(data,grid,62,16)
+            need('selected-grid-scalar-fields',uid_at is not None and mask_at is not None,(path,ordinal))
+            uid=struct.unpack_from('<I',data,uid_at)[0];mask,_=_record(data,mask_at,mask_def,records)
+            table_pads.extend(_table_bytes(data,grid,{0:(4,4),62:(16,8),**{i:(4,4)for i in vectors}},'SingleGrid['+str(ordinal)+']'))
+        else:
+            uid_at=_field_span(data,grid,0,4);mask_at=_field_span(data,grid,60,8)
+            need('selected-grid-scalar-fields',uid_at is not None and mask_at is not None,(path,ordinal))
+            uid=struct.unpack_from('<I',data,uid_at)[0];mask=struct.unpack_from('<Q',data,mask_at)[0]
+            table_pads.extend(_table_bytes(data,grid,{0:(4,4),60:(8,8),**{i:(4,4)for i in vectors}},'SingleGrid['+str(ordinal)+']'))
         fields=[dict(index=0,name='UniqueId',type='System.UInt32',byteOffset=uid_at,value=uid)]
         for index,row in vectors.items():
             label=f'SingleGrid[{ordinal}].{row["name"]}'
@@ -154,8 +163,12 @@ def decode_complete_main(data,*,native,source):
                 need('descriptor-table-positive-grammar-required',count==0,(path,label,count))
                 field['values']=[]
             fields.append(field)
-        fields.append(dict(index=60,name='DataMask',type='System.UInt64',byteOffset=mask_at,value=mask))
-        need('all-sixty-one-named-grid-fields',[f['index']for f in fields]==list(range(61)))
+        if mask_index==62:
+            fields.append(dict(index=62,name='DataMask',type='Beyond.Gameplay.Core.DynamicScene.FBDynamicSceneDataMask',byteOffset=mask_at,value=mask))
+            need('all-sixty-three-named-grid-fields',[f['index']for f in fields]==list(range(63)))
+        else:
+            fields.append(dict(index=60,name='DataMask',type='System.UInt64',byteOffset=mask_at,value=mask))
+            need('all-sixty-one-named-grid-fields',[f['index']for f in fields]==list(range(61)))
         grids.append(dict(ordinal=ordinal,uniqueId=uid,fields=fields))
     closure=_allocations(data,allocations);closure['tablePadding']=table_pads
     layouts={}
@@ -167,8 +180,9 @@ def decode_complete_main(data,*,native,source):
         for field in row['fields']:
             if field['type']not in SCALARS:retain_layout(field['type'])
     for component in components:retain_layout(component['type'])
+    if mask_index==62 and grids:retain_layout('Beyond.Gameplay.Core.DynamicScene.FBDynamicSceneDataMask')
     return dict(schema=SCHEMA,schemaStatus='named_exact',wholeSchemaExact=True,physicalEOF=True,
-        bytesConsumed=total,rootFieldCount=5,gridFieldCount=61,
+        bytesConsumed=total,rootFieldCount=5,gridFieldCount=mask_index+1,
         fields=[dict(index=i,name=name,value=value)for i,(name,value)in enumerate([
             ('Version',framed['Version']),('StreamingVersion',framed['StreamingVersion']),
             ('UniqueId',framed['UniqueId']),('Grids',grids),('TotalStr',strings)])],

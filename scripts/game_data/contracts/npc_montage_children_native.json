@@ -2,9 +2,9 @@
   "schema": "endfield.npc-montage-child-sources.v1",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "fieldSources": [
     {
@@ -22,12 +22,12 @@
           "object"
         ]
       ],
-      "entry": 205485104,
+      "entry": 187661632,
       "windows": [
         {
-          "startRva": 205485104,
-          "endRva": 205485430,
-          "sha256": "B666039EE5E3296B835D99DD2390E57B8C034886774DDECE5D3E7BDA5F409BC6"
+          "startRva": 187661632,
+          "endRva": 187661958,
+          "sha256": "4E7F5F5C9789EA505E424B2B25B389E046A59AD9E63151EEABD888DEBC7F085B"
         }
       ]
     },
@@ -96,42 +96,42 @@
           "enum"
         ]
       ],
-      "entry": 106633088,
+      "entry": 88628384,
       "windows": [
         {
-          "startRva": 106633088,
-          "endRva": 106633143,
-          "sha256": "D9AFE591CF9D4CFA852110B0A2244921CF7D6B90D5F8B198B2BB572CFEE7D7A1"
+          "startRva": 88628384,
+          "endRva": 88628439,
+          "sha256": "F1C58D045EBA764E8610CBA4BDFFF41CAC932186D578FFED4697F643F3CE05CA"
         },
         {
-          "startRva": 106633143,
-          "endRva": 106633638,
-          "sha256": "E94E975DE94FBEDB83D8D2FBC1F8E3C7F009B2AFF14AAD9FD54B84329D9E7FCA"
+          "startRva": 88628439,
+          "endRva": 88628934,
+          "sha256": "4E9658E64BFAE4A6971403DA0B306FDF04B0ECF21BA6E8B2FCDE7F3CA608BE29"
         },
         {
-          "startRva": 106633638,
-          "endRva": 106633649,
+          "startRva": 88628934,
+          "endRva": 88628945,
           "sha256": "036EA2B84AA465695DA1C7E6D61B70EEA91754445FC83EF49EE9390BACA62AEA"
         },
         {
-          "startRva": 106633649,
-          "endRva": 106633655,
-          "sha256": "72AF13F123AEB9E113A2EB7E2E9039E4F182D69198FEC86DBE81EE3C3CE8B159"
+          "startRva": 88628945,
+          "endRva": 88628951,
+          "sha256": "837935F5BA04C2FB5693D9D50DAC0F3C4E273DF2E65A0103F9CB7191ECC89918"
         },
         {
-          "startRva": 106633655,
-          "endRva": 106633763,
-          "sha256": "6B760B071381ABDDBFE5FF6D72990F04CA0391CA5F5E1D94A4F9CB9F61C6FE10"
+          "startRva": 88628951,
+          "endRva": 88629059,
+          "sha256": "EC9E6F104987BEC7FB9832DBAAD760F8F0AE5A4C161163E915AF2DB4D5DA2924"
         },
         {
-          "startRva": 124791060,
-          "endRva": 124791189,
-          "sha256": "B3745C8BC2EB55154C9CDC03D95A300779C8BC5FB04A97F6890CDE8BD060C908"
+          "startRva": 106912882,
+          "endRva": 106913011,
+          "sha256": "8CD4CDD560F497A6BD6C4850B9A9B9200B49B4FBD205E3513E2B75227AE0DD05"
         },
         {
-          "startRva": 124791189,
-          "endRva": 124791210,
-          "sha256": "91B1D190D0BAA1C76DC4330A0337F86B6540A324C5775CB9DCE549BD3451925C"
+          "startRva": 106913011,
+          "endRva": 106913032,
+          "sha256": "BAFF02C6A740F4829277C3A64167F19F24B0DED2067A7035F993087413218768"
         }
       ]
     },
@@ -155,42 +155,42 @@
           "bool"
         ]
       ],
-      "entry": 94808896,
+      "entry": 91762912,
       "windows": [
         {
-          "startRva": 94808896,
-          "endRva": 94808951,
-          "sha256": "419C536D3A4CB5CC380DC996F1963F37D3E612CD568DAA3A62613B4B7B1BBF34"
+          "startRva": 91762912,
+          "endRva": 91762967,
+          "sha256": "0514CB00D82D16B1C95DCF053D6D6CE787B80AF6A35E2A9A094A1468298B8619"
         },
         {
-          "startRva": 94808951,
-          "endRva": 94809082,
-          "sha256": "45898DDC25774DB6798699131D28AFA02966EEC453724E24B97CBBABDFE69665"
+          "startRva": 91762967,
+          "endRva": 91763098,
+          "sha256": "3D5AF5DDA462F295190377C140EFA6553EDA7E65BEA5D07A898434C54CA8E585"
         },
         {
-          "startRva": 94809082,
-          "endRva": 94809093,
+          "startRva": 91763098,
+          "endRva": 91763109,
           "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F"
         },
         {
-          "startRva": 94809093,
-          "endRva": 94809099,
-          "sha256": "62A3597859CA76E9FB80A35031175E25A25ADD5FD98758F3E74E831FF6AB1C27"
+          "startRva": 91763109,
+          "endRva": 91763115,
+          "sha256": "4A3117147FE25EB366D62710BC63CCF5F38A42E9647874E03D6F5850D553D36C"
         },
         {
-          "startRva": 94809099,
-          "endRva": 94809159,
-          "sha256": "0C59C90A0FEFBD83C495941D76D0F4C1BDC33C649D0ABC09C6A176CEB20B916D"
+          "startRva": 91763115,
+          "endRva": 91763175,
+          "sha256": "26D2D7DEE2533FBAA2669B3F386B74B8CD25EB22E4FBA221A260349B17B0973E"
         },
         {
-          "startRva": 123486232,
-          "endRva": 123486339,
-          "sha256": "457D42AD81713AE7F8E4188082191655EC30B87D2178617EDEA637BB74A0B033"
+          "startRva": 107213528,
+          "endRva": 107213635,
+          "sha256": "3478176F537F7BD62D53C062F00C368D861918742CB674CD6CFEE05727AD06CD"
         },
         {
-          "startRva": 123486339,
-          "endRva": 123486360,
-          "sha256": "D3C0BF10BA54F93139CC0FE953075808ED35149B37248714A6A795B0779CDCA3"
+          "startRva": 107213635,
+          "endRva": 107213656,
+          "sha256": "C2B47ABBC15ECE678F941D63B3EAF3EE9A5E6A45BCBCE0F3CDD826F1BCC0D3BD"
         }
       ]
     }

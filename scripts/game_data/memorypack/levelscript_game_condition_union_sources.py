@@ -25,22 +25,29 @@ def program(regions,entry,s,*,tag,count,table,selected,ff=False):
   and 129<=count<=512 and 0<=tag<count and 0<table-s['imageBase']<2**32)
  g=BytesPath(regions,entry)
  g.take('48895c2408','4889742418','57','4883ec20')
- flag=g.relative('803d')+1;g.take('00','498bd8','488bfa');g.branch('0f85',True)
+ flag=g.relative('803d')+1;g.take('00','498bd8','488bfa')
+ if g.bytes.get(g.at+1)==0x85:g.branch('0f85',True)
+ else:g.branch('0f84',False)
  g.take('33f6','488d542438','4533c0','6689742438','488bcf');g.call(s['header'])
  g.take('84c0');g.branch('0f84',ff);cast_usage=read_usage=read_site=None
  if not ff:
   g.take('0fb7742438','81fe'+(count-1).to_bytes(4,'little').hex());g.branch('0f87',False)
   need('literal-image-base',g.relative('488d15')==s['imageBase'])
-  g.take('8b8cb2'+(table-s['imageBase']).to_bytes(4,'little').hex(),'4803ca','ffe1')
+  is_rax=g.bytes.get(g.at+1)==0x84
+  g.take(('8b84b2'if is_rax else'8b8cb2')+(table-s['imageBase']).to_bytes(4,'little').hex(),'4803c2'if is_rax else'4803ca','ffe0'if is_rax else'ffe1')
   need('owned-selected-table-branch',selected in g.bytes);g.at=selected
   cast_site=g.at;cast_cell=g.relative('488b15');g.take('488b0b');g.call(s['cast'])
-  g.take('488bcf','4885c0');g.branch('75',False,1)
+  g.take('488bcf','4885c0')
+  if g.bytes.get(g.at)==0x0f:g.branch('0f85',False)
+  else:g.branch('75',False,1)
   read_site=g.at;read_cell=g.relative('488b15');g.call(s['closedPackable'])
   g.take('488903','488bd0')
   if g.bytes.get(g.at)==0xeb:g.jump('eb',1)
-  else:g.jump('e9')
+  elif g.bytes.get(g.at)==0xe9:g.jump('e9')
   cast_usage=dict(instruction=cast_site,cell=cast_cell);read_usage=dict(instruction=read_site,cell=read_cell)
- else:g.take('488933','33d2')
+ else:
+  g.take('488933','33d2')
+  if g.bytes.get(g.at)==0xe9:g.jump('e9')
  g.take('488bcb');g.call(s['barrier']);g.take('488b5c2430','488b742440','4883c420','5f','c3')
  return dict(selectedBytes=g.seen,initializedFlag=flag,tag=None if ff else tag,canonicalFF=ff,
   castUsage=cast_usage,childUsage=read_usage,closedReaderTarget=None if ff else s['closedPackable'],
@@ -99,7 +106,8 @@ def derive_reference_transport(image,pins,*,type_name,schema,status,evidence_bou
   raw=image.pe.bytes_at_va(ctx.type_pointer(p.type_index),16)
   need('exact-own-byref-ABI',(ctx.type_name(p.type_index),raw[10:12])==(name,bytes((kind,32))))
  header=_target(body,bytes.fromhex('6689742438488bcfe8'),'GameCondition-header')
- barrier=_target(body,bytes.fromhex('48893333d2488bcbe8'),'GameCondition-barrier')
+ try:barrier=_target(body,bytes.fromhex('48893333d2488bcbe8'),'GameCondition-barrier')
+ except ValueError:barrier=_target(body,bytes.fromhex('488903488bd0488bcbe8'),'GameCondition-barrier')
  core=json.loads((CONTRACTS_DIR/'npc_runtime_native.json').read_bytes())
  generic=json.loads((CONTRACTS_DIR/'leveldata_npc_patrol_native.json').read_bytes())
  need('same-selected-reference-inputs',core['nativeInputs']==generic['nativeInputs']==pins)
@@ -113,10 +121,11 @@ def derive_reference_transport(image,pins,*,type_name,schema,status,evidence_bou
  for selected in cases:
   at=int(selected['bodyVa'],16);tag=selected['tag'];child=by_name[selected['wrapperName']]
   need('direct-table-case',selected['targetVa']==selected['bodyVa'])
-  raw=image.pe.bytes_at_va(at+30,5);need('actual-returning-closed-reader-E8',raw[0]==232)
-  target=at+35+int.from_bytes(raw[1:],'little',signed=True)
+  near_jne=image.pe.bytes_at_va(at+21,2)==b'\x0f\x85';ctx_off=27 if near_jne else 23;call_off=34 if near_jne else 30
+  raw=image.pe.bytes_at_va(at+call_off,5);need('actual-returning-closed-reader-E8',raw[0]==232)
+  target=at+call_off+5+int.from_bytes(raw[1:],'little',signed=True)
   thunk=closed_packable_thunk_program(image.pe.bytes_at_va(target,12),target,packable)
-  usage=derive_typed_usage_context(image,at+23-base,label=LABEL+'.actualChild')
+  usage=derive_typed_usage_context(image,at+ctx_off-base,label=LABEL+'.actualChild')
   thunk_usage=derive_typed_usage_context(image,thunk['contextInstruction']-base,label=LABEL+'.actualClosedThunk')
   need('same-closed-thunk-nominal-context',all(usage.get(k)==thunk_usage.get(k)for k in('methodSpec','typeName','methodName','classArguments','methodArguments')))
   typed=bind_typed_read(image,usage,method_name='ReadPackable',argument=child.name,kind=18,reference=True)

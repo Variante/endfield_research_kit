@@ -18,8 +18,22 @@ def _context(image):
 def caller_program(image,record,setters):
     """Closed current profiles; only initialized nonnull-holder paths are claimed."""
     rows=record['instructions'];count=len(rows)
-    if count==52:return primitive.setter_call_program(image,record,setters,output=True),rows[38][0]
-    if count==51:
+    if count==52 and bytes.fromhex(rows[43][1])==b'\xcc':
+        return primitive.setter_call_program(image,record,setters,output=True),rows[38][0]
+    if count==52:
+        expected=[b'\x48\x89\x5c\x24\x18',b'\x57',b'\x48\x83\xec\x20',None,b'\x48\x8b\xda',b'\x48\x8b\xf9',None,
+            b'\x48\x8d\x54\x24\x30',b'\xc6\x44\x24\x30\x00',b'\x48\x8b\xcf',None,b'\x84\xc0',None,b'\x48\x89\x74\x24\x38',
+            b'\x48\x83\x3b\x00',None,b'\x0f\xb6\x74\x24\x30',b'\x40\x80\xfe\x02',None,
+            b'\x48\x8b\x33',b'\x48\x8b\xcf',None,b'\x48\x85\xf6',None,b'\x45\x33\xc0',b'\x8b\xd0',b'\x48\x8b\xce',None,
+            b'\x48\x8b\x1b',b'\x48\x8b\xcf',None,b'\x48\x85\xdb',None,b'\x45\x33\xc0',b'\x48\x8b\xd0',b'\x48\x8b\xcb',None,
+            b'\x48\x8b\x74\x24\x38',b'\x48\x8b\x5c\x24\x40',b'\x48\x83\xc4\x20',b'\x5f',b'\xc3',
+            None,None,None,None,None,None,None,None,None,b'\xcc']
+        branches=((6,b'\x0f\x84',42),(23,b'\x74',50),(32,b'\x74',50),(49,b'\xe9',7))
+        initializers=((42,b'\x48\x8d\x0d'),(43,b'\xe8'),(44,b'\x48\x8d\x0d'),(45,b'\xe8'),(46,b'\x48\x8d\x0d'),(47,b'\xe8'))
+        calls={'header':10,'null':12,'paramTarget':21,'path':30}
+        stores={'paramTarget':27,'path':36};flag,store=3,48;restore=rows[38][0]
+        cold=((15,b'\x0f\x84'),(18,b'\x0f\x85'));other_calls=(50,)
+    elif count==51:
         expected=[b'\x48\x89\x5c\x24\x18',b'\x57',b'\x48\x83\xec\x20',None,b'\x48\x8b\xda',b'\x48\x8b\xf9',None,
             None,None,None,None,None,None,None,b'\x48\x8d\x54\x24\x30',b'\xc6\x44\x24\x30\x00',b'\x48\x8b\xcf',None,b'\x84\xc0',None,
             b'\x48\x89\x74\x24\x38',b'\x48\x83\x3b\x00',None,b'\x0f\xb6\x74\x24\x30',b'\x40\x80\xfe\x02',None,

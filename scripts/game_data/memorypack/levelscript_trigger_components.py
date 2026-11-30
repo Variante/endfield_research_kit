@@ -24,7 +24,7 @@ COMMON=(('enterCheckOnGround','bool','bool-byte'),('exitShapeStartIndex','int','
  ('isImportant','bool','bool-byte'),('shapeList',LIST(SHAPE),'trigger-shape-list'),('slotId','uint','scalar32'),
  ('triggerCountLimit','int','scalar32'),('triggerOnPole','bool','bool-byte'),('waitSrvRes','bool','bool-byte'))
 PLANS={CHILDREN[0]:COMMON+(('filterByKickableType','bool','bool-byte'),('kickableTypeList',LIST(ENUM),'trigger-kickable-list')),
- CHILDREN[1]:COMMON,CHILDREN[2]:COMMON+(('targetTemplateId','string','byte-payload'),),
+ CHILDREN[1]:COMMON+(('usePointCheck','bool','bool-byte'),),CHILDREN[2]:COMMON+(('targetTemplateId','string','byte-payload'),),
  SHAPE:(('polyLinePoints',LIST('UnityEngine.Vector2'),'trigger-vector2-list'),('position','UnityEngine.Vector3','unity-vector3-raw12'),
  ('radius','float','float32-bits'),('rotation','UnityEngine.Vector3','unity-vector3-raw12'),
  ('shapeType',SHAPE_ENUM,'scalar32'),('size','UnityEngine.Vector3','unity-vector3-raw12'))}

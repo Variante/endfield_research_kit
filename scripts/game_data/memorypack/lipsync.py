@@ -118,7 +118,10 @@ def decode_lipsync_memorypack(data: bytes) -> LipSyncChannels:
                 raise LipSyncDecodeError(f"{field_name}[{row_index}]:truncated-row")
             values = struct.unpack_from("<6f", data, offset)
             offset += byte_count
-            if not all(math.isfinite(value) for value in values):
+            if any(
+                math.isnan(value) or (idx not in (2, 3) and not math.isfinite(value))
+                for idx, value in enumerate(values)
+            ):
                 raise LipSyncDecodeError(f"{field_name}[{row_index}]:nonfinite-float")
             rows.append(values)
         channels[field_name] = tuple(rows)

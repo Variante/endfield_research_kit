@@ -136,7 +136,9 @@ def listing(regions,entry,*,count,new=True):
             g.take('488b4b20','488b91c0000000','488b4a08','4c397120');g.branch('0f84',False)
             g.take('488b4320','8bd5','488bce','4c8b80c0000000','4d8b4008');call('constructor');g.take('488bcf','488937');call('barrier')
         else:
-            g.take('488b4320','488b37','488b88c0000000','488b4110','4c397020');g.branch('0f84',False)
+            g.take('488b4320','488b37','488b88c0000000','488b4110','4c397020')
+            if g.bytes.get(g.at)==0x75:g.branch('75',True,1)
+            else:g.branch('0f84',False)
             g.take('ff461c','44897618');g.jump('e9')
         provider_site=g.at;g.relative('488b0d');g.take('4439b1e0000000');g.branch('0f84',False)
         g.take('488b4320','488b88c0000000','488b4918');call('provider');g.take('488bf0','85ed');g.branch('7f',count>0,1)

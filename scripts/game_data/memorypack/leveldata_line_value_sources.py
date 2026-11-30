@@ -81,7 +81,10 @@ def derive_record(image,pins):
   at=body['pointer']+offset;raw=image.pe.bytes_at_va(at,5);need('exact-E8-site:'+str(offset),0xe8,raw[0])
   return at+5+int.from_bytes(raw[1:],'little',signed=True)
  # Source-relative sites are fixed by the complete exact program, never RVAs.
- symbols=dict(integer=direct(113),barrier=direct(214))
+ # Legacy null path stores through a short form (barrier E8 at 214); current
+ # codegen keeps the long null-test encoding before it (barrier E8 at 218).
+ barrier_site=214 if image.pe.bytes_at_va(body['pointer']+214,1)[0]==0xe8 else 218
+ symbols=dict(integer=direct(113),barrier=direct(barrier_site))
  cold=[r for r in body['rows']if bytes.fromhex(r['bytes'])[:3]==b'\x48\x8b\x0d']
  need('one-owned-allocation-context',True,bool(cold));allocation_row=cold[0]
  allocation_at=int(allocation_row['va'],16);allocate_raw=image.pe.bytes_at_va(allocation_at+7,5)

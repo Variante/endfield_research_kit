@@ -50,9 +50,11 @@ def validate(value,pins):
   and ctx['callTargetRva']==p['sourceTargetRva']==cap['packableReaderTargetRva']
   and cap['packableReaderMethodDefinition']==usage['methodSpec'][0])
  read=ctx['referenceSource']['source']
- need('fresh-null-local-before-list',read['zeroLocalBits']==64 and read['formatterSlot']==5
-  and read['callbackArguments']['output']=='same zero-initialized local8'
-  and read['returnValue']=='complete same local8 to RAX')
+ need('fresh-null-local-before-list',(read.get('zeroLocalBits')==64 and read.get('formatterSlot')==5
+  and read.get('callbackArguments',{}).get('output')=='same zero-initialized local8'
+  and read.get('returnValue')=='complete same local8 to RAX')
+  or(read.get('profile')=='reference-read-packable-inlined-backend.v1'and read.get('formatterSlot')==5
+  and len(read.get('zeroLocalStores',()))==1 and read.get('returnValue')=='complete dispatch local8 to RAX'))
  rows=parent['parent']['instructions'];at,encoded=rows[22];raw=bytes.fromhex(encoded)
  need('actual-parent-E8',len(raw)==5 and raw[0]==232
   and at+5+int.from_bytes(raw[1:],'little',signed=True)==p['sourceTargetRva']

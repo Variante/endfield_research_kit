@@ -2,9 +2,9 @@
   "schema": "endfield.spawner-record-sources-native.v2",
   "status": "validated",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "records": [
     {
@@ -37,53 +37,59 @@
         ]
       ],
       "method": [
-        242808,
+        169547,
         "Beyond.MemoryPack.Beyond_Gameplay_SpawnerConfigDataForMemoryPack",
         "Deserialize",
-        114456704
+        98209168
       ],
       "memberCountInstruction": [
-        114456878,
+        98209342,
         "40 80 fe 06"
       ],
       "orderedReads": [
         {
           "field": "configId",
-          "readRva": 114456894,
-          "targetRva": 85929408,
+          "readRva": 98209358,
+          "targetRva": 71202416,
           "setter": [
-            242800,
+            169539,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerConfigDataForMemoryPack",
             "set___configId__",
-            96103632
+            97078352
           ],
-          "transferRva": 114456919,
+          "transferRva": 98209383,
           "proof": "signed-pool-index-helper",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "enemyLibrary",
-          "readRva": 114456937,
-          "targetRva": 96253232,
+          "readRva": 98209401,
+          "targetRva": 79652656,
           "setter": [
-            242801,
+            169540,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerConfigDataForMemoryPack",
             "set___enemyLibrary__",
-            111673904
+            95050960
           ],
-          "transferRva": 114456956,
+          "transferRva": 98209420,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 114456924,
-            "instructionHex": "488B155DCCA409",
-            "usageCellRva": 276252096,
-            "usageRawHex": "337013C000000000",
+            "instructionRva": 98209388,
+            "instructionHex": "488B15E52F3D09",
+            "usageCellRva": 253214296,
+            "usageRawHex": "A71714C000000000",
             "tag": 6,
-            "methodSpecIndex": 636953,
+            "methodSpecIndex": 658387,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              64770
+              66588
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -91,31 +97,37 @@
             "methodArguments": [
               "System.Collections.Generic.List`1<Beyond.Gameplay.SpawnerEnemyLibraryItem>"
             ]
+          },
+          "storeOffset": 48,
+          "setterStore": {
+            "fieldOffset": 48,
+            "barrier": 83856,
+            "nullFailure": 12147924
           }
         },
         {
           "field": "preprocessList",
-          "readRva": 114456974,
-          "targetRva": 96253232,
+          "readRva": 98209438,
+          "targetRva": 79652656,
           "setter": [
-            242802,
+            169541,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerConfigDataForMemoryPack",
             "set___preprocessList__",
-            111674000
+            85603216
           ],
-          "transferRva": 114456993,
+          "transferRva": 98209457,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 114456961,
-            "instructionHex": "488B1530CCA409",
-            "usageCellRva": 276252088,
-            "usageRawHex": "D17013C000000000",
+            "instructionRva": 98209425,
+            "instructionHex": "488B15D82F3D09",
+            "usageCellRva": 253214320,
+            "usageRawHex": "4B1814C000000000",
             "tag": 6,
-            "methodSpecIndex": 637032,
+            "methodSpecIndex": 658469,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              64831
+              66651
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -123,31 +135,37 @@
             "methodArguments": [
               "System.Collections.Generic.List`1<Beyond.Gameplay.SpawnerPreprocess+Data>"
             ]
+          },
+          "storeOffset": 56,
+          "setterStore": {
+            "fieldOffset": 56,
+            "barrier": 83856,
+            "nullFailure": 12147924
           }
         },
         {
           "field": "routeMap",
-          "readRva": 114457011,
-          "targetRva": 96253232,
+          "readRva": 98209475,
+          "targetRva": 79652656,
           "setter": [
-            242803,
+            169542,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerConfigDataForMemoryPack",
             "set___routeMap__",
-            111673952
+            85603168
           ],
-          "transferRva": 114457030,
+          "transferRva": 98209494,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 114456998,
-            "instructionHex": "488B15E3CBA409",
-            "usageCellRva": 276252048,
-            "usageRawHex": "616E13C000000000",
+            "instructionRva": 98209462,
+            "instructionHex": "488B15C32F3D09",
+            "usageCellRva": 253214336,
+            "usageRawHex": "C51514C000000000",
             "tag": 6,
-            "methodSpecIndex": 636720,
+            "methodSpecIndex": 658146,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              64583
+              66394
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -155,31 +173,37 @@
             "methodArguments": [
               "System.Collections.Generic.Dictionary`2<int,Beyond.Gameplay.SpawnerRouteData>"
             ]
+          },
+          "storeOffset": 40,
+          "setterStore": {
+            "fieldOffset": 40,
+            "barrier": 83856,
+            "nullFailure": 12147924
           }
         },
         {
           "field": "settings",
-          "readRva": 114457048,
-          "targetRva": 83900608,
+          "readRva": 98209512,
+          "targetRva": 67626320,
           "setter": [
-            242804,
+            169543,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerConfigDataForMemoryPack",
             "set___settings__",
-            97936528
+            85603120
           ],
-          "transferRva": 114457071,
+          "transferRva": 98209535,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 114457035,
-            "instructionHex": "488B15DECBA409",
-            "usageCellRva": 276252080,
-            "usageRawHex": "19BA13C000000000",
+            "instructionRva": 98209499,
+            "instructionHex": "488B156E2F3D09",
+            "usageCellRva": 253214288,
+            "usageRawHex": "036314C000000000",
             "tag": 6,
-            "methodSpecIndex": 646412,
+            "methodSpecIndex": 668033,
             "methodSpec": [
-              550348,
+              458091,
               -1,
-              9866
+              10249
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadValue",
@@ -187,31 +211,37 @@
             "methodArguments": [
               "Beyond.Gameplay.SpawnerSettings"
             ]
+          },
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "barrier": 83856,
+            "nullFailure": 12147924
           }
         },
         {
           "field": "waveMap",
-          "readRva": 114457089,
-          "targetRva": 96253232,
+          "readRva": 98209553,
+          "targetRva": 79652656,
           "setter": [
-            242805,
+            169544,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerConfigDataForMemoryPack",
             "set___waveMap__",
-            96103584
+            97078400
           ],
-          "transferRva": 114457112,
+          "transferRva": 98209576,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 114457076,
-            "instructionHex": "488B158DCBA409",
-            "usageCellRva": 276252040,
-            "usageRawHex": "636E13C000000000",
+            "instructionRva": 98209540,
+            "instructionHex": "488B157D2F3D09",
+            "usageCellRva": 253214344,
+            "usageRawHex": "C71514C000000000",
             "tag": 6,
-            "methodSpecIndex": 636721,
+            "methodSpecIndex": 658147,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              64584
+              66395
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -219,38 +249,44 @@
             "methodArguments": [
               "System.Collections.Generic.Dictionary`2<int,Beyond.Gameplay.SpawnerWaveData>"
             ]
+          },
+          "storeOffset": 32,
+          "setterStore": {
+            "fieldOffset": 32,
+            "barrier": 83856,
+            "nullFailure": 12147924
           }
         }
       ],
       "codeWindows": [
         {
-          "startRva": 114456704,
-          "endRva": 114457133,
-          "sha256": "CDB302CEB16DA785FA634BD44794D2B5E326F0B129A3CEDE2F588885507FE6EA",
+          "startRva": 98209168,
+          "endRva": 98209597,
+          "sha256": "074D4A3CA0F2E8425E7EC76A5F96C8F3783B48CEEC48D23B825863335386C09A",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 114456858,
-          "endRva": 114457122,
-          "sha256": "C32A57CB43DB1CD29F585CD3B797C9B84A6E7EFFA6979F3F975A579E5BE7291D",
+          "startRva": 98209322,
+          "endRva": 98209586,
+          "sha256": "15D38492F7FDDEA0DF1C052C4A246F1B2F393CDFA99CD3C806EBA172587B5878",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 114457122,
-          "endRva": 114457133,
+          "startRva": 98209586,
+          "endRva": 98209597,
           "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 125454528,
-          "endRva": 125454635,
-          "sha256": "5EEA202D065F2A8C5909C7A611E9A62B859096563DE5B04F23C1FC6ED3073F58",
+          "startRva": 107913574,
+          "endRva": 107913681,
+          "sha256": "3202A2C8C20D6D10E7FBC5C5438F372C3EEBF488F216F89BD8763DA925419C5B",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 125454635,
-          "endRva": 125454656,
-          "sha256": "F9BB4E02A774366EE5F6C649788081E3794A93D144D6E77837A4B4FCE2F622FB",
+          "startRva": 107913681,
+          "endRva": 107913702,
+          "sha256": "9A46A5A7D280F1F79FF8C88C3012E8A9C5116DD39955F88B7F58F08A8F927E37",
           "boundary": "complete owned reader coverage"
         }
       ]
@@ -309,67 +345,77 @@
         ]
       ],
       "method": [
-        244570,
+        171442,
         "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
         "Deserialize",
-        112944896
+        96269584
       ],
       "memberCountInstruction": [
-        112945034,
+        96269722,
         "40 80 fe 0c"
       ],
       "orderedReads": [
         {
           "field": "deadlineBeginDeltaTime",
-          "readRva": 112945050,
-          "targetRva": 83753904,
+          "readRva": 96269738,
+          "targetRva": 71214400,
           "setter": [
-            244556,
+            171428,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___deadlineBeginDeltaTime__",
-            126067408
+            108449796
           ],
-          "transferRva": 112945075,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 96269763,
+          "proof": "little-endian-float-load",
+          "typedContext": null,
+          "storeOffset": 56,
+          "setterStore": {
+            "fieldOffset": 56,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "defaultDisable",
-          "readRva": 112945086,
-          "targetRva": 83754448,
+          "readRva": 96269774,
+          "targetRva": 71214944,
           "setter": [
-            244557,
+            171429,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___defaultDisable__",
-            126047396
+            108442476
           ],
-          "transferRva": 112945105,
+          "transferRva": 96269793,
           "proof": "buffered-byte-normalized-Boolean",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 64,
+          "setterStore": {
+            "fieldOffset": 64,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "groupMap",
-          "readRva": 112945123,
-          "targetRva": 96253232,
+          "readRva": 96269811,
+          "targetRva": 79652656,
           "setter": [
-            244558,
+            171430,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___groupMap__",
-            112945472
+            96270160
           ],
-          "transferRva": 112945142,
+          "transferRva": 96269830,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 112945110,
-            "instructionHex": "488B159BDFB809",
-            "usageCellRva": 276055928,
-            "usageRawHex": "5F6E13C000000000",
+            "instructionRva": 96269798,
+            "instructionHex": "488B1523285609",
+            "usageCellRva": 252911120,
+            "usageRawHex": "C31514C000000000",
             "tag": 6,
-            "methodSpecIndex": 636719,
+            "methodSpecIndex": 658145,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              64582
+              66393
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -377,115 +423,152 @@
             "methodArguments": [
               "System.Collections.Generic.Dictionary`2<int,Beyond.Gameplay.SpawnerGroupData>"
             ]
+          },
+          "storeOffset": 72,
+          "setterStore": {
+            "fieldOffset": 72,
+            "barrier": 83856,
+            "nullFailure": 12147924
           }
         },
         {
           "field": "hasDeadlineBegin",
-          "readRva": 112945153,
-          "targetRva": 83754448,
+          "readRva": 96269841,
+          "targetRva": 71214944,
           "setter": [
-            244559,
+            171431,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___hasDeadlineBegin__",
-            126069108
+            108451900
           ],
-          "transferRva": 112945172,
+          "transferRva": 96269860,
           "proof": "buffered-byte-normalized-Boolean",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 52,
+          "setterStore": {
+            "fieldOffset": 52,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "isHidden",
-          "readRva": 112945183,
-          "targetRva": 83754448,
+          "readRva": 96269871,
+          "targetRva": 71214944,
           "setter": [
-            244560,
+            171432,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___isHidden__",
-            126074976
+            108467992
           ],
-          "transferRva": 112945206,
+          "transferRva": 96269894,
           "proof": "buffered-byte-normalized-Boolean",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 65,
+          "setterStore": {
+            "fieldOffset": 65,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "repeatable",
-          "readRva": 112945217,
-          "targetRva": 83754448,
+          "readRva": 96269905,
+          "targetRva": 71214944,
           "setter": [
-            244561,
+            171433,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___repeatable__",
-            126079628
+            108473168
           ],
-          "transferRva": 112945240,
+          "transferRva": 96269928,
           "proof": "buffered-byte-normalized-Boolean",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 66,
+          "setterStore": {
+            "fieldOffset": 66,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "timestamp",
-          "readRva": 112945251,
-          "targetRva": 83753904,
+          "readRva": 96269939,
+          "targetRva": 71214400,
           "setter": [
-            244562,
+            171434,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___timestamp__",
-            126063348
+            108449644
           ],
-          "transferRva": 112945274,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 96269962,
+          "proof": "little-endian-float-load",
+          "typedContext": null,
+          "storeOffset": 60,
+          "setterStore": {
+            "fieldOffset": 60,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "waveId",
-          "readRva": 112945285,
-          "targetRva": 83752528,
+          "readRva": 96269973,
+          "targetRva": 71213024,
           "setter": [
-            244563,
+            171435,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___waveId__",
-            126046456
+            108442616
           ],
-          "transferRva": 112945307,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 96269995,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "waveKey",
-          "readRva": 112945318,
-          "targetRva": 85929408,
+          "readRva": 96270006,
+          "targetRva": 71202416,
           "setter": [
-            244564,
+            171436,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___waveKey__",
-            97936528
+            85603120
           ],
-          "transferRva": 112945341,
+          "transferRva": 96270029,
           "proof": "signed-pool-index-helper",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "waveMode",
-          "readRva": 112945359,
-          "targetRva": 83752528,
+          "readRva": 96270047,
+          "targetRva": 71213024,
           "setter": [
-            244565,
+            171437,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___waveMode__",
-            126046400
+            108442448
           ],
-          "transferRva": 112945381,
+          "transferRva": 96270069,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 112945346,
-            "instructionHex": "488B15B7DEB809",
-            "usageCellRva": 276055936,
-            "usageRawHex": "2FB513C000000000",
+            "instructionRva": 96270034,
+            "instructionHex": "488B155F275609",
+            "usageCellRva": 252911160,
+            "usageRawHex": "EB5D14C000000000",
             "tag": 6,
-            "methodSpecIndex": 645783,
+            "methodSpecIndex": 667381,
             "methodSpec": [
-              550332,
+              458075,
               -1,
-              42737
+              43877
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadUnmanaged",
@@ -493,66 +576,82 @@
             "methodArguments": [
               "Beyond.Gameplay.SpawnerWaveMode"
             ]
+          },
+          "storeOffset": 32,
+          "setterStore": {
+            "fieldOffset": 32,
+            "nullFailure": 12147924
           }
         },
         {
           "field": "waveModeKillCount",
-          "readRva": 112945392,
-          "targetRva": 83752528,
+          "readRva": 96270080,
+          "targetRva": 71213024,
           "setter": [
-            244566,
+            171438,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___waveModeKillCount__",
-            126047344
+            108442504
           ],
-          "transferRva": 112945414,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 96270102,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 48,
+          "setterStore": {
+            "fieldOffset": 48,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "waveModeTargetKey",
-          "readRva": 112945425,
-          "targetRva": 85929408,
+          "readRva": 96270113,
+          "targetRva": 71202416,
           "setter": [
-            244567,
+            171439,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerWaveDataForMemoryPack",
             "set___waveModeTargetKey__",
-            111673952
+            85603168
           ],
-          "transferRva": 112945448,
+          "transferRva": 96270136,
           "proof": "signed-pool-index-helper",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 40,
+          "setterStore": {
+            "fieldOffset": 40,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
         }
       ],
       "codeWindows": [
         {
-          "startRva": 112944896,
-          "endRva": 112945469,
-          "sha256": "2DF4F07E2FAC5FE865C1810FFA528A6BADC553C4CB5991A655625F1CF461ACE8",
+          "startRva": 96269584,
+          "endRva": 96270157,
+          "sha256": "057CA4BAA53E42CD111C1B7DC4A03B9A7C2070FFF79873537C846E397395077D",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 112945014,
-          "endRva": 112945458,
-          "sha256": "90D95C9765BB7E5B037F3DC6B185E4AA7166690D3C390A95F8D33BCF3C2F8C77",
+          "startRva": 96269702,
+          "endRva": 96270146,
+          "sha256": "3F3925B8A20E71E4AA77A08FB0D0BAF4C2FEB19A4445D93038170A8B8D304937",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 112945458,
-          "endRva": 112945469,
+          "startRva": 96270146,
+          "endRva": 96270157,
           "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 125323178,
-          "endRva": 125323285,
-          "sha256": "778FA9AF06E2A2AB473B7BA1806DA9B710E59441D0526B02ADF20E78D700502E",
+          "startRva": 107679076,
+          "endRva": 107679183,
+          "sha256": "A00FE270096144B4257DBA14BCE66FEF55F4ED682E8CC9A25EDB230DCA3FE747",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 125323285,
-          "endRva": 125323306,
-          "sha256": "F1CB05AB32110BF49762CC199067695EBB7A9E8B4FE265724D89167EA37E9271",
+          "startRva": 107679183,
+          "endRva": 107679204,
+          "sha256": "7F83C7E91712796E56A91182818AB442AB064195C2C2C65B4BB1A8006C2BF6C1",
           "boundary": "complete owned reader coverage"
         }
       ]
@@ -615,39 +714,39 @@
         ]
       ],
       "method": [
-        248180,
+        175185,
         "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
         "Deserialize",
-        111100640
+        94555440
       ],
       "memberCountInstruction": [
-        111100715,
+        94555515,
         "40 80 fe 0d"
       ],
       "orderedReads": [
         {
           "field": "actionMap",
-          "readRva": 111100738,
-          "targetRva": 96253232,
+          "readRva": 94555538,
+          "targetRva": 79652656,
           "setter": [
-            248165,
+            175170,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___actionMap__",
-            85897872
+            75496480
           ],
-          "transferRva": 111100761,
+          "transferRva": 94555561,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 111100725,
-            "instructionHex": "488B157C25CC09",
-            "usageCellRva": 275474616,
-            "usageRawHex": "5D6E13C000000000",
+            "instructionRva": 94555525,
+            "instructionHex": "488B152C8A7309",
+            "usageCellRva": 253122488,
+            "usageRawHex": "C11514C000000000",
             "tag": 6,
-            "methodSpecIndex": 636718,
+            "methodSpecIndex": 658144,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              64581
+              66392
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -655,115 +754,152 @@
             "methodArguments": [
               "System.Collections.Generic.Dictionary`2<int,Beyond.Gameplay.SpawnerActionData>"
             ]
+          },
+          "storeOffset": 80,
+          "setterStore": {
+            "fieldOffset": 80,
+            "barrier": 83856,
+            "nullFailure": 12147924
           }
         },
         {
           "field": "deadlineBeginDeltaTime",
-          "readRva": 111100772,
-          "targetRva": 83753904,
+          "readRva": 94555572,
+          "targetRva": 71214400,
           "setter": [
-            248166,
+            175171,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___deadlineBeginDeltaTime__",
-            126067408
+            108449796
           ],
-          "transferRva": 111100795,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 94555595,
+          "proof": "little-endian-float-load",
+          "typedContext": null,
+          "storeOffset": 56,
+          "setterStore": {
+            "fieldOffset": 56,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "defaultDisable",
-          "readRva": 111100806,
-          "targetRva": 83754448,
+          "readRva": 94555606,
+          "targetRva": 71214944,
           "setter": [
-            248167,
+            175172,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___defaultDisable__",
-            126072024
+            108463032
           ],
-          "transferRva": 111100829,
+          "transferRva": 94555629,
           "proof": "buffered-byte-normalized-Boolean",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 76,
+          "setterStore": {
+            "fieldOffset": 76,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "groupBackUpCount",
-          "readRva": 111100840,
-          "targetRva": 83752528,
+          "readRva": 94555640,
+          "targetRva": 71213024,
           "setter": [
-            248168,
+            175173,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___groupBackUpCount__",
-            126068928
+            108472080
           ],
-          "transferRva": 111100862,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 94555662,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 68,
+          "setterStore": {
+            "fieldOffset": 68,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "groupId",
-          "readRva": 111100873,
-          "targetRva": 83752528,
+          "readRva": 94555673,
+          "targetRva": 71213024,
           "setter": [
-            248169,
+            175174,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___groupId__",
-            126046456
+            108442616
           ],
-          "transferRva": 111100895,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 94555695,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "groupKey",
-          "readRva": 111100906,
-          "targetRva": 85929408,
+          "readRva": 94555706,
+          "targetRva": 71202416,
           "setter": [
-            248170,
+            175175,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___groupKey__",
-            85897088
+            71194976
           ],
-          "transferRva": 111100929,
+          "transferRva": 94555729,
           "proof": "signed-pool-index-helper",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "groupMaxCount",
-          "readRva": 111100940,
-          "targetRva": 83752528,
+          "readRva": 94555740,
+          "targetRva": 71213024,
           "setter": [
-            248171,
+            175176,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___groupMaxCount__",
-            126067016
+            108449080
           ],
-          "transferRva": 111100962,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 94555762,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 64,
+          "setterStore": {
+            "fieldOffset": 64,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "groupMode",
-          "readRva": 111100980,
-          "targetRva": 83752528,
+          "readRva": 94555780,
+          "targetRva": 71213024,
           "setter": [
-            248172,
+            175177,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___groupMode__",
-            126046400
+            108442448
           ],
-          "transferRva": 111101002,
+          "transferRva": 94555802,
           "proof": "ordered-source-call",
           "typedContext": {
-            "instructionRva": 111100967,
-            "instructionHex": "488B158224CC09",
-            "usageCellRva": 275474608,
-            "usageRawHex": "2BB513C000000000",
+            "instructionRva": 94555767,
+            "instructionHex": "488B1532897309",
+            "usageCellRva": 253122480,
+            "usageRawHex": "E75D14C000000000",
             "tag": 6,
-            "methodSpecIndex": 645781,
+            "methodSpecIndex": 667379,
             "methodSpec": [
-              550332,
+              458075,
               -1,
-              42736
+              43876
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadUnmanaged",
@@ -771,120 +907,894 @@
             "methodArguments": [
               "Beyond.Gameplay.SpawnerGroupMode"
             ]
+          },
+          "storeOffset": 32,
+          "setterStore": {
+            "fieldOffset": 32,
+            "nullFailure": 12147924
           }
         },
         {
           "field": "groupModeKillCount",
-          "readRva": 111101013,
-          "targetRva": 83752528,
+          "readRva": 94555813,
+          "targetRva": 71213024,
           "setter": [
-            248173,
+            175178,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___groupModeKillCount__",
-            126047344
+            108442504
           ],
-          "transferRva": 111101035,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 94555835,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 48,
+          "setterStore": {
+            "fieldOffset": 48,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "groupModeTargetKey",
-          "readRva": 111101046,
-          "targetRva": 85929408,
+          "readRva": 94555846,
+          "targetRva": 71202416,
           "setter": [
-            248174,
+            175179,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___groupModeTargetKey__",
-            85899872
+            75486480
           ],
-          "transferRva": 111101065,
+          "transferRva": 94555865,
           "proof": "signed-pool-index-helper",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 40,
+          "setterStore": {
+            "fieldOffset": 40,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "hasDeadlineBegin",
-          "readRva": 111101076,
-          "targetRva": 83754448,
+          "readRva": 94555876,
+          "targetRva": 71214944,
           "setter": [
-            248175,
+            175180,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___hasDeadlineBegin__",
-            126069108
+            108451900
           ],
-          "transferRva": 111101095,
+          "transferRva": 94555895,
           "proof": "buffered-byte-normalized-Boolean",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 52,
+          "setterStore": {
+            "fieldOffset": 52,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "limitGroupMaxCount",
-          "readRva": 111101106,
-          "targetRva": 83754448,
+          "readRva": 94555906,
+          "targetRva": 71214944,
           "setter": [
-            248176,
+            175181,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___limitGroupMaxCount__",
-            126078380
+            108459352
           ],
-          "transferRva": 111101125,
+          "transferRva": 94555925,
           "proof": "buffered-byte-normalized-Boolean",
-          "typedContext": null
+          "typedContext": null,
+          "storeOffset": 60,
+          "setterStore": {
+            "fieldOffset": 60,
+            "nullFailure": 12147924
+          }
         },
         {
           "field": "timestamp",
-          "readRva": 111101136,
-          "targetRva": 83753904,
+          "readRva": 94555936,
+          "targetRva": 71214400,
           "setter": [
-            248177,
+            175182,
             "Beyond.MemoryPack.Beyond_Gameplay_SpawnerGroupDataForMemoryPack",
             "set___timestamp__",
-            126065212
+            108451960
           ],
-          "transferRva": 111101155,
-          "proof": "ordered-source-call",
-          "typedContext": null
+          "transferRva": 94555955,
+          "proof": "little-endian-float-load",
+          "typedContext": null,
+          "storeOffset": 72,
+          "setterStore": {
+            "fieldOffset": 72,
+            "nullFailure": 12147924
+          }
         }
       ],
       "codeWindows": [
         {
-          "startRva": 111100640,
-          "endRva": 111101254,
-          "sha256": "35135DA09C9763C3C0A9EB36C562772A0E21351888E31C3FA80EEA0850B582C4",
+          "startRva": 94555440,
+          "endRva": 94556054,
+          "sha256": "7AB4CC9C266D7980FCE9EE0FD6E63733AEC499AEF683DE55D483D890CF151403",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 111100695,
-          "endRva": 111101165,
-          "sha256": "913D537C34FAB7E798AA4A9709B76BE33AEF190F5AD02F2D9706A0AC031F702D",
+          "startRva": 94555495,
+          "endRva": 94555965,
+          "sha256": "4F373489F30DEEA24EF90C32C610698CA3D49017B51417C147B1FCB4CAF84C30",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 111101165,
-          "endRva": 111101176,
+          "startRva": 94555965,
+          "endRva": 94555976,
           "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 111101176,
-          "endRva": 111101182,
-          "sha256": "0A264626446D02415EA03D5A868780AFD41CA26CEEB3CB7E98743058F69DCED1",
+          "startRva": 94555976,
+          "endRva": 94555982,
+          "sha256": "350E764EB8E378A2EB54918352255B80686372407FE692A36CC62448A9FF67CF",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 111101182,
-          "endRva": 111101254,
-          "sha256": "B60160EBFF80132F49747DB9BA019B1DEF4A169BC14D8553F1C07CE2A1A3261A",
+          "startRva": 94555982,
+          "endRva": 94556054,
+          "sha256": "B848D2D002B4F89BD5E764F7476060D260CA23B4FBE3A6B88F4A08551D2CEAD9",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 125128720,
-          "endRva": 125128827,
-          "sha256": "0B2E97C3FBE21513C93D1D0497971B959216313DB4624790DA1FD96357D5A3D5",
+          "startRva": 107477724,
+          "endRva": 107477831,
+          "sha256": "B4BCAAA86BEA578F880CC088B26B12313C03D873B5D80B6ABEFF57EE0CEEFB66",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 125128827,
-          "endRva": 125128848,
-          "sha256": "6946B6483FC3F3E06CF237E7E91858F0344F06D4E18A943EBCB5A929444DE608",
+          "startRva": 107477831,
+          "endRva": 107477852,
+          "sha256": "55663A99505F70B420F62F7B238413540B39EBEDF1F92188C748F8A72B8F424E",
+          "boundary": "complete owned reader coverage"
+        }
+      ]
+    },
+    {
+      "typeName": "Beyond.Gameplay.SpawnerPreprocess+EnableOrDisableAction",
+      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableActionForMemoryPack",
+      "fields": [
+        [
+          "key",
+          "string"
+        ],
+        [
+          "actionId",
+          "int"
+        ],
+        [
+          "disabled",
+          "bool"
+        ]
+      ],
+      "method": [
+        175078,
+        "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableActionForMemoryPack",
+        "Deserialize",
+        190336476
+      ],
+      "memberCountInstruction": [
+        190336637,
+        "80 7c 24 38 03"
+      ],
+      "orderedReads": [
+        {
+          "field": "key",
+          "readRva": 190336650,
+          "targetRva": 71202416,
+          "setter": [
+            171383,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
+            "set___key__",
+            97078352
+          ],
+          "transferRva": 190336669,
+          "proof": "signed-pool-index-helper",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
+        },
+        {
+          "field": "actionId",
+          "readRva": 190336680,
+          "targetRva": 71213024,
+          "setter": [
+            175073,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableActionForMemoryPack",
+            "set___actionId__",
+            190337420
+          ],
+          "transferRva": 190336698,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190337300,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        },
+        {
+          "field": "disabled",
+          "readRva": 190336709,
+          "targetRva": 71214944,
+          "setter": [
+            175074,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableActionForMemoryPack",
+            "set___disabled__",
+            190337456
+          ],
+          "transferRva": 190336727,
+          "proof": "buffered-byte-normalized-Boolean",
+          "typedContext": null,
+          "storeOffset": 28,
+          "setterStore": {
+            "fieldOffset": 28,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190337300,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        }
+      ],
+      "codeWindows": [
+        {
+          "startRva": 190336476,
+          "endRva": 190336819,
+          "sha256": "2D73584D49D5FBE64E4A47816DD78BC29783F9A334BC8E6D44B44EA0218CD493",
+          "boundary": "complete owned reader coverage"
+        }
+      ]
+    },
+    {
+      "typeName": "Beyond.Gameplay.SpawnerPreprocess+EnableOrDisableGroup",
+      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableGroupForMemoryPack",
+      "fields": [
+        [
+          "key",
+          "string"
+        ],
+        [
+          "disabled",
+          "bool"
+        ],
+        [
+          "groupId",
+          "int"
+        ]
+      ],
+      "method": [
+        175092,
+        "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableGroupForMemoryPack",
+        "Deserialize",
+        190337720
+      ],
+      "memberCountInstruction": [
+        190337881,
+        "80 7c 24 38 03"
+      ],
+      "orderedReads": [
+        {
+          "field": "key",
+          "readRva": 190337894,
+          "targetRva": 71202416,
+          "setter": [
+            171383,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
+            "set___key__",
+            97078352
+          ],
+          "transferRva": 190337913,
+          "proof": "signed-pool-index-helper",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
+        },
+        {
+          "field": "disabled",
+          "readRva": 190337924,
+          "targetRva": 71214944,
+          "setter": [
+            175087,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableGroupForMemoryPack",
+            "set___disabled__",
+            190338464
+          ],
+          "transferRva": 190337942,
+          "proof": "buffered-byte-normalized-Boolean",
+          "typedContext": null,
+          "storeOffset": 28,
+          "setterStore": {
+            "fieldOffset": 28,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190338344,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        },
+        {
+          "field": "groupId",
+          "readRva": 190337953,
+          "targetRva": 71213024,
+          "setter": [
+            175088,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableGroupForMemoryPack",
+            "set___groupId__",
+            190338500
+          ],
+          "transferRva": 190337971,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190338344,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        }
+      ],
+      "codeWindows": [
+        {
+          "startRva": 190337720,
+          "endRva": 190338063,
+          "sha256": "56877E79E93A4653A53F5356656BE5EE28BEA69811CE23C447179B096361302A",
+          "boundary": "complete owned reader coverage"
+        }
+      ]
+    },
+    {
+      "typeName": "Beyond.Gameplay.SpawnerPreprocess+EnableOrDisableWave",
+      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableWaveForMemoryPack",
+      "fields": [
+        [
+          "key",
+          "string"
+        ],
+        [
+          "disabled",
+          "bool"
+        ],
+        [
+          "waveId",
+          "int"
+        ]
+      ],
+      "method": [
+        175106,
+        "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableWaveForMemoryPack",
+        "Deserialize",
+        190338764
+      ],
+      "memberCountInstruction": [
+        190338925,
+        "80 7c 24 38 03"
+      ],
+      "orderedReads": [
+        {
+          "field": "key",
+          "readRva": 190338938,
+          "targetRva": 71202416,
+          "setter": [
+            171383,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
+            "set___key__",
+            97078352
+          ],
+          "transferRva": 190338957,
+          "proof": "signed-pool-index-helper",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
+        },
+        {
+          "field": "disabled",
+          "readRva": 190338968,
+          "targetRva": 71214944,
+          "setter": [
+            175101,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableWaveForMemoryPack",
+            "set___disabled__",
+            190339708
+          ],
+          "transferRva": 190338986,
+          "proof": "buffered-byte-normalized-Boolean",
+          "typedContext": null,
+          "storeOffset": 28,
+          "setterStore": {
+            "fieldOffset": 28,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190339588,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        },
+        {
+          "field": "waveId",
+          "readRva": 190338997,
+          "targetRva": 71213024,
+          "setter": [
+            175102,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableWaveForMemoryPack",
+            "set___waveId__",
+            190339744
+          ],
+          "transferRva": 190339015,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190339588,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        }
+      ],
+      "codeWindows": [
+        {
+          "startRva": 190338764,
+          "endRva": 190339107,
+          "sha256": "B504E75E26C6965C81FC2454A5B97EB96CA1DE46DFA3604476ACEF0A0C8F48B1",
+          "boundary": "complete owned reader coverage"
+        }
+      ]
+    },
+    {
+      "typeName": "Beyond.Gameplay.SpawnerPreprocess+ModifyActionLibraryKey",
+      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionLibraryKeyForMemoryPack",
+      "fields": [
+        [
+          "key",
+          "string"
+        ],
+        [
+          "actionId",
+          "int"
+        ],
+        [
+          "newKey",
+          "string"
+        ]
+      ],
+      "method": [
+        175120,
+        "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionLibraryKeyForMemoryPack",
+        "Deserialize",
+        190340008
+      ],
+      "memberCountInstruction": [
+        190340169,
+        "80 7c 24 38 03"
+      ],
+      "orderedReads": [
+        {
+          "field": "key",
+          "readRva": 190340182,
+          "targetRva": 71202416,
+          "setter": [
+            171383,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
+            "set___key__",
+            97078352
+          ],
+          "transferRva": 190340201,
+          "proof": "signed-pool-index-helper",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
+        },
+        {
+          "field": "actionId",
+          "readRva": 190340212,
+          "targetRva": 71213024,
+          "setter": [
+            175115,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionLibraryKeyForMemoryPack",
+            "set___actionId__",
+            190340752
+          ],
+          "transferRva": 190340230,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190340632,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        },
+        {
+          "field": "newKey",
+          "readRva": 190340241,
+          "targetRva": 71202416,
+          "setter": [
+            175116,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionLibraryKeyForMemoryPack",
+            "set___newKey__",
+            190340788
+          ],
+          "transferRva": 190340260,
+          "proof": "signed-pool-index-helper",
+          "typedContext": null,
+          "storeOffset": 32,
+          "setterStore": {
+            "fieldOffset": 32,
+            "barrier": 83856,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190340632,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        }
+      ],
+      "codeWindows": [
+        {
+          "startRva": 190340008,
+          "endRva": 190340352,
+          "sha256": "6C4D35B82D957BD20DD7571C83B658BC0796BB3928E44D1296910CE5288F2D78",
+          "boundary": "complete owned reader coverage"
+        }
+      ]
+    },
+    {
+      "typeName": "Beyond.Gameplay.SpawnerPreprocess+ModifyActionTimestamp",
+      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionTimestampForMemoryPack",
+      "fields": [
+        [
+          "key",
+          "string"
+        ],
+        [
+          "actionId",
+          "int"
+        ],
+        [
+          "timestamp",
+          "float"
+        ]
+      ],
+      "method": [
+        175134,
+        "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionTimestampForMemoryPack",
+        "Deserialize",
+        190341064
+      ],
+      "memberCountInstruction": [
+        190341225,
+        "80 7c 24 38 03"
+      ],
+      "orderedReads": [
+        {
+          "field": "key",
+          "readRva": 190341238,
+          "targetRva": 71202416,
+          "setter": [
+            171383,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
+            "set___key__",
+            97078352
+          ],
+          "transferRva": 190341257,
+          "proof": "signed-pool-index-helper",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
+        },
+        {
+          "field": "actionId",
+          "readRva": 190341268,
+          "targetRva": 71213024,
+          "setter": [
+            175129,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionTimestampForMemoryPack",
+            "set___actionId__",
+            190342008
+          ],
+          "transferRva": 190341286,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190341888,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        },
+        {
+          "field": "timestamp",
+          "readRva": 190341297,
+          "targetRva": 71214400,
+          "setter": [
+            175130,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionTimestampForMemoryPack",
+            "set___timestamp__",
+            190342044
+          ],
+          "transferRva": 190341316,
+          "proof": "little-endian-float-load",
+          "typedContext": null,
+          "storeOffset": 28,
+          "setterStore": {
+            "fieldOffset": 28,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190341888,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        }
+      ],
+      "codeWindows": [
+        {
+          "startRva": 190341064,
+          "endRva": 190341408,
+          "sha256": "AEE042EDA1C9BD7F3279D3826FB599C89A1B1CB0F50DE0CB3014C210E90BA983",
+          "boundary": "complete owned reader coverage"
+        }
+      ]
+    },
+    {
+      "typeName": "Beyond.Gameplay.SpawnerPreprocess+ModifyGroupTimestamp",
+      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyGroupTimestampForMemoryPack",
+      "fields": [
+        [
+          "key",
+          "string"
+        ],
+        [
+          "groupId",
+          "int"
+        ],
+        [
+          "timestamp",
+          "float"
+        ]
+      ],
+      "method": [
+        175148,
+        "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyGroupTimestampForMemoryPack",
+        "Deserialize",
+        190342320
+      ],
+      "memberCountInstruction": [
+        190342481,
+        "80 7c 24 38 03"
+      ],
+      "orderedReads": [
+        {
+          "field": "key",
+          "readRva": 190342494,
+          "targetRva": 71202416,
+          "setter": [
+            171383,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
+            "set___key__",
+            97078352
+          ],
+          "transferRva": 190342513,
+          "proof": "signed-pool-index-helper",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
+        },
+        {
+          "field": "groupId",
+          "readRva": 190342524,
+          "targetRva": 71213024,
+          "setter": [
+            175143,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyGroupTimestampForMemoryPack",
+            "set___groupId__",
+            190343264
+          ],
+          "transferRva": 190342542,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190343144,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        },
+        {
+          "field": "timestamp",
+          "readRva": 190342553,
+          "targetRva": 71214400,
+          "setter": [
+            175144,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyGroupTimestampForMemoryPack",
+            "set___timestamp__",
+            190343300
+          ],
+          "transferRva": 190342572,
+          "proof": "little-endian-float-load",
+          "typedContext": null,
+          "storeOffset": 28,
+          "setterStore": {
+            "fieldOffset": 28,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190343144,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        }
+      ],
+      "codeWindows": [
+        {
+          "startRva": 190342320,
+          "endRva": 190342664,
+          "sha256": "0A845A8185AFBC80CE2142D2545E9D7753D61AD684544654B010DF87933FA6C3",
+          "boundary": "complete owned reader coverage"
+        }
+      ]
+    },
+    {
+      "typeName": "Beyond.Gameplay.SpawnerPreprocess+ModifyWaveTimestamp",
+      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyWaveTimestampForMemoryPack",
+      "fields": [
+        [
+          "key",
+          "string"
+        ],
+        [
+          "timestamp",
+          "float"
+        ],
+        [
+          "waveId",
+          "int"
+        ]
+      ],
+      "method": [
+        175162,
+        "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyWaveTimestampForMemoryPack",
+        "Deserialize",
+        190343576
+      ],
+      "memberCountInstruction": [
+        190343737,
+        "80 7c 24 38 03"
+      ],
+      "orderedReads": [
+        {
+          "field": "key",
+          "readRva": 190343750,
+          "targetRva": 71202416,
+          "setter": [
+            171383,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
+            "set___key__",
+            97078352
+          ],
+          "transferRva": 190343769,
+          "proof": "signed-pool-index-helper",
+          "typedContext": null,
+          "storeOffset": 16,
+          "setterStore": {
+            "fieldOffset": 16,
+            "barrier": 83856,
+            "nullFailure": 12147924
+          }
+        },
+        {
+          "field": "timestamp",
+          "readRva": 190343780,
+          "targetRva": 71214400,
+          "setter": [
+            175157,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyWaveTimestampForMemoryPack",
+            "set___timestamp__",
+            190344320
+          ],
+          "transferRva": 190343799,
+          "proof": "little-endian-float-load",
+          "typedContext": null,
+          "storeOffset": 28,
+          "setterStore": {
+            "fieldOffset": 28,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190344200,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        },
+        {
+          "field": "waveId",
+          "readRva": 190343810,
+          "targetRva": 71213024,
+          "setter": [
+            175158,
+            "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyWaveTimestampForMemoryPack",
+            "set___waveId__",
+            190344368
+          ],
+          "transferRva": 190343828,
+          "proof": "little-endian-int32-load",
+          "typedContext": null,
+          "storeOffset": 24,
+          "setterStore": {
+            "fieldOffset": 24,
+            "nullFailure": 12147924,
+            "instanceGetter": {
+              "entryRva": 190344200,
+              "holderOffset": 16,
+              "cacheOffset": 24
+            }
+          }
+        }
+      ],
+      "codeWindows": [
+        {
+          "startRva": 190343576,
+          "endRva": 190343920,
+          "sha256": "D8FA6069B87AE8AE0C29B4682EADFB722AEDCDAF6E5DF4F210169DD425AEC720",
           "boundary": "complete owned reader coverage"
         }
       ]
@@ -894,6 +1804,6 @@
     "exact": "Selected native inputs and complete owned source reader bytes authenticate the declared member order and named setter transfers; pooled string helpers and Boolean byte/cursor programs are independently proved.",
     "direct": "The six-member root includes preprocessList after enemyLibrary. Waves and groups read defaultDisable immediately after deadlineBeginDeltaTime.",
     "conditional": "The stored decoder uses the matching exported initialized StringPool and the standard collection framing. Typed source calls do not establish live formatter/provider selection.",
-    "unresolved": "Positive preprocess elements and non-null born behavior are not admitted. These source facts do not establish spawn timing, execution, callback ordering or mission order."
+    "unresolved": "Non-null born behavior is not admitted. These source facts do not establish spawn timing, execution, callback ordering or mission order."
   }
 }

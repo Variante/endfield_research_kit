@@ -298,6 +298,11 @@ def _inline(rows,entry,count,roles,image,offsets,barrier,disabled_flag,owned_par
             need('literal-null-setup-whole-MOV',edge['text']=='mov qword [rsp+0x60], 0x0')
             setup=[edge];edge=rows[pi+2]
             need('literal-null-setup-contiguous-edge',ec.va(edge)==ec.va(setup[0])+len(ec.raw(setup[0])))
+        elif(ec.raw(edge)==bytes.fromhex('4c89742450')and(reader,roles['output'])==('rbx','rdi')
+                and pi+2<len(rows)and ec.va(edge)==ec.va(row)+len(ec.raw(row))):
+            need('r14-null-setup-whole-MOV',edge['text']=='mov [rsp+0x50], r14')
+            setup=[edge];edge=rows[pi+2]
+            need('r14-null-setup-contiguous-edge',ec.va(edge)==ec.va(setup[0])+len(ec.raw(setup[0])))
         predicate=control_transfer(edge)
         if predicate['kind']=='conditional'and(predicate['conditionCode']==13 and predicate['target']==ec.va(start)or
             predicate['conditionCode']==12 and ec.va(edge)+len(ec.raw(edge))==ec.va(start)):
@@ -320,11 +325,21 @@ def _inline(rows,entry,count,roles,image,offsets,barrier,disabled_flag,owned_par
     tail=_null_tail(rows,null_target,entry,roles['output'],base,barrier,disabled_flag,owned_partition,ordinary_zero_prover)
     extra={}
     if buffer_setup:
-        frame=tail['frame'];home=96-frame['frameBytes']
-        need('literal-null-setup-owned-frame',frame['frameBytes']==88 and home==8
-            and all(home+8<=saved or saved+8<=home for saved in frame['savedHomes'].values()))
-        extra['bufferSetup']=[dict(instruction=ec.site(buffer_setup[0],base),displacement=96,entryRspOffset=home,
-            zeroProfile='interactive-variant-literal-null')]
+        frame=tail['frame']
+        if ec.raw(buffer_setup[0])==bytes.fromhex('4c89742450'):
+            home=80-frame['frameBytes']
+            need('r14-null-setup-owned-frame',frame['frameBytes']==72 and home==8
+                and all(home+8<=saved or saved+8<=home for saved in frame['savedHomes'].values()))
+            zsrc=(ordinary_zero_prover([ec.va(buffer_setup[0])],'r14')if callable(ordinary_zero_prover)
+                else _owned_zero_source(rows,entry,[ec.va(buffer_setup[0])],'r14',base,owned_partition))
+            extra['bufferSetup']=[dict(instruction=ec.site(buffer_setup[0],base),displacement=80,entryRspOffset=home,
+                zeroProfile='interactive-r14-null',zeroSource=zsrc)]
+        else:
+            home=96-frame['frameBytes']
+            need('literal-null-setup-owned-frame',frame['frameBytes']==88 and home==8
+                and all(home+8<=saved or saved+8<=home for saved in frame['savedHomes'].values()))
+            extra['bufferSetup']=[dict(instruction=ec.site(buffer_setup[0],base),displacement=96,entryRspOffset=home,
+                zeroProfile='interactive-variant-literal-null')]
     return count_row,tail,dict(mode='inline',bufferPredicate=ec.site(buffer_compare,base),
         bufferEdge=ec.site(buffer_edge,base),sourceProgram=[ec.site(r,base)for r in path],
         nullCompare=ec.site(null,base),nullEdge=ec.site(edge,base),**extra)

@@ -14,7 +14,8 @@ def bind_ulong_parent(field,read,usage,carrier,component):
     if len(raw)!=16 or raw[10:12]!=b'\x0b\x80':raise ValueError('leveldataScriptParents.UInt64-raw-kind')
     if (component['typeName'],component['headerBytes'],component['elementWireBytes'],component['elementRawKind'])!=(ULONG,4,8,11):
         raise ValueError('leveldataScriptParents.exact-UInt64-source')
-    actual_entry=component['referenceSource']['source']['selectedBytes'][0][0]
+    source=component['referenceSource']['source']
+    actual_entry=source['entry']if 'entry' in source else source['selectedBytes'][0][0]
     if read['sourceTarget']!=actual_entry:raise ValueError('leveldataScriptParents.actual-UInt64-parent-source')
     return dict(field=field,source=read,typedRequest=usage,closedCarrier=carrier,
         capability=dict(closedListType=ULONG,headerBytes=4,countLimit=16384,elementWireBytes=8,

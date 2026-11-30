@@ -20,6 +20,7 @@ def derive(image,pins,*,pooled_capability):
     from scripts.game_data.memorypack import animation_extra_int_array_components as integers
     from scripts.game_data.memorypack import animation_extra_dictionary_components as dictionaries
     from scripts.game_data.memorypack import animation_enemy_hurt_enum_lists as enums
+    from scripts.game_data.memorypack import animation_weighted_sp_idle_lists as weighted_lists
     from scripts.game_data.memorypack import animation_idle_condition_sources as idle_source,animation_idle_condition_components as idle
     from scripts.game_data.memorypack import animation_extra_union_sources as union_source,animation_extra_union_components as union
     from scripts.game_data.memorypack import animation_extra_value32_components as values32
@@ -36,7 +37,7 @@ def derive(image,pins,*,pooled_capability):
     for name,row in zip(names,result['owners'],strict=True):
         need('complete-record-source:'+name,row.get('status')=='complete-reader-source-proved')
         need('same-finite-source-owner',row['proof']['wrappedType']==name);sources[name]=row['proof']
-    completed={};active=set();elements={};dictionary_cache={};idle_union=None;enemy_enums=None
+    completed={};active=set();elements={};dictionary_cache={};idle_union=None;enemy_enums=None;unity_curve=None
 
     def usage(read):
         return derive_typed_usage_context(image,read['context']['instructionRva'],label='animationExtraGraph.actual')
@@ -90,11 +91,18 @@ def derive(image,pins,*,pooled_capability):
                 builder=curves if typ=='Beyond.FAnimationCurve'else morph
                 children[index]=builder.derive(image,pins,typed_request=usage(read),source_target=target)
             elif typ in records.PLANS:children[index]=record(typ)
+            elif typ=='UnityEngine.AnimationCurve':
+                nonlocal unity_curve
+                if unity_curve is None:
+                    from scripts.game_data.memorypack import skill_animation_curve_sources as unity_curves
+                    unity_curve=unity_curves.derive(image,pins,count_limit=4096)
+                children[index]=unity_curve
             elif typ in dictionaries.CAPABILITIES:children[index]=dictionary(typ,read)
             elif typ=='int[]':children[index]=integers.derive(image,pins,typed_request=usage(read),call_target=target,source_instruction=read['instruction'])
             elif typ in {name+'[]'for name in arrays.TYPES}:
                 item=typ[:-2];children[index]=arrays.compose(full['sourceScope']['arraySources'][str(index)],element(item),pins)
             elif typ==enums.LIST:children[index]=enemy_lists()
+            elif typ==weighted_lists.LIST:children[index]=weighted_lists.derive(image,pins,parent_source=full,member_index=index)
             elif typ in{lists.list_type(t)for t in lists.TYPES}:
                 item=typ[len('System.Collections.Generic.List`1<'):-1]
                 child=None if item=='string'else idle_conditions()if item==idle_source.TYPE else record(item)
@@ -103,5 +111,5 @@ def derive(image,pins,*,pooled_capability):
         active.remove(name);completed[name]=component;return component
 
     transport=union_source.derive_transport(image,pins)
-    component=union.compose(transport,[record(name)for name in union.TYPES]);union.validate_component(component,pins)
+    component=union.compose(transport,[record(r['wrappedType'])for r in transport['programs']]);union.validate_component(component,pins)
     _publication_gate(image,pins);return component

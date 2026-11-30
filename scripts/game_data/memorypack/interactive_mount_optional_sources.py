@@ -91,10 +91,61 @@ def _complete(image,pins,wrapper,targets,barrier,disabled_flag,*,formatter_metho
         wholeOwnerAdmitted=False,formatterEntry=is_formatter,runtimeProviderSelectionObserved=False)
 
 
+def _derive_delegated(image,pins,wrapper,targets,barrier,disabled_flag):
+    from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
+    from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext
+    from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context
+    from scripts.game_data.memorypack import pointer_param as pointer,generated_action_sources as actions
+    from scripts.game_data.memorypack import generated_header_sources as headers,generated_reader_sources as readers
+    from scripts.game_data.memorypack import generated_primitive_sources as primitive,generated_lifecycle_sources as life
+    from scripts.game_data.memorypack import interactive_value_layouts as layouts
+    from scripts.game_data.memorypack.interactive_mount_array_sources import derive as derive_array
+    from scripts.game_data.memorypack.interactive_tag_optional_sources import delegated_positive_program
+    from scripts.game_data.memorypack.generated_owned_code_sources import source_family
+    from scripts.game_data.memorypack.generated_vector_member_sources import selected_rows
+    from scripts.game_data.memorypack.interactive_value_wrapper_sources import prefix_program
+    _publication_gate(image,pins);need('finite-own-wrapper',wrapper.wrapped_type==TYPE)
+    base=image.pe.image_base;ctx=NativeReferenceContext(image);mm=pointer.methods(image,wrapper)
+    entry=image.method_pointer_va(mm['Deserialize'])
+    family,windows,rows,partition=source_family(image,pins,entry_rva=entry-base,tail_targets=(base+barrier,))
+    layout=layouts.derive(image,pins,TYPE,barrier=base+barrier);offsets=actions.ec.source_offsets(image)
+    header,count=headers.derive(image,rows,entry,2,offsets,barrier,disabled_flag=disabled_flag,owned_partition=partition)
+    regions=[(actions.ec.va(r),actions.ec.raw(r))for r in rows]
+    positive=delegated_positive_program(regions,actions.ec.va(count),barrier=base+barrier)
+    boolean=primitive.derive(image,positive['booleanTargetVa'],'bool',offsets)
+    usage=derive_typed_usage_context(image,positive['arrayContextInstructionVa']-base,label='interactiveMountOptional.ReadArray')
+    array=derive_array(image,pins,typed_request=usage,call_target=positive['arrayTargetVa'])
+    need('own-independent-inner-array-source',array['schema']=='endfield.interactive-mount-point-array-source.v1'
+        and array['nativeInputs']==pins and array['resultAbi']=='rax'
+        and array['arrayReaderTargetRva']==positive['arrayTargetVa']-base and array['initiallyNullArrayRequired']is True)
+    allocators=[]
+    for i,row in enumerate(rows[:-1]):
+        if len(actions.ec.raw(row))!=7 or actions.ec.raw(row)[:3]!=bytes.fromhex('488b0d')or actions.ec.raw(rows[i+1])[:1]!=b'\xe8':continue
+        u=derive_typed_usage_context(image,actions.ec.va(row)-base,label='interactiveMountOptional.allocation')
+        if(u.get('tag'),u.get('typeName'))==(1,wrapper.name):allocators.append(actions.control_transfer(rows[i+1])['target'])
+    need('one-current-wrapper-allocator',len(set(allocators))==1);allocate=allocators[0];programs=[]
+    for existing,ff in((False,False),(True,False),(False,True),(True,True)):
+        prefix=prefix_program(rows,entry,header,base=base,barrier=base+barrier,existing=existing,ff=ff,
+            wrapper_name=wrapper.name,allocate=allocate)
+        if prefix['allocation']is not None:
+            u=derive_typed_usage_context(image,prefix['allocation']['usageInstruction'][0],label='interactiveMountOptional.selectedAllocation')
+            need('same-selected-wrapper',(u.get('tag'),u.get('typeName'))==(1,wrapper.name));prefix['allocation']['typedRequest']=u
+        path=prefix.pop('selectedRows')+([]if ff else selected_rows(rows,positive['selectedBytes']))
+        frame=readers.frame_program(path,base=base,header_local=header.get('headerLocalDisplacement'),tail_barrier=base+barrier)
+        programs.append(dict(**prefix,frame=frame,selectedProgram=[actions.ec.site(r,base)for r in path]))
+    formatter=life._concrete_formatter(image,ctx,wrapper,mm['Deserialize'],pins=pins)
+    _publication_gate(image,pins)
+    return dict(schema='endfield.interactive-mount-optional-source.v1',nativeInputs=pins,typeName=TYPE,wrapperName=wrapper.name,
+        layout=layout,header=header,codeWindows=windows,positiveProgram=positive,programs=programs,
+        booleanSource=boolean,arraySource=array,formatterSource=formatter,completeSelectedCallerAdmitted=True,
+        childGrammarAdmitted=False,wholeOwnerAdmitted=False,formatterEntry=False,runtimeProviderSelectionObserved=False)
+
+
 def derive(image,pins,wrapper,targets,barrier,disabled_flag):
     from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext
     from scripts.game_data.memorypack import generated_lifecycle_sources as life,pointer_param as pointer
-    result=_complete(image,pins,wrapper,targets,barrier,disabled_flag)
+    try:result=_complete(image,pins,wrapper,targets,barrier,disabled_flag)
+    except ValueError:return _derive_delegated(image,pins,wrapper,targets,barrier,disabled_flag)
     def formatter_source(image,wrapper,reader,method,body):
         proof=_complete(image,pins,wrapper,targets,barrier,disabled_flag,formatter_method=method,body=body)
         return dict(completeSelectedFormatterAdmitted=True,childGrammarAdmitted=False,

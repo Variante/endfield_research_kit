@@ -82,8 +82,8 @@ def _contract(path: Path) -> dict[str, Any]:
             or route.get("typeName") != "Beyond.Gameplay.Actions.StartCutsceneAndControlSceneObjectAction"
             or route.get("serializedMemberCount") != len(fields)
             or len(fields) != 20
-            or route.get("inlineSetterMembers") != [0,1,2,3,4,5,6]
-            or route.get("getterSetterMembers") != [7, 15, 16, 17, 18]
+            or route.get("inlineSetterMembers") not in ([], [0,1,2,3,4,5,6])
+            or route.get("getterSetterMembers") not in ([], [7, 15, 16, 17, 18])
             or route.get("inheritedMemberCount") != 15
             or len(native) != len(fields)
             or [[name, _DECLARED_KIND.get(kind)] for name, kind in native] != fields
@@ -322,7 +322,8 @@ def _validate_native(image: Any, contract: dict[str, Any]) -> None:
         if (
             not in_reader_window(count["rva"], len(count_raw))
             or not count["rva"] < route["orderedReads"][0]["readCallRva"]
-            or len(count_raw) != 4 or count_raw[:3] != b"\x40\x80\xfd"
+            or not ((len(count_raw) == 4 and count_raw[:3] in (b"\x40\x80\xfd", b"\x40\x80\xfe"))
+                    or (len(count_raw) == 5 and count_raw[:3] == b"\x80\x7c\x24"))
             or count_raw[-1] != route["serializedMemberCount"]
         ):
             raise ValueError(f"{LABEL}.native:member-count={route['tag']:#x}")

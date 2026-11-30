@@ -22,7 +22,7 @@ def derive(image,pins,parent):
 def empty_clear(regions,entry,*,registered):
  from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
  if type(registered)is not bool:raise ValueError('stringListParam.clear-profile')
- g=BytesPath(regions,entry);g.take('4057','4883ec30','8b7918','33d2','ff411c','895118','85ff');g.branch('0f8e',True) if registered else g.branch('7f',False,1);g.take('4883c430','5f','c3')
+ g=BytesPath(regions,entry);g.take('4057','4883ec30','8b7918','33d2','ff411c','895118','85ff');g.branch('0f8e',True) if registered and g.bytes.get(g.at)==0x0f else g.branch('7f',False,1);g.take('4883c430','5f','c3')
  return dict(selectedBytes=g.seen,previousCount=0,storedCount=0,countSlot=24,versionSlot=28,itemsUntouched=True,normalReturn=True,condition='Valid typed matching reference-shared List with prior count exactly zero; complete ordinary return, no helper or element/array access. Positive prior size is outside this source profile.')
 
 

@@ -23,12 +23,14 @@ def fingerprint(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest().upper()
 
 
-def project(component,pins,reader_method,*,image_base):
+def project(component,pins,reader_method,*,image_base,expected_tag=None):
     """Validate the complete dedicated source; pure projection is not admission."""
     name=component.get('wrapperName')
     if name not in NAMES:return NotImplemented
-    family,tag,original=NAMES[name]
-    need('exact-owned-nominal',bool(pins)and component.get('family')==family and component.get('tag')==tag
+    family,default_tag,original=NAMES[name]
+    tag=default_tag if expected_tag is None else expected_tag
+    need('exact-owned-nominal',bool(pins)and type(tag)is int and tag>=0
+        and component.get('family')==family and component.get('tag')==tag
         and component.get('wrappedType')==original and component.get('memberCount')==0
         and component.get('wrapperNullAdmitted')is True
         and component.get('originalRegistrationRequiredByThisCaller')is False)
@@ -97,11 +99,13 @@ def derive_current(image,pins):
         and len(source['components'])==len(NAMES))
     ctx=NativeReferenceContext(image);wrappers={w.name:w for w in image.memorypack_wrappers.values()};rows=[]
     for component in source['components']:
-        name=component['wrapperName'];original=NAMES[name][2]
+        name=component['wrapperName'];family,_old_tag,original=NAMES[name]
+        switch_tags=[e['tag']for e in source.get('switches',{}).get(family,{}).get('entries',[])if e.get('wrapperName')==name]
+        need('one-own-switch-tag',len(switch_tags)==1 and type(switch_tags[0])is int and switch_tags[0]>=0,(name,switch_tags))
         need('actual-reference-original',ctx.is_value_type(original)is False,original)
         method=pointer_param.methods(image,wrappers[name])['Deserialize']
         entry=[method.index,name,'Deserialize',image.method_pointer_va(method)-image.pe.image_base]
-        row=project(component,pins,entry,image_base=image.pe.image_base)
+        row=project(component,pins,entry,image_base=image.pe.image_base,expected_tag=switch_tags[0])
         rows.append(dict(row,completeSelectedSourceAdmitted=True,nativeAttributionProved=True,
             retainedSourceProofEqualityClaimed=False))
     _publication_gate(image,pins)

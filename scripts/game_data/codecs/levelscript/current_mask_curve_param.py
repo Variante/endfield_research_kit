@@ -8,14 +8,20 @@ SCHEMA = 'endfield.levelscript-mask-curve-capability.v1'
 TYPE = 'Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.CommonMaskBlendData>'
 
 
+_MASK_ORDERS = {
+    6: ['audioBlackScreenBehaviour', 'curve', 'fadeInDuration', 'fadeOutDuration', 'maskType', 'useCurve'],
+    7: ['audioBlackScreenBehaviour', 'curve', 'customMaskType', 'fadeInDuration', 'fadeOutDuration', 'maskType', 'useCurve'],
+}
+
+
 def validate(cap):
     from scripts.game_data.memorypack.skill_animation_curve_codec import require_capability
     if (not isinstance(cap, dict) or cap.get('schema') != SCHEMA or cap.get('typeName') != TYPE
             or type(cap.get('memberCount')) is not int or cap['memberCount'] != 4
-            or type(cap.get('maskMemberCount')) is not int or cap['maskMemberCount'] != 6
+            or type(cap.get('maskMemberCount')) is not int or cap['maskMemberCount'] not in _MASK_ORDERS
             or type(cap.get('audioRawBytes')) is not int or cap['audioRawBytes'] != 16
             or cap.get('fieldOrder') != ['constValue', 'idRef', 'paramSource', 'path']
-            or cap.get('maskFieldOrder') != ['audioBlackScreenBehaviour', 'curve', 'fadeInDuration', 'fadeOutDuration', 'maskType', 'useCurve']
+            or cap.get('maskFieldOrder') != _MASK_ORDERS[cap['maskMemberCount']]
             or cap.get('pathEncoding') != 'int32-pool-index'
             or any(cap.get(k) is not True for k in ('positiveMaskAndCurveAdmitted', 'rawBooleanBytePreserved',
                 'rawFloatBitsPreserved', 'actualCurveCallbackEqualsProvedChildRequired'))
@@ -76,7 +82,7 @@ def read(reader, field, cap):
     marker = reader.number('<B', field + '.constValue.memberCount')
     value = None
     if marker != 255:
-        if marker != 6:
+        if marker != cap['maskMemberCount']:
             raise ValueError(field + ':mask-member-count')
         at = reader.offset
         reader.need(16, field + '.audio')
@@ -87,11 +93,12 @@ def read(reader, field, cap):
             number = struct.unpack_from('<' + spec['format'], raw, spec['offset'])[0]
             audio[spec['name']] = (number if not isinstance(number, float) or math.isfinite(number) else None)
         curve = _curve(reader, field + '.curve', cap['curveCapability'])
+        extra = dict(customMaskType=reader.number('<i', field + '.customMaskType')) if cap['maskMemberCount'] == 7 else {}
         fade_in = _float(reader, field + '.fadeInDuration')
         fade_out = _float(reader, field + '.fadeOutDuration')
         kind = reader.number('<i', field + '.maskType')
         use = reader.number('<B', field + '.useCurve')
-        value = dict(audioBlackScreenBehaviour=audio, curve=curve, fadeInDuration=fade_in,
+        value = dict(audioBlackScreenBehaviour=audio, curve=curve, **extra, fadeInDuration=fade_in,
                      fadeOutDuration=fade_out, maskType=kind, useCurve=bool(use), useCurveRawByte=use)
     return dict(value=value, idRef=reader.number('<i', field + '.idRef'),
                 paramSource=reader.number('<i', field + '.paramSource'), path=reader.string(field + '.path'))

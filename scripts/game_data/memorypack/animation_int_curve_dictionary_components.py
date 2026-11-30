@@ -93,4 +93,4 @@ def _derive_on_curve(image,pins,*,typed_request,call_target,curve,count_limit=40
 def derive(image,pins,*,typed_request,call_target,count_limit=4096):
     from scripts.game_data.memorypack.skill_animation_curve_sources import derive as curve
     return _derive_on_curve(image,pins,typed_request=typed_request,call_target=call_target,
-        curve=curve(image,pins),count_limit=count_limit)
+        curve=curve(image,pins,count_limit=count_limit),count_limit=count_limit)

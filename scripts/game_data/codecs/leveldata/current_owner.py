@@ -220,7 +220,8 @@ class Reader(GraphReader):
                             or(binding['readerMethodDefinition'],binding['sourceTargetRva'])!=(proved['readerMethodDefinition'],proved['sourceTargetRva'])):
                         self.refuse(name,'current-function-area-specific-parent-profile')
                     if self.condition_cap is None:self.refuse(name,'current-function-area-owning-condition-profile-required')
-                    entry=specific['routes']['14']['capability']['childCapabilities'][ENTRY_CAP]
+                    toast_tag=str(next(k for k,v in specific_source.CHILDREN.items()if v.endswith('+SceneToastUIData')))
+                    entry=specific['routes'][toast_tag]['capability']['childCapabilities'][ENTRY_CAP]
                     from scripts.game_data.codecs.leveldata.current_function_specific_complex import condition_for_reader
                     condition_for_reader(self,entry['childCapabilities'][CONDITION_CAP])
                     specific_child=lambda field,cap=specific:specific_codec.read(self,field,cap)

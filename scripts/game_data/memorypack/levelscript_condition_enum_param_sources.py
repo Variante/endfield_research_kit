@@ -110,7 +110,11 @@ def derive_one(image,pins,*,type_name):
             nativeInputs=dict(pins),nominal=nominal,sourceAdmitted=False,canonicalAdapterAdmitted=False,
             parentFieldAdmitted=False,wholeOwnerAdmitted=False)
     from scripts.game_data.memorypack.levelscript_bitset_param_sources import TYPES as INLINE_ENUMS
-    if type_name in INLINE_ENUMS:
+    deser_methods=[m for m in image.metadata.methods_for(image.metadata.types[nominal['wrapperTypeDefinition']])
+                   if image.metadata.string(m.name_index)=='Deserialize']
+    use_inline=(type_name in INLINE_ENUMS and len(deser_methods)==1
+                and image.pe.bytes_at_va(image.method_pointer_va(deser_methods[0]),3)==b'\x48\x8b\xc4')
+    if use_inline:
         from scripts.game_data.memorypack.levelscript_bitset_param_sources import derive as derive_bitset
         proof=derive_bitset(image,pins,type_name=type_name)
         need('same-owned-inline-enum-nominal',proof.get('typeName')==type_name

@@ -16,22 +16,28 @@ from scripts.game_data.il2cpp.rgctx_symbols import ContextSymbols,validate_claim
 from scripts.game_data.il2cpp.formatter_composition import validate_typed_usage_context,validate_registered_formatter_composition
 from scripts.game_data.il2cpp.formatter_registration import validate_eager_wrap_registration
 from scripts.game_data.il2cpp.zero_wrapper_programs import prove_zero_wrapper_forwarder
+from scripts.game_data.il2cpp.field_events import setter_transfer
 from scripts.game_data.il2cpp.formatter_value_paths import deserialize_slot
 from scripts.game_data.il2cpp.protocol import runtime_type_field_offsets
 from scripts.game_data.levelscript_family_regenerate import Build
 from scripts.game_data.memorypack import levelscript_interactive_sources as source,scalar_param_native as scalar,primitive_param,pooled_source_helper,reference_adapter_sources as reference,int_list_sources,lang_key_list_sources
 from scripts.game_data.memorypack.vector_layout import vector_recorder
+from scripts.game_data.memorypack.levelscript_interactive_events import element_events_program
+from scripts.game_data.il2cpp.ordered_events import leaf_rows
+from scripts.game_data.il2cpp.formatter_value_paths import jump_thunks
 from scripts.game_data.memorypack.record_sources import typed_source_context
 from scripts.game_data.memorypack.read_value_reference_sources import validate_read_value_context
 from scripts.game_data.memorypack.list_reference_sources import validate_list_element_context
 from scripts.game_data.levelscript_param_list_native import _validate_native as graph_validate
 from scripts.game_data.levelscript_int_list_native import _validate_native as int_validate
 CONTRACT_PATH=CONTRACTS_DIR/'levelscript_interactive_native.json'
-SCHEMA='endfield.levelscript-interactive-pooled-native.v2'
+SCHEMA='endfield.levelscript-interactive-pooled-native.v3'
 KIND='LevelScriptData.interactives.sparse'
 LABEL='levelscriptInteractiveNative'
 def need(check,expected,actual):scalar.need(LABEL,check,expected,actual)
 def _validate_native(image,fact):
+ with jump_thunks(image):return _validate_native_body(image,fact)
+def _validate_native_body(image,fact):
  base=image.pe.image_base;ctx=NativeReferenceContext(image);md=image.metadata;build=Build(image,fact['nativeInputs']);entries=GenericEntries(image);w=build.wrappers[fact['wrapper']];fields=[]
  for m in w.members:
   owner=build.wrappers[m.declaring_wrapper].wrapped_type;fields.append(dict(name=m.name,typeName=m.declared_type,owner=owner,field=list(ctx.field(owner+'::'+m.name)),kind=m.kind,declaringWrapper=m.declaring_wrapper))
@@ -45,13 +51,15 @@ def _validate_native(image,fact):
  for name,record in fact['sources'].items():
   windows=record['windows'];image.check_windows(windows,label=LABEL+'.'+name)
   if record['ownership']=='completeUnwindFamily':need('complete-owned-'+name,sorted((p['startRva'],p['endRva'])for p in windows),sorted(tuple(p['runtimeTriple'][:2])for p in image.unwind_index.family(record['entryRva'])['ranges']))
+  elif record['ownership']=='leafReturnExtent':
+   rows=leaf_rows(image,record['entryRva']);need('leaf-owned-'+name,[(record['entryRva'],int(rows[-1]['va'],16)-base+1)],[(p['startRva'],p['endRva'])for p in windows])
   elif record['ownership']!='selectedCollectorDisabledReturnPrefix':raise ValueError(LABEL+'.source-ownership:'+name)
   bodies[name]=([(base+p['startRva'],image.pe.bytes_at_va(base+p['startRva'],p['endRva']-p['startRva']))for p in windows],base+record['entryRva'])
  s={k:base+v for k,v in fact['symbols'].items()};offsets=scalar.reader_offsets(image,LABEL);reader=ctx.index.types['MemoryPack.MemoryPackReader'];offsets['totalLength']=runtime_type_field_offsets(md,image.pe,image.registration,reader.index)['totalLength']-16;need('reader-fields',fact['readerFields'],offsets);p={}
- p['element']=[source.element_program(*bodies['element'],s,fields,null=n,new=c)for n in(False,True)for c in(False,True)]
+ rv=fact['symbols'];holders={f['name']:f['field'][2]for f in fact['holderFields']};p['element']=[element_events_program(image,fact['sources']['element']['entryRva'],fields,rv,reader=dict(currentPtr=offsets['currentPtr'],bufferLength=offsets['bufferLength']),holder_base=holders['__instance'],holder_cache=holders['__realInstance'],cache_getter=fact['sources']['getter']['entryRva'],base_owner='Beyond.Gameplay.LevelEntityData',cache_owner=w.wrapped_type)]
  ds=dict(s,constructor=s['dictionaryConstructor']);p['uintDictionary']=[source.dictionary_u32_program(*bodies['uintDictionary'],ds,count=-1)]+[source.dictionary_u32_program(*bodies['uintDictionary'],ds,count=n,new=v)for n in(0,1)for v in(False,True)];p['intDictionary']=[source.dictionary_i32_program(*bodies['intDictionary'],s,offsets,count=n,new=v)for n in(-1,0,1,2)for v in(False,True)]
- p['header']=source.dictionary_header_program(*bodies['header'],offsets);p['uintDispatch']=source.u32_dispatch_program(*bodies['uintDispatch'],s,offsets);p['uintCallback']=source.unmanaged_u32_program(*bodies['uintCallback'],s,offsets);p['intCallback']=int_list_sources.integer(*bodies['intCallback'],offsets);p['keyProvider']=source.key_provider_program(*bodies['keyProvider'],s);p['enumKeyProvider']=source.enum_key_provider_program(*bodies['enumKeyProvider'],s);p['valueProvider']=lang_key_list_sources.wrapper_provider_program(*bodies['valueProvider'],s);p['readValue']=source.read_value_reference_program(*bodies['readValue'],s);p['keyBackendForward']=source.key_backend_forward_program(*bodies['keyBackendForward'],s['backend']);p['dictionaryConstructor']=[source.dictionary_capacity_program(*bodies['dictionaryConstructor'],s,positive=v,same_comparer=e)for v in(False,True)for e in(False,True)];p['dictionaryAdd']=source.dictionary_add_program(*bodies['dictionaryAdd'],s)
- p['wrapperConstructor']=[source.wrapper_constructor_program(*bodies['wrapperConstructor'],s,default_comparer_null=v)for v in(False,True)];p['create']=source.wrapper_create_program(*bodies['create'],s);p['baseSetter']=source.base_setter_program(*bodies['baseSetter'],s['barrier']);p['getter']=source.getter_coherent_program(*bodies['getter']);p['barrier']=source.collector_disabled_program(*bodies['barrier']);p['parent']=source.parent_program(bodies['parent'][0],base+fact['parentEntryRva'],s['packable'],ctx.field('Beyond.Gameplay.LevelScriptData::interactives')[2]);source.parent_aliases(image,bodies['parent'][0],p['parent']['readCall'])
+ p['header']=source.dictionary_header_program(*bodies['header'],offsets);p['uintDispatch']=source.u32_dispatch_program(*bodies['uintDispatch'],s,offsets);p['uintCallback']=source.unmanaged_u32_program(*bodies['uintCallback'],s,offsets);p['intCallback']=int_list_sources.integer(*bodies['intCallback'],offsets);p['keyProvider']=source.key_provider_program(*bodies['keyProvider'],s);p['enumKeyProvider']=source.enum_key_provider_program(*bodies['enumKeyProvider'],s);p['valueProvider']=lang_key_list_sources.wrapper_provider_events_program(image,fact['sources']['valueProvider']['entryRva'],s);p['readValue']=source.read_value_reference_events_program(image,fact['sources']['readValue']['entryRva'],s);p['keyBackendForward']=source.key_backend_forward_program(*bodies['keyBackendForward'],s['backend']);p['dictionaryConstructor']=[source.dictionary_capacity_program(*bodies['dictionaryConstructor'],s,positive=v,same_comparer=e)for v in(False,True)for e in(False,True)];p['dictionaryAdd']=source.dictionary_add_program(*bodies['dictionaryAdd'],s)
+ p['wrapperConstructor']=[source.wrapper_constructor_events_program(image,fact['sources']['wrapperConstructor']['entryRva'],fact['sources']['originalConstructor']['entryRva'],s)];p['create']=source.wrapper_create_program(*bodies['create'],s);p['baseSetter']=source.base_setter_events_program(image,fact['sources']['baseSetter']['entryRva'],s);p['getter']=source.getter_coherent_program(*bodies['getter']);p['barrier']=source.collector_disabled_program(*bodies['barrier']);p['parent']=setter_transfer(image,fact['sources']['parent']['entryRva'],fact['parentEntryRva'],read_target=fact['symbols']['packable'],holder=fact['wrapperHolder'] if 'wrapperHolder' in fact else 16);need('parent-field-offset',ctx.field('Beyond.Gameplay.LevelScriptData::interactives')[2],p['parent']['fieldOffset']);need('parent-barrier',fact['symbols']['barrier'],p['parent']['barrier'])
  recorder=vector_recorder(image);scalar.integer_source(image,recorder(s['qword']-base),offsets,LABEL+'.qword',width=8);scalar.boolean_source(image,recorder(s['bool']-base),offsets,LABEL+'.bool');primitive_param.single_source(image,recorder(s['float']-base),offsets);scalar.advance_source(image,recorder(s['advance']-base,fragments=True),offsets,LABEL+'.advance');pooled_source_helper.validate_on_image(image,s['pool'],fact['nativeInputs'])
  for enum in fact['enums']:need('enum',enum,build.derive_enum(enum))
  for name,boxed,native,expected in fact['valueLayouts']:
@@ -99,7 +107,8 @@ def validate(*,game_root=None,gameassembly=None,metadata=None,contract_path=CONT
   if gate.status!='validated':return dict(status=gate.status,codecKinds=[],failedGate='installed_native_inputs',detail=gate.detail)
   failed=pooled_source_helper.check_unity_input(gate.gameassembly,pins)
   if failed:return dict(codecKinds=[],**failed)
-  proof=_validate_native(open_native_image(gate.gameassembly,gate.metadata),fact);need('selected-programs',fact['programs'],proof);after=check_installed_native_inputs(pins['GameAssembly.dll'],pins['global-metadata.dat'],gameassembly=gate.gameassembly,metadata=gate.metadata)
+  image=open_native_image(gate.gameassembly,gate.metadata)
+  proof=_validate_native(image,fact);need('selected-programs',fact['programs'],proof);after=check_installed_native_inputs(pins['GameAssembly.dll'],pins['global-metadata.dat'],gameassembly=gate.gameassembly,metadata=gate.metadata)
   if after.status!='validated':return dict(status=after.status,codecKinds=[],detail='Native inputs changed: '+after.detail)
   failed=pooled_source_helper.check_unity_input(gate.gameassembly,pins)
   if failed:return dict(codecKinds=[],**failed)

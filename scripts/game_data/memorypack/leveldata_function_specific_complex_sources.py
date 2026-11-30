@@ -12,8 +12,9 @@ from scripts.game_data.memorypack.leveldata_extended_record_sources import STRIN
 from scripts.game_data.memorypack import leveldata_lang_key_components as language
 from scripts.game_data.memorypack import leveldata_condition_components as conditions
 from scripts.game_data.memorypack import leveldata_vector3_list_sources as vectors
+from scripts.game_data.memorypack import levelscript_module_entity_list_components as entity_lists
 
-TAGS=(9,14,15,16)
+TAGS=(8,10,15,16,17)
 ENTRY='Beyond.Gameplay.LevelFunctionAreaData+SceneToastRuntimeEntry'
 ENTRIES='System.Collections.Generic.List`1<'+ENTRY+'>'
 ENTRY_LIST_CAP='story-scene-toast-entry-list'
@@ -22,23 +23,24 @@ ULONGS='System.Collections.Generic.List`1<ulong>'
 ULONG_CAP='story-uint64-list'
 LIMIT=4096
 PLANS={
- CHILDREN[9]:(('entityTypes','Beyond.Gameplay.Core.HideEntityTypeMask','scalar32'),
+ CHILDREN[8]:(('enemyList',entity_lists.TYPE,'entity-ptr-list'),),
+ CHILDREN[10]:(('entityTypes','Beyond.Gameplay.Core.HideEntityTypeMask','scalar32'),
   ('logicIdWhitelist',ULONGS,'uint64-list'),('npcTypes','Beyond.Gameplay.Core.HideNpcTypeMask','scalar32'),
   ('proxyWhitelist',STRINGS,'pooled-string-list')),
- CHILDREN[14]:(('conditionalEntries',ENTRIES,'scene-entry-list'),('depthText',language.TYPE,'lang-key'),
+ CHILDREN[15]:(('conditionalEntries',ENTRIES,'scene-entry-list'),('depthText',language.TYPE,'lang-key'),
   ('mainTitle',language.TYPE,'lang-key'),('priority','Beyond.Gameplay.ELevelAreaPriority','scalar32'),
   ('saveId','int','scalar32'),('subTitle',language.TYPE,'lang-key')),
- CHILDREN[15]:(('enterSummonRadius','float','float32-bits'),('inOutZoneTolerance','float','float32-bits'),
+ CHILDREN[16]:(('enterSummonRadius','float','float32-bits'),('inOutZoneTolerance','float','float32-bits'),
   ('specifyTeammatePositions','bool','bool-byte'),('specifyTeammateRotations','bool','bool-byte'),
   ('teammateLookAtPoints',vectors.LIST,'vector3-list'),('teammatePositions',vectors.LIST,'vector3-list')),
- CHILDREN[16]:(('defaultOn','bool','bool-byte'),('npcProxyIds',STRINGS,'pooled-string-list'),
+ CHILDREN[17]:(('defaultOn','bool','bool-byte'),('npcProxyIds',STRINGS,'pooled-string-list'),
   ('showEnterToast','bool','bool-byte'),('showLeaveToast','bool','bool-byte')),
  ENTRY:(('condition',conditions.TYPE,'condition-runtime'),('depthText',language.TYPE,'lang-key'),
   ('entryLocalId','int','scalar32'),('mainTitle',language.TYPE,'lang-key'),('saveId','int','scalar32'),
   ('subTitle',language.TYPE,'lang-key')),
 }
 OPERATIONS={'uint64-list':ULONG_CAP,'pooled-string-list':STRING_CAP,'vector3-list':vectors.CAP,
- 'scene-entry-list':ENTRY_LIST_CAP,'condition-runtime':conditions.CAP,'lang-key':language.CAP}
+ 'scene-entry-list':ENTRY_LIST_CAP,'entity-ptr-list':entity_lists.CAP,'condition-runtime':conditions.CAP,'lang-key':language.CAP}
 
 
 def bind_program(name,source,program,pending):
@@ -58,6 +60,7 @@ def bind_program(name,source,program,pending):
 def bind_collection(pins,join,child,capability):
     from scripts.game_data.memorypack.leveldata_extended_record_sources import bind_strings
     if capability==STRING_CAP:return bind_strings(pins,join,child,capability)
+    if capability==entity_lists.CAP:return entity_lists.bind_request(pins,join,child,capability)
     allowed={ULONG_CAP:(ULONGS,'ulong',8),vectors.CAP:(vectors.LIST,vectors.TYPE,12),ENTRY_LIST_CAP:(ENTRIES,ENTRY,None)}
     if capability not in allowed:raise ValueError('storySpecificComplex.closed-list-capability')
     typename,element,width=allowed[capability];cap=child.get('capabilities',{}).get(capability,{})
@@ -92,7 +95,7 @@ def derive(image,pins):
     need=lambda k,e,a:scalar.need('storySpecificComplex',k,e,a)
     _publication_gate(image,pins);base=image.pe.image_base;ctx=NativeReferenceContext(image)
     wrappers={w.wrapped_type:w for w in image.memorypack_wrappers.values()if w.wrapped_type in PLANS}
-    need('exact-five-current-wrappers',set(PLANS),set(wrappers))
+    need('exact-six-current-wrappers',set(PLANS),set(wrappers))
     names=(ENTRY,*(CHILDREN[tag]for tag in TAGS))
     generated=generated_reader_sources.derive_many(image,pins,[wrappers[name].name for name in names])
     condition=conditions.derive(image,pins)
@@ -117,6 +120,12 @@ def derive(image,pins):
                 references[conditions.TYPE]=(conditions.CAP,'condition-runtime',conditions.CAP)
                 reference_children[conditions.TYPE]=dict(nativeInputs=pins,capabilities={conditions.CAP:condition['capability']})
                 child_caps[conditions.CAP]=condition['capability'];continue
+            if kind=='entity-ptr-list':
+                proof=entity_lists.derive(image,pins,typed_request=usage,call_target=target)
+                cap=proof['capabilities'][entity_lists.CAP]
+                collections[declared]=(key,kind,key);children[index]=proof
+                child_caps[key]=cap;child_proofs[read['fieldName']]=dict(source=read,typedRequest=usage,component=proof)
+                continue
             if kind=='uint64-list':
                 proof=derive_ulong_list_component(image,pins,typed_request=usage,call_target=target,count_limit=LIMIT)
                 cap={k:v for k,v in proof.items()if k not in('proof','typedRequest','typedBinding','closedCarrier','evidenceBoundary')}

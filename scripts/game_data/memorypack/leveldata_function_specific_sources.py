@@ -15,9 +15,9 @@ TYPE='Beyond.Gameplay.LevelFunctionAreaData+FunctionAreaSpecificData'
 CAP='story-function-specific'
 LABEL='storyFunctionSpecific'
 CHILD_NAMES=('AmbienceCameraData','BlightMiasmaAreaData','BlockAIBarkData','CameraAddControlStateData',
-    'CameraLookAtData','CameraVolumeData','CarryTagZoneData','DitherFactoryZoneData','ForbidGeneralAbilityZoneData',
-    'HideEntityByTypeParams','HideNpcInRangeParams','RadioTriggerZoneData','RepatriateZoneData','RopeCameraData',
-    'SceneToastUIData','StopTeammateFollowZoneData','StorySafeZone','VisitLocStatData')
+    'CameraLookAtData','CameraVolumeData','CarryTagZoneData','DitherFactoryZoneData','EnemyReturnToBornZoneData',
+    'ForbidGeneralAbilityZoneData','HideEntityByTypeParams','HideNpcInRangeParams','RadioTriggerZoneData',
+    'RepatriateZoneData','RopeCameraData','SceneToastUIData','StopTeammateFollowZoneData','StorySafeZone','VisitLocStatData')
 CHILDREN={tag:'Beyond.Gameplay.LevelFunctionAreaData+'+name for tag,name in enumerate(CHILD_NAMES)}
 
 
@@ -52,7 +52,7 @@ def derive_transport(image,pins):
     entry=image.method_pointer_va(fm);body=pointer.owned(image,entry)
     switch=read_union_switch(image,wrapper.name,wrappers=wrappers)
     need('actual-slot5-and-switch',entry,int(switch['dispatcherVa'],16))
-    need('exact-nominal-family',list(range(18)),[r['tag']for r in switch['entries']])
+    need('exact-nominal-family',list(range(19)),[r['tag']for r in switch['entries']])
     need('exact-tag-to-original',list(CHILDREN.values()),[by_name[r['wrapperName']].wrapped_type for r in switch['entries']])
     table=int(switch['tableVa'],16);header=_header_target(body,'table-rdi');hs=pointer.owned(image,header)
     headers={m:enclosing_header(hs['regions'],header,scalar.reader_offsets(image,LABEL),marker=m)for m in('short','false')}
@@ -74,8 +74,8 @@ def derive_transport(image,pins):
         tag=selected['tag'];child=by_name[selected['wrapperName']];slot=table+4*tag;word=image.pe.u32_at_va(slot)
         need('unsigned-table-target:'+str(tag),base+word,int(selected['targetVa'],16))
         need('direct-owned-case-target',selected['targetVa'],selected['bodyVa'])
-        program=table_program(body['regions'],entry,symbols,profile='table-rdi',tag=tag,count=18,
-            hot=12,table=table,selected=int(selected['bodyVa'],16))
+        program=table_program(body['regions'],entry,symbols,profile='table-rdi',tag=tag,count=19,
+            hot=13,table=table,selected=int(selected['bodyVa'],16))
         usage=derive_typed_usage_context(image,program['childUsage']['instruction']-base,label=LABEL+'.closedWrapper')
         typed=bind_typed_read(image,usage,method_name='ReadPackable',argument=child.name,kind=18,reference=True)
         need('same-reviewed-actual-reference-source-definition',clone['equivalentMethod'][0],typed['methodDefinition'])
@@ -83,8 +83,8 @@ def derive_transport(image,pins):
             typedRequest=usage,typedArgument=typed,tableEntry=dict(rva=slot-base,rawHex=word.to_bytes(4,'little').hex().upper(),targetRva=word),
             originalLineage=_lineage(ctx,md,child.wrapped_type,TYPE),wrapperLineage=_lineage(ctx,md,child.name,wrapper.name),
             concreteOriginalAdapterUsed=False,concreteChildGrammarAdmitted=False))
-    null=table_program(body['regions'],entry,symbols,profile='table-rdi',tag=0,count=18,
-        hot=12,table=table,selected=int(switch['entries'][0]['bodyVa'],16),ff=True)
+    null=table_program(body['regions'],entry,symbols,profile='table-rdi',tag=0,count=19,
+        hot=13,table=table,selected=int(switch['entries'][0]['bodyVa'],16),ff=True)
     pair=derive_pair(image,TYPE,wrapper.name)
     def forwarder(selected_image,selected_pair,selected_wrapper):
         face,=selected_pair['composition']['interfaces']

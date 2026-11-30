@@ -2,9 +2,9 @@
   "schema": "endfield.levelscript-script-ptr-param-native.v1",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "codecKind": "Param<LevelScriptPtr>",
   "valueType": "Beyond.Gameplay.Core.LevelScriptPtr",
@@ -19,30 +19,30 @@
       "originalType": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Core.LevelScriptPtr>",
       "wrapperType": "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack",
       "window": {
-        "startRva": 80292562,
-        "endRva": 80292677,
-        "sha256": "4604AEF87A4491C19A0CCDD7BF4FEEAB4B3479EFF94C83CE7CADD3F9F9888645"
+        "startRva": 65319602,
+        "endRva": 65319717,
+        "sha256": "069DEAE3A9E4D9636EE435BAAC81F26A8CBD050AEC4E711C68B65F8DA9DF46C9"
       },
       "allocation": {
-        "instructionRva": 80292562,
-        "instructionHex": "488B0DFF06A90B",
-        "usageCellRva": 275919320,
-        "usageRawHex": "5FFD062000000000",
+        "instructionRva": 65319602,
+        "instructionHex": "488B0DDFC32D0B",
+        "usageCellRva": 252868248,
+        "usageRawHex": "0732062000000000",
         "tag": 1,
-        "typeIndex": 229039,
+        "typeIndex": 203011,
         "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Core.LevelScriptPtr>,Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack>",
-        "typeRawHex": "2034AB90010000000000150000000000"
+        "typeRawHex": "70E03C8F010000000000150000000000"
       },
       "constructor": {
-        "instructionRva": 80292595,
-        "instructionHex": "488B153E9CA90B",
-        "usageCellRva": 275957560,
-        "usageRawHex": "FFE511C000000000",
+        "instructionRva": 65319635,
+        "instructionHex": "488B15165B2E0B",
+        "usageCellRva": 252906992,
+        "usageRawHex": "A57D12C000000000",
         "tag": 6,
-        "methodSpecIndex": 586495,
+        "methodSpecIndex": 605906,
         "methodSpec": [
-          242568,
-          37554,
+          169295,
+          38597,
           -1
         ],
         "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
@@ -54,52 +54,52 @@
         "methodArguments": []
       },
       "key": {
-        "instructionRva": 80292615,
-        "instructionHex": "488B0502ADA80B",
-        "usageCellRva": 275896336,
-        "usageRawHex": "E5FA014000000000",
+        "instructionRva": 65319655,
+        "instructionHex": "488B059A722D0B",
+        "usageCellRva": 252847496,
+        "usageRawHex": "4B08024000000000",
         "tag": 2,
-        "typeIndex": 64882,
+        "typeIndex": 66597,
         "typeName": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Core.LevelScriptPtr>",
-        "typeRawHex": "D0C68C90010000000000150000000000"
+        "typeRawHex": "B03F458F010000000000150000000000"
       },
       "actualCalls": {
-        "allocation": 132640,
-        "objectCheck": 12576,
-        "constructor": 945312,
-        "typeFromHandle": 83483248,
-        "registerWrap": 92647504
+        "allocation": 346096,
+        "objectCheck": 14352,
+        "constructor": 931488,
+        "typeFromHandle": 67635216,
+        "registerWrap": 77749584
       },
       "helperMethods": {
         "typeFromHandle": [
-          394692,
+          328300,
           "System.Type",
           "GetTypeFromHandle",
-          83483248
+          67635216
         ],
         "registerWrap": [
-          550270,
+          458013,
           "MemoryPack.MemoryPackFormatterProvider",
           "RegisterWrap",
-          92647504
+          77749584
         ]
       },
       "constructorThunk": {
         "window": {
-          "startRva": 945312,
-          "endRva": 945324,
-          "sha256": "C8F70A63792E5563BEBC468CA692B593AC4E4D818D2808C89366558804E2689D"
+          "startRva": 931488,
+          "endRva": 931500,
+          "sha256": "843D52C45C4382903D2F1CBB5291DD7FAEBC78EBC79B7DF255AB178C44612B4F"
         },
         "context": {
-          "instructionRva": 945312,
-          "instructionHex": "488B15915A6410",
-          "usageCellRva": 275957560,
-          "usageRawHex": "FFE511C000000000",
+          "instructionRva": 931488,
+          "instructionHex": "488B1549D7040F",
+          "usageCellRva": 252906992,
+          "usageRawHex": "A57D12C000000000",
           "tag": 6,
-          "methodSpecIndex": 586495,
+          "methodSpecIndex": 605906,
           "methodSpec": [
-            242568,
-            37554,
+            169295,
+            38597,
             -1
           ],
           "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
@@ -110,7 +110,7 @@
           ],
           "methodArguments": []
         },
-        "sharedTargetRva": 106252544
+        "sharedTargetRva": 89475504
       }
     },
     "composition": {
@@ -118,13 +118,13 @@
         {
           "originalType": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Core.LevelScriptPtr>",
           "wrapperType": "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack",
-          "classInstantiation": 37554,
-          "adapterTypeIndex": 229039,
-          "keyTypeIndex": 64882,
-          "constructorMethodSpecIndex": 586495,
+          "classInstantiation": 38597,
+          "adapterTypeIndex": 203011,
+          "keyTypeIndex": 66597,
+          "constructorMethodSpecIndex": 605906,
           "constructorMethodSpec": [
-            242568,
-            37554,
+            169295,
+            38597,
             -1
           ]
         }
@@ -133,19 +133,19 @@
         {
           "originalType": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Core.LevelScriptPtr>",
           "wrapperType": "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack",
-          "wrapperDefinition": 50760,
-          "interfaceTypeIndex": 43893,
+          "wrapperDefinition": 26141,
+          "interfaceTypeIndex": 45086,
           "interfaceOffset": 4,
-          "getValueMethodIndex": 267494,
-          "formatterDefinition": 50759,
-          "formatterDeserializeMethodIndex": 267503
+          "getValueMethodIndex": 195062,
+          "formatterDefinition": 26140,
+          "formatterDeserializeMethodIndex": 195071
         }
       ],
       "genericContexts": [
         {
-          "definition": 47356,
+          "definition": 22621,
           "isMethod": false,
-          "token": 33554445,
+          "token": 33554448,
           "image": "MemoryPack.Beyond.dll",
           "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
           "methodName": null,
@@ -155,47 +155,47 @@
             {
               "relativeSlot": 0,
               "moduleEntryIndex": 4,
-              "entryVa": 6705636256,
-              "rawHex": "0300000000000000FCA1748F01000000",
+              "entryVa": 6684459456,
+              "rawHex": "0300000000000000D4E0378E01000000",
               "kind": 3,
-              "index": 173373,
+              "index": 179442,
               "methodSpec": [
-                242564,
-                36751,
+                169291,
+                37788,
                 -1
               ],
               "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
               "methodName": "ReadIsNull",
               "classArguments": [
                 {
-                  "name": "VAR[14700]",
-                  "typePointerVa": 6719547312,
-                  "rawHex": "6C390000000000000000130000000000",
+                  "name": "VAR[15534]",
+                  "typePointerVa": 6696334576,
+                  "rawHex": "AE3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14700,
-                    "parameterOffset": 54078904,
-                    "parameterRawHex": "161000005F928F000000000000000000",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15534,
+                    "parameterOffset": 47551936,
+                    "parameterRawHex": "F9100000129886000000000000000000",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 0,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                   }
                 },
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -207,50 +207,50 @@
             {
               "relativeSlot": 1,
               "moduleEntryIndex": 5,
-              "entryVa": 6705636272,
-              "rawHex": "0200000000000000F0A1748F01000000",
+              "entryVa": 6684459472,
+              "rawHex": "0200000000000000D0E0378E01000000",
               "kind": 2,
-              "index": 228236,
+              "index": 202202,
               "type": {
-                "name": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<VAR[14700],VAR[14701]>",
-                "typePointerVa": 6704834216,
-                "rawHex": "C86E1491010000000000150000000000",
+                "name": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<VAR[15534],VAR[15535]>",
+                "typePointerVa": 6684074072,
+                "rawHex": "3837A58F010000000000150000000000",
                 "definition": {
                   "name": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
-                  "typePointerVa": 6719765680,
-                  "rawHex": "FCB80000000000000000120000000000"
+                  "typePointerVa": 6697504320,
+                  "rawHex": "5D580000000000000000120000000000"
                 },
-                "classInstantiationIndex": 36751,
+                "classInstantiationIndex": 37788,
                 "classArguments": [
                   {
-                    "name": "VAR[14700]",
-                    "typePointerVa": 6719547312,
-                    "rawHex": "6C390000000000000000130000000000",
+                    "name": "VAR[15534]",
+                    "typePointerVa": 6696334576,
+                    "rawHex": "AE3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14700,
-                      "parameterOffset": 54078904,
-                      "parameterRawHex": "161000005F928F000000000000000000",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15534,
+                      "parameterOffset": 47551936,
+                      "parameterRawHex": "F9100000129886000000000000000000",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 0,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                     }
                   },
                   {
-                    "name": "VAR[14701]",
-                    "typePointerVa": 6721801952,
-                    "rawHex": "6D390000000000000000130000000000",
+                    "name": "VAR[15535]",
+                    "typePointerVa": 6697975392,
+                    "rawHex": "AF3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14701,
-                      "parameterOffset": 54078920,
-                      "parameterRawHex": "1610000069928F00D901020001000400",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15535,
+                      "parameterOffset": 47551952,
+                      "parameterRawHex": "F91000001C9886007D03020001000400",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 1,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -258,38 +258,38 @@
                   }
                 ]
               },
-              "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<VAR[14700],VAR[14701]>"
+              "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<VAR[15534],VAR[15535]>"
             },
             {
               "relativeSlot": 2,
               "moduleEntryIndex": 6,
-              "entryVa": 6705636288,
-              "rawHex": "0200000000000000D844748F01000000",
+              "entryVa": 6684459488,
+              "rawHex": "020000000000000040F4388E01000000",
               "kind": 2,
-              "index": 57267,
+              "index": 58800,
               "type": {
-                "name": "MemoryPack.MemoryPackFormatter`1<VAR[14700]>",
-                "typePointerVa": 6704607432,
-                "rawHex": "B05E9090010000000000150000000000",
+                "name": "MemoryPack.MemoryPackFormatter`1<VAR[15534]>",
+                "typePointerVa": 6681348496,
+                "rawHex": "9064498F010000000000150000000000",
                 "definition": {
                   "name": "MemoryPack.MemoryPackFormatter`1",
-                  "typePointerVa": 6719626848,
-                  "rawHex": "82540100000000000000120000000000"
+                  "typePointerVa": 6697359232,
+                  "rawHex": "AEE20000000000000000120000000000"
                 },
-                "classInstantiationIndex": 11908,
+                "classInstantiationIndex": 12243,
                 "classArguments": [
                   {
-                    "name": "VAR[14700]",
-                    "typePointerVa": 6719547312,
-                    "rawHex": "6C390000000000000000130000000000",
+                    "name": "VAR[15534]",
+                    "typePointerVa": 6696334576,
+                    "rawHex": "AE3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14700,
-                      "parameterOffset": 54078904,
-                      "parameterRawHex": "161000005F928F000000000000000000",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15534,
+                      "parameterOffset": 47551936,
+                      "parameterRawHex": "F9100000129886000000000000000000",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 0,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -297,52 +297,52 @@
                   }
                 ]
               },
-              "typeName": "MemoryPack.MemoryPackFormatter`1<VAR[14700]>"
+              "typeName": "MemoryPack.MemoryPackFormatter`1<VAR[15534]>"
             },
             {
               "relativeSlot": 3,
               "moduleEntryIndex": 7,
-              "entryVa": 6705636304,
-              "rawHex": "030000000000000038A2748F01000000",
+              "entryVa": 6684459504,
+              "rawHex": "0300000000000000C8E0378E01000000",
               "kind": 3,
-              "index": 173372,
+              "index": 179441,
               "methodSpec": [
-                242566,
-                36751,
+                169293,
+                37788,
                 -1
               ],
               "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
               "methodName": "DeserializeNotNull",
               "classArguments": [
                 {
-                  "name": "VAR[14700]",
-                  "typePointerVa": 6719547312,
-                  "rawHex": "6C390000000000000000130000000000",
+                  "name": "VAR[15534]",
+                  "typePointerVa": 6696334576,
+                  "rawHex": "AE3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14700,
-                    "parameterOffset": 54078904,
-                    "parameterRawHex": "161000005F928F000000000000000000",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15534,
+                    "parameterOffset": 47551936,
+                    "parameterRawHex": "F9100000129886000000000000000000",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 0,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                   }
                 },
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -354,31 +354,31 @@
             {
               "relativeSlot": 4,
               "moduleEntryIndex": 8,
-              "entryVa": 6705636320,
-              "rawHex": "0300000000000000F445748F01000000",
+              "entryVa": 6684459520,
+              "rawHex": "03000000000000005002398E01000000",
               "kind": 3,
-              "index": 535206,
+              "index": 553423,
               "methodSpec": [
-                550278,
+                458021,
                 -1,
-                42193
+                43357
               ],
               "typeName": "MemoryPack.MemoryPackFormatterProvider",
               "methodName": "GetFormatter",
               "classArguments": [],
               "methodArguments": [
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -389,33 +389,33 @@
             {
               "relativeSlot": 5,
               "moduleEntryIndex": 9,
-              "entryVa": 6705636336,
-              "rawHex": "02000000000000003045748F01000000",
+              "entryVa": 6684459536,
+              "rawHex": "020000000000000008F4388E01000000",
               "kind": 2,
-              "index": 237042,
+              "index": 211251,
               "type": {
-                "name": "MemoryPack.MemoryPackFormatter`1<VAR[14701]>",
-                "typePointerVa": 6705281192,
-                "rawHex": "58A61291010000000000150000000000",
+                "name": "MemoryPack.MemoryPackFormatter`1<VAR[15535]>",
+                "typePointerVa": 6683940632,
+                "rawHex": "887CA38F010000000000150000000000",
                 "definition": {
                   "name": "MemoryPack.MemoryPackFormatter`1",
-                  "typePointerVa": 6719626848,
-                  "rawHex": "82540100000000000000120000000000"
+                  "typePointerVa": 6697359232,
+                  "rawHex": "AEE20000000000000000120000000000"
                 },
-                "classInstantiationIndex": 42193,
+                "classInstantiationIndex": 43357,
                 "classArguments": [
                   {
-                    "name": "VAR[14701]",
-                    "typePointerVa": 6721801952,
-                    "rawHex": "6D390000000000000000130000000000",
+                    "name": "VAR[15535]",
+                    "typePointerVa": 6697975392,
+                    "rawHex": "AF3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14701,
-                      "parameterOffset": 54078920,
-                      "parameterRawHex": "1610000069928F00D901020001000400",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15535,
+                      "parameterOffset": 47551952,
+                      "parameterRawHex": "F91000001C9886007D03020001000400",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 1,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -423,35 +423,35 @@
                   }
                 ]
               },
-              "typeName": "MemoryPack.MemoryPackFormatter`1<VAR[14701]>"
+              "typeName": "MemoryPack.MemoryPackFormatter`1<VAR[15535]>"
             },
             {
               "relativeSlot": 6,
               "moduleEntryIndex": 10,
-              "entryVa": 6705636352,
-              "rawHex": "0300000000000000CC46748F01000000",
+              "entryVa": 6684459552,
+              "rawHex": "03000000000000008CFA388E01000000",
               "kind": 3,
-              "index": 291790,
+              "index": 302327,
               "methodSpec": [
-                550292,
-                42193,
+                458035,
+                43357,
                 -1
               ],
               "typeName": "MemoryPack.MemoryPackFormatter`1",
               "methodName": "Deserialize",
               "classArguments": [
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -463,59 +463,59 @@
             {
               "relativeSlot": 7,
               "moduleEntryIndex": 11,
-              "entryVa": 6705636368,
-              "rawHex": "0200000000000000D8F6738F01000000",
+              "entryVa": 6684459568,
+              "rawHex": "02000000000000002C8A388E01000000",
               "kind": 2,
-              "index": 10895,
+              "index": 11198,
               "type": {
-                "name": "VAR[14701]",
-                "typePointerVa": 6721801952,
-                "rawHex": "6D390000000000000000130000000000",
+                "name": "VAR[15535]",
+                "typePointerVa": 6697975392,
+                "rawHex": "AF3C0000000000000000130000000000",
                 "parameterOwner": {
-                  "parameterIndex": 14701,
-                  "parameterOffset": 54078920,
-                  "parameterRawHex": "1610000069928F00D901020001000400",
-                  "containerIndex": 4118,
-                  "containerOffset": 54328796,
-                  "containerRawHex": "FCB8000002000000000000006C390000",
-                  "typeIndex": 47356,
+                  "parameterIndex": 15535,
+                  "parameterOffset": 47551952,
+                  "parameterRawHex": "F91000001C9886007D03020001000400",
+                  "containerIndex": 4345,
+                  "containerOffset": 47806772,
+                  "containerRawHex": "5D5800000200000000000000AE3C0000",
+                  "typeIndex": 22621,
                   "ordinal": 1,
                   "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                   "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                 }
               },
-              "typeName": "VAR[14701]"
+              "typeName": "VAR[15535]"
             },
             {
               "relativeSlot": 8,
               "moduleEntryIndex": 12,
-              "entryVa": 6705636384,
-              "rawHex": "0200000000000000486A748F01000000",
+              "entryVa": 6684459584,
+              "rawHex": "020000000000000048C3378E01000000",
               "kind": 2,
-              "index": 43087,
+              "index": 44274,
               "type": {
-                "name": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1<VAR[14700]>",
-                "typePointerVa": 6703951720,
-                "rawHex": "48200D91010000000000150000000000",
+                "name": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1<VAR[15534]>",
+                "typePointerVa": 6684094712,
+                "rawHex": "E8C1AD8F010000000000150000000000",
                 "definition": {
                   "name": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1",
-                  "typePointerVa": 6719705136,
-                  "rawHex": "54EC0000000000000000120000000000"
+                  "typePointerVa": 6697449712,
+                  "rawHex": "CF8D0000000000000000120000000000"
                 },
-                "classInstantiationIndex": 11908,
+                "classInstantiationIndex": 12243,
                 "classArguments": [
                   {
-                    "name": "VAR[14700]",
-                    "typePointerVa": 6719547312,
-                    "rawHex": "6C390000000000000000130000000000",
+                    "name": "VAR[15534]",
+                    "typePointerVa": 6696334576,
+                    "rawHex": "AE3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14700,
-                      "parameterOffset": 54078904,
-                      "parameterRawHex": "161000005F928F000000000000000000",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15534,
+                      "parameterOffset": 47551936,
+                      "parameterRawHex": "F9100000129886000000000000000000",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 0,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -523,35 +523,35 @@
                   }
                 ]
               },
-              "typeName": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1<VAR[14700]>"
+              "typeName": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1<VAR[15534]>"
             },
             {
               "relativeSlot": 9,
               "moduleEntryIndex": 13,
-              "entryVa": 6705636400,
-              "rawHex": "03000000000000004C6A748F01000000",
+              "entryVa": 6684459600,
+              "rawHex": "030000000000000028C3378E01000000",
               "kind": 3,
-              "index": 181723,
+              "index": 188248,
               "methodSpec": [
-                359790,
-                11908,
+                298646,
+                12243,
                 -1
               ],
               "typeName": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1",
               "methodName": "GetValue",
               "classArguments": [
                 {
-                  "name": "VAR[14700]",
-                  "typePointerVa": 6719547312,
-                  "rawHex": "6C390000000000000000130000000000",
+                  "name": "VAR[15534]",
+                  "typePointerVa": 6696334576,
+                  "rawHex": "AE3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14700,
-                    "parameterOffset": 54078904,
-                    "parameterRawHex": "161000005F928F000000000000000000",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15534,
+                    "parameterOffset": 47551936,
+                    "parameterRawHex": "F9100000129886000000000000000000",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 0,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -563,57 +563,57 @@
             {
               "relativeSlot": 10,
               "moduleEntryIndex": 14,
-              "entryVa": 6705636416,
-              "rawHex": "0100000000000000D8F6738F01000000",
+              "entryVa": 6684459616,
+              "rawHex": "01000000000000002C8A388E01000000",
               "kind": 1,
-              "index": 10895,
+              "index": 11198,
               "type": {
-                "name": "VAR[14701]",
-                "typePointerVa": 6721801952,
-                "rawHex": "6D390000000000000000130000000000",
+                "name": "VAR[15535]",
+                "typePointerVa": 6697975392,
+                "rawHex": "AF3C0000000000000000130000000000",
                 "parameterOwner": {
-                  "parameterIndex": 14701,
-                  "parameterOffset": 54078920,
-                  "parameterRawHex": "1610000069928F00D901020001000400",
-                  "containerIndex": 4118,
-                  "containerOffset": 54328796,
-                  "containerRawHex": "FCB8000002000000000000006C390000",
-                  "typeIndex": 47356,
+                  "parameterIndex": 15535,
+                  "parameterOffset": 47551952,
+                  "parameterRawHex": "F91000001C9886007D03020001000400",
+                  "containerIndex": 4345,
+                  "containerOffset": 47806772,
+                  "containerRawHex": "5D5800000200000000000000AE3C0000",
+                  "typeIndex": 22621,
                   "ordinal": 1,
                   "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                   "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                 }
               },
-              "typeName": "VAR[14701]"
+              "typeName": "VAR[15535]"
             },
             {
               "relativeSlot": 11,
               "moduleEntryIndex": 15,
-              "entryVa": 6705636432,
-              "rawHex": "03000000000000005C3F758F01000000",
+              "entryVa": 6684459632,
+              "rawHex": "03000000000000002029388E01000000",
               "kind": 3,
-              "index": 475898,
+              "index": 491852,
               "methodSpec": [
-                395375,
+                328982,
                 -1,
-                42193
+                43357
               ],
               "typeName": "System.Activator",
               "methodName": "CreateInstance",
               "classArguments": [],
               "methodArguments": [
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -624,30 +624,30 @@
             {
               "relativeSlot": 12,
               "moduleEntryIndex": 16,
-              "entryVa": 6705636448,
-              "rawHex": "03000000000000004046748F01000000",
+              "entryVa": 6684459648,
+              "rawHex": "0300000000000000E0FD388E01000000",
               "kind": 3,
-              "index": 291763,
+              "index": 302300,
               "methodSpec": [
-                550294,
-                11908,
+                458037,
+                12243,
                 -1
               ],
               "typeName": "MemoryPack.MemoryPackFormatter`1",
               "methodName": ".ctor",
               "classArguments": [
                 {
-                  "name": "VAR[14700]",
-                  "typePointerVa": 6719547312,
-                  "rawHex": "6C390000000000000000130000000000",
+                  "name": "VAR[15534]",
+                  "typePointerVa": 6696334576,
+                  "rawHex": "AE3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14700,
-                    "parameterOffset": 54078904,
-                    "parameterRawHex": "161000005F928F000000000000000000",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15534,
+                    "parameterOffset": 47551936,
+                    "parameterRawHex": "F9100000129886000000000000000000",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 0,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -661,28 +661,28 @@
       ],
       "methods": [
         [
-          267494,
+          195062,
           "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack",
           "GetValue",
-          43147504
+          58755488
         ],
         [
-          267503,
+          195071,
           "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack+Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPackFormatter",
           "Deserialize",
-          106834224
+          91355248
         ]
       ],
       "codeWindows": [
         {
-          "startRva": 43147504,
-          "endRva": 43147509,
+          "startRva": 58755488,
+          "endRva": 58755493,
           "sha256": "01B97D2DA374096B4359DFB781DA44EA9EB61BA0541DE9F2D557CFAD9ADEF8D3"
         },
         {
-          "startRva": 106834224,
-          "endRva": 106834317,
-          "sha256": "BC14BB9BE7D2A8CF7EA4EA8D32CCD9ACB97009C400C913BB7AC9191B24132C62"
+          "startRva": 91355248,
+          "endRva": 91355341,
+          "sha256": "6A598F6965EFD41F3C925F3784FCA452BFCD5BCFFDDA72BE60F09A1025E9071E"
         }
       ]
     }
@@ -701,68 +701,68 @@
       "consumed": 68
     },
     "callerMethod": [
-      267502,
+      195070,
       "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack",
       "Deserialize",
-      106834320
+      91355344
     ],
     "caller": {
-      "pointerRva": 106834320,
+      "pointerRva": 91355344,
       "windows": [
         {
-          "startRva": 106834320,
-          "endRva": 106834375,
-          "sha256": "959DAA97204DA0FB3F6C9273547CB125C6A3C632CCF8281501FC6F739664DFD9"
+          "startRva": 91355344,
+          "endRva": 91355399,
+          "sha256": "9B9CB8F8D3874DC652C6688355E0D12A670A5448DBBE1DFD5F0442E5224C37AF"
         },
         {
-          "startRva": 106834375,
-          "endRva": 106834559,
-          "sha256": "8F2019B4C0CD9B411B0A05F711E0765BA4F8B2522CB2026F307A05769FCEBF0D"
+          "startRva": 91355399,
+          "endRva": 91355583,
+          "sha256": "DD2C38247A4384D5F76ED9E3981CA8C2B7191AB18D5482534B4ACDEA305386C9"
         },
         {
-          "startRva": 106834559,
-          "endRva": 106834570,
+          "startRva": 91355583,
+          "endRva": 91355594,
           "sha256": "036EA2B84AA465695DA1C7E6D61B70EEA91754445FC83EF49EE9390BACA62AEA"
         },
         {
-          "startRva": 106834570,
-          "endRva": 106834576,
-          "sha256": "322EF85D835BD69872102596DC4ECB4DAF1119DE3190CED045CB9A169EA727B1"
+          "startRva": 91355594,
+          "endRva": 91355600,
+          "sha256": "53C8BAC882BAD5ADC6657CA77DAF959CCF2C4849EBDA3A6739B1790DEC4D07E1"
         },
         {
-          "startRva": 106834576,
-          "endRva": 106834636,
-          "sha256": "597195C2477D24D526686A09305CB4B36C746C2091D0ED59461C5CBD280E6FA9"
+          "startRva": 91355600,
+          "endRva": 91355660,
+          "sha256": "EF08FF81C864D8A369CBA771B20099615F557975C1E98949840958342B9683F9"
         },
         {
-          "startRva": 124815158,
-          "endRva": 124815287,
-          "sha256": "B70A8EDE0DE743A709C6C0CE09C5944C122F9B8920F796914050F27D7BC67040"
+          "startRva": 107186756,
+          "endRva": 107186885,
+          "sha256": "43B23AF2F881A466BA363CF59432797F6D25B747526CCBE3E493E797E608182B"
         },
         {
-          "startRva": 124815287,
-          "endRva": 124815308,
-          "sha256": "15BE7622B6F49220B04B24086C1EB715BB1336843F7BA9246C700FD9CF7BC315"
+          "startRva": 107186885,
+          "endRva": 107186906,
+          "sha256": "351EBBE9A8ED17D5712079969C04DAF80A84888275B10B64402EFA4C78985E98"
         }
       ],
       "rows": [
         {
           "offset": 0,
-          "va": "0x1865e2990",
+          "va": "0x18571f8d0",
           "bytes": "48 89 5c 24 18",
           "text": "mov [rsp+0x18], rbx",
           "write": null
         },
         {
           "offset": 5,
-          "va": "0x1865e2995",
+          "va": "0x18571f8d5",
           "bytes": "57",
           "text": "push rdi",
           "write": null
         },
         {
           "offset": 6,
-          "va": "0x1865e2996",
+          "va": "0x18571f8d6",
           "bytes": "48 83 ec 30",
           "text": "sub rsp, 0x30",
           "write": {
@@ -772,14 +772,14 @@
         },
         {
           "offset": 10,
-          "va": "0x1865e299a",
-          "bytes": "80 3d 96 8d 14 0b 00",
-          "text": "cmp [rip+0xb148d96 => 0x19172b737], 0x0",
+          "va": "0x18571f8da",
+          "bytes": "80 3d bd 29 95 0a 00",
+          "text": "cmp [rip+0xa9529bd => 0x19007229e], 0x0",
           "write": null
         },
         {
           "offset": 17,
-          "va": "0x1865e29a1",
+          "va": "0x18571f8e1",
           "bytes": "48 8b fa",
           "text": "mov rdi, rdx",
           "write": {
@@ -789,7 +789,7 @@
         },
         {
           "offset": 20,
-          "va": "0x1865e29a4",
+          "va": "0x18571f8e4",
           "bytes": "48 8b d9",
           "text": "mov rbx, rcx",
           "write": {
@@ -799,14 +799,14 @@
         },
         {
           "offset": 23,
-          "va": "0x1865e29a7",
+          "va": "0x18571f8e7",
           "bytes": "0f 84 e3 00 00 00",
-          "text": "jcc 0x1865e2a90",
+          "text": "jcc 0x18571f9d0",
           "write": null
         },
         {
           "offset": 29,
-          "va": "0x1865e29ad",
+          "va": "0x18571f8ed",
           "bytes": "48 8d 54 24 40",
           "text": "lea rdx, [rsp+0x40]",
           "write": {
@@ -816,7 +816,7 @@
         },
         {
           "offset": 34,
-          "va": "0x1865e29b2",
+          "va": "0x18571f8f2",
           "bytes": "c6 44 24 40 00",
           "text": "mov [rsp+0x40], 0x0",
           "write": null,
@@ -824,7 +824,7 @@
         },
         {
           "offset": 39,
-          "va": "0x1865e29b7",
+          "va": "0x18571f8f7",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -834,49 +834,49 @@
         },
         {
           "offset": 42,
-          "va": "0x1865e29ba",
-          "bytes": "e8 b1 d3 9f fe",
-          "text": "call 0x184fdfd70",
+          "va": "0x18571f8fa",
+          "bytes": "e8 01 ae cc fe",
+          "text": "call 0x1843ea700",
           "write": null
         },
         {
           "offset": 47,
-          "va": "0x1865e29bf",
+          "va": "0x18571f8ff",
           "bytes": "84 c0",
           "text": "test al, al",
           "write": null
         },
         {
           "offset": 49,
-          "va": "0x1865e29c1",
-          "bytes": "0f 84 f0 5d 12 01",
-          "text": "jcc 0x1877087b7",
+          "va": "0x18571f901",
+          "bytes": "0f 84 be 91 f1 00",
+          "text": "jcc 0x186638ac5",
           "write": null
         },
         {
           "offset": 0,
-          "va": "0x1865e29c7",
+          "va": "0x18571f907",
           "bytes": "48 89 74 24 48",
           "text": "mov [rsp+0x48], rsi",
           "write": null
         },
         {
           "offset": 5,
-          "va": "0x1865e29cc",
+          "va": "0x18571f90c",
           "bytes": "48 83 3f 00",
           "text": "cmp [rdi], 0x0",
           "write": null
         },
         {
           "offset": 9,
-          "va": "0x1865e29d0",
-          "bytes": "0f 84 60 5d 12 01",
-          "text": "jcc 0x187708736",
+          "va": "0x18571f910",
+          "bytes": "0f 84 2e 91 f1 00",
+          "text": "jcc 0x186638a44",
           "write": null
         },
         {
           "offset": 15,
-          "va": "0x1865e29d6",
+          "va": "0x18571f916",
           "bytes": "0f b6 74 24 40",
           "text": "movzx esi, [rsp+0x40]",
           "write": {
@@ -890,28 +890,28 @@
         },
         {
           "offset": 20,
-          "va": "0x1865e29db",
+          "va": "0x18571f91b",
           "bytes": "40 80 fe 04",
           "text": "cmp sil, 0x4",
           "write": null
         },
         {
           "offset": 24,
-          "va": "0x1865e29df",
-          "bytes": "0f 85 9a 5d 12 01",
-          "text": "jcc 0x18770877f",
+          "va": "0x18571f91f",
+          "bytes": "0f 85 68 91 f1 00",
+          "text": "jcc 0x186638a8d",
           "write": null
         },
         {
           "offset": 30,
-          "va": "0x1865e29e5",
+          "va": "0x18571f925",
           "bytes": "83 7b 30 10",
           "text": "cmp [rbx+0x30], 0x10",
           "write": null
         },
         {
           "offset": 34,
-          "va": "0x1865e29e9",
+          "va": "0x18571f929",
           "bytes": "48 8b 37",
           "text": "mov rsi, [rdi]",
           "write": {
@@ -921,14 +921,14 @@
         },
         {
           "offset": 37,
-          "va": "0x1865e29ec",
-          "bytes": "0f 8c 77 5d 12 01",
-          "text": "jcc 0x187708769",
+          "va": "0x18571f92c",
+          "bytes": "0f 8c 45 91 f1 00",
+          "text": "jcc 0x186638a77",
           "write": null
         },
         {
           "offset": 43,
-          "va": "0x1865e29f2",
+          "va": "0x18571f932",
           "bytes": "48 8b 43 50",
           "text": "mov rax, [rbx+0x50]",
           "write": {
@@ -938,7 +938,7 @@
         },
         {
           "offset": 47,
-          "va": "0x1865e29f6",
+          "va": "0x18571f936",
           "bytes": "ba 10 00 00 00",
           "text": "mov edx, 0x10",
           "write": {
@@ -948,7 +948,7 @@
         },
         {
           "offset": 52,
-          "va": "0x1865e29fb",
+          "va": "0x18571f93b",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -958,7 +958,7 @@
         },
         {
           "offset": 55,
-          "va": "0x1865e29fe",
+          "va": "0x18571f93e",
           "bytes": "0f 10 00",
           "text": "movups xmm0, [rax]",
           "write": {
@@ -968,35 +968,35 @@
         },
         {
           "offset": 58,
-          "va": "0x1865e2a01",
+          "va": "0x18571f941",
           "bytes": "0f 11 44 24 20",
           "text": "movups [rsp+0x20], xmm0",
           "write": null
         },
         {
           "offset": 63,
-          "va": "0x1865e2a06",
-          "bytes": "e8 45 d4 9f fe",
-          "text": "call 0x184fdfe50",
+          "va": "0x18571f946",
+          "bytes": "e8 95 ae cc fe",
+          "text": "call 0x1843ea7e0",
           "write": null
         },
         {
           "offset": 68,
-          "va": "0x1865e2a0b",
+          "va": "0x18571f94b",
           "bytes": "48 85 f6",
           "text": "test rsi, rsi",
           "write": null
         },
         {
           "offset": 71,
-          "va": "0x1865e2a0e",
+          "va": "0x18571f94e",
           "bytes": "74 7a",
-          "text": "je 0x1865e2a8a",
+          "text": "je 0x18571f9ca",
           "write": null
         },
         {
           "offset": 73,
-          "va": "0x1865e2a10",
+          "va": "0x18571f950",
           "bytes": "48 8b 46 10",
           "text": "mov rax, [rsi+0x10]",
           "write": {
@@ -1006,21 +1006,21 @@
         },
         {
           "offset": 77,
-          "va": "0x1865e2a14",
+          "va": "0x18571f954",
           "bytes": "48 85 c0",
           "text": "test rax, rax",
           "write": null
         },
         {
           "offset": 80,
-          "va": "0x1865e2a17",
+          "va": "0x18571f957",
           "bytes": "74 71",
-          "text": "je 0x1865e2a8a",
+          "text": "je 0x18571f9ca",
           "write": null
         },
         {
           "offset": 82,
-          "va": "0x1865e2a19",
+          "va": "0x18571f959",
           "bytes": "0f 10 44 24 20",
           "text": "movups xmm0, [rsp+0x20]",
           "write": {
@@ -1030,7 +1030,7 @@
         },
         {
           "offset": 87,
-          "va": "0x1865e2a1e",
+          "va": "0x18571f95e",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -1040,14 +1040,14 @@
         },
         {
           "offset": 90,
-          "va": "0x1865e2a21",
+          "va": "0x18571f961",
           "bytes": "0f 11 40 20",
           "text": "movups [rax+0x20], xmm0",
           "write": null
         },
         {
           "offset": 94,
-          "va": "0x1865e2a25",
+          "va": "0x18571f965",
           "bytes": "48 8b 37",
           "text": "mov rsi, [rdi]",
           "write": {
@@ -1057,28 +1057,28 @@
         },
         {
           "offset": 97,
-          "va": "0x1865e2a28",
-          "bytes": "e8 23 cc 9f fe",
-          "text": "call 0x184fdf650",
+          "va": "0x18571f968",
+          "bytes": "e8 73 a6 cc fe",
+          "text": "call 0x1843e9fe0",
           "write": null
         },
         {
           "offset": 102,
-          "va": "0x1865e2a2d",
+          "va": "0x18571f96d",
           "bytes": "48 85 f6",
           "text": "test rsi, rsi",
           "write": null
         },
         {
           "offset": 105,
-          "va": "0x1865e2a30",
+          "va": "0x18571f970",
           "bytes": "74 58",
-          "text": "je 0x1865e2a8a",
+          "text": "je 0x18571f9ca",
           "write": null
         },
         {
           "offset": 107,
-          "va": "0x1865e2a32",
+          "va": "0x18571f972",
           "bytes": "45 33 c0",
           "text": "xor r8d, r8d",
           "write": {
@@ -1088,7 +1088,7 @@
         },
         {
           "offset": 110,
-          "va": "0x1865e2a35",
+          "va": "0x18571f975",
           "bytes": "8b d0",
           "text": "mov edx, eax",
           "write": {
@@ -1098,7 +1098,7 @@
         },
         {
           "offset": 112,
-          "va": "0x1865e2a37",
+          "va": "0x18571f977",
           "bytes": "48 8b ce",
           "text": "mov rcx, rsi",
           "write": {
@@ -1108,14 +1108,14 @@
         },
         {
           "offset": 115,
-          "va": "0x1865e2a3a",
-          "bytes": "e8 31 2a 25 01",
-          "text": "call 0x187835470",
+          "va": "0x18571f97a",
+          "bytes": "e8 09 ba 04 01",
+          "text": "call 0x18676b388",
           "write": null
         },
         {
           "offset": 120,
-          "va": "0x1865e2a3f",
+          "va": "0x18571f97f",
           "bytes": "48 8b 37",
           "text": "mov rsi, [rdi]",
           "write": {
@@ -1125,7 +1125,7 @@
         },
         {
           "offset": 123,
-          "va": "0x1865e2a42",
+          "va": "0x18571f982",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -1135,28 +1135,28 @@
         },
         {
           "offset": 126,
-          "va": "0x1865e2a45",
-          "bytes": "e8 06 cc 9f fe",
-          "text": "call 0x184fdf650",
+          "va": "0x18571f985",
+          "bytes": "e8 56 a6 cc fe",
+          "text": "call 0x1843e9fe0",
           "write": null
         },
         {
           "offset": 131,
-          "va": "0x1865e2a4a",
+          "va": "0x18571f98a",
           "bytes": "48 85 f6",
           "text": "test rsi, rsi",
           "write": null
         },
         {
           "offset": 134,
-          "va": "0x1865e2a4d",
+          "va": "0x18571f98d",
           "bytes": "74 3b",
-          "text": "je 0x1865e2a8a",
+          "text": "je 0x18571f9ca",
           "write": null
         },
         {
           "offset": 136,
-          "va": "0x1865e2a4f",
+          "va": "0x18571f98f",
           "bytes": "45 33 c0",
           "text": "xor r8d, r8d",
           "write": {
@@ -1166,7 +1166,7 @@
         },
         {
           "offset": 139,
-          "va": "0x1865e2a52",
+          "va": "0x18571f992",
           "bytes": "8b d0",
           "text": "mov edx, eax",
           "write": {
@@ -1176,7 +1176,7 @@
         },
         {
           "offset": 141,
-          "va": "0x1865e2a54",
+          "va": "0x18571f994",
           "bytes": "48 8b ce",
           "text": "mov rcx, rsi",
           "write": {
@@ -1186,14 +1186,14 @@
         },
         {
           "offset": 144,
-          "va": "0x1865e2a57",
-          "bytes": "e8 9c 26 25 01",
-          "text": "call 0x1878350f8",
+          "va": "0x18571f997",
+          "bytes": "e8 5c ba 04 01",
+          "text": "call 0x18676b3f8",
           "write": null
         },
         {
           "offset": 149,
-          "va": "0x1865e2a5c",
+          "va": "0x18571f99c",
           "bytes": "48 8b 3f",
           "text": "mov rdi, [rdi]",
           "write": {
@@ -1203,7 +1203,7 @@
         },
         {
           "offset": 152,
-          "va": "0x1865e2a5f",
+          "va": "0x18571f99f",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -1213,28 +1213,28 @@
         },
         {
           "offset": 155,
-          "va": "0x1865e2a62",
-          "bytes": "e8 59 03 c1 fe",
-          "text": "call 0x1851f2dc0",
+          "va": "0x18571f9a2",
+          "bytes": "e8 c9 7c cc fe",
+          "text": "call 0x1843e7670",
           "write": null
         },
         {
           "offset": 160,
-          "va": "0x1865e2a67",
+          "va": "0x18571f9a7",
           "bytes": "48 85 ff",
           "text": "test rdi, rdi",
           "write": null
         },
         {
           "offset": 163,
-          "va": "0x1865e2a6a",
+          "va": "0x18571f9aa",
           "bytes": "74 1e",
-          "text": "je 0x1865e2a8a",
+          "text": "je 0x18571f9ca",
           "write": null
         },
         {
           "offset": 165,
-          "va": "0x1865e2a6c",
+          "va": "0x18571f9ac",
           "bytes": "45 33 c0",
           "text": "xor r8d, r8d",
           "write": {
@@ -1244,7 +1244,7 @@
         },
         {
           "offset": 168,
-          "va": "0x1865e2a6f",
+          "va": "0x18571f9af",
           "bytes": "48 8b d0",
           "text": "mov rdx, rax",
           "write": {
@@ -1254,7 +1254,7 @@
         },
         {
           "offset": 171,
-          "va": "0x1865e2a72",
+          "va": "0x18571f9b2",
           "bytes": "48 8b cf",
           "text": "mov rcx, rdi",
           "write": {
@@ -1264,14 +1264,14 @@
         },
         {
           "offset": 174,
-          "va": "0x1865e2a75",
-          "bytes": "e8 06 85 c0 fe",
-          "text": "call 0x1851eaf80",
+          "va": "0x18571f9b5",
+          "bytes": "e8 a6 5f cc fe",
+          "text": "call 0x1843e5960",
           "write": null
         },
         {
           "offset": 179,
-          "va": "0x1865e2a7a",
+          "va": "0x18571f9ba",
           "bytes": "48 8b 74 24 48",
           "text": "mov rsi, [rsp+0x48]",
           "write": {
@@ -1281,7 +1281,7 @@
         },
         {
           "offset": 0,
-          "va": "0x1865e2a7f",
+          "va": "0x18571f9bf",
           "bytes": "48 8b 5c 24 50",
           "text": "mov rbx, [rsp+0x50]",
           "write": {
@@ -1291,7 +1291,7 @@
         },
         {
           "offset": 5,
-          "va": "0x1865e2a84",
+          "va": "0x18571f9c4",
           "bytes": "48 83 c4 30",
           "text": "add rsp, 0x30",
           "write": {
@@ -1301,7 +1301,7 @@
         },
         {
           "offset": 9,
-          "va": "0x1865e2a88",
+          "va": "0x18571f9c8",
           "bytes": "5f",
           "text": "pop rdi",
           "write": {
@@ -1311,128 +1311,128 @@
         },
         {
           "offset": 10,
-          "va": "0x1865e2a89",
+          "va": "0x18571f9c9",
           "bytes": "c3",
           "text": "ret",
           "write": null
         },
         {
           "offset": 0,
-          "va": "0x1865e2a8a",
-          "bytes": "e8 b1 be af f9",
-          "text": "call 0x1800de940",
+          "va": "0x18571f9ca",
+          "bytes": "e8 05 63 47 fb",
+          "text": "call 0x180b95cd4",
           "write": null
         },
         {
           "offset": 5,
-          "va": "0x1865e2a8f",
+          "va": "0x18571f9cf",
           "bytes": "cc",
           "text": "int3",
           "write": null
         },
         {
           "offset": 0,
-          "va": "0x1865e2a90",
-          "bytes": "48 8d 0d 91 1f 0a 0a",
-          "text": "lea rcx, [rip+0xa0a1f91 => 0x190684a28]",
+          "va": "0x18571f9d0",
+          "bytes": "48 8d 0d a9 62 ab 09",
+          "text": "lea rcx, [rip+0x9ab62a9 => 0x18f1d5c80]",
           "write": {
             "register": "rcx",
-            "value": "&[rip+0xa0a1f91 => 0x190684a28]"
+            "value": "&[rip+0x9ab62a9 => 0x18f1d5c80]"
           }
         },
         {
           "offset": 7,
-          "va": "0x1865e2a97",
-          "bytes": "e8 04 ea a5 f9",
-          "text": "call 0x1800414a0",
+          "va": "0x18571f9d7",
+          "bytes": "e8 94 43 92 fa",
+          "text": "call 0x180043d70",
           "write": null
         },
         {
           "offset": 12,
-          "va": "0x1865e2a9c",
-          "bytes": "48 8d 0d 95 1f 0a 0a",
-          "text": "lea rcx, [rip+0xa0a1f95 => 0x190684a38]",
+          "va": "0x18571f9dc",
+          "bytes": "48 8d 0d d5 62 ab 09",
+          "text": "lea rcx, [rip+0x9ab62d5 => 0x18f1d5cb8]",
           "write": {
             "register": "rcx",
-            "value": "&[rip+0xa0a1f95 => 0x190684a38]"
+            "value": "&[rip+0x9ab62d5 => 0x18f1d5cb8]"
           }
         },
         {
           "offset": 19,
-          "va": "0x1865e2aa3",
-          "bytes": "e8 f8 e9 a5 f9",
-          "text": "call 0x1800414a0",
+          "va": "0x18571f9e3",
+          "bytes": "e8 88 43 92 fa",
+          "text": "call 0x180043d70",
           "write": null
         },
         {
           "offset": 24,
-          "va": "0x1865e2aa8",
-          "bytes": "48 8d 0d 99 1f 0a 0a",
-          "text": "lea rcx, [rip+0xa0a1f99 => 0x190684a48]",
+          "va": "0x18571f9e8",
+          "bytes": "48 8d 0d b9 62 ab 09",
+          "text": "lea rcx, [rip+0x9ab62b9 => 0x18f1d5ca8]",
           "write": {
             "register": "rcx",
-            "value": "&[rip+0xa0a1f99 => 0x190684a48]"
+            "value": "&[rip+0x9ab62b9 => 0x18f1d5ca8]"
           }
         },
         {
           "offset": 31,
-          "va": "0x1865e2aaf",
-          "bytes": "e8 ec e9 a5 f9",
-          "text": "call 0x1800414a0",
+          "va": "0x18571f9ef",
+          "bytes": "e8 7c 43 92 fa",
+          "text": "call 0x180043d70",
           "write": null
         },
         {
           "offset": 36,
-          "va": "0x1865e2ab4",
-          "bytes": "48 8d 0d fd 95 16 0a",
-          "text": "lea rcx, [rip+0xa1695fd => 0x19074c0b8]",
+          "va": "0x18571f9f4",
+          "bytes": "48 8d 0d 05 1c aa 09",
+          "text": "lea rcx, [rip+0x9aa1c05 => 0x18f1c1600]",
           "write": {
             "register": "rcx",
-            "value": "&[rip+0xa1695fd => 0x19074c0b8]"
+            "value": "&[rip+0x9aa1c05 => 0x18f1c1600]"
           }
         },
         {
           "offset": 43,
-          "va": "0x1865e2abb",
-          "bytes": "e8 e0 e9 a5 f9",
-          "text": "call 0x1800414a0",
+          "va": "0x18571f9fb",
+          "bytes": "e8 70 43 92 fa",
+          "text": "call 0x180043d70",
           "write": null
         },
         {
           "offset": 48,
-          "va": "0x1865e2ac0",
-          "bytes": "c6 05 70 8c 14 0b 01",
-          "text": "mov [rip+0xb148c70 => 0x19172b737], 0x1",
+          "va": "0x18571fa00",
+          "bytes": "c6 05 97 28 95 0a 01",
+          "text": "mov [rip+0xa952897 => 0x19007229e], 0x1",
           "write": null,
           "operandWidth": 8
         },
         {
           "offset": 55,
-          "va": "0x1865e2ac7",
+          "va": "0x18571fa07",
           "bytes": "e9 e1 fe ff ff",
-          "text": "jmp 0x1865e29ad",
+          "text": "jmp 0x18571f8ed",
           "write": null
         },
         {
           "offset": 0,
-          "va": "0x187708736",
-          "bytes": "48 8b 0d fb c2 f7 08",
-          "text": "mov rcx, [rip+0x8f7c2fb => 0x190684a38]",
+          "va": "0x186638a44",
+          "bytes": "48 8b 0d 6d d2 b9 08",
+          "text": "mov rcx, [rip+0x8b9d26d => 0x18f1d5cb8]",
           "write": {
             "register": "rcx",
-            "value": "[rip+0x8f7c2fb => 0x190684a38]"
+            "value": "[rip+0x8b9d26d => 0x18f1d5cb8]"
           }
         },
         {
           "offset": 7,
-          "va": "0x18770873d",
-          "bytes": "e8 ce d6 90 f8",
-          "text": "call 0x180015e10",
+          "va": "0x186638a4b",
+          "bytes": "e8 40 af 9d f9",
+          "text": "call 0x180013990",
           "write": null
         },
         {
           "offset": 12,
-          "va": "0x187708742",
+          "va": "0x186638a50",
           "bytes": "48 8b f0",
           "text": "mov rsi, rax",
           "write": {
@@ -1442,21 +1442,21 @@
         },
         {
           "offset": 15,
-          "va": "0x187708745",
+          "va": "0x186638a53",
           "bytes": "48 85 c0",
           "text": "test rax, rax",
           "write": null
         },
         {
           "offset": 18,
-          "va": "0x187708748",
-          "bytes": "0f 84 3c a3 ed fe",
-          "text": "jcc 0x1865e2a8a",
+          "va": "0x186638a56",
+          "bytes": "0f 84 6e 6f 0e ff",
+          "text": "jcc 0x18571f9ca",
           "write": null
         },
         {
           "offset": 24,
-          "va": "0x18770874e",
+          "va": "0x186638a5c",
           "bytes": "33 d2",
           "text": "xor edx, edx",
           "write": {
@@ -1466,7 +1466,7 @@
         },
         {
           "offset": 26,
-          "va": "0x187708750",
+          "va": "0x186638a5e",
           "bytes": "48 8b c8",
           "text": "mov rcx, rax",
           "write": {
@@ -1476,14 +1476,14 @@
         },
         {
           "offset": 29,
-          "va": "0x187708753",
-          "bytes": "e8 e8 f8 29 ff",
-          "text": "call 0x1869a8040",
+          "va": "0x186638a61",
+          "bytes": "e8 9a 4b 3c ff",
+          "text": "call 0x1859fd600",
           "write": null
         },
         {
           "offset": 34,
-          "va": "0x187708758",
+          "va": "0x186638a66",
           "bytes": "48 8b cf",
           "text": "mov rcx, rdi",
           "write": {
@@ -1493,35 +1493,35 @@
         },
         {
           "offset": 37,
-          "va": "0x18770875b",
+          "va": "0x186638a69",
           "bytes": "48 89 37",
           "text": "mov [rdi], rsi",
           "write": null
         },
         {
           "offset": 40,
-          "va": "0x18770875e",
-          "bytes": "e8 fd bb 9f f8",
-          "text": "call 0x180104360",
+          "va": "0x186638a6c",
+          "bytes": "e8 1f bd 9d f9",
+          "text": "call 0x180014790",
           "write": null
         },
         {
           "offset": 45,
-          "va": "0x187708763",
+          "va": "0x186638a71",
           "bytes": "90",
           "text": "nop",
           "write": null
         },
         {
           "offset": 46,
-          "va": "0x187708764",
-          "bytes": "e9 6d a2 ed fe",
-          "text": "jmp 0x1865e29d6",
+          "va": "0x186638a72",
+          "bytes": "e9 9f 6e 0e ff",
+          "text": "jmp 0x18571f916",
           "write": null
         },
         {
           "offset": 51,
-          "va": "0x187708769",
+          "va": "0x186638a77",
           "bytes": "45 33 c0",
           "text": "xor r8d, r8d",
           "write": {
@@ -1531,7 +1531,7 @@
         },
         {
           "offset": 54,
-          "va": "0x18770876c",
+          "va": "0x186638a7a",
           "bytes": "ba 10 00 00 00",
           "text": "mov edx, 0x10",
           "write": {
@@ -1541,7 +1541,7 @@
         },
         {
           "offset": 59,
-          "va": "0x187708771",
+          "va": "0x186638a7f",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -1551,69 +1551,69 @@
         },
         {
           "offset": 62,
-          "va": "0x187708774",
-          "bytes": "e8 37 ad 1b 05",
-          "text": "call 0x18c8c34b0",
+          "va": "0x186638a82",
+          "bytes": "e8 55 79 1a 05",
+          "text": "call 0x18b7e03dc",
           "write": null
         },
         {
           "offset": 67,
-          "va": "0x187708779",
+          "va": "0x186638a87",
           "bytes": "90",
           "text": "nop",
           "write": null
         },
         {
           "offset": 68,
-          "va": "0x18770877a",
-          "bytes": "e9 73 a2 ed fe",
-          "text": "jmp 0x1865e29f2",
+          "va": "0x186638a88",
+          "bytes": "e9 a5 6e 0e ff",
+          "text": "jmp 0x18571f932",
           "write": null
         },
         {
           "offset": 73,
-          "va": "0x18770877f",
-          "bytes": "48 8b 0d 32 39 04 09",
-          "text": "mov rcx, [rip+0x9043932 => 0x19074c0b8]",
+          "va": "0x186638a8d",
+          "bytes": "48 8b 0d 6c 8b b8 08",
+          "text": "mov rcx, [rip+0x8b88b6c => 0x18f1c1600]",
           "write": {
             "register": "rcx",
-            "value": "[rip+0x9043932 => 0x19074c0b8]"
+            "value": "[rip+0x8b88b6c => 0x18f1c1600]"
           }
         },
         {
           "offset": 80,
-          "va": "0x187708786",
-          "bytes": "48 8b 1d 9b c2 f7 08",
-          "text": "mov rbx, [rip+0x8f7c29b => 0x190684a28]",
+          "va": "0x186638a94",
+          "bytes": "48 8b 1d e5 d1 b9 08",
+          "text": "mov rbx, [rip+0x8b9d1e5 => 0x18f1d5c80]",
           "write": {
             "register": "rbx",
-            "value": "[rip+0x8f7c29b => 0x190684a28]"
+            "value": "[rip+0x8b9d1e5 => 0x18f1d5c80]"
           }
         },
         {
           "offset": 87,
-          "va": "0x18770878d",
+          "va": "0x186638a9b",
           "bytes": "83 b9 e0 00 00 00 00",
           "text": "cmp [rcx+0xe0], 0x0",
           "write": null
         },
         {
           "offset": 94,
-          "va": "0x187708794",
+          "va": "0x186638aa2",
           "bytes": "75 05",
-          "text": "jne 0x18770879b",
+          "text": "jne 0x186638aa9",
           "write": null
         },
         {
           "offset": 96,
-          "va": "0x187708796",
-          "bytes": "e8 45 de 90 f8",
-          "text": "call 0x1800165e0",
+          "va": "0x186638aa4",
+          "bytes": "e8 b7 b6 9d f9",
+          "text": "call 0x180014160",
           "write": null
         },
         {
           "offset": 101,
-          "va": "0x18770879b",
+          "va": "0x186638aa9",
           "bytes": "33 d2",
           "text": "xor edx, edx",
           "write": {
@@ -1623,7 +1623,7 @@
         },
         {
           "offset": 103,
-          "va": "0x18770879d",
+          "va": "0x186638aab",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -1633,14 +1633,14 @@
         },
         {
           "offset": 106,
-          "va": "0x1877087a0",
-          "bytes": "e8 cb 52 89 fd",
-          "text": "call 0x184f9da70",
+          "va": "0x186638aae",
+          "bytes": "e8 5d 7d a4 fd",
+          "text": "call 0x184080810",
           "write": null
         },
         {
           "offset": 111,
-          "va": "0x1877087a5",
+          "va": "0x186638ab3",
           "bytes": "45 33 c9",
           "text": "xor r9d, r9d",
           "write": {
@@ -1650,7 +1650,7 @@
         },
         {
           "offset": 114,
-          "va": "0x1877087a8",
+          "va": "0x186638ab6",
           "bytes": "44 0f b6 c6",
           "text": "movzx r8d, sil",
           "write": {
@@ -1664,7 +1664,7 @@
         },
         {
           "offset": 118,
-          "va": "0x1877087ac",
+          "va": "0x186638aba",
           "bytes": "b2 04",
           "text": "mov dl, 0x4",
           "write": {
@@ -1674,7 +1674,7 @@
         },
         {
           "offset": 120,
-          "va": "0x1877087ae",
+          "va": "0x186638abc",
           "bytes": "48 8b c8",
           "text": "mov rcx, rax",
           "write": {
@@ -1684,21 +1684,21 @@
         },
         {
           "offset": 123,
-          "va": "0x1877087b1",
-          "bytes": "e8 ca e9 3b ff",
-          "text": "call 0x186ac7180",
+          "va": "0x186638abf",
+          "bytes": "e8 ac d4 3e fe",
+          "text": "call 0x184a25f70",
           "write": null
         },
         {
           "offset": 128,
-          "va": "0x1877087b6",
+          "va": "0x186638ac4",
           "bytes": "cc",
           "text": "int3",
           "write": null
         },
         {
           "offset": 0,
-          "va": "0x1877087b7",
+          "va": "0x186638ac5",
           "bytes": "48 8b cf",
           "text": "mov rcx, rdi",
           "write": {
@@ -1708,7 +1708,7 @@
         },
         {
           "offset": 3,
-          "va": "0x1877087ba",
+          "va": "0x186638ac8",
           "bytes": "48 c7 07 00 00 00 00",
           "text": "mov [rdi], 0x0",
           "write": null,
@@ -1716,617 +1716,617 @@
         },
         {
           "offset": 10,
-          "va": "0x1877087c1",
-          "bytes": "e8 9a bb 9f f8",
-          "text": "call 0x180104360",
+          "va": "0x186638acf",
+          "bytes": "e8 bc bc 9d f9",
+          "text": "call 0x180014790",
           "write": null
         },
         {
           "offset": 15,
-          "va": "0x1877087c6",
+          "va": "0x186638ad4",
           "bytes": "90",
           "text": "nop",
           "write": null
         },
         {
           "offset": 16,
-          "va": "0x1877087c7",
-          "bytes": "e9 b3 a2 ed fe",
-          "text": "jmp 0x1865e2a7f",
+          "va": "0x186638ad5",
+          "bytes": "e9 e5 6e 0e ff",
+          "text": "jmp 0x18571f9bf",
           "write": null
         }
       ],
       "instructions": [
         [
-          106834320,
+          91355344,
           "48895C2418"
         ],
         [
-          106834325,
+          91355349,
           "57"
         ],
         [
-          106834326,
+          91355350,
           "4883EC30"
         ],
         [
-          106834330,
-          "803D968D140B00"
+          91355354,
+          "803DBD29950A00"
         ],
         [
-          106834337,
+          91355361,
           "488BFA"
         ],
         [
-          106834340,
+          91355364,
           "488BD9"
         ],
         [
-          106834343,
+          91355367,
           "0F84E3000000"
         ],
         [
-          106834349,
+          91355373,
           "488D542440"
         ],
         [
-          106834354,
+          91355378,
           "C644244000"
         ],
         [
-          106834359,
+          91355383,
           "488BCB"
         ],
         [
-          106834362,
-          "E8B1D39FFE"
+          91355386,
+          "E801AECCFE"
         ],
         [
-          106834367,
+          91355391,
           "84C0"
         ],
         [
-          106834369,
-          "0F84F05D1201"
+          91355393,
+          "0F84BE91F100"
         ],
         [
-          106834375,
+          91355399,
           "4889742448"
         ],
         [
-          106834380,
+          91355404,
           "48833F00"
         ],
         [
-          106834384,
-          "0F84605D1201"
+          91355408,
+          "0F842E91F100"
         ],
         [
-          106834390,
+          91355414,
           "0FB6742440"
         ],
         [
-          106834395,
+          91355419,
           "4080FE04"
         ],
         [
-          106834399,
-          "0F859A5D1201"
+          91355423,
+          "0F856891F100"
         ],
         [
-          106834405,
+          91355429,
           "837B3010"
         ],
         [
-          106834409,
+          91355433,
           "488B37"
         ],
         [
-          106834412,
-          "0F8C775D1201"
+          91355436,
+          "0F8C4591F100"
         ],
         [
-          106834418,
+          91355442,
           "488B4350"
         ],
         [
-          106834422,
+          91355446,
           "BA10000000"
         ],
         [
-          106834427,
+          91355451,
           "488BCB"
         ],
         [
-          106834430,
+          91355454,
           "0F1000"
         ],
         [
-          106834433,
+          91355457,
           "0F11442420"
         ],
         [
-          106834438,
-          "E845D49FFE"
+          91355462,
+          "E895AECCFE"
         ],
         [
-          106834443,
+          91355467,
           "4885F6"
         ],
         [
-          106834446,
+          91355470,
           "747A"
         ],
         [
-          106834448,
+          91355472,
           "488B4610"
         ],
         [
-          106834452,
+          91355476,
           "4885C0"
         ],
         [
-          106834455,
+          91355479,
           "7471"
         ],
         [
-          106834457,
+          91355481,
           "0F10442420"
         ],
         [
-          106834462,
+          91355486,
           "488BCB"
         ],
         [
-          106834465,
+          91355489,
           "0F114020"
         ],
         [
-          106834469,
+          91355493,
           "488B37"
         ],
         [
-          106834472,
-          "E823CC9FFE"
+          91355496,
+          "E873A6CCFE"
         ],
         [
-          106834477,
+          91355501,
           "4885F6"
         ],
         [
-          106834480,
+          91355504,
           "7458"
         ],
         [
-          106834482,
+          91355506,
           "4533C0"
         ],
         [
-          106834485,
+          91355509,
           "8BD0"
         ],
         [
-          106834487,
+          91355511,
           "488BCE"
         ],
         [
-          106834490,
-          "E8312A2501"
+          91355514,
+          "E809BA0401"
         ],
         [
-          106834495,
+          91355519,
           "488B37"
         ],
         [
-          106834498,
+          91355522,
           "488BCB"
         ],
         [
-          106834501,
-          "E806CC9FFE"
+          91355525,
+          "E856A6CCFE"
         ],
         [
-          106834506,
+          91355530,
           "4885F6"
         ],
         [
-          106834509,
+          91355533,
           "743B"
         ],
         [
-          106834511,
+          91355535,
           "4533C0"
         ],
         [
-          106834514,
+          91355538,
           "8BD0"
         ],
         [
-          106834516,
+          91355540,
           "488BCE"
         ],
         [
-          106834519,
-          "E89C262501"
+          91355543,
+          "E85CBA0401"
         ],
         [
-          106834524,
+          91355548,
           "488B3F"
         ],
         [
-          106834527,
+          91355551,
           "488BCB"
         ],
         [
-          106834530,
-          "E85903C1FE"
+          91355554,
+          "E8C97CCCFE"
         ],
         [
-          106834535,
+          91355559,
           "4885FF"
         ],
         [
-          106834538,
+          91355562,
           "741E"
         ],
         [
-          106834540,
+          91355564,
           "4533C0"
         ],
         [
-          106834543,
+          91355567,
           "488BD0"
         ],
         [
-          106834546,
+          91355570,
           "488BCF"
         ],
         [
-          106834549,
-          "E80685C0FE"
+          91355573,
+          "E8A65FCCFE"
         ],
         [
-          106834554,
+          91355578,
           "488B742448"
         ],
         [
-          106834559,
+          91355583,
           "488B5C2450"
         ],
         [
-          106834564,
+          91355588,
           "4883C430"
         ],
         [
-          106834568,
+          91355592,
           "5F"
         ],
         [
-          106834569,
+          91355593,
           "C3"
         ],
         [
-          106834570,
-          "E8B1BEAFF9"
+          91355594,
+          "E8056347FB"
         ],
         [
-          106834575,
+          91355599,
           "CC"
         ],
         [
-          106834576,
-          "488D0D911F0A0A"
+          91355600,
+          "488D0DA962AB09"
         ],
         [
-          106834583,
-          "E804EAA5F9"
+          91355607,
+          "E8944392FA"
         ],
         [
-          106834588,
-          "488D0D951F0A0A"
+          91355612,
+          "488D0DD562AB09"
         ],
         [
-          106834595,
-          "E8F8E9A5F9"
+          91355619,
+          "E8884392FA"
         ],
         [
-          106834600,
-          "488D0D991F0A0A"
+          91355624,
+          "488D0DB962AB09"
         ],
         [
-          106834607,
-          "E8ECE9A5F9"
+          91355631,
+          "E87C4392FA"
         ],
         [
-          106834612,
-          "488D0DFD95160A"
+          91355636,
+          "488D0D051CAA09"
         ],
         [
-          106834619,
-          "E8E0E9A5F9"
+          91355643,
+          "E8704392FA"
         ],
         [
-          106834624,
-          "C605708C140B01"
+          91355648,
+          "C6059728950A01"
         ],
         [
-          106834631,
+          91355655,
           "E9E1FEFFFF"
         ],
         [
-          124815158,
-          "488B0DFBC2F708"
+          107186756,
+          "488B0D6DD2B908"
         ],
         [
-          124815165,
-          "E8CED690F8"
+          107186763,
+          "E840AF9DF9"
         ],
         [
-          124815170,
+          107186768,
           "488BF0"
         ],
         [
-          124815173,
+          107186771,
           "4885C0"
         ],
         [
-          124815176,
-          "0F843CA3EDFE"
+          107186774,
+          "0F846E6F0EFF"
         ],
         [
-          124815182,
+          107186780,
           "33D2"
         ],
         [
-          124815184,
+          107186782,
           "488BC8"
         ],
         [
-          124815187,
-          "E8E8F829FF"
+          107186785,
+          "E89A4B3CFF"
         ],
         [
-          124815192,
+          107186790,
           "488BCF"
         ],
         [
-          124815195,
+          107186793,
           "488937"
         ],
         [
-          124815198,
-          "E8FDBB9FF8"
+          107186796,
+          "E81FBD9DF9"
         ],
         [
-          124815203,
+          107186801,
           "90"
         ],
         [
-          124815204,
-          "E96DA2EDFE"
+          107186802,
+          "E99F6E0EFF"
         ],
         [
-          124815209,
+          107186807,
           "4533C0"
         ],
         [
-          124815212,
+          107186810,
           "BA10000000"
         ],
         [
-          124815217,
+          107186815,
           "488BCB"
         ],
         [
-          124815220,
-          "E837AD1B05"
+          107186818,
+          "E855791A05"
         ],
         [
-          124815225,
+          107186823,
           "90"
         ],
         [
-          124815226,
-          "E973A2EDFE"
+          107186824,
+          "E9A56E0EFF"
         ],
         [
-          124815231,
-          "488B0D32390409"
+          107186829,
+          "488B0D6C8BB808"
         ],
         [
-          124815238,
-          "488B1D9BC2F708"
+          107186836,
+          "488B1DE5D1B908"
         ],
         [
-          124815245,
+          107186843,
           "83B9E000000000"
         ],
         [
-          124815252,
+          107186850,
           "7505"
         ],
         [
-          124815254,
-          "E845DE90F8"
+          107186852,
+          "E8B7B69DF9"
         ],
         [
-          124815259,
+          107186857,
           "33D2"
         ],
         [
-          124815261,
+          107186859,
           "488BCB"
         ],
         [
-          124815264,
-          "E8CB5289FD"
+          107186862,
+          "E85D7DA4FD"
         ],
         [
-          124815269,
+          107186867,
           "4533C9"
         ],
         [
-          124815272,
+          107186870,
           "440FB6C6"
         ],
         [
-          124815276,
+          107186874,
           "B204"
         ],
         [
-          124815278,
+          107186876,
           "488BC8"
         ],
         [
-          124815281,
-          "E8CAE93BFF"
+          107186879,
+          "E8ACD43EFE"
         ],
         [
-          124815286,
+          107186884,
           "CC"
         ],
         [
-          124815287,
+          107186885,
           "488BCF"
         ],
         [
-          124815290,
+          107186888,
           "48C70700000000"
         ],
         [
-          124815297,
-          "E89ABB9FF8"
+          107186895,
+          "E8BCBC9DF9"
         ],
         [
-          124815302,
+          107186900,
           "90"
         ],
         [
-          124815303,
-          "E9B3A2EDFE"
+          107186901,
+          "E9E56E0EFF"
         ]
       ]
     },
     "paths": [
       {
         "selectedInstructions": [
-          6549285264,
-          6549285269,
-          6549285270,
-          6549285274,
-          6549285281,
-          6549285284,
-          6549285287,
-          6549285293,
-          6549285298,
-          6549285303,
-          6549285306,
-          6549285311,
-          6549285313,
-          6549285319,
-          6549285324,
-          6549285328,
-          6549285334,
-          6549285339,
-          6549285343,
-          6549285349,
-          6549285353,
-          6549285356,
-          6549285362,
-          6549285366,
-          6549285371,
-          6549285374,
-          6549285377,
-          6549285382,
-          6549285387,
-          6549285390,
-          6549285392,
-          6549285396,
-          6549285399,
-          6549285401,
-          6549285406,
-          6549285409,
-          6549285413,
-          6549285416,
-          6549285421,
-          6549285424,
-          6549285426,
-          6549285429,
-          6549285431,
-          6549285434,
-          6549285439,
-          6549285442,
-          6549285445,
-          6549285450,
-          6549285453,
-          6549285455,
-          6549285458,
-          6549285460,
-          6549285463,
-          6549285468,
-          6549285471,
-          6549285474,
-          6549285479,
-          6549285482,
-          6549285484,
-          6549285487,
-          6549285490,
-          6549285493,
-          6549285498,
-          6549285503,
-          6549285508,
-          6549285512,
-          6549285513
+          6533806288,
+          6533806293,
+          6533806294,
+          6533806298,
+          6533806305,
+          6533806308,
+          6533806311,
+          6533806317,
+          6533806322,
+          6533806327,
+          6533806330,
+          6533806335,
+          6533806337,
+          6533806343,
+          6533806348,
+          6533806352,
+          6533806358,
+          6533806363,
+          6533806367,
+          6533806373,
+          6533806377,
+          6533806380,
+          6533806386,
+          6533806390,
+          6533806395,
+          6533806398,
+          6533806401,
+          6533806406,
+          6533806411,
+          6533806414,
+          6533806416,
+          6533806420,
+          6533806423,
+          6533806425,
+          6533806430,
+          6533806433,
+          6533806437,
+          6533806440,
+          6533806445,
+          6533806448,
+          6533806450,
+          6533806453,
+          6533806455,
+          6533806458,
+          6533806463,
+          6533806466,
+          6533806469,
+          6533806474,
+          6533806477,
+          6533806479,
+          6533806482,
+          6533806484,
+          6533806487,
+          6533806492,
+          6533806495,
+          6533806498,
+          6533806503,
+          6533806506,
+          6533806508,
+          6533806511,
+          6533806514,
+          6533806517,
+          6533806522,
+          6533806527,
+          6533806532,
+          6533806536,
+          6533806537
         ],
         "allocation": null,
         "calls": {
           "header": {
             "offset": 42,
-            "va": "0x1865e29ba",
-            "bytes": "e8 b1 d3 9f fe",
-            "text": "call 0x184fdfd70",
+            "va": "0x18571f8fa",
+            "bytes": "e8 01 ae cc fe",
+            "text": "call 0x1843ea700",
             "write": null
           },
           "advance": {
             "offset": 63,
-            "va": "0x1865e2a06",
-            "bytes": "e8 45 d4 9f fe",
-            "text": "call 0x184fdfe50",
+            "va": "0x18571f946",
+            "bytes": "e8 95 ae cc fe",
+            "text": "call 0x1843ea7e0",
             "write": null
           },
           "integer": {
             "offset": 126,
-            "va": "0x1865e2a45",
-            "bytes": "e8 06 cc 9f fe",
-            "text": "call 0x184fdf650",
+            "va": "0x18571f985",
+            "bytes": "e8 56 a6 cc fe",
+            "text": "call 0x1843e9fe0",
             "write": null
           },
           "idRefSetter": {
             "offset": 115,
-            "va": "0x1865e2a3a",
-            "bytes": "e8 31 2a 25 01",
-            "text": "call 0x187835470",
+            "va": "0x18571f97a",
+            "bytes": "e8 09 ba 04 01",
+            "text": "call 0x18676b388",
             "write": null
           },
           "paramSourceSetter": {
             "offset": 144,
-            "va": "0x1865e2a57",
-            "bytes": "e8 9c 26 25 01",
-            "text": "call 0x1878350f8",
+            "va": "0x18571f997",
+            "bytes": "e8 5c ba 04 01",
+            "text": "call 0x18676b3f8",
             "write": null
           },
           "pool": {
             "offset": 155,
-            "va": "0x1865e2a62",
-            "bytes": "e8 59 03 c1 fe",
-            "text": "call 0x1851f2dc0",
+            "va": "0x18571f9a2",
+            "bytes": "e8 c9 7c cc fe",
+            "text": "call 0x1843e7670",
             "write": null
           },
           "pathSetter": {
             "offset": 174,
-            "va": "0x1865e2a75",
-            "bytes": "e8 06 85 c0 fe",
-            "text": "call 0x1851eaf80",
+            "va": "0x18571f9b5",
+            "bytes": "e8 a6 5f cc fe",
+            "text": "call 0x1843e5960",
             "write": null
           }
         },
@@ -2339,166 +2339,166 @@
       },
       {
         "selectedInstructions": [
-          6549285264,
-          6549285269,
-          6549285270,
-          6549285274,
-          6549285281,
-          6549285284,
-          6549285287,
-          6549285293,
-          6549285298,
-          6549285303,
-          6549285306,
-          6549285311,
-          6549285313,
-          6549285319,
-          6549285324,
-          6549285328,
-          6567266102,
-          6567266109,
-          6567266114,
-          6567266117,
-          6567266120,
-          6567266126,
-          6567266128,
-          6567266131,
-          6567266136,
-          6567266139,
-          6567266142,
-          6567266147,
-          6567266148,
-          6549285334,
-          6549285339,
-          6549285343,
-          6549285349,
-          6549285353,
-          6549285356,
-          6549285362,
-          6549285366,
-          6549285371,
-          6549285374,
-          6549285377,
-          6549285382,
-          6549285387,
-          6549285390,
-          6549285392,
-          6549285396,
-          6549285399,
-          6549285401,
-          6549285406,
-          6549285409,
-          6549285413,
-          6549285416,
-          6549285421,
-          6549285424,
-          6549285426,
-          6549285429,
-          6549285431,
-          6549285434,
-          6549285439,
-          6549285442,
-          6549285445,
-          6549285450,
-          6549285453,
-          6549285455,
-          6549285458,
-          6549285460,
-          6549285463,
-          6549285468,
-          6549285471,
-          6549285474,
-          6549285479,
-          6549285482,
-          6549285484,
-          6549285487,
-          6549285490,
-          6549285493,
-          6549285498,
-          6549285503,
-          6549285508,
-          6549285512,
-          6549285513
+          6533806288,
+          6533806293,
+          6533806294,
+          6533806298,
+          6533806305,
+          6533806308,
+          6533806311,
+          6533806317,
+          6533806322,
+          6533806327,
+          6533806330,
+          6533806335,
+          6533806337,
+          6533806343,
+          6533806348,
+          6533806352,
+          6549637700,
+          6549637707,
+          6549637712,
+          6549637715,
+          6549637718,
+          6549637724,
+          6549637726,
+          6549637729,
+          6549637734,
+          6549637737,
+          6549637740,
+          6549637745,
+          6549637746,
+          6533806358,
+          6533806363,
+          6533806367,
+          6533806373,
+          6533806377,
+          6533806380,
+          6533806386,
+          6533806390,
+          6533806395,
+          6533806398,
+          6533806401,
+          6533806406,
+          6533806411,
+          6533806414,
+          6533806416,
+          6533806420,
+          6533806423,
+          6533806425,
+          6533806430,
+          6533806433,
+          6533806437,
+          6533806440,
+          6533806445,
+          6533806448,
+          6533806450,
+          6533806453,
+          6533806455,
+          6533806458,
+          6533806463,
+          6533806466,
+          6533806469,
+          6533806474,
+          6533806477,
+          6533806479,
+          6533806482,
+          6533806484,
+          6533806487,
+          6533806492,
+          6533806495,
+          6533806498,
+          6533806503,
+          6533806506,
+          6533806508,
+          6533806511,
+          6533806514,
+          6533806517,
+          6533806522,
+          6533806527,
+          6533806532,
+          6533806536,
+          6533806537
         ],
         "allocation": {
           "offset": 0,
-          "va": "0x187708736",
-          "bytes": "48 8b 0d fb c2 f7 08",
-          "text": "mov rcx, [rip+0x8f7c2fb => 0x190684a38]",
+          "va": "0x186638a44",
+          "bytes": "48 8b 0d 6d d2 b9 08",
+          "text": "mov rcx, [rip+0x8b9d26d => 0x18f1d5cb8]",
           "write": {
             "register": "rcx",
-            "value": "[rip+0x8f7c2fb => 0x190684a38]"
+            "value": "[rip+0x8b9d26d => 0x18f1d5cb8]"
           }
         },
         "calls": {
           "header": {
             "offset": 42,
-            "va": "0x1865e29ba",
-            "bytes": "e8 b1 d3 9f fe",
-            "text": "call 0x184fdfd70",
+            "va": "0x18571f8fa",
+            "bytes": "e8 01 ae cc fe",
+            "text": "call 0x1843ea700",
             "write": null
           },
           "allocate": {
             "offset": 7,
-            "va": "0x18770873d",
-            "bytes": "e8 ce d6 90 f8",
-            "text": "call 0x180015e10",
+            "va": "0x186638a4b",
+            "bytes": "e8 40 af 9d f9",
+            "text": "call 0x180013990",
             "write": null
           },
           "constructor": {
             "offset": 29,
-            "va": "0x187708753",
-            "bytes": "e8 e8 f8 29 ff",
-            "text": "call 0x1869a8040",
+            "va": "0x186638a61",
+            "bytes": "e8 9a 4b 3c ff",
+            "text": "call 0x1859fd600",
             "write": null
           },
           "barrier": {
             "offset": 40,
-            "va": "0x18770875e",
-            "bytes": "e8 fd bb 9f f8",
-            "text": "call 0x180104360",
+            "va": "0x186638a6c",
+            "bytes": "e8 1f bd 9d f9",
+            "text": "call 0x180014790",
             "write": null
           },
           "advance": {
             "offset": 63,
-            "va": "0x1865e2a06",
-            "bytes": "e8 45 d4 9f fe",
-            "text": "call 0x184fdfe50",
+            "va": "0x18571f946",
+            "bytes": "e8 95 ae cc fe",
+            "text": "call 0x1843ea7e0",
             "write": null
           },
           "integer": {
             "offset": 126,
-            "va": "0x1865e2a45",
-            "bytes": "e8 06 cc 9f fe",
-            "text": "call 0x184fdf650",
+            "va": "0x18571f985",
+            "bytes": "e8 56 a6 cc fe",
+            "text": "call 0x1843e9fe0",
             "write": null
           },
           "idRefSetter": {
             "offset": 115,
-            "va": "0x1865e2a3a",
-            "bytes": "e8 31 2a 25 01",
-            "text": "call 0x187835470",
+            "va": "0x18571f97a",
+            "bytes": "e8 09 ba 04 01",
+            "text": "call 0x18676b388",
             "write": null
           },
           "paramSourceSetter": {
             "offset": 144,
-            "va": "0x1865e2a57",
-            "bytes": "e8 9c 26 25 01",
-            "text": "call 0x1878350f8",
+            "va": "0x18571f997",
+            "bytes": "e8 5c ba 04 01",
+            "text": "call 0x18676b3f8",
             "write": null
           },
           "pool": {
             "offset": 155,
-            "va": "0x1865e2a62",
-            "bytes": "e8 59 03 c1 fe",
-            "text": "call 0x1851f2dc0",
+            "va": "0x18571f9a2",
+            "bytes": "e8 c9 7c cc fe",
+            "text": "call 0x1843e7670",
             "write": null
           },
           "pathSetter": {
             "offset": 174,
-            "va": "0x1865e2a75",
-            "bytes": "e8 06 85 c0 fe",
-            "text": "call 0x1851eaf80",
+            "va": "0x18571f9b5",
+            "bytes": "e8 a6 5f cc fe",
+            "text": "call 0x1843e5960",
             "write": null
           }
         },
@@ -2511,43 +2511,43 @@
       },
       {
         "selectedInstructions": [
-          6549285264,
-          6549285269,
-          6549285270,
-          6549285274,
-          6549285281,
-          6549285284,
-          6549285287,
-          6549285293,
-          6549285298,
-          6549285303,
-          6549285306,
-          6549285311,
-          6549285313,
-          6567266231,
-          6567266234,
-          6567266241,
-          6567266246,
-          6567266247,
-          6549285503,
-          6549285508,
-          6549285512,
-          6549285513
+          6533806288,
+          6533806293,
+          6533806294,
+          6533806298,
+          6533806305,
+          6533806308,
+          6533806311,
+          6533806317,
+          6533806322,
+          6533806327,
+          6533806330,
+          6533806335,
+          6533806337,
+          6549637829,
+          6549637832,
+          6549637839,
+          6549637844,
+          6549637845,
+          6533806527,
+          6533806532,
+          6533806536,
+          6533806537
         ],
         "allocation": null,
         "calls": {
           "header": {
             "offset": 42,
-            "va": "0x1865e29ba",
-            "bytes": "e8 b1 d3 9f fe",
-            "text": "call 0x184fdfd70",
+            "va": "0x18571f8fa",
+            "bytes": "e8 01 ae cc fe",
+            "text": "call 0x1843ea700",
             "write": null
           },
           "barrier": {
             "offset": 10,
-            "va": "0x1877087c1",
-            "bytes": "e8 9a bb 9f f8",
-            "text": "call 0x180104360",
+            "va": "0x186638acf",
+            "bytes": "e8 bc bc 9d f9",
+            "text": "call 0x180014790",
             "write": null
           }
         },
@@ -2560,136 +2560,136 @@
       },
       {
         "selectedInstructions": [
-          6549285264,
-          6549285269,
-          6549285270,
-          6549285274,
-          6549285281,
-          6549285284,
-          6549285287,
-          6549285293,
-          6549285298,
-          6549285303,
-          6549285306,
-          6549285311,
-          6549285313,
-          6549285319,
-          6549285324,
-          6549285328,
-          6549285334,
-          6549285339,
-          6549285343,
-          6549285349,
-          6549285353,
-          6549285356,
-          6567266153,
-          6567266156,
-          6567266161,
-          6567266164,
-          6567266169,
-          6567266170,
-          6549285362,
-          6549285366,
-          6549285371,
-          6549285374,
-          6549285377,
-          6549285382,
-          6549285387,
-          6549285390,
-          6549285392,
-          6549285396,
-          6549285399,
-          6549285401,
-          6549285406,
-          6549285409,
-          6549285413,
-          6549285416,
-          6549285421,
-          6549285424,
-          6549285426,
-          6549285429,
-          6549285431,
-          6549285434,
-          6549285439,
-          6549285442,
-          6549285445,
-          6549285450,
-          6549285453,
-          6549285455,
-          6549285458,
-          6549285460,
-          6549285463,
-          6549285468,
-          6549285471,
-          6549285474,
-          6549285479,
-          6549285482,
-          6549285484,
-          6549285487,
-          6549285490,
-          6549285493,
-          6549285498,
-          6549285503,
-          6549285508,
-          6549285512,
-          6549285513
+          6533806288,
+          6533806293,
+          6533806294,
+          6533806298,
+          6533806305,
+          6533806308,
+          6533806311,
+          6533806317,
+          6533806322,
+          6533806327,
+          6533806330,
+          6533806335,
+          6533806337,
+          6533806343,
+          6533806348,
+          6533806352,
+          6533806358,
+          6533806363,
+          6533806367,
+          6533806373,
+          6533806377,
+          6533806380,
+          6549637751,
+          6549637754,
+          6549637759,
+          6549637762,
+          6549637767,
+          6549637768,
+          6533806386,
+          6533806390,
+          6533806395,
+          6533806398,
+          6533806401,
+          6533806406,
+          6533806411,
+          6533806414,
+          6533806416,
+          6533806420,
+          6533806423,
+          6533806425,
+          6533806430,
+          6533806433,
+          6533806437,
+          6533806440,
+          6533806445,
+          6533806448,
+          6533806450,
+          6533806453,
+          6533806455,
+          6533806458,
+          6533806463,
+          6533806466,
+          6533806469,
+          6533806474,
+          6533806477,
+          6533806479,
+          6533806482,
+          6533806484,
+          6533806487,
+          6533806492,
+          6533806495,
+          6533806498,
+          6533806503,
+          6533806506,
+          6533806508,
+          6533806511,
+          6533806514,
+          6533806517,
+          6533806522,
+          6533806527,
+          6533806532,
+          6533806536,
+          6533806537
         ],
         "allocation": null,
         "calls": {
           "header": {
             "offset": 42,
-            "va": "0x1865e29ba",
-            "bytes": "e8 b1 d3 9f fe",
-            "text": "call 0x184fdfd70",
+            "va": "0x18571f8fa",
+            "bytes": "e8 01 ae cc fe",
+            "text": "call 0x1843ea700",
             "write": null
           },
           "refill": {
             "offset": 62,
-            "va": "0x187708774",
-            "bytes": "e8 37 ad 1b 05",
-            "text": "call 0x18c8c34b0",
+            "va": "0x186638a82",
+            "bytes": "e8 55 79 1a 05",
+            "text": "call 0x18b7e03dc",
             "write": null
           },
           "advance": {
             "offset": 63,
-            "va": "0x1865e2a06",
-            "bytes": "e8 45 d4 9f fe",
-            "text": "call 0x184fdfe50",
+            "va": "0x18571f946",
+            "bytes": "e8 95 ae cc fe",
+            "text": "call 0x1843ea7e0",
             "write": null
           },
           "integer": {
             "offset": 126,
-            "va": "0x1865e2a45",
-            "bytes": "e8 06 cc 9f fe",
-            "text": "call 0x184fdf650",
+            "va": "0x18571f985",
+            "bytes": "e8 56 a6 cc fe",
+            "text": "call 0x1843e9fe0",
             "write": null
           },
           "idRefSetter": {
             "offset": 115,
-            "va": "0x1865e2a3a",
-            "bytes": "e8 31 2a 25 01",
-            "text": "call 0x187835470",
+            "va": "0x18571f97a",
+            "bytes": "e8 09 ba 04 01",
+            "text": "call 0x18676b388",
             "write": null
           },
           "paramSourceSetter": {
             "offset": 144,
-            "va": "0x1865e2a57",
-            "bytes": "e8 9c 26 25 01",
-            "text": "call 0x1878350f8",
+            "va": "0x18571f997",
+            "bytes": "e8 5c ba 04 01",
+            "text": "call 0x18676b3f8",
             "write": null
           },
           "pool": {
             "offset": 155,
-            "va": "0x1865e2a62",
-            "bytes": "e8 59 03 c1 fe",
-            "text": "call 0x1851f2dc0",
+            "va": "0x18571f9a2",
+            "bytes": "e8 c9 7c cc fe",
+            "text": "call 0x1843e7670",
             "write": null
           },
           "pathSetter": {
             "offset": 174,
-            "va": "0x1865e2a75",
-            "bytes": "e8 06 85 c0 fe",
-            "text": "call 0x1851eaf80",
+            "va": "0x18571f9b5",
+            "bytes": "e8 a6 5f cc fe",
+            "text": "call 0x1843e5960",
             "write": null
           }
         },
@@ -2702,46 +2702,46 @@
       }
     ],
     "wrapperAllocation": {
-      "instructionRva": 124815158,
-      "instructionHex": "488B0DFBC2F708",
-      "usageCellRva": 275270200,
-      "usageRawHex": "F907032000000000",
+      "instructionRva": 107186756,
+      "instructionHex": "488B0D6DD2B908",
+      "usageCellRva": 253582520,
+      "usageRawHex": "E91B032000000000",
       "tag": 1,
-      "typeIndex": 99324,
+      "typeIndex": 101876,
       "typeName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack",
-      "typeRawHex": "48C60000000000000000120000000000"
+      "typeRawHex": "1D660000000000000000120000000000"
     },
     "parameterAllocation": {
-      "instructionRva": 110788690,
-      "instructionHex": "488B0D3FC9CD09",
-      "usageCellRva": 275270040,
-      "usageRawHex": "E5FA012000000000",
+      "instructionRva": 94361106,
+      "instructionHex": "488B0D07867D09",
+      "usageCellRva": 253582368,
+      "usageRawHex": "4B08022000000000",
       "tag": 1,
-      "typeIndex": 64882,
+      "typeIndex": 66597,
       "typeName": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.Core.LevelScriptPtr>",
-      "typeRawHex": "D0C68C90010000000000150000000000"
+      "typeRawHex": "B03F458F010000000000150000000000"
     },
     "ownedMethods": {
       ".ctor": {
-        "pointerRva": 110788672,
+        "pointerRva": 94361088,
         "windows": [
           {
-            "startRva": 110788672,
-            "endRva": 110788771,
-            "sha256": "FBC4F5941E82E0B428F6C799FDDFCD720071A74E0B170FFABA8DBEA3C1EC885D"
+            "startRva": 94361088,
+            "endRva": 94361187,
+            "sha256": "1109F5D31374ECA0F672919D46110039859FCB1D8AA8E68761AFDDA3A4EB95EF"
           }
         ],
         "rows": [
           {
             "offset": 0,
-            "va": "0x1869a8040",
+            "va": "0x1859fd600",
             "bytes": "40 53",
             "text": "push rbx",
             "write": null
           },
           {
             "offset": 2,
-            "va": "0x1869a8042",
+            "va": "0x1859fd602",
             "bytes": "48 83 ec 20",
             "text": "sub rsp, 0x20",
             "write": {
@@ -2751,14 +2751,14 @@
           },
           {
             "offset": 6,
-            "va": "0x1869a8046",
-            "bytes": "80 3d e8 36 d8 0a 00",
-            "text": "cmp [rip+0xad836e8 => 0x19172b735], 0x0",
+            "va": "0x1859fd606",
+            "bytes": "80 3d 8f 4c 67 0a 00",
+            "text": "cmp [rip+0xa674c8f => 0x19007229c], 0x0",
             "write": null
           },
           {
             "offset": 13,
-            "va": "0x1869a804d",
+            "va": "0x1859fd60d",
             "bytes": "48 8b d9",
             "text": "mov rbx, rcx",
             "write": {
@@ -2768,45 +2768,45 @@
           },
           {
             "offset": 16,
-            "va": "0x1869a8050",
+            "va": "0x1859fd610",
             "bytes": "74 2a",
-            "text": "je 0x1869a807c",
+            "text": "je 0x1859fd63c",
             "write": null
           },
           {
             "offset": 18,
-            "va": "0x1869a8052",
-            "bytes": "48 8b 0d 3f c9 cd 09",
-            "text": "mov rcx, [rip+0x9cdc93f => 0x190684998]",
+            "va": "0x1859fd612",
+            "bytes": "48 8b 0d 07 86 7d 09",
+            "text": "mov rcx, [rip+0x97d8607 => 0x18f1d5c20]",
             "write": {
               "register": "rcx",
-              "value": "[rip+0x9cdc93f => 0x190684998]"
+              "value": "[rip+0x97d8607 => 0x18f1d5c20]"
             }
           },
           {
             "offset": 25,
-            "va": "0x1869a8059",
-            "bytes": "e8 b2 dd 66 f9",
-            "text": "call 0x180015e10",
+            "va": "0x1859fd619",
+            "bytes": "e8 72 63 61 fa",
+            "text": "call 0x180013990",
             "write": null
           },
           {
             "offset": 30,
-            "va": "0x1869a805e",
+            "va": "0x1859fd61e",
             "bytes": "48 85 c0",
             "text": "test rax, rax",
             "write": null
           },
           {
             "offset": 33,
-            "va": "0x1869a8061",
+            "va": "0x1859fd621",
             "bytes": "74 3a",
-            "text": "je 0x1869a809d",
+            "text": "je 0x1859fd65d",
             "write": null
           },
           {
             "offset": 35,
-            "va": "0x1869a8063",
+            "va": "0x1859fd623",
             "bytes": "c7 40 30 ff ff ff ff",
             "text": "mov [rax+0x30], 0xffffffff",
             "write": null,
@@ -2814,7 +2814,7 @@
           },
           {
             "offset": 42,
-            "va": "0x1869a806a",
+            "va": "0x1859fd62a",
             "bytes": "48 8d 4b 10",
             "text": "lea rcx, [rbx+0x10]",
             "write": {
@@ -2824,14 +2824,14 @@
           },
           {
             "offset": 46,
-            "va": "0x1869a806e",
+            "va": "0x1859fd62e",
             "bytes": "48 89 43 10",
             "text": "mov [rbx+0x10], rax",
             "write": null
           },
           {
             "offset": 50,
-            "va": "0x1869a8072",
+            "va": "0x1859fd632",
             "bytes": "48 83 c4 20",
             "text": "add rsp, 0x20",
             "write": {
@@ -2841,7 +2841,7 @@
           },
           {
             "offset": 54,
-            "va": "0x1869a8076",
+            "va": "0x1859fd636",
             "bytes": "5b",
             "text": "pop rbx",
             "write": {
@@ -2851,70 +2851,70 @@
           },
           {
             "offset": 55,
-            "va": "0x1869a8077",
-            "bytes": "e9 e4 c2 75 f9",
-            "text": "jmp 0x180104360",
+            "va": "0x1859fd637",
+            "bytes": "e9 54 71 61 fa",
+            "text": "jmp 0x180014790",
             "write": null
           },
           {
             "offset": 60,
-            "va": "0x1869a807c",
-            "bytes": "48 8d 0d 9d ca cd 09",
-            "text": "lea rcx, [rip+0x9cdca9d => 0x190684b20]",
+            "va": "0x1859fd63c",
+            "bytes": "48 8d 0d ed 85 7d 09",
+            "text": "lea rcx, [rip+0x97d85ed => 0x18f1d5c30]",
             "write": {
               "register": "rcx",
-              "value": "&[rip+0x9cdca9d => 0x190684b20]"
+              "value": "&[rip+0x97d85ed => 0x18f1d5c30]"
             }
           },
           {
             "offset": 67,
-            "va": "0x1869a8083",
-            "bytes": "e8 18 94 69 f9",
-            "text": "call 0x1800414a0",
+            "va": "0x1859fd643",
+            "bytes": "e8 28 67 64 fa",
+            "text": "call 0x180043d70",
             "write": null
           },
           {
             "offset": 72,
-            "va": "0x1869a8088",
-            "bytes": "48 8d 0d 09 c9 cd 09",
-            "text": "lea rcx, [rip+0x9cdc909 => 0x190684998]",
+            "va": "0x1859fd648",
+            "bytes": "48 8d 0d d1 85 7d 09",
+            "text": "lea rcx, [rip+0x97d85d1 => 0x18f1d5c20]",
             "write": {
               "register": "rcx",
-              "value": "&[rip+0x9cdc909 => 0x190684998]"
+              "value": "&[rip+0x97d85d1 => 0x18f1d5c20]"
             }
           },
           {
             "offset": 79,
-            "va": "0x1869a808f",
-            "bytes": "e8 0c 94 69 f9",
-            "text": "call 0x1800414a0",
+            "va": "0x1859fd64f",
+            "bytes": "e8 1c 67 64 fa",
+            "text": "call 0x180043d70",
             "write": null
           },
           {
             "offset": 84,
-            "va": "0x1869a8094",
-            "bytes": "c6 05 9a 36 d8 0a 01",
-            "text": "mov [rip+0xad8369a => 0x19172b735], 0x1",
+            "va": "0x1859fd654",
+            "bytes": "c6 05 41 4c 67 0a 01",
+            "text": "mov [rip+0xa674c41 => 0x19007229c], 0x1",
             "write": null,
             "operandWidth": 8
           },
           {
             "offset": 91,
-            "va": "0x1869a809b",
+            "va": "0x1859fd65b",
             "bytes": "eb b5",
-            "text": "jmp 0x1869a8052",
+            "text": "jmp 0x1859fd612",
             "write": null
           },
           {
             "offset": 93,
-            "va": "0x1869a809d",
-            "bytes": "e8 9e 68 73 f9",
-            "text": "call 0x1800de940",
+            "va": "0x1859fd65d",
+            "bytes": "e8 72 86 19 fb",
+            "text": "call 0x180b95cd4",
             "write": null
           },
           {
             "offset": 98,
-            "va": "0x1869a80a2",
+            "va": "0x1859fd662",
             "bytes": "cc",
             "text": "int3",
             "write": null
@@ -2922,119 +2922,119 @@
         ],
         "instructions": [
           [
-            110788672,
+            94361088,
             "4053"
           ],
           [
-            110788674,
+            94361090,
             "4883EC20"
           ],
           [
-            110788678,
-            "803DE836D80A00"
+            94361094,
+            "803D8F4C670A00"
           ],
           [
-            110788685,
+            94361101,
             "488BD9"
           ],
           [
-            110788688,
+            94361104,
             "742A"
           ],
           [
-            110788690,
-            "488B0D3FC9CD09"
+            94361106,
+            "488B0D07867D09"
           ],
           [
-            110788697,
-            "E8B2DD66F9"
+            94361113,
+            "E8726361FA"
           ],
           [
-            110788702,
+            94361118,
             "4885C0"
           ],
           [
-            110788705,
+            94361121,
             "743A"
           ],
           [
-            110788707,
+            94361123,
             "C74030FFFFFFFF"
           ],
           [
-            110788714,
+            94361130,
             "488D4B10"
           ],
           [
-            110788718,
+            94361134,
             "48894310"
           ],
           [
-            110788722,
+            94361138,
             "4883C420"
           ],
           [
-            110788726,
+            94361142,
             "5B"
           ],
           [
-            110788727,
-            "E9E4C275F9"
+            94361143,
+            "E9547161FA"
           ],
           [
-            110788732,
-            "488D0D9DCACD09"
+            94361148,
+            "488D0DED857D09"
           ],
           [
-            110788739,
-            "E8189469F9"
+            94361155,
+            "E8286764FA"
           ],
           [
-            110788744,
-            "488D0D09C9CD09"
+            94361160,
+            "488D0DD1857D09"
           ],
           [
-            110788751,
-            "E80C9469F9"
+            94361167,
+            "E81C6764FA"
           ],
           [
-            110788756,
-            "C6059A36D80A01"
+            94361172,
+            "C605414C670A01"
           ],
           [
-            110788763,
+            94361179,
             "EBB5"
           ],
           [
-            110788765,
-            "E89E6873F9"
+            94361181,
+            "E8728619FB"
           ],
           [
-            110788770,
+            94361186,
             "CC"
           ]
         ]
       },
       "CreateInstance": {
-        "pointerRva": 206099256,
+        "pointerRva": 188371340,
         "windows": [
           {
-            "startRva": 206099256,
-            "endRva": 206099353,
-            "sha256": "F30C7131B853C6F2856C229B0C40B4E7A269432853111854F2A42A30CC23CCA1"
+            "startRva": 188371340,
+            "endRva": 188371437,
+            "sha256": "6DAA8F7301E97A06B156F6851B9E6374C165EE1B06C067561B1E8658A7A1A2F8"
           }
         ],
         "rows": [
           {
             "offset": 0,
-            "va": "0x18c48d338",
+            "va": "0x18b3a518c",
             "bytes": "40 53",
             "text": "push rbx",
             "write": null
           },
           {
             "offset": 2,
-            "va": "0x18c48d33a",
+            "va": "0x18b3a518e",
             "bytes": "48 83 ec 20",
             "text": "sub rsp, 0x20",
             "write": {
@@ -3044,14 +3044,14 @@
           },
           {
             "offset": 6,
-            "va": "0x18c48d33e",
-            "bytes": "80 3d 5b bc 2c 05 00",
-            "text": "cmp [rip+0x52cbc5b => 0x191758fa0], 0x0",
+            "va": "0x18b3a5192",
+            "bytes": "80 3d b7 9d cf 04 00",
+            "text": "cmp [rip+0x4cf9db7 => 0x19009ef50], 0x0",
             "write": null
           },
           {
             "offset": 13,
-            "va": "0x18c48d345",
+            "va": "0x18b3a5199",
             "bytes": "48 8b d9",
             "text": "mov rbx, rcx",
             "write": {
@@ -3061,101 +3061,101 @@
           },
           {
             "offset": 16,
-            "va": "0x18c48d348",
+            "va": "0x18b3a519c",
             "bytes": "75 1f",
-            "text": "jne 0x18c48d369",
+            "text": "jne 0x18b3a51bd",
             "write": null
           },
           {
             "offset": 18,
-            "va": "0x18c48d34a",
-            "bytes": "48 8d 0d cf 77 1f 04",
-            "text": "lea rcx, [rip+0x41f77cf => 0x190684b20]",
+            "va": "0x18b3a519e",
+            "bytes": "48 8d 0d 8b 0a e3 03",
+            "text": "lea rcx, [rip+0x3e30a8b => 0x18f1d5c30]",
             "write": {
               "register": "rcx",
-              "value": "&[rip+0x41f77cf => 0x190684b20]"
+              "value": "&[rip+0x3e30a8b => 0x18f1d5c30]"
             }
           },
           {
             "offset": 25,
-            "va": "0x18c48d351",
-            "bytes": "e8 4a 41 bb f3",
-            "text": "call 0x1800414a0",
+            "va": "0x18b3a51a5",
+            "bytes": "e8 c6 eb c9 f4",
+            "text": "call 0x180043d70",
             "write": null
           },
           {
             "offset": 30,
-            "va": "0x18c48d356",
-            "bytes": "48 8d 0d 3b 76 1f 04",
-            "text": "lea rcx, [rip+0x41f763b => 0x190684998]",
+            "va": "0x18b3a51aa",
+            "bytes": "48 8d 0d 6f 0a e3 03",
+            "text": "lea rcx, [rip+0x3e30a6f => 0x18f1d5c20]",
             "write": {
               "register": "rcx",
-              "value": "&[rip+0x41f763b => 0x190684998]"
+              "value": "&[rip+0x3e30a6f => 0x18f1d5c20]"
             }
           },
           {
             "offset": 37,
-            "va": "0x18c48d35d",
-            "bytes": "e8 3e 41 bb f3",
-            "text": "call 0x1800414a0",
+            "va": "0x18b3a51b1",
+            "bytes": "e8 ba eb c9 f4",
+            "text": "call 0x180043d70",
             "write": null
           },
           {
             "offset": 42,
-            "va": "0x18c48d362",
-            "bytes": "c6 05 37 bc 2c 05 01",
-            "text": "mov [rip+0x52cbc37 => 0x191758fa0], 0x1",
+            "va": "0x18b3a51b6",
+            "bytes": "c6 05 93 9d cf 04 01",
+            "text": "mov [rip+0x4cf9d93 => 0x19009ef50], 0x1",
             "write": null,
             "operandWidth": 8
           },
           {
             "offset": 49,
-            "va": "0x18c48d369",
-            "bytes": "48 8b 0d 28 76 1f 04",
-            "text": "mov rcx, [rip+0x41f7628 => 0x190684998]",
+            "va": "0x18b3a51bd",
+            "bytes": "48 8b 0d 5c 0a e3 03",
+            "text": "mov rcx, [rip+0x3e30a5c => 0x18f1d5c20]",
             "write": {
               "register": "rcx",
-              "value": "[rip+0x41f7628 => 0x190684998]"
+              "value": "[rip+0x3e30a5c => 0x18f1d5c20]"
             }
           },
           {
             "offset": 56,
-            "va": "0x18c48d370",
-            "bytes": "e8 9b 8a b8 f3",
-            "text": "call 0x180015e10",
+            "va": "0x18b3a51c4",
+            "bytes": "e8 c7 e7 c6 f4",
+            "text": "call 0x180013990",
             "write": null
           },
           {
             "offset": 61,
-            "va": "0x18c48d375",
+            "va": "0x18b3a51c9",
             "bytes": "48 85 c0",
             "text": "test rax, rax",
             "write": null
           },
           {
             "offset": 64,
-            "va": "0x18c48d378",
+            "va": "0x18b3a51cc",
             "bytes": "75 06",
-            "text": "jne 0x18c48d380",
+            "text": "jne 0x18b3a51d4",
             "write": null
           },
           {
             "offset": 66,
-            "va": "0x18c48d37a",
-            "bytes": "e8 c1 15 c5 f3",
-            "text": "call 0x1800de940",
+            "va": "0x18b3a51ce",
+            "bytes": "e8 01 0b 7f f5",
+            "text": "call 0x180b95cd4",
             "write": null
           },
           {
             "offset": 71,
-            "va": "0x18c48d37f",
+            "va": "0x18b3a51d3",
             "bytes": "cc",
             "text": "int3",
             "write": null
           },
           {
             "offset": 72,
-            "va": "0x18c48d380",
+            "va": "0x18b3a51d4",
             "bytes": "c7 40 30 ff ff ff ff",
             "text": "mov [rax+0x30], 0xffffffff",
             "write": null,
@@ -3163,7 +3163,7 @@
           },
           {
             "offset": 79,
-            "va": "0x18c48d387",
+            "va": "0x18b3a51db",
             "bytes": "48 8d 4b 10",
             "text": "lea rcx, [rbx+0x10]",
             "write": {
@@ -3173,14 +3173,14 @@
           },
           {
             "offset": 83,
-            "va": "0x18c48d38b",
+            "va": "0x18b3a51df",
             "bytes": "48 89 43 10",
             "text": "mov [rbx+0x10], rax",
             "write": null
           },
           {
             "offset": 87,
-            "va": "0x18c48d38f",
+            "va": "0x18b3a51e3",
             "bytes": "48 83 c4 20",
             "text": "add rsp, 0x20",
             "write": {
@@ -3190,7 +3190,7 @@
           },
           {
             "offset": 91,
-            "va": "0x18c48d393",
+            "va": "0x18b3a51e7",
             "bytes": "5b",
             "text": "pop rbx",
             "write": {
@@ -3200,116 +3200,116 @@
           },
           {
             "offset": 92,
-            "va": "0x18c48d394",
-            "bytes": "e9 c7 6f c7 f3",
-            "text": "jmp 0x180104360",
+            "va": "0x18b3a51e8",
+            "bytes": "e9 a3 f5 c6 f4",
+            "text": "jmp 0x180014790",
             "write": null
           }
         ],
         "instructions": [
           [
-            206099256,
+            188371340,
             "4053"
           ],
           [
-            206099258,
+            188371342,
             "4883EC20"
           ],
           [
-            206099262,
-            "803D5BBC2C0500"
+            188371346,
+            "803DB79DCF0400"
           ],
           [
-            206099269,
+            188371353,
             "488BD9"
           ],
           [
-            206099272,
+            188371356,
             "751F"
           ],
           [
-            206099274,
-            "488D0DCF771F04"
+            188371358,
+            "488D0D8B0AE303"
           ],
           [
-            206099281,
-            "E84A41BBF3"
+            188371365,
+            "E8C6EBC9F4"
           ],
           [
-            206099286,
-            "488D0D3B761F04"
+            188371370,
+            "488D0D6F0AE303"
           ],
           [
-            206099293,
-            "E83E41BBF3"
+            188371377,
+            "E8BAEBC9F4"
           ],
           [
-            206099298,
-            "C60537BC2C0501"
+            188371382,
+            "C605939DCF0401"
           ],
           [
-            206099305,
-            "488B0D28761F04"
+            188371389,
+            "488B0D5C0AE303"
           ],
           [
-            206099312,
-            "E89B8AB8F3"
+            188371396,
+            "E8C7E7C6F4"
           ],
           [
-            206099317,
+            188371401,
             "4885C0"
           ],
           [
-            206099320,
+            188371404,
             "7506"
           ],
           [
-            206099322,
-            "E8C115C5F3"
+            188371406,
+            "E8010B7FF5"
           ],
           [
-            206099327,
+            188371411,
             "CC"
           ],
           [
-            206099328,
+            188371412,
             "C74030FFFFFFFF"
           ],
           [
-            206099335,
+            188371419,
             "488D4B10"
           ],
           [
-            206099339,
+            188371423,
             "48894310"
           ],
           [
-            206099343,
+            188371427,
             "4883C420"
           ],
           [
-            206099347,
+            188371431,
             "5B"
           ],
           [
-            206099348,
-            "E9C76FC7F3"
+            188371432,
+            "E9A3F5C6F4"
           ]
         ]
       },
       "GetValue": {
-        "pointerRva": 43147504,
+        "pointerRva": 58755488,
         "windows": [
           {
-            "startRva": 43147504,
-            "endRva": 43147509,
+            "startRva": 58755488,
+            "endRva": 58755493,
             "sha256": "01B97D2DA374096B4359DFB781DA44EA9EB61BA0541DE9F2D557CFAD9ADEF8D3"
           }
         ],
         "rows": [
           {
             "offset": 0,
-            "va": "0x1829260f0",
+            "va": "0x1838089a0",
             "bytes": "48 8b 41 10",
             "text": "mov rax, [rcx+0x10]",
             "write": {
@@ -3319,7 +3319,7 @@
           },
           {
             "offset": 4,
-            "va": "0x1829260f4",
+            "va": "0x1838089a4",
             "bytes": "c3",
             "text": "ret",
             "write": null
@@ -3327,28 +3327,28 @@
         ],
         "instructions": [
           [
-            43147504,
+            58755488,
             "488B4110"
           ],
           [
-            43147508,
+            58755492,
             "C3"
           ]
         ]
       },
       "set___constValue__": {
-        "pointerRva": 126070608,
+        "pointerRva": 108461184,
         "windows": [
           {
-            "startRva": 126070608,
-            "endRva": 126070639,
-            "sha256": "2BABC5C889261F9E755748FC9B43F85A5D3C817C0C58DC7D2604273461C5F0A1"
+            "startRva": 108461184,
+            "endRva": 108461215,
+            "sha256": "C631569F41650B96A37A32C1F1279D58F1B6C1A7FCA246471599EE30CA60420E"
           }
         ],
         "rows": [
           {
             "offset": 0,
-            "va": "0x18783af50",
+            "va": "0x18676fc80",
             "bytes": "48 83 ec 28",
             "text": "sub rsp, 0x28",
             "write": {
@@ -3358,7 +3358,7 @@
           },
           {
             "offset": 4,
-            "va": "0x18783af54",
+            "va": "0x18676fc84",
             "bytes": "48 8b 41 10",
             "text": "mov rax, [rcx+0x10]",
             "write": {
@@ -3368,35 +3368,35 @@
           },
           {
             "offset": 8,
-            "va": "0x18783af58",
+            "va": "0x18676fc88",
             "bytes": "48 85 c0",
             "text": "test rax, rax",
             "write": null
           },
           {
             "offset": 11,
-            "va": "0x18783af5b",
+            "va": "0x18676fc8b",
             "bytes": "75 06",
-            "text": "jne 0x18783af63",
+            "text": "jne 0x18676fc93",
             "write": null
           },
           {
             "offset": 13,
-            "va": "0x18783af5d",
-            "bytes": "e8 de 39 8a f8",
-            "text": "call 0x1800de940",
+            "va": "0x18676fc8d",
+            "bytes": "e8 42 60 42 fa",
+            "text": "call 0x180b95cd4",
             "write": null
           },
           {
             "offset": 18,
-            "va": "0x18783af62",
+            "va": "0x18676fc92",
             "bytes": "cc",
             "text": "int3",
             "write": null
           },
           {
             "offset": 19,
-            "va": "0x18783af63",
+            "va": "0x18676fc93",
             "bytes": "0f 10 02",
             "text": "movups xmm0, [rdx]",
             "write": {
@@ -3406,14 +3406,14 @@
           },
           {
             "offset": 22,
-            "va": "0x18783af66",
+            "va": "0x18676fc96",
             "bytes": "0f 11 40 20",
             "text": "movups [rax+0x20], xmm0",
             "write": null
           },
           {
             "offset": 26,
-            "va": "0x18783af6a",
+            "va": "0x18676fc9a",
             "bytes": "48 83 c4 28",
             "text": "add rsp, 0x28",
             "write": {
@@ -3423,7 +3423,7 @@
           },
           {
             "offset": 30,
-            "va": "0x18783af6e",
+            "va": "0x18676fc9e",
             "bytes": "c3",
             "text": "ret",
             "write": null
@@ -3431,60 +3431,60 @@
         ],
         "instructions": [
           [
-            126070608,
+            108461184,
             "4883EC28"
           ],
           [
-            126070612,
+            108461188,
             "488B4110"
           ],
           [
-            126070616,
+            108461192,
             "4885C0"
           ],
           [
-            126070619,
+            108461195,
             "7506"
           ],
           [
-            126070621,
-            "E8DE398AF8"
+            108461197,
+            "E8426042FA"
           ],
           [
-            126070626,
+            108461202,
             "CC"
           ],
           [
-            126070627,
+            108461203,
             "0F1002"
           ],
           [
-            126070630,
+            108461206,
             "0F114020"
           ],
           [
-            126070634,
+            108461210,
             "4883C428"
           ],
           [
-            126070638,
+            108461214,
             "C3"
           ]
         ]
       },
       "set___idRef__": {
-        "pointerRva": 126047344,
+        "pointerRva": 108442504,
         "windows": [
           {
-            "startRva": 126047344,
-            "endRva": 126047371,
-            "sha256": "734A56FCA28224ACB02A22B3B407CC6537C2ACB0E041C34376756C3DFF9F0799"
+            "startRva": 108442504,
+            "endRva": 108442531,
+            "sha256": "786DD0C2B751A9CA721D921AED895B84156426EE1AC6B5A5C2D61E8DCEB3CD2B"
           }
         ],
         "rows": [
           {
             "offset": 0,
-            "va": "0x187835470",
+            "va": "0x18676b388",
             "bytes": "48 83 ec 28",
             "text": "sub rsp, 0x28",
             "write": {
@@ -3494,7 +3494,7 @@
           },
           {
             "offset": 4,
-            "va": "0x187835474",
+            "va": "0x18676b38c",
             "bytes": "48 8b 41 10",
             "text": "mov rax, [rcx+0x10]",
             "write": {
@@ -3504,42 +3504,42 @@
           },
           {
             "offset": 8,
-            "va": "0x187835478",
+            "va": "0x18676b390",
             "bytes": "48 85 c0",
             "text": "test rax, rax",
             "write": null
           },
           {
             "offset": 11,
-            "va": "0x18783547b",
+            "va": "0x18676b393",
             "bytes": "75 06",
-            "text": "jne 0x187835483",
+            "text": "jne 0x18676b39b",
             "write": null
           },
           {
             "offset": 13,
-            "va": "0x18783547d",
-            "bytes": "e8 be 94 8a f8",
-            "text": "call 0x1800de940",
+            "va": "0x18676b395",
+            "bytes": "e8 3a a9 42 fa",
+            "text": "call 0x180b95cd4",
             "write": null
           },
           {
             "offset": 18,
-            "va": "0x187835482",
+            "va": "0x18676b39a",
             "bytes": "cc",
             "text": "int3",
             "write": null
           },
           {
             "offset": 19,
-            "va": "0x187835483",
+            "va": "0x18676b39b",
             "bytes": "89 50 30",
             "text": "mov [rax+0x30], edx",
             "write": null
           },
           {
             "offset": 22,
-            "va": "0x187835486",
+            "va": "0x18676b39e",
             "bytes": "48 83 c4 28",
             "text": "add rsp, 0x28",
             "write": {
@@ -3549,7 +3549,7 @@
           },
           {
             "offset": 26,
-            "va": "0x18783548a",
+            "va": "0x18676b3a2",
             "bytes": "c3",
             "text": "ret",
             "write": null
@@ -3557,56 +3557,56 @@
         ],
         "instructions": [
           [
-            126047344,
+            108442504,
             "4883EC28"
           ],
           [
-            126047348,
+            108442508,
             "488B4110"
           ],
           [
-            126047352,
+            108442512,
             "4885C0"
           ],
           [
-            126047355,
+            108442515,
             "7506"
           ],
           [
-            126047357,
-            "E8BE948AF8"
+            108442517,
+            "E83AA942FA"
           ],
           [
-            126047362,
+            108442522,
             "CC"
           ],
           [
-            126047363,
+            108442523,
             "895030"
           ],
           [
-            126047366,
+            108442526,
             "4883C428"
           ],
           [
-            126047370,
+            108442530,
             "C3"
           ]
         ]
       },
       "set___paramSource__": {
-        "pointerRva": 126046456,
+        "pointerRva": 108442616,
         "windows": [
           {
-            "startRva": 126046456,
-            "endRva": 126046483,
-            "sha256": "DC6B41838B5D15D97654EEA8C298225F58B42B73007367EDC36F11CDF19F0932"
+            "startRva": 108442616,
+            "endRva": 108442643,
+            "sha256": "95CAC2026501A3A20DC57BB5516D95FAB0D7FC5D512F1E3F2938985D36968717"
           }
         ],
         "rows": [
           {
             "offset": 0,
-            "va": "0x1878350f8",
+            "va": "0x18676b3f8",
             "bytes": "48 83 ec 28",
             "text": "sub rsp, 0x28",
             "write": {
@@ -3616,7 +3616,7 @@
           },
           {
             "offset": 4,
-            "va": "0x1878350fc",
+            "va": "0x18676b3fc",
             "bytes": "48 8b 41 10",
             "text": "mov rax, [rcx+0x10]",
             "write": {
@@ -3626,42 +3626,42 @@
           },
           {
             "offset": 8,
-            "va": "0x187835100",
+            "va": "0x18676b400",
             "bytes": "48 85 c0",
             "text": "test rax, rax",
             "write": null
           },
           {
             "offset": 11,
-            "va": "0x187835103",
+            "va": "0x18676b403",
             "bytes": "75 06",
-            "text": "jne 0x18783510b",
+            "text": "jne 0x18676b40b",
             "write": null
           },
           {
             "offset": 13,
-            "va": "0x187835105",
-            "bytes": "e8 36 98 8a f8",
-            "text": "call 0x1800de940",
+            "va": "0x18676b405",
+            "bytes": "e8 ca a8 42 fa",
+            "text": "call 0x180b95cd4",
             "write": null
           },
           {
             "offset": 18,
-            "va": "0x18783510a",
+            "va": "0x18676b40a",
             "bytes": "cc",
             "text": "int3",
             "write": null
           },
           {
             "offset": 19,
-            "va": "0x18783510b",
+            "va": "0x18676b40b",
             "bytes": "89 50 10",
             "text": "mov [rax+0x10], edx",
             "write": null
           },
           {
             "offset": 22,
-            "va": "0x18783510e",
+            "va": "0x18676b40e",
             "bytes": "48 83 c4 28",
             "text": "add rsp, 0x28",
             "write": {
@@ -3671,7 +3671,7 @@
           },
           {
             "offset": 26,
-            "va": "0x187835112",
+            "va": "0x18676b412",
             "bytes": "c3",
             "text": "ret",
             "write": null
@@ -3679,56 +3679,56 @@
         ],
         "instructions": [
           [
-            126046456,
+            108442616,
             "4883EC28"
           ],
           [
-            126046460,
+            108442620,
             "488B4110"
           ],
           [
-            126046464,
+            108442624,
             "4885C0"
           ],
           [
-            126046467,
+            108442627,
             "7506"
           ],
           [
-            126046469,
-            "E836988AF8"
+            108442629,
+            "E8CAA842FA"
           ],
           [
-            126046474,
+            108442634,
             "CC"
           ],
           [
-            126046475,
+            108442635,
             "895010"
           ],
           [
-            126046478,
+            108442638,
             "4883C428"
           ],
           [
-            126046482,
+            108442642,
             "C3"
           ]
         ]
       },
       "set___path__": {
-        "pointerRva": 85897088,
+        "pointerRva": 71194976,
         "windows": [
           {
-            "startRva": 85897088,
-            "endRva": 85897124,
-            "sha256": "CE85982081BE3B661C6213E5F4306CF41CD2C51D86F020418D02E97689C6B43C"
+            "startRva": 71194976,
+            "endRva": 71195012,
+            "sha256": "FF40BDC52B83E2D19A4B670420359A8572CFEE4BB4BA192E440454BDD0C61EE8"
           }
         ],
         "rows": [
           {
             "offset": 0,
-            "va": "0x1851eaf80",
+            "va": "0x1843e5960",
             "bytes": "48 83 ec 28",
             "text": "sub rsp, 0x28",
             "write": {
@@ -3738,7 +3738,7 @@
           },
           {
             "offset": 4,
-            "va": "0x1851eaf84",
+            "va": "0x1843e5964",
             "bytes": "48 8b 49 10",
             "text": "mov rcx, [rcx+0x10]",
             "write": {
@@ -3748,28 +3748,28 @@
           },
           {
             "offset": 8,
-            "va": "0x1851eaf88",
+            "va": "0x1843e5968",
             "bytes": "48 85 c9",
             "text": "test rcx, rcx",
             "write": null
           },
           {
             "offset": 11,
-            "va": "0x1851eaf8b",
+            "va": "0x1843e596b",
             "bytes": "74 11",
-            "text": "je 0x1851eaf9e",
+            "text": "je 0x1843e597e",
             "write": null
           },
           {
             "offset": 13,
-            "va": "0x1851eaf8d",
+            "va": "0x1843e596d",
             "bytes": "48 89 51 18",
             "text": "mov [rcx+0x18], rdx",
             "write": null
           },
           {
             "offset": 17,
-            "va": "0x1851eaf91",
+            "va": "0x1843e5971",
             "bytes": "48 83 c1 18",
             "text": "add rcx, 0x18",
             "write": {
@@ -3779,7 +3779,7 @@
           },
           {
             "offset": 21,
-            "va": "0x1851eaf95",
+            "va": "0x1843e5975",
             "bytes": "48 83 c4 28",
             "text": "add rsp, 0x28",
             "write": {
@@ -3789,21 +3789,21 @@
           },
           {
             "offset": 25,
-            "va": "0x1851eaf99",
-            "bytes": "e9 c2 93 f1 fa",
-            "text": "jmp 0x180104360",
+            "va": "0x1843e5979",
+            "bytes": "e9 12 ee c2 fb",
+            "text": "jmp 0x180014790",
             "write": null
           },
           {
             "offset": 30,
-            "va": "0x1851eaf9e",
-            "bytes": "e8 9d 39 ef fa",
-            "text": "call 0x1800de940",
+            "va": "0x1843e597e",
+            "bytes": "e8 51 03 7b fc",
+            "text": "call 0x180b95cd4",
             "write": null
           },
           {
             "offset": 35,
-            "va": "0x1851eafa3",
+            "va": "0x1843e5983",
             "bytes": "cc",
             "text": "int3",
             "write": null
@@ -3811,87 +3811,87 @@
         ],
         "instructions": [
           [
-            85897088,
+            71194976,
             "4883EC28"
           ],
           [
-            85897092,
+            71194980,
             "488B4910"
           ],
           [
-            85897096,
+            71194984,
             "4885C9"
           ],
           [
-            85897099,
+            71194987,
             "7411"
           ],
           [
-            85897101,
+            71194989,
             "48895118"
           ],
           [
-            85897105,
+            71194993,
             "4883C118"
           ],
           [
-            85897109,
+            71194997,
             "4883C428"
           ],
           [
-            85897113,
-            "E9C293F1FA"
+            71195001,
+            "E912EEC2FB"
           ],
           [
-            85897118,
-            "E89D39EFFA"
+            71195006,
+            "E851037BFC"
           ],
           [
-            85897123,
+            71195011,
             "CC"
           ]
         ]
       }
     },
     "integerSource": {
-      "pointerRva": 83752528,
+      "pointerRva": 71213024,
       "windows": [
         {
-          "startRva": 83752528,
-          "endRva": 83752608,
-          "sha256": "C1D63B45B187409C02CE9DC3291CDDC2ED578D0B4080B37C62CD3333DC5B4A6B"
+          "startRva": 71213024,
+          "endRva": 71213104,
+          "sha256": "0E7E01966B13E5E4FB21A306C136D39589494D9F5312BE3D172473F30D5934B6"
         },
         {
-          "startRva": 121754666,
-          "endRva": 121754711,
-          "sha256": "2D19BEA05EDD9F9748353642EF95B20B31076342043B770F1712392128A87AA9"
+          "startRva": 102563474,
+          "endRva": 102563519,
+          "sha256": "CEC0D7365BFFA87A2045A8CB5A3328E7681A0D9303C4DDCD289512E8F54E04B6"
         }
       ],
       "rows": [
         {
           "offset": 0,
-          "va": "0x184fdf650",
+          "va": "0x1843e9fe0",
           "bytes": "48 89 5c 24 08",
           "text": "mov [rsp+0x8], rbx",
           "write": null
         },
         {
           "offset": 5,
-          "va": "0x184fdf655",
+          "va": "0x1843e9fe5",
           "bytes": "48 89 74 24 10",
           "text": "mov [rsp+0x10], rsi",
           "write": null
         },
         {
           "offset": 10,
-          "va": "0x184fdf65a",
+          "va": "0x1843e9fea",
           "bytes": "57",
           "text": "push rdi",
           "write": null
         },
         {
           "offset": 11,
-          "va": "0x184fdf65b",
+          "va": "0x1843e9feb",
           "bytes": "48 83 ec 20",
           "text": "sub rsp, 0x20",
           "write": {
@@ -3901,14 +3901,14 @@
         },
         {
           "offset": 15,
-          "va": "0x184fdf65f",
+          "va": "0x1843e9fef",
           "bytes": "83 79 30 04",
           "text": "cmp [rcx+0x30], 0x4",
           "write": null
         },
         {
           "offset": 19,
-          "va": "0x184fdf663",
+          "va": "0x1843e9ff3",
           "bytes": "48 8b d9",
           "text": "mov rbx, rcx",
           "write": {
@@ -3918,14 +3918,14 @@
         },
         {
           "offset": 22,
-          "va": "0x184fdf666",
-          "bytes": "0f 8c be dd 43 02",
-          "text": "jcc 0x18741d42a",
+          "va": "0x1843e9ff6",
+          "bytes": "0f 8c 96 5e de 01",
+          "text": "jcc 0x1861cfe92",
           "write": null
         },
         {
           "offset": 28,
-          "va": "0x184fdf66c",
+          "va": "0x1843e9ffc",
           "bytes": "48 8b 43 50",
           "text": "mov rax, [rbx+0x50]",
           "write": {
@@ -3935,7 +3935,7 @@
         },
         {
           "offset": 32,
-          "va": "0x184fdf670",
+          "va": "0x1843ea000",
           "bytes": "8b 30",
           "text": "mov esi, [rax]",
           "write": {
@@ -3945,7 +3945,7 @@
         },
         {
           "offset": 34,
-          "va": "0x184fdf672",
+          "va": "0x1843ea002",
           "bytes": "8b 7b 30",
           "text": "mov edi, [rbx+0x30]",
           "write": {
@@ -3955,7 +3955,7 @@
         },
         {
           "offset": 37,
-          "va": "0x184fdf675",
+          "va": "0x1843ea005",
           "bytes": "83 c7 fc",
           "text": "add edi, -0x4",
           "write": {
@@ -3965,42 +3965,42 @@
         },
         {
           "offset": 40,
-          "va": "0x184fdf678",
-          "bytes": "0f 88 bf dd 43 02",
-          "text": "jcc 0x18741d43d",
+          "va": "0x1843ea008",
+          "bytes": "0f 88 97 5e de 01",
+          "text": "jcc 0x1861cfea5",
           "write": null
         },
         {
           "offset": 46,
-          "va": "0x184fdf67e",
+          "va": "0x1843ea00e",
           "bytes": "48 83 43 50 04",
           "text": "add [rbx+0x50], 0x4",
           "write": null
         },
         {
           "offset": 51,
-          "va": "0x184fdf683",
+          "va": "0x1843ea013",
           "bytes": "83 43 40 04",
           "text": "add [rbx+0x40], 0x4",
           "write": null
         },
         {
           "offset": 55,
-          "va": "0x184fdf687",
+          "va": "0x1843ea017",
           "bytes": "83 43 44 04",
           "text": "add [rbx+0x44], 0x4",
           "write": null
         },
         {
           "offset": 59,
-          "va": "0x184fdf68b",
+          "va": "0x1843ea01b",
           "bytes": "89 7b 30",
           "text": "mov [rbx+0x30], edi",
           "write": null
         },
         {
           "offset": 62,
-          "va": "0x184fdf68e",
+          "va": "0x1843ea01e",
           "bytes": "48 8b 5c 24 30",
           "text": "mov rbx, [rsp+0x30]",
           "write": {
@@ -4010,7 +4010,7 @@
         },
         {
           "offset": 67,
-          "va": "0x184fdf693",
+          "va": "0x1843ea023",
           "bytes": "8b c6",
           "text": "mov eax, esi",
           "write": {
@@ -4020,7 +4020,7 @@
         },
         {
           "offset": 69,
-          "va": "0x184fdf695",
+          "va": "0x1843ea025",
           "bytes": "48 8b 74 24 38",
           "text": "mov rsi, [rsp+0x38]",
           "write": {
@@ -4030,7 +4030,7 @@
         },
         {
           "offset": 74,
-          "va": "0x184fdf69a",
+          "va": "0x1843ea02a",
           "bytes": "48 83 c4 20",
           "text": "add rsp, 0x20",
           "write": {
@@ -4040,7 +4040,7 @@
         },
         {
           "offset": 78,
-          "va": "0x184fdf69e",
+          "va": "0x1843ea02e",
           "bytes": "5f",
           "text": "pop rdi",
           "write": {
@@ -4050,14 +4050,14 @@
         },
         {
           "offset": 79,
-          "va": "0x184fdf69f",
+          "va": "0x1843ea02f",
           "bytes": "c3",
           "text": "ret",
           "write": null
         },
         {
           "offset": 0,
-          "va": "0x18741d42a",
+          "va": "0x1861cfe92",
           "bytes": "45 33 c0",
           "text": "xor r8d, r8d",
           "write": {
@@ -4067,7 +4067,7 @@
         },
         {
           "offset": 3,
-          "va": "0x18741d42d",
+          "va": "0x1861cfe95",
           "bytes": "ba 04 00 00 00",
           "text": "mov edx, 0x4",
           "write": {
@@ -4077,28 +4077,28 @@
         },
         {
           "offset": 8,
-          "va": "0x18741d432",
-          "bytes": "e8 79 60 4a 05",
-          "text": "call 0x18c8c34b0",
+          "va": "0x1861cfe9a",
+          "bytes": "e8 3d 05 61 05",
+          "text": "call 0x18b7e03dc",
           "write": null
         },
         {
           "offset": 13,
-          "va": "0x18741d437",
+          "va": "0x1861cfe9f",
           "bytes": "90",
           "text": "nop",
           "write": null
         },
         {
           "offset": 14,
-          "va": "0x18741d438",
-          "bytes": "e9 2f 22 bc fd",
-          "text": "jmp 0x184fdf66c",
+          "va": "0x1861cfea0",
+          "bytes": "e9 57 a1 21 fe",
+          "text": "jmp 0x1843e9ffc",
           "write": null
         },
         {
           "offset": 19,
-          "va": "0x18741d43d",
+          "va": "0x1861cfea5",
           "bytes": "ba 04 00 00 00",
           "text": "mov edx, 0x4",
           "write": {
@@ -4108,7 +4108,7 @@
         },
         {
           "offset": 24,
-          "va": "0x18741d442",
+          "va": "0x1861cfeaa",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -4118,314 +4118,314 @@
         },
         {
           "offset": 27,
-          "va": "0x18741d445",
-          "bytes": "e8 ea 09 69 01",
-          "text": "call 0x188aade34",
+          "va": "0x1861cfead",
+          "bytes": "e8 1e 68 60 01",
+          "text": "call 0x1877d66d0",
           "write": null
         },
         {
           "offset": 32,
-          "va": "0x18741d44a",
+          "va": "0x1861cfeb2",
           "bytes": "84 c0",
           "text": "test al, al",
           "write": null
         },
         {
           "offset": 34,
-          "va": "0x18741d44c",
-          "bytes": "0f 85 3c 22 bc fd",
-          "text": "jcc 0x184fdf68e",
+          "va": "0x1861cfeb4",
+          "bytes": "0f 85 64 a1 21 fe",
+          "text": "jcc 0x1843ea01e",
           "write": null
         },
         {
           "offset": 40,
-          "va": "0x18741d452",
-          "bytes": "e9 27 22 bc fd",
-          "text": "jmp 0x184fdf67e",
+          "va": "0x1861cfeba",
+          "bytes": "e9 4f a1 21 fe",
+          "text": "jmp 0x1843ea00e",
           "write": null
         }
       ],
       "instructions": [
         [
-          83752528,
+          71213024,
           "48895C2408"
         ],
         [
-          83752533,
+          71213029,
           "4889742410"
         ],
         [
-          83752538,
+          71213034,
           "57"
         ],
         [
-          83752539,
+          71213035,
           "4883EC20"
         ],
         [
-          83752543,
+          71213039,
           "83793004"
         ],
         [
-          83752547,
+          71213043,
           "488BD9"
         ],
         [
-          83752550,
-          "0F8CBEDD4302"
+          71213046,
+          "0F8C965EDE01"
         ],
         [
-          83752556,
+          71213052,
           "488B4350"
         ],
         [
-          83752560,
+          71213056,
           "8B30"
         ],
         [
-          83752562,
+          71213058,
           "8B7B30"
         ],
         [
-          83752565,
+          71213061,
           "83C7FC"
         ],
         [
-          83752568,
-          "0F88BFDD4302"
+          71213064,
+          "0F88975EDE01"
         ],
         [
-          83752574,
+          71213070,
           "4883435004"
         ],
         [
-          83752579,
+          71213075,
           "83434004"
         ],
         [
-          83752583,
+          71213079,
           "83434404"
         ],
         [
-          83752587,
+          71213083,
           "897B30"
         ],
         [
-          83752590,
+          71213086,
           "488B5C2430"
         ],
         [
-          83752595,
+          71213091,
           "8BC6"
         ],
         [
-          83752597,
+          71213093,
           "488B742438"
         ],
         [
-          83752602,
+          71213098,
           "4883C420"
         ],
         [
-          83752606,
+          71213102,
           "5F"
         ],
         [
-          83752607,
+          71213103,
           "C3"
         ],
         [
-          121754666,
+          102563474,
           "4533C0"
         ],
         [
-          121754669,
+          102563477,
           "BA04000000"
         ],
         [
-          121754674,
-          "E879604A05"
+          102563482,
+          "E83D056105"
         ],
         [
-          121754679,
+          102563487,
           "90"
         ],
         [
-          121754680,
-          "E92F22BCFD"
+          102563488,
+          "E957A121FE"
         ],
         [
-          121754685,
+          102563493,
           "BA04000000"
         ],
         [
-          121754690,
+          102563498,
           "488BCB"
         ],
         [
-          121754693,
-          "E8EA096901"
+          102563501,
+          "E81E686001"
         ],
         [
-          121754698,
+          102563506,
           "84C0"
         ],
         [
-          121754700,
-          "0F853C22BCFD"
+          102563508,
+          "0F8564A121FE"
         ],
         [
-          121754706,
-          "E92722BCFD"
+          102563514,
+          "E94FA121FE"
         ]
       ]
     },
     "advanceSource": {
-      "pointerRva": 83754576,
+      "pointerRva": 71215072,
       "window": {
-        "startRva": 83754576,
-        "endRva": 83754641,
-        "sha256": "798871A4E95E154AB0AAC0B29AA0682DFCFC6473976E7270D5C74FAAA3532ABA"
+        "startRva": 71215072,
+        "endRva": 71215137,
+        "sha256": "BF0433E379375B311C662BC2040DA61C77057E69F8438E6DCEF680AA9A48DC99"
       },
       "fragmentWindows": [
         {
-          "startRva": 83754596,
-          "endRva": 83754640,
-          "sha256": "D108697763A7CCE8BB7D1EBC367F2515321CFF391C7B7152AF651B86BF079111"
+          "startRva": 71215092,
+          "endRva": 71215136,
+          "sha256": "0DC08E81EA3F3B628E5044376495ECA0FB5965B41C388A01D0418495F75A25F7"
         },
         {
-          "startRva": 83754640,
-          "endRva": 83754641,
+          "startRva": 71215136,
+          "endRva": 71215137,
           "sha256": "AE3F4619B0413D70D3004B9131C3752153074E45725BE13B9A148978895E359E"
         },
         {
-          "startRva": 120410922,
-          "endRva": 120410942,
-          "sha256": "16FBBADC19B00C2EB14CE33A7D3DDBFDEF95EFE35C0ED7D5DF9D234193733FBC"
+          "startRva": 102563792,
+          "endRva": 102563812,
+          "sha256": "5DA9B0E8FB49045E8A7A43200A9767994EA9A3B3A7B1C2E9DFF15239BE6E860D"
         }
       ],
       "instructions": [
         [
-          83754576,
+          71215072,
           "85D2"
         ],
         [
-          83754578,
+          71215074,
           "743C"
         ],
         [
-          83754580,
+          71215076,
           "48895C2410"
         ],
         [
-          83754585,
+          71215081,
           "57"
         ],
         [
-          83754586,
+          71215082,
           "4883EC20"
         ],
         [
-          83754590,
+          71215086,
           "4863FA"
         ],
         [
-          83754593,
+          71215089,
           "488BD9"
         ],
         [
-          83754596,
+          71215092,
           "4889742430"
         ],
         [
-          83754601,
+          71215097,
           "8B7130"
         ],
         [
-          83754604,
+          71215100,
           "2BF7"
         ],
         [
-          83754606,
-          "0F88B6542F02"
+          71215102,
+          "0F88CC57DE01"
         ],
         [
-          83754612,
+          71215108,
           "48017B50"
         ],
         [
-          83754616,
+          71215112,
           "017B40"
         ],
         [
-          83754619,
+          71215115,
           "017B44"
         ],
         [
-          83754622,
+          71215118,
           "897330"
         ],
         [
-          83754625,
+          71215121,
           "488B742430"
         ],
         [
-          83754630,
+          71215126,
           "488B5C2438"
         ],
         [
-          83754635,
+          71215131,
           "4883C420"
         ],
         [
-          83754639,
+          71215135,
           "5F"
         ],
         [
-          83754640,
+          71215136,
           "C3"
         ]
       ]
     },
     "headerSource": {
-      "pointerRva": 83754352,
+      "pointerRva": 71214848,
       "windows": [
         {
-          "startRva": 83754352,
-          "endRva": 83754439,
-          "sha256": "F5D54185CAD8DFD22FDB3C92312594556C9ADB3126526D28898ECD14CC96159E"
+          "startRva": 71214848,
+          "endRva": 71214935,
+          "sha256": "3AF2F20AF3B4E554410F869DB240144F8C53D351C37A84D2A575397B8FC0DAD4"
         },
         {
-          "startRva": 120410862,
-          "endRva": 120410907,
-          "sha256": "ABFE56BA791497AF8176F8B0188567201629E2F468137ACA102AE2980BD50CF9"
+          "startRva": 102563700,
+          "endRva": 102563745,
+          "sha256": "3237BB193946D8E3E03B6350E65703C9C5202C8DEEFC679E4A540E71833461E6"
         }
       ],
       "rows": [
         {
           "offset": 0,
-          "va": "0x184fdfd70",
+          "va": "0x1843ea700",
           "bytes": "48 89 5c 24 08",
           "text": "mov [rsp+0x8], rbx",
           "write": null
         },
         {
           "offset": 5,
-          "va": "0x184fdfd75",
+          "va": "0x1843ea705",
           "bytes": "48 89 74 24 10",
           "text": "mov [rsp+0x10], rsi",
           "write": null
         },
         {
           "offset": 10,
-          "va": "0x184fdfd7a",
+          "va": "0x1843ea70a",
           "bytes": "57",
           "text": "push rdi",
           "write": null
         },
         {
           "offset": 11,
-          "va": "0x184fdfd7b",
+          "va": "0x1843ea70b",
           "bytes": "48 83 ec 20",
           "text": "sub rsp, 0x20",
           "write": {
@@ -4435,14 +4435,14 @@
         },
         {
           "offset": 15,
-          "va": "0x184fdfd7f",
+          "va": "0x1843ea70f",
           "bytes": "83 79 30 01",
           "text": "cmp [rcx+0x30], 0x1",
           "write": null
         },
         {
           "offset": 19,
-          "va": "0x184fdfd83",
+          "va": "0x1843ea713",
           "bytes": "48 8b fa",
           "text": "mov rdi, rdx",
           "write": {
@@ -4452,7 +4452,7 @@
         },
         {
           "offset": 22,
-          "va": "0x184fdfd86",
+          "va": "0x1843ea716",
           "bytes": "48 8b d9",
           "text": "mov rbx, rcx",
           "write": {
@@ -4462,14 +4462,14 @@
         },
         {
           "offset": 25,
-          "va": "0x184fdfd89",
-          "bytes": "0f 8c 5f 55 2f 02",
-          "text": "jcc 0x1872d52ee",
+          "va": "0x1843ea719",
+          "bytes": "0f 8c 55 58 de 01",
+          "text": "jcc 0x1861cff74",
           "write": null
         },
         {
           "offset": 31,
-          "va": "0x184fdfd8f",
+          "va": "0x1843ea71f",
           "bytes": "48 8b 43 50",
           "text": "mov rax, [rbx+0x50]",
           "write": {
@@ -4479,7 +4479,7 @@
         },
         {
           "offset": 35,
-          "va": "0x184fdfd93",
+          "va": "0x1843ea723",
           "bytes": "0f b6 08",
           "text": "movzx ecx, [rax]",
           "write": {
@@ -4493,14 +4493,14 @@
         },
         {
           "offset": 38,
-          "va": "0x184fdfd96",
+          "va": "0x1843ea726",
           "bytes": "88 0f",
           "text": "mov [rdi], cl",
           "write": null
         },
         {
           "offset": 40,
-          "va": "0x184fdfd98",
+          "va": "0x1843ea728",
           "bytes": "8b 73 30",
           "text": "mov esi, [rbx+0x30]",
           "write": {
@@ -4510,7 +4510,7 @@
         },
         {
           "offset": 43,
-          "va": "0x184fdfd9b",
+          "va": "0x1843ea72b",
           "bytes": "83 ee 01",
           "text": "sub esi, 0x1",
           "write": {
@@ -4520,14 +4520,14 @@
         },
         {
           "offset": 46,
-          "va": "0x184fdfd9e",
-          "bytes": "0f 88 5d 55 2f 02",
-          "text": "jcc 0x1872d5301",
+          "va": "0x1843ea72e",
+          "bytes": "0f 88 53 58 de 01",
+          "text": "jcc 0x1861cff87",
           "write": null
         },
         {
           "offset": 52,
-          "va": "0x184fdfda4",
+          "va": "0x1843ea734",
           "bytes": "48 ff 43 50",
           "text": "inc [rbx+0x50]",
           "write": null,
@@ -4535,7 +4535,7 @@
         },
         {
           "offset": 56,
-          "va": "0x184fdfda8",
+          "va": "0x1843ea738",
           "bytes": "ff 43 40",
           "text": "inc [rbx+0x40]",
           "write": null,
@@ -4543,7 +4543,7 @@
         },
         {
           "offset": 59,
-          "va": "0x184fdfdab",
+          "va": "0x1843ea73b",
           "bytes": "ff 43 44",
           "text": "inc [rbx+0x44]",
           "write": null,
@@ -4551,21 +4551,21 @@
         },
         {
           "offset": 62,
-          "va": "0x184fdfdae",
+          "va": "0x1843ea73e",
           "bytes": "89 73 30",
           "text": "mov [rbx+0x30], esi",
           "write": null
         },
         {
           "offset": 65,
-          "va": "0x184fdfdb1",
+          "va": "0x1843ea741",
           "bytes": "80 3f ff",
           "text": "cmp [rdi], -0x1",
           "write": null
         },
         {
           "offset": 68,
-          "va": "0x184fdfdb4",
+          "va": "0x1843ea744",
           "bytes": "48 8b 5c 24 30",
           "text": "mov rbx, [rsp+0x30]",
           "write": {
@@ -4575,7 +4575,7 @@
         },
         {
           "offset": 73,
-          "va": "0x184fdfdb9",
+          "va": "0x1843ea749",
           "bytes": "48 8b 74 24 38",
           "text": "mov rsi, [rsp+0x38]",
           "write": {
@@ -4585,7 +4585,7 @@
         },
         {
           "offset": 78,
-          "va": "0x184fdfdbe",
+          "va": "0x1843ea74e",
           "bytes": "0f 95 c0",
           "text": "setne al",
           "write": {
@@ -4595,7 +4595,7 @@
         },
         {
           "offset": 81,
-          "va": "0x184fdfdc1",
+          "va": "0x1843ea751",
           "bytes": "48 83 c4 20",
           "text": "add rsp, 0x20",
           "write": {
@@ -4605,7 +4605,7 @@
         },
         {
           "offset": 85,
-          "va": "0x184fdfdc5",
+          "va": "0x1843ea755",
           "bytes": "5f",
           "text": "pop rdi",
           "write": {
@@ -4615,14 +4615,14 @@
         },
         {
           "offset": 86,
-          "va": "0x184fdfdc6",
+          "va": "0x1843ea756",
           "bytes": "c3",
           "text": "ret",
           "write": null
         },
         {
           "offset": 0,
-          "va": "0x1872d52ee",
+          "va": "0x1861cff74",
           "bytes": "45 33 c0",
           "text": "xor r8d, r8d",
           "write": {
@@ -4632,7 +4632,7 @@
         },
         {
           "offset": 3,
-          "va": "0x1872d52f1",
+          "va": "0x1861cff77",
           "bytes": "ba 01 00 00 00",
           "text": "mov edx, 0x1",
           "write": {
@@ -4642,28 +4642,28 @@
         },
         {
           "offset": 8,
-          "va": "0x1872d52f6",
-          "bytes": "e8 b5 e1 5e 05",
-          "text": "call 0x18c8c34b0",
+          "va": "0x1861cff7c",
+          "bytes": "e8 5b 04 61 05",
+          "text": "call 0x18b7e03dc",
           "write": null
         },
         {
           "offset": 13,
-          "va": "0x1872d52fb",
+          "va": "0x1861cff81",
           "bytes": "90",
           "text": "nop",
           "write": null
         },
         {
           "offset": 14,
-          "va": "0x1872d52fc",
-          "bytes": "e9 8e aa d0 fd",
-          "text": "jmp 0x184fdfd8f",
+          "va": "0x1861cff82",
+          "bytes": "e9 98 a7 21 fe",
+          "text": "jmp 0x1843ea71f",
           "write": null
         },
         {
           "offset": 19,
-          "va": "0x1872d5301",
+          "va": "0x1861cff87",
           "bytes": "ba 01 00 00 00",
           "text": "mov edx, 0x1",
           "write": {
@@ -4673,7 +4673,7 @@
         },
         {
           "offset": 24,
-          "va": "0x1872d5306",
+          "va": "0x1861cff8c",
           "bytes": "48 8b cb",
           "text": "mov rcx, rbx",
           "write": {
@@ -4683,198 +4683,198 @@
         },
         {
           "offset": 27,
-          "va": "0x1872d5309",
-          "bytes": "e8 26 8b 7d 01",
-          "text": "call 0x188aade34",
+          "va": "0x1861cff8f",
+          "bytes": "e8 3c 67 60 01",
+          "text": "call 0x1877d66d0",
           "write": null
         },
         {
           "offset": 32,
-          "va": "0x1872d530e",
+          "va": "0x1861cff94",
           "bytes": "84 c0",
           "text": "test al, al",
           "write": null
         },
         {
           "offset": 34,
-          "va": "0x1872d5310",
-          "bytes": "0f 85 9b aa d0 fd",
-          "text": "jcc 0x184fdfdb1",
+          "va": "0x1861cff96",
+          "bytes": "0f 85 a5 a7 21 fe",
+          "text": "jcc 0x1843ea741",
           "write": null
         },
         {
           "offset": 40,
-          "va": "0x1872d5316",
-          "bytes": "e9 89 aa d0 fd",
-          "text": "jmp 0x184fdfda4",
+          "va": "0x1861cff9c",
+          "bytes": "e9 93 a7 21 fe",
+          "text": "jmp 0x1843ea734",
           "write": null
         }
       ],
       "instructions": [
         [
-          83754352,
+          71214848,
           "48895C2408"
         ],
         [
-          83754357,
+          71214853,
           "4889742410"
         ],
         [
-          83754362,
+          71214858,
           "57"
         ],
         [
-          83754363,
+          71214859,
           "4883EC20"
         ],
         [
-          83754367,
+          71214863,
           "83793001"
         ],
         [
-          83754371,
+          71214867,
           "488BFA"
         ],
         [
-          83754374,
+          71214870,
           "488BD9"
         ],
         [
-          83754377,
-          "0F8C5F552F02"
+          71214873,
+          "0F8C5558DE01"
         ],
         [
-          83754383,
+          71214879,
           "488B4350"
         ],
         [
-          83754387,
+          71214883,
           "0FB608"
         ],
         [
-          83754390,
+          71214886,
           "880F"
         ],
         [
-          83754392,
+          71214888,
           "8B7330"
         ],
         [
-          83754395,
+          71214891,
           "83EE01"
         ],
         [
-          83754398,
-          "0F885D552F02"
+          71214894,
+          "0F885358DE01"
         ],
         [
-          83754404,
+          71214900,
           "48FF4350"
         ],
         [
-          83754408,
+          71214904,
           "FF4340"
         ],
         [
-          83754411,
+          71214907,
           "FF4344"
         ],
         [
-          83754414,
+          71214910,
           "897330"
         ],
         [
-          83754417,
+          71214913,
           "803FFF"
         ],
         [
-          83754420,
+          71214916,
           "488B5C2430"
         ],
         [
-          83754425,
+          71214921,
           "488B742438"
         ],
         [
-          83754430,
+          71214926,
           "0F95C0"
         ],
         [
-          83754433,
+          71214929,
           "4883C420"
         ],
         [
-          83754437,
+          71214933,
           "5F"
         ],
         [
-          83754438,
+          71214934,
           "C3"
         ],
         [
-          120410862,
+          102563700,
           "4533C0"
         ],
         [
-          120410865,
+          102563703,
           "BA01000000"
         ],
         [
-          120410870,
-          "E8B5E15E05"
+          102563708,
+          "E85B046105"
         ],
         [
-          120410875,
+          102563713,
           "90"
         ],
         [
-          120410876,
-          "E98EAAD0FD"
+          102563714,
+          "E998A721FE"
         ],
         [
-          120410881,
+          102563719,
           "BA01000000"
         ],
         [
-          120410886,
+          102563724,
           "488BCB"
         ],
         [
-          120410889,
-          "E8268B7D01"
+          102563727,
+          "E83C676001"
         ],
         [
-          120410894,
+          102563732,
           "84C0"
         ],
         [
-          120410896,
-          "0F859BAAD0FD"
+          102563734,
+          "0F85A5A721FE"
         ],
         [
-          120410902,
-          "E989AAD0FD"
+          102563740,
+          "E993A721FE"
         ]
       ]
     },
     "pooledPath": {
       "status": "validated",
       "nativeInputs": {
-        "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-        "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-        "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+        "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+        "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+        "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
       },
       "sourceHelpers": [
-        85929408
+        71202416
       ],
       "wireEncoding": "int32-pool-index",
       "emptyIndex": -1,
       "nullIndex": -2,
       "evidenceBoundary": {
-        "exact": "Complete pdata/chained windows of the anonymous optimized reader and metadata-named BeyondReadString, plus the shared lookup helper.",
-        "direct": "On the pool-present branch, both consume an Int32 index, return the same empty-string literal for -1 and null for -2, and tail-forward the remaining index and identical pool instance to the same lookup helper.",
-        "conditional": "Selected initialized pool-present branch, compatible reader and pool, sufficient buffered index bytes and normal helpers. Pool-absent behavior and live pool selection are not admitted.",
-        "unresolved": "This proves a string-valued read, not inline MemoryPack string wire compatibility or current corpus admission."
+        "exact": "Complete pdata/chained windows of the anonymous optimized reader (the direct callee of generated Beyond MemoryPack string-member reads) and of the metadata-named RuntimeUniqueStringPool.GetString(Int32) it tail-forwards to.",
+        "direct": "With a non-null pool read from MemoryPackReaderExtensions static storage (typed class usage cell), the reader consumes a little-endian Int32 index and advances the cursor by four, returns null for -2 and the metadata empty-string literal for -1, and on the pool-class branch tail-forwards (pool, index, 0) to RuntimeUniqueStringPool.GetString.",
+        "conditional": "The class-check immediate 0x2345 is not a metadata token; selecting the devirtualized branch for the live pool is conditional. The other branch dispatches through Beyond.SparkBuffer.Runtime.IStringPool and is not admitted. Pool-absent (UTF8) behavior, live pool contents and the exact static field name behind storage offset 0 are not proved.",
+        "unresolved": "This proves a string-valued read of an Int32 pool index, not inline MemoryPack string wire compatibility or current corpus admission."
       }
     },
     "valueFields": [
@@ -4890,32 +4890,32 @@
       ]
     ],
     "forwarder": {
-      "pointerRva": 106834224,
+      "pointerRva": 91355248,
       "windows": [
         {
-          "startRva": 106834224,
-          "endRva": 106834317,
-          "sha256": "BC14BB9BE7D2A8CF7EA4EA8D32CCD9ACB97009C400C913BB7AC9191B24132C62"
+          "startRva": 91355248,
+          "endRva": 91355341,
+          "sha256": "6A598F6965EFD41F3C925F3784FCA452BFCD5BCFFDDA72BE60F09A1025E9071E"
         }
       ],
       "rows": [
         {
           "offset": 0,
-          "va": "0x1865e2930",
+          "va": "0x18571f870",
           "bytes": "48 89 5c 24 08",
           "text": "mov [rsp+0x8], rbx",
           "write": null
         },
         {
           "offset": 5,
-          "va": "0x1865e2935",
+          "va": "0x18571f875",
           "bytes": "57",
           "text": "push rdi",
           "write": null
         },
         {
           "offset": 6,
-          "va": "0x1865e2936",
+          "va": "0x18571f876",
           "bytes": "48 83 ec 20",
           "text": "sub rsp, 0x20",
           "write": {
@@ -4925,14 +4925,14 @@
         },
         {
           "offset": 10,
-          "va": "0x1865e293a",
-          "bytes": "80 3d f7 8d 14 0b 00",
-          "text": "cmp [rip+0xb148df7 => 0x19172b738], 0x0",
+          "va": "0x18571f87a",
+          "bytes": "80 3d 1e 2a 95 0a 00",
+          "text": "cmp [rip+0xa952a1e => 0x19007229f], 0x0",
           "write": null
         },
         {
           "offset": 17,
-          "va": "0x1865e2941",
+          "va": "0x18571f881",
           "bytes": "49 8b d8",
           "text": "mov rbx, r8",
           "write": {
@@ -4942,7 +4942,7 @@
         },
         {
           "offset": 20,
-          "va": "0x1865e2944",
+          "va": "0x18571f884",
           "bytes": "48 8b fa",
           "text": "mov rdi, rdx",
           "write": {
@@ -4952,38 +4952,38 @@
         },
         {
           "offset": 23,
-          "va": "0x1865e2947",
+          "va": "0x18571f887",
           "bytes": "74 28",
-          "text": "je 0x1865e2971",
+          "text": "je 0x18571f8b1",
           "write": null
         },
         {
           "offset": 25,
-          "va": "0x1865e2949",
-          "bytes": "48 8b 0d e8 20 0a 0a",
-          "text": "mov rcx, [rip+0xa0a20e8 => 0x190684a38]",
+          "va": "0x18571f889",
+          "bytes": "48 8b 0d 28 64 ab 09",
+          "text": "mov rcx, [rip+0x9ab6428 => 0x18f1d5cb8]",
           "write": {
             "register": "rcx",
-            "value": "[rip+0xa0a20e8 => 0x190684a38]"
+            "value": "[rip+0x9ab6428 => 0x18f1d5cb8]"
           }
         },
         {
           "offset": 32,
-          "va": "0x1865e2950",
+          "va": "0x18571f890",
           "bytes": "83 b9 e0 00 00 00 00",
           "text": "cmp [rcx+0xe0], 0x0",
           "write": null
         },
         {
           "offset": 39,
-          "va": "0x1865e2957",
+          "va": "0x18571f897",
           "bytes": "74 2d",
-          "text": "je 0x1865e2986",
+          "text": "je 0x18571f8c6",
           "write": null
         },
         {
           "offset": 41,
-          "va": "0x1865e2959",
+          "va": "0x18571f899",
           "bytes": "45 33 c0",
           "text": "xor r8d, r8d",
           "write": {
@@ -4993,7 +4993,7 @@
         },
         {
           "offset": 44,
-          "va": "0x1865e295c",
+          "va": "0x18571f89c",
           "bytes": "48 8b d3",
           "text": "mov rdx, rbx",
           "write": {
@@ -5003,7 +5003,7 @@
         },
         {
           "offset": 47,
-          "va": "0x1865e295f",
+          "va": "0x18571f89f",
           "bytes": "48 8b cf",
           "text": "mov rcx, rdi",
           "write": {
@@ -5013,7 +5013,7 @@
         },
         {
           "offset": 50,
-          "va": "0x1865e2962",
+          "va": "0x18571f8a2",
           "bytes": "48 8b 5c 24 30",
           "text": "mov rbx, [rsp+0x30]",
           "write": {
@@ -5023,7 +5023,7 @@
         },
         {
           "offset": 55,
-          "va": "0x1865e2967",
+          "va": "0x18571f8a7",
           "bytes": "48 83 c4 20",
           "text": "add rsp, 0x20",
           "write": {
@@ -5033,7 +5033,7 @@
         },
         {
           "offset": 59,
-          "va": "0x1865e296b",
+          "va": "0x18571f8ab",
           "bytes": "5f",
           "text": "pop rdi",
           "write": {
@@ -5043,194 +5043,194 @@
         },
         {
           "offset": 60,
-          "va": "0x1865e296c",
+          "va": "0x18571f8ac",
           "bytes": "e9 1f 00 00 00",
-          "text": "jmp 0x1865e2990",
+          "text": "jmp 0x18571f8d0",
           "write": null
         },
         {
           "offset": 65,
-          "va": "0x1865e2971",
-          "bytes": "48 8d 0d c0 20 0a 0a",
-          "text": "lea rcx, [rip+0xa0a20c0 => 0x190684a38]",
+          "va": "0x18571f8b1",
+          "bytes": "48 8d 0d 00 64 ab 09",
+          "text": "lea rcx, [rip+0x9ab6400 => 0x18f1d5cb8]",
           "write": {
             "register": "rcx",
-            "value": "&[rip+0xa0a20c0 => 0x190684a38]"
+            "value": "&[rip+0x9ab6400 => 0x18f1d5cb8]"
           }
         },
         {
           "offset": 72,
-          "va": "0x1865e2978",
-          "bytes": "e8 23 eb a5 f9",
-          "text": "call 0x1800414a0",
+          "va": "0x18571f8b8",
+          "bytes": "e8 b3 44 92 fa",
+          "text": "call 0x180043d70",
           "write": null
         },
         {
           "offset": 77,
-          "va": "0x1865e297d",
-          "bytes": "c6 05 b4 8d 14 0b 01",
-          "text": "mov [rip+0xb148db4 => 0x19172b738], 0x1",
+          "va": "0x18571f8bd",
+          "bytes": "c6 05 db 29 95 0a 01",
+          "text": "mov [rip+0xa9529db => 0x19007229f], 0x1",
           "write": null,
           "operandWidth": 8
         },
         {
           "offset": 84,
-          "va": "0x1865e2984",
+          "va": "0x18571f8c4",
           "bytes": "eb c3",
-          "text": "jmp 0x1865e2949",
+          "text": "jmp 0x18571f889",
           "write": null
         },
         {
           "offset": 86,
-          "va": "0x1865e2986",
-          "bytes": "e8 55 3c a3 f9",
-          "text": "call 0x1800165e0",
+          "va": "0x18571f8c6",
+          "bytes": "e8 95 48 8f fa",
+          "text": "call 0x180014160",
           "write": null
         },
         {
           "offset": 91,
-          "va": "0x1865e298b",
+          "va": "0x18571f8cb",
           "bytes": "eb cc",
-          "text": "jmp 0x1865e2959",
+          "text": "jmp 0x18571f899",
           "write": null
         }
       ],
       "instructions": [
         [
-          106834224,
+          91355248,
           "48895C2408"
         ],
         [
-          106834229,
+          91355253,
           "57"
         ],
         [
-          106834230,
+          91355254,
           "4883EC20"
         ],
         [
-          106834234,
-          "803DF78D140B00"
+          91355258,
+          "803D1E2A950A00"
         ],
         [
-          106834241,
+          91355265,
           "498BD8"
         ],
         [
-          106834244,
+          91355268,
           "488BFA"
         ],
         [
-          106834247,
+          91355271,
           "7428"
         ],
         [
-          106834249,
-          "488B0DE8200A0A"
+          91355273,
+          "488B0D2864AB09"
         ],
         [
-          106834256,
+          91355280,
           "83B9E000000000"
         ],
         [
-          106834263,
+          91355287,
           "742D"
         ],
         [
-          106834265,
+          91355289,
           "4533C0"
         ],
         [
-          106834268,
+          91355292,
           "488BD3"
         ],
         [
-          106834271,
+          91355295,
           "488BCF"
         ],
         [
-          106834274,
+          91355298,
           "488B5C2430"
         ],
         [
-          106834279,
+          91355303,
           "4883C420"
         ],
         [
-          106834283,
+          91355307,
           "5F"
         ],
         [
-          106834284,
+          91355308,
           "E91F000000"
         ],
         [
-          106834289,
-          "488D0DC0200A0A"
+          91355313,
+          "488D0D0064AB09"
         ],
         [
-          106834296,
-          "E823EBA5F9"
+          91355320,
+          "E8B34492FA"
         ],
         [
-          106834301,
-          "C605B48D140B01"
+          91355325,
+          "C605DB29950A01"
         ],
         [
-          106834308,
+          91355332,
           "EBC3"
         ],
         [
-          106834310,
-          "E8553CA3F9"
+          91355334,
+          "E895488FFA"
         ],
         [
-          106834315,
+          91355339,
           "EBCC"
         ]
       ]
     },
     "forwarderContext": {
-      "instructionRva": 106834249,
-      "instructionHex": "488B0DE8200A0A",
-      "usageCellRva": 275270200,
-      "usageRawHex": "F907032000000000",
+      "instructionRva": 91355273,
+      "instructionHex": "488B0D2864AB09",
+      "usageCellRva": 253582520,
+      "usageRawHex": "E91B032000000000",
       "tag": 1,
-      "typeIndex": 99324,
+      "typeIndex": 101876,
       "typeName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_Core_LevelScriptPtr_ForMemoryPack",
-      "typeRawHex": "48C60000000000000000120000000000"
+      "typeRawHex": "1D660000000000000000120000000000"
     },
     "forwarderProgram": {
       "completeOriginalForwarderChecked": true,
       "localJoins": [
         {
           "name": "init",
-          "targetVA": 6549285233,
+          "targetVA": 6533806257,
           "predicate": "je"
         },
         {
           "name": "classInit",
-          "targetVA": 6549285254,
+          "targetVA": 6533806278,
           "predicate": "je"
         },
         {
           "name": "class",
-          "targetVA": 6549285193,
+          "targetVA": 6533806217,
           "predicate": "jmp"
         },
         {
           "name": "forward",
-          "targetVA": 6549285209,
+          "targetVA": 6533806233,
           "predicate": "jmp"
         }
       ],
       "actualReaderTailcall": {
         "offset": 60,
-        "va": "0x1865e296c",
+        "va": "0x18571f8ac",
         "bytes": "e9 1f 00 00 00",
-        "text": "jmp 0x1865e2990",
+        "text": "jmp 0x18571f8d0",
         "write": null,
-        "target": 6549285264,
+        "target": 6533806288,
         "predicate": "jmp"
       },
       "conditionalReaderAndOutputForwardingProved": true,

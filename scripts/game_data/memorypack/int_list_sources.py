@@ -90,11 +90,18 @@ def initialized_class(regions,entry,*,indexed=False):
  return dict(selectedBytes=g.seen,normalReturn=True,result='incoming RCX context[incoming EDX]' if indexed else 'incoming RCX',condition='Incoming index nonnegative/in-range and selected class initialized flag bit one set; readable stable context/class storage.')
 
 
-def capacity(regions,entry,calls,*,positive=True):
- g=BytesPath(regions,entry);g.take('48895c2408','4889742410','57','4883ec20','8bda','498bf8','488bf1','85d2');g.branch('0f88',False);g.take('498b4820','488b89c0000000');g.branch('75',positive,1)
- if positive:g.take('ba01000000');g.call(calls['resolveClass']);g.take('488bd3','488bc8');g.call(calls['arrayAllocate']);g.jump('eb',1)
+def capacity(regions,entry,calls,*,positive=True,current=False):
+ # current: the zero-capacity test is a taken JE to the empty-array path,
+ # which jumps back to the shared store; the positive path falls through.
+ g=BytesPath(regions,entry);g.take('48895c2408','4889742410','57','4883ec20','8bda','498bf8','488bf1','85d2');g.branch('0f88',False);g.take('498b4820','488b89c0000000')
+ if current:g.branch('74',not positive,1)
+ else:g.branch('75',positive,1)
+ if positive:
+  g.take('ba01000000');g.call(calls['resolveClass']);g.take('8bd3'if current else'488bd3','488bc8');g.call(calls['arrayAllocate'])
+  if not current:g.jump('eb',1)
  else:
   g.take('33d2');g.call(calls['resolveClass']);g.take('83b8e000000000');g.branch('74',False,1);g.take('488b4f20','33d2','488b89c0000000');g.call(calls['resolveClass']);g.take('488b88b8000000','488b01')
+  if current:g.jump('eb',1)
  g.take('488d4e10','48894610','488b5c2430','488b742438','4883c420','5f')
  if g.relative('e9')!=calls['barrier']:raise ValueError('intList.capacity-barrier')
  return dict(selectedBytes=g.seen,normalReturnViaBarrier=True,positiveCapacity=positive,arrayContextSlot=1,positiveCapacityUnchanged=True,itemsSlot=16,countWrites=0,versionWrites=0,condition='Nonnegative capacity, normal initialized class resolver results and typed array allocation; zero-capacity List class ready with static empty array. Allocation effects and initial List count remain conditional.')

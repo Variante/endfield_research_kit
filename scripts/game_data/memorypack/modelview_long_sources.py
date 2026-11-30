@@ -10,7 +10,11 @@ def list_source(regions,entry,s,*,mode='positive'):
     else:
         g.take('4889742470','48896c2460','4c896c2478','4c897c2430','8b742468','4c3927');g.branch('0f85',False);g.take('488b4b20','33d2','488b89c0000000');g.call(s['indexed']);g.take('488bc8');g.call(s['allocate']);g.take('488be8','4885c0');g.branch('0f84',False);g.take('488b4b20','488b91c0000000','488b4a08','4c396120');g.branch('0f84',False);g.take('488b4320','8bd6','488bcd','4c8b80c0000000','4d8b4008');g.call(s['constructor']);g.take('488bcf','48892f');g.call(s['barrier']);ready=g.relative('488b0d');g.take('4439a1e0000000');g.branch('0f84',False);g.take('488b4320','488b88c0000000','488b4918');g.call(s['provider']);g.take('488be8','458bfc','85f6');g.branch('7f',mode=='positive',1)
         if mode=='positive':
-            loop=g.at;g.take('4c89642420','4885ed');g.branch('74',False,1);g.take('4c8d4c2420','4d8bc6','488bd5');callback=g.at;g.call(s['dispatch']);g.take('4c8b27','4c8b6c2420','4d85e4');g.branch('74',False,1);g.take('488b4320','4c8b80c0000000','498b4030','4883782000');g.branch('0f84',False);g.take('488b4320','498bd5','498bcc','4c8b80c0000000','4d8b4030');g.call(s['add']);g.take('41ffc7','41bc00000000','443bfe');fallthrough=g.at+6;g.branch('0f8d',True);edge=BytesPath(regions,fallthrough);backedge=edge.relative('eb',1)
+            loop=g.at;g.take('4c89642420','4885ed');g.branch('74',False,1);g.take('4c8d4c2420','4d8bc6','488bd5');callback=g.at;g.call(s['dispatch']);g.take('4c8b27','4c8b6c2420','4d85e4');g.branch('74',False,1);g.take('488b4320','4c8b80c0000000','498b4030','4883782000');g.branch('0f84',False);g.take('488b4320','498bd5','498bcc','4c8b80c0000000','4d8b4030');g.call(s['add']);g.take('41ffc7','41bc00000000','443bfe')
+            if g.bytes.get(g.at)==0x7c:
+                edge=BytesPath(regions,g.at);backedge=edge.relative('7c',1);g.branch('7c',False,1);g.jump('e9')
+            else:
+                fallthrough=g.at+6;g.branch('0f8d',True);edge=BytesPath(regions,fallthrough);backedge=edge.relative('eb',1)
             if backedge!=loop:raise ValueError('modelViewLong.exact-counter-backedge')
         g.take('4c8b6c2478','488b6c2460','4c8b7c2430','488b742470')
     g.take('4883c438','415e','415c','5f','5b','c3')

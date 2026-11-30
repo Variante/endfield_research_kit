@@ -11,7 +11,9 @@ RANGE='Beyond.Gameplay.ThreeDimRange'
 PLAN=(('bufferDistance','float','float32-bits'),('defaultOff','bool','bool-byte'),('enableFactoryHide','bool','bool-byte'),
  ('euler','UnityEngine.Vector3','unity-vector3-raw12'),('factoryHideDesc',HIDE,'factory-hide-null'),
  ('functionType','Beyond.Gameplay.EFunctionAreaType','scalar32'),('hasCondition','bool','bool-byte'),('index','int','scalar32'),
- ('offset','UnityEngine.Vector3','unity-vector3-raw12'),('posList',VECTORS,'vector2-list'),
+ ('offset','UnityEngine.Vector3','unity-vector3-raw12'),
+ ('playerCenterChannelMask','Beyond.Gameplay.FunctionAreaManager+EPlayerCenterChannelMask','scalar32'),
+ ('posList',VECTORS,'vector2-list'),
  ('postion','UnityEngine.Vector3','unity-vector3-raw12'),('radius','float','float32-bits'),
  ('shapeType','Beyond.Gameplay.Core.TriggerObserverComponent+Shape','scalar32'),
  ('size','UnityEngine.Vector3','unity-vector3-raw12'),('uniqueId','ulong','scalar64-bits'))
@@ -74,12 +76,13 @@ def derive(image,pins,parent,*,positive_factory_hide=False):
     null=None if positive_factory_hide else derive_reference_null(image,pins,HIDE)
     hide_key=factory_hide.CAP if positive_factory_hide else HIDE_CAP
     hide_cap=hide['capability']if positive_factory_hide else null
-    requests={};vector=None
+    requests={};vector=None;vector_member=None
     for read in source['orderedSourceReads']:
         if read['declaredType']not in(HIDE,VECTORS):continue
         usage=derive_typed_usage_context(image,read['context']['instructionRva'],label='functionArea.child')
         requests[read['memberIndex']]=usage
         if read['declaredType']==VECTORS:
+            vector_member=read['memberIndex']
             vector=derive_collection(image,pins,typed_request=usage,call_target=base+read['sourceTargetRva'])
             need('independent-Vector2-collection',(8,8,4),
                 (vector['capability']['elementWireBytes'],vector['capability']['managedElementBytes'],vector['capability']['headerBytes']))
@@ -90,7 +93,7 @@ def derive(image,pins,parent,*,positive_factory_hide=False):
         references={HIDE:(hide_key,'factory-hide-record'if positive_factory_hide else'factory-hide-null',hide_key)},
         reference_children={HIDE:dict(nativeInputs=pins,capabilities={hide_key:hide_cap})},typed_requests=requests,
         collections={VECTORS:(VECTOR_CAP,'vector2-list',VECTOR_CAP)},
-        collection_children={9:dict(nativeInputs=pins,capabilities={VECTOR_CAP:vector_cap})},
+        collection_children={vector_member:dict(nativeInputs=pins,capabilities={VECTOR_CAP:vector_cap})},
         collection_binder=bind_vectors,reference_binder=factory_hide.bind_parent if positive_factory_hide else bind_hide)
     need('complete-finite-program',[],pending)
     need('exact-finite-wire-order',[(n,k)for n,t,k in selected_plan],[(r['fieldName'],r['kind'])for r in program['reads']])
@@ -108,7 +111,7 @@ def derive(image,pins,parent,*,positive_factory_hide=False):
     need('exact-current-base-list-parent','System.Collections.Generic.List`1<'+TYPE+'>',bridge['field']['typeName'])
     usage=derive_typed_usage_context(image,bridge['source']['typedUsage']['instruction']-base,label='functionArea.baseParent')
     collection=reference_list(image,pins,typed_request=usage,call_target=bridge['source']['sourceTarget'],element_type=TYPE,count_limit=LIMIT)
-    cap=dict(typeName=TYPE,memberCount=15,program=program,enumBackings=enums,nullAdmitted=True,positiveAdmitted=True,
+    cap=dict(typeName=TYPE,memberCount=len(PLAN),program=program,enumBackings=enums,nullAdmitted=True,positiveAdmitted=True,
         profileAdmitted=True,wholeGrammarAdmitted=False,finiteFloatProfile=True,countLimit=LIMIT,
         positiveFactoryHideDescAdmitted=positive_factory_hide,actualCallbackEqualsProvedChildRequired=True,
         vectorCollection=vector_cap,liveFormatterSelectionObserved=False)

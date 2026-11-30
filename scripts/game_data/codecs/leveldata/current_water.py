@@ -20,7 +20,7 @@ def validate(cap):
    or any(cap.get(k)is not False for k in('wholeGrammarAdmitted','liveFormatterSelectionObserved'))):
   raise ValueError('currentWater.exact-current-profile')
  declared=dict(wrappedType=source.TYPE,orderedSourceReads=[dict(fieldName=n,declaredType=t)for n,t,k in source.PLAN])
- source.bind_program(declared,cap.get('program'),[]);en=cap.get('enumBacking',{});typename=source.PLAN[2][1]
+ source.bind_program(declared,cap.get('program'),[]);en=cap.get('enumBacking',{});typename=source.ENUM_TYPE
  if en.get('typeName')!=typename or en.get('backing')not in('int','uint')or en.get('field')!=[typename,en.get('backing'),16]:
   raise ValueError('currentWater.exact-enum-backing')
  children=cap.get('childCapabilities',{})

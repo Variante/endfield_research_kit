@@ -9,7 +9,7 @@ from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
 LABEL='animationUnionSources'
 FAMILIES={
     'char-animation':('Beyond.Gameplay.Core.CharInteractPerform.CharInteractPerformActionData',
-        ('Beyond.Gameplay.Core.CharInteractPerform.CharAnimActionData',),48),
+        ('Beyond.Gameplay.Core.CharInteractPerform.CharAnimActionData',),49),
     'montage':('Beyond.Montage.AnimMontageData',
         ('Beyond.Montage.ClipMontageData','Beyond.Montage.SequenceMontageData'),2),
 }
@@ -54,7 +54,7 @@ def montage_program(regions,entry,s,*,tag,existing=False,ff=False):
 def char_animation_program(regions,entry,s,*,tag,count,table,selected,existing=False,ff=False):
     """Selected CharAnim cold branch and its shared output/barrier return."""
     from scripts.game_data.memorypack.skill_selector_union_sources import branch,jump,peek
-    need('finite-char-animation-selection',type(tag)is int and 0<=tag<count==48
+    need('finite-char-animation-selection',type(tag)is int and 0<=tag<count and count in(48,49)
         and type(existing)is type(ff)is bool)
     g=BytesPath(regions,entry)
     g.take('48895c2408','4889742418','57','4883ec20');flag=g.relative('803d')+1

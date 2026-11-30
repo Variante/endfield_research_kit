@@ -94,6 +94,21 @@ def read_source(image,pins,*,context,source_target):
     ordinal=table.index((face['interfaceTypeIndex'],face['interfaceOffset']))
     need('same-own-proved-GetValue16',face['getValueMethodIndex']==layout['proofs']['GetValue']['method'][0])
     reader=pointer.owned(image,source_target)
+    if image.pe.bytes_at_va(source_target,10)==bytes.fromhex('48895c24084889742410'):
+        all_w=list(reader['windows']);all_r=list(reader['regions']);seen_w={w['startRva']for w in all_w}
+        pfx=bytes.fromhex('4c8bcb4c8bc6488bd0e8');raw0=reader['regions'][0][1];pos=raw0.find(pfx);end=pos+len(pfx)
+        need('split-optional-dispatch-call',pos>=0)
+        disp_va=reader['regions'][0][0]+end+4+int.from_bytes(raw0[end:end+4],'little',signed=True)
+        disp=pointer.owned(image,disp_va)
+        for w,rg in zip(disp['windows'],disp['regions'],strict=True):
+            if w['startRva']not in seen_w:seen_w.add(w['startRva']);all_w.append(w);all_r.append(rg)
+        pfx2=bytes.fromhex('488bce4d8b4918e8');pos2=disp['regions'][0][1].find(pfx2);end2=pos2+len(pfx2)
+        need('split-optional-notnull-call',pos2>=0)
+        nn_va=disp['regions'][0][0]+end2+4+int.from_bytes(disp['regions'][0][1][end2:end2+4],'little',signed=True)
+        nn=pointer.owned(image,nn_va)
+        for w,rg in zip(nn['windows'],nn['regions'],strict=True):
+            if w['startRva']not in seen_w:seen_w.add(w['startRva']);all_w.append(w);all_r.append(rg)
+        reader=dict(reader,windows=all_w,regions=all_r)
     programs=[read(reader['regions'],source_target,ordinal=ordinal,**p)for p in(
         dict(ff=True),dict(create=False,wrapper_null=False),dict(create=True,wrapper_null=False),
         dict(create=False,wrapper_null=True),dict(create=True,wrapper_null=True))]
@@ -102,7 +117,8 @@ def read_source(image,pins,*,context,source_target):
         for key,target in p['helperTargets'].items():
             need('same-actual-helper-across-selected-paths',key not in helper_targets or helper_targets[key]==target)
             helper_targets[key]=target
-        need('same-disabled-reference-lane-source',p['disabledCollectorFlagVa']is None or p['disabledCollectorFlagVa']==base+disabled)
+        need('same-disabled-reference-lane-source',(p['disabledCollectorFlagVa']is None or p['disabledCollectorFlagVa']==base+disabled)
+            and(p.get('barrierTargetVa')is None or p['barrierTargetVa']==base+barrier))
     canonical_definition=buff._definition(image,'Beyond.MemoryPack.GenericMemoryPackFormatter`2','Deserialize')
     canonical=ge.resolve(canonical_definition.index,['Beyond.Optional`1<object>','object'],[])
     need('actual-compared-registered-canonical-shared-entry',all(p['comparedCanonicalTargetVa']==canonical['pointer']for p in programs))
@@ -112,7 +128,8 @@ def read_source(image,pins,*,context,source_target):
     for site in provider_proof['classUsages']:
         classes.append(derive_typed_usage_context(image,site['instructionVa']-base,label='interactiveManagedOptional.providerClass'))
     need('actual-compatible-provider-class-roles',[(u.get('tag'),u.get('typeName'))for u in classes]
-        ==[(1,'System.Type'),(1,'MemoryPack.MemoryPackFormatterProvider'),(1,'MemoryPack.MemoryPackFormatterProvider')])
+        in([(1,'System.Type'),(1,'MemoryPack.MemoryPackFormatterProvider'),(1,'MemoryPack.MemoryPackFormatterProvider')],
+           [(1,'System.Type'),(1,'MemoryPack.MemoryPackFormatterProvider')]))
     read_classes=[]
     for site in programs[2]['classUsages']:
         read_classes.append(derive_typed_usage_context(image,site['instructionVa']-base,label='interactiveManagedOptional.readerClass'))

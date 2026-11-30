@@ -14,8 +14,13 @@ def string_array(regions, entry, offsets, symbols, *, count):
     g.take('488343'+cur+'04','8343'+adv+'04','8343'+used+'04','448973'+rem,'486343'+used,'488b4b'+total,'482bc8','4863c5','483bc8'); g.branch('0f8c',False)
     g.take('83fdff'); g.branch('0f84',count==-1)
     collectors=[];callbacks=[];provider_cell=None
+    null_barrier=None
     if count==-1:
-        collectors.append(g.relative('3935')); g.take('4889742440'); g.branch('74',True,1)
+        if g.bytes.get(g.at)==0x39:
+            collectors.append(g.relative('3935')); g.take('4889742440'); g.branch('74',True,1)
+        else:
+            # Current codegen: the null output is stored through the write barrier unconditionally.
+            g.take('488d4c2440','4889742440'); null_barrier=g.at; g.call(symbols['barrier'])
     else:
         g.take('85ed'); g.branch('0f84',count==0)
         if count:
@@ -38,15 +43,25 @@ def string_array(regions, entry, offsets, symbols, *, count):
             g.jump('e9')
         else:
             g.take('488b4738','488b5808','48397338'); g.branch('75',True,1)
-            g.take('488b4338','488b00','f6803801000001'); g.branch('75',True,1)
-            g.take('39b0e0000000'); g.branch('75',True,1)
-            g.take('488b4338','488b00','f6803801000001'); g.branch('75',True,1)
-            collectors.append(g.relative('3935'))
-            g.take('488b80b8000000','488b08','48894c2440'); g.branch('0f84',True)
+            if g.bytes.get(g.at+3)==0x38 and g.bytes.get(g.at+4)==0x48:
+                g.take('488b4338','488b00','f6803801000001'); g.branch('75',True,1)
+                g.take('39b0e0000000'); g.branch('75',True,1)
+                g.take('488b4338','488b00','f6803801000001'); g.branch('75',True,1)
+                collectors.append(g.relative('3935'))
+                g.take('488b80b8000000','488b08','48894c2440'); g.branch('0f84',True)
+            else:
+                # Current codegen: the Empty<string> class is reached through the indexed
+                # RGCTX helper (slot 0, twice) and the collector cell guards an inlined
+                # card-bitset barrier, skipped while the collector is disabled.
+                g.take('488b4b38','33d2'); g.call(symbols['indexed'])
+                g.take('39b0e0000000'); g.branch('75',True,1)
+                g.take('488b4b38','33d2'); g.call(symbols['indexed'])
+                collectors.append(g.relative('3935'))
+                g.take('488b88b8000000','488b01','4889442440'); g.branch('74',True,1)
     g.take('488b442440','488b5c2450','488b6c2458','4883c420','415e','5f','5e','c3')
     return dict(selectedBytes=g.seen,count=count,headerBytes=4,managedElementStride=8,
                 arrayDataOffset=32,elementCallbackSites=callbacks,providerClassCellVA=provider_cell,
-                disabledCollectorCells=collectors,elementFormatterSlot=5,callbackReceiver='r14',
+                disabledCollectorCells=collectors,nullStoreBarrierCall=null_barrier,elementFormatterSlot=5,callbackReceiver='r14',
                 callbackReader='same incoming RCX saved RBX',callbackOutput='fresh array +32+8*index',
                 callbackMethodInfo='same selected formatter class slot5 MethodInfo',normalReturn=True,
                 outputStartsNull=True,wholeOwnerAdmitted=False,childFramingProved=False,

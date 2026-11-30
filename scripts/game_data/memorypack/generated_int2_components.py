@@ -55,12 +55,27 @@ def _compile_member(owner,scope,read,pins):
  need('whole-register-source-to-field',rich.get('completeSelectedNormalProgram')is True and rich.get('selectedProgram')==selected
   and len(flows)==1 and flows[0]==dict(memberIndex=index,instruction=read['instruction'],resultAbi='rax')
   and len(stores)==1 and stores[0].get('sourceOffset')==0 and stores[0].get('storedBytes')==8
-  and stores[0].get('instruction')in rich.get('actualCalls',[])and stores[0]['instruction']in selected
+  and stores[0]['instruction']in selected
   and setter==scope.get('richSetters',[])[index]and setter.get('incomingValueStoredUnchanged')is True
   and setter.get('targetField')==owner['wrappedType']+'::'+read['fieldName'])
  at,h=stores[0]['instruction'];raw=bytes.fromhex(h)
- need('actual-whole-value-named-setter-call',len(raw)==5 and raw[0]==232
-  and at+5+int.from_bytes(raw[1:],'little',signed=True)==setter['method'][3])
+ if stores[0]['instruction']in rich.get('actualCalls',[]):
+  need('actual-whole-value-named-setter-call',len(raw)==5 and raw[0]==232
+   and at+5+int.from_bytes(raw[1:],'little',signed=True)==setter['method'][3])
+ else:
+  # Current codegen inlines the direct-base-holder setter. The complete
+  # symbolic program owns the store; it must be the exact whole-RAX qword
+  # write to the replayed setter's field through the guarded holder in RCX,
+  # with the selected holder null edges ending in owned nonreturning exits.
+  from scripts.game_data.memorypack.generated_member_sources import _store_encoding
+  k=selected.index(stores[0]['instruction'])
+  holder=bytes.fromhex(selected[k-3][1])if k>=3 else b''
+  need('actual-whole-value-inlined-direct-setter-store',raw==_store_encoding('rcx','rax',setter['fieldOffset'],8)
+   and setter.get('profile')=='direct-base-holder-setter'
+   and len(holder)==4 and holder[:2]==bytes.fromhex('488b')and holder[2]&0xF8==0x48
+   and holder[3]==setter['program'].get('holderOffset')
+   and bytes.fromhex(selected[k-2][1])==bytes.fromhex('4885c9')
+   and bool(rich.get('ownedNullExits')))
  need('owned-direct-setter-whole-program',setter.get('profile')=='direct-base-holder-setter'
   and setter.get('getter')is None and setter['program'].get('mode')=='qword-return'
   and setter['program'].get('completeOriginalProgram')is True

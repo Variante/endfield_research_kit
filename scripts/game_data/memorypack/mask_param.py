@@ -13,6 +13,15 @@ VALUE='Beyond.Gameplay.CommonMaskBlendData'
 
 def null_mask_program(regions,entry,offsets,barrier):
  g=BytesPath(regions,entry);cur,rem,adv,used=(offsets[k] for k in ('currentPtr','bufferLength','advancedCount','consumed'))
+ if g.bytes.get(entry+4)==0x18:
+  g.take('48895c2418','48896c2420','56','57','4154','4156','4157','4881ec90000000','33db')
+  imagebase=g.relative('4c8d25');cell=g.relative('381d');g.take('4c8bf2','4c8bf9');g.branch('0f85',True)
+  g.take((b'\x41\x83\x7f'+bytes((rem,1))).hex());g.branch('7d',True,1)
+  g.take((b'\x49\x8b\x47'+bytes((cur,))).hex(),'0fb628',(b'\x41\x8b\x7f'+bytes((rem,))).hex(),'83ef01');g.branch('79',True,1)
+  g.take((b'\x49\xff\x47'+bytes((cur,))).hex(),(b'\x41\xff\x47'+bytes((adv,))).hex(),(b'\x41\xff\x47'+bytes((used,))).hex(),(b'\x41\x89\x7f'+bytes((rem,))).hex(),'4080fdff');g.branch('0f84',True)
+  collector=g.relative('391d');g.take('49891e');g.branch('74',True,1)
+  g.take('4c8d9c2490000000','498b5b40','498b6b48','498be3','415f','415e','415c','5f','5e','c3')
+  return dict(selectedBytes=g.seen,initializationFlagCell=cell,disabledCollectorCell=collector,imageBaseReference=imagebase,wireBytes=1,returnedReference=0,readerAdvance=1,entryRspRestored=True,nonvolatileRegistersRestored=['rbx','rbp','rsi','rdi','r12','r14','r15'],condition='Initialized metadata flag; valid disjoint original reader/output storage; at least one contiguous byte whose value is FF; counters and pointer can advance by one; disabled collector. Cold refill, malformed and positive object paths are excluded.')
  g.take('48895c2410','48896c2418','4889742420','57','4883ec30');at=g.at;raw=g.read(7)
  scalar.need(LABEL,'initializationGuard',(b'\x80\x3d',0),(raw[:2],raw[-1]));cell=at+7+int.from_bytes(raw[2:6],'little',signed=True)
  g.take('488bfa','488bd9');g.branch('0f84',False)
@@ -28,7 +37,7 @@ def derive(image,pins,profile):
  parent,ctx,owned,calls=derive_reference_parameter(image,pins,profile,VALUE,reader_method='ReadValue');base=image.pe.image_base;md=image.metadata
  w,=[w for w in derive_from_image(image).values() if w.wrapped_type==VALUE];scalar.need(LABEL,'referenceMask',False,ctx.is_value_type(VALUE));scalar.need(LABEL,'maskHolder',(w.name,VALUE,16),ctx.field(w.name+'::__instance'))
  methods={md.string(m.name_index):m for m in md.methods_for(md.types[w.type_definition])};m=methods['Deserialize'];primitive.reader_abi(image,ctx,m,w);source=owned(image.method_pointer_va(m))
- at,encoded=parent['ownedMethods']['set___path__']['instructions'][7];barrier=base+at+5+int.from_bytes(bytes.fromhex(encoded)[1:],'little',signed=True);offsets=scalar.reader_offsets(image,LABEL)
+ (at,encoded),=[row for row in parent['ownedMethods']['set___path__']['instructions'] if bytes.fromhex(row[1])[:1]==b'\xe9'];barrier=base+at+5+int.from_bytes(bytes.fromhex(encoded)[1:],'little',signed=True);offsets=scalar.reader_offsets(image,LABEL)
  path=null_mask_program(source['regions'],source['pointer'],offsets,barrier)
  getter=methods['GetValue'];scalar.owned_method_abi(image,ctx,getter.index,w.type_definition,(VALUE,18,True),[],LABEL+'.getter');at=image.method_pointer_va(getter);raw=image.pe.bytes_at_va(at,5);scalar.need(LABEL,'referenceGetter',bytes.fromhex('488b4110c3'),raw)
  registration=profile['childRegistration'];composition=profile['childComposition'];validate_eager_wrap_registration(image,registration,label=LABEL+'.childRegistration');validate_registered_formatter_composition(image,composition,label=LABEL+'.childComposition')

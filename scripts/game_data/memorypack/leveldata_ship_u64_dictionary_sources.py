@@ -27,7 +27,11 @@ def dictionary_program(regions,entry,s,*,count):
   g.take('488b4b20','488b91c0000000','488b4a20','48397920');g.branch('0f84',False)
   g.take('488b4320','4d8bc4','418bd6','488bcd','4c8b88c0000000','4d8b4920');g.call(s['constructor'])
   g.take('488bce','48892e');g.call(s['barrier']);provider=g.relative('488b0d')
-  g.take('39b9e0000000');g.branch('75',True,1)
+  g.take('39b9e0000000')
+  # legacy: JNE over the inline class initializer; current: JE to an out-of-line
+  # initializer that jumps back, so the warm path falls through. Both exact.
+  if g.bytes.get(g.at)==0x74:g.branch('74',False,1)
+  else:g.branch('75',True,1)
   g.take('488b4320','488b88c0000000','488b4930');g.call(s['keyProvider'])
   g.take('488b4b20','488be8','488b89c0000000','488b4938');g.call(s['valueProvider'])
   g.take('4c8be0','4585f6');g.branch('0f8f',count>0)
@@ -58,8 +62,16 @@ def constructor_program(regions,entry,s,*,positive,same_comparer):
  g.take('48895c2408','48896c2410','4889742418','57','4883ec20','498be9','498bf8','8bf2','488bd9','85d2');g.branch('0f88',False)
  g.take('85d2');g.branch('7f',positive,1)
  if positive:
-  g.take('498b4120','488b88c0000000','488b4108','4883782000');g.branch('0f84',False)
-  g.take('488b4520','8bd6','488bcb','4c8b80c0000000','4d8b4008');g.call(s['initialize']);g.jump('eb',1)
+  g.take('498b4120','488b88c0000000','488b4108','4883782000')
+  # legacy: JE to the cold lazy-slot initializer, short JMP back; current: the whole
+  # positive block is out of line, JNE skips the inline lazy call, NOP+JMP rel32 back.
+  current=g.bytes.get(g.at)==0x75
+  if current:
+   g.branch('75',True,1)
+  else:g.branch('0f84',False)
+  g.take('488b4520','8bd6','488bcb','4c8b80c0000000','4d8b4008');g.call(s['initialize'])
+  if current:g.take('90');g.jump('e9')
+  else:g.jump('eb',1)
  g.take('488b4520','488b88c0000000','488b4910');g.call(s['defaultComparer'])
  g.take('483bf8');g.branch('74',same_comparer,1)
  if not same_comparer:g.take('488d4b30','48897b30');g.call(s['barrier'])

@@ -58,6 +58,7 @@ PLANS={
     'Beyond.Gameplay.Core.CharInteractPerform.SubSpecialPerformEntryData':1,
     'Beyond.Gameplay.Core.CharInteractPerform.TeleportCharActionData':17,
     'Beyond.Gameplay.Core.CharInteractPerform.TempObjectAnimatorDriverBlackboardActData':16,
+    'Beyond.Gameplay.Core.CharInteractPerform.WeaponEffectPlayActData':24,
     'Beyond.NPC.Ability.NPCMontageBasicDesc':5,
 }
 VALUE_OPERATIONS={

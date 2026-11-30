@@ -20,4 +20,4 @@ def layout(root,records,profile):
     fields=[]
     for member in root:
         row=value(member);row['group']=profile['groups'][member['declaringWrapper']];fields.append(row)
-    return dict(memberCount=len(fields),root=fields,records=plans,tagType=profile['tagType'],aiType=profile['aiType'],aiDictionaryCounts=[0,1],memberPartition=[14,79,28],stringEncoding='int32-pool-index')
+    return dict(memberCount=len(fields),root=fields,records=plans,tagType=profile['tagType'],aiType=profile['aiType'],aiDictionaryCounts=[0,1],memberPartition=[sum(1 for f in fields if f['group']==g)for g in('levelEntityData','levelNpcData','npcRuntimeProxyData')],stringEncoding='int32-pool-index')

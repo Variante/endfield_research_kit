@@ -8,9 +8,62 @@ def need(check,condition):
     if not condition:raise ValueError('interactiveMountArray.'+check)
 
 
+def byref_program_current(regions,entry,offsets,*,count):
+    need('finite-count-witness',type(count)is int and -1<=count<=3)
+    g=BytesPath(regions,entry);symbols={};calls=[];callbacks=[];edges=[]
+    def call(role,record_symbol=True):
+        at=g.at;target=g.relative('e8')
+        if record_symbol:
+            need('same-helper-'+role,role not in symbols or symbols[role]==target)
+            symbols[role]=target
+        calls.append(dict(role=role,instructionVa=at,targetVa=target));return target
+    c,r,a,u,total=(bytes((offsets[k],)).hex()for k in('currentPtr','bufferLength','advancedCount','consumed','totalLength'))
+    g.take('48895c2408','48896c2410','4889742418','48897c2420','4156','4883ec20','4983783800','498be8','488bf2','488bd9')
+    g.branch('0f84',False)
+    g.take('837b'+r+'04');g.branch('0f8c',False)
+    g.take('488b43'+c,'8b38','448b73'+r,'4183c6fc');g.branch('0f88',False)
+    g.take('488343'+c+'04','8343'+a+'04','8343'+u+'04','448973'+r,
+        '486343'+u,'488b4b'+total,'482bc8','4863c7','483bc8');g.branch('0f8c',False)
+    g.take('83ffff');g.branch('74',count==-1,1)
+    provider_classes=[];initialized_types=[]
+    if count==-1:
+        g.take('33ed','48892e');g.jump('eb',1)
+        g.take('488bce');call('barrier',False)
+    else:
+        g.take('85ff');g.branch('75',count>0,1)
+        if count==0:
+            g.take('488b4d38','488b4908');call('empty')
+            g.take('488906','488bce');call('barrier',False)
+        else:
+            g.take('48833e00');g.branch('0f85',False)
+            g.take('488b4d38','ba02000000');call('context',False)
+            g.take('488bd7','488bc8');call('allocate',False)
+            g.take('488bce','488906');call('barrier',False)
+            provider_classes.append(dict(site=g.at,cell=g.relative('488b0d')))
+            g.take('83b9e000000000');g.branch('74',False,1)
+            g.take('488b4d38','488b4918');call('provider')
+            g.take('33ed','4c8bf0','85ff');g.branch('7e',False,1);loop=g.at
+            for index in range(count):
+                need('same-loop-entry',g.at==loop)
+                g.take('488b0e','4885c9');g.branch('74',False,1)
+                g.take('4d85f6');g.branch('74',False,1)
+                g.take('8bd5');call('index')
+                g.take('4c8bc8','4c8bc3','498bd6');callbacks.append(g.at);call('dispatch')
+                g.take('ffc5','3bef');edge=g.at;g.branch('0f8d',index+1==count);edges.append(edge)
+                if index+1<count:g.jump('eb',1)
+    g.take('488b5c2430','488b6c2438','488b742440','488b7c2448','4883c420','415e','c3')
+    return dict(selectedBytes=g.seen,countWitness=count,newArray=True,
+        symbols=symbols,helperCalls=calls,elementCallbackSites=callbacks,backedgeSites=sorted(set(edges)),
+        elementManagedBytes=16,elementWireBytes=None,initiallyNullArrayRequired=True,entryRspRestored=True,
+        arrayDataOffset=32,providerClasses=provider_classes,initializedTypes=initialized_types,
+        headerBytes=4,elementGrammarAdmitted=False,wholeOwnerAdmitted=False)
+
+
 def byref_program(regions,entry,offsets,*,count):
     need('finite-count-witness',type(count)is int and -1<=count<=3)
     g=BytesPath(regions,entry);symbols={};calls=[];callbacks=[];edges=[]
+    if bytes(g.bytes.get(entry+i,0)for i in range(5))==bytes.fromhex('48895c2408'):
+        return byref_program_current(regions,entry,offsets,count=count)
     def call(role):
         at=g.at;target=g.relative('e8');need('same-helper-'+role,role not in symbols or symbols[role]==target)
         symbols[role]=target;calls.append(dict(role=role,instructionVa=at,targetVa=target))
@@ -112,8 +165,10 @@ def _derive(image,pins,*,typed_request,call_target,inlined_front):
     offsets=scalar.reader_offsets(image,'interactiveMountArray')
     offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
     programs=[byref_program(byref['regions'],byref['pointer'],offsets,count=n)for n in(-1,0,1,2,3)]
-    induction=prove_induction(programs[1:],initial='33ff',increment='ffc7',comparison='413bff',counter='edi',
-        saved_count='r15d',max_count=4096,mode_key='newArray',backedge_sites=programs[2]['backedgeSites'])
+    is_cur=image.pe.bytes_at_va(byref['pointer'],5)==bytes.fromhex('48895c2408')
+    induction=prove_induction(programs[1:],initial='33ed'if is_cur else'33ff',increment='ffc5'if is_cur else'ffc7',
+        comparison='3bef'if is_cur else'413bff',counter='ebp'if is_cur else'edi',
+        saved_count='edi'if is_cur else'r15d',max_count=4096,mode_key='newArray',backedge_sites=programs[2]['backedgeSites'])
     symbols=programs[-1]['symbols'];sy=ContextSymbols(image)
     first=sy.context(typed_request['methodSpec'][0],is_method=True)
     second=sy.context(first['entries'][0]['methodSpec'][0],is_method=True)

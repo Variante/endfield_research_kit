@@ -81,12 +81,40 @@ def dictionary48_program(regions,entry,s,*,count):
 
 def key_value48_program(regions,entry,s):
  g=BytesPath(regions,entry)
+ if bytes(g.bytes.get(entry+i,0)for i in range(29))==bytes.fromhex('48895c240848896c24104889742418'+'48897c2420'+'4156'+'4883ec60'+'488be9'):
+  return key_value48_program_current(regions,entry,s)
  g.take('48895c2408','48896c2410','4889742418','48897c2420','4156','4883ec60','488bf1','498bf9',
   '488b8c2498000000','498be8','4c8bf2','4883793800');g.branch('74',False,1)
  g.take('0f57c0','33c0','0f11442420','4889442450','0f11442430','0f11442440','488b9c2490000000',
   '488907','0f1103','0f114310','0f114320','4885f6');g.branch('74',False,1)
  g.take('b905000000','4c8bcf','4c8bc5','488bd6');g.call(s['keyDispatch']);g.take('4d85f6');g.branch('74',False,1)
  g.take('4c8bcb','4c8bc5','498bd6');g.call(s['valueDispatch'])
+ g.take('4c8d5c2460','498b5b10','498b6b18','498b7320','498b7b28','498be3','415e','c3')
+ return dict(selectedBytes=g.seen,keyOutputBytesZeroed=8,valueOutputBytesZeroed=48,
+  sameIncomingReader=True,keyDispatchSelector=5,keyOutputRegister='r9',valueOutputRegister='r9',
+  valueDispatcherRcxSelectorRequired=False,valueDispatcherMustProveUnusedRcx=True,
+  keyFormatter='incoming RCX',valueFormatter='incoming RDX',reader='incoming R8',
+  normalReturn=True,entryRspRestored=True,keyWireGrammarAdmitted=False,valueWireGrammarAdmitted=False,
+  frame=dict(entryRspDelta=-104,callShadow=[0,32],unusedZeroLocal=[32,88],
+   incomingArgumentHomes=dict(valueOutput=40,methodInfo=48),
+   savedEntryHomes=dict(rbx=[8,16],rbp=[16,24],rsi=[24,32],rdi=[32,40]),pushedNonvolatiles=['r14']))
+
+
+def key_value48_program_current(regions,entry,s):
+ """Current register allocation of the same pair callback.
+
+ Key formatter RCX->RBP, value formatter RDX->RSI, reader R8->RDI, key output
+ R9->R14; the metadata-ready guard branches out to the initializer and back.
+ Every literal zeroing, both null-formatter owned exits, both dispatch argument
+ sets and the restored frame are taken exactly; the returned facts are the same.
+ """
+ g=BytesPath(regions,entry)
+ g.take('48895c2408','48896c2410','4889742418','48897c2420','4156','4883ec60','488be9','4d8bf1',
+  '488b8c2498000000','498bf8','488bf2','4883793800');g.branch('74',False,1)
+ g.take('0f57c0','33c0','0f11442420','4889442450','0f11442430','0f11442440','488b9c2490000000',
+  '498906','0f1103','0f114310','0f114320','4885ed');g.branch('74',False,1)
+ g.take('b905000000','4d8bce','4c8bc7','488bd5');g.call(s['keyDispatch']);g.take('4885f6');g.branch('74',False,1)
+ g.take('4c8bcb','4c8bc7','488bd6');g.call(s['valueDispatch'])
  g.take('4c8d5c2460','498b5b10','498b6b18','498b7320','498b7b28','498be3','415e','c3')
  return dict(selectedBytes=g.seen,keyOutputBytesZeroed=8,valueOutputBytesZeroed=48,
   sameIncomingReader=True,keyDispatchSelector=5,keyOutputRegister='r9',valueOutputRegister='r9',
@@ -133,10 +161,30 @@ def constructor48_program(regions,entry,s,*,positive,same_comparer):
 def value_provider48_program(regions,entry,s):
  """Actual warm MVAR provider source; closed value/key semantics stay separate."""
  g=BytesPath(regions,entry)
+ if bytes(g.bytes.get(entry+i,0)for i in range(19))==bytes.fromhex('48895c2410'+'57'+'4883ec20'+'4883793800'+'488bf9'+'74'):
+  return value_provider48_program_current(regions,entry,s)
  g.take('48895c2410','57','4883ec20','4883793800','488bf9');g.branch('75',True,1)
  type_cell=g.relative('488b0d');g.take('488b5f38','83b9e000000000','488b1b');g.branch('75',True,1)
  g.take('33d2','488bcb');g.call(s['typeHandle']);provider=g.relative('488b0d')
  g.take('488bd8','83b9e000000000');g.branch('75',True,1)
+ g.take('488bcb');g.call(s['backend']);g.take('488b4f38','ba01000000','488bd8');g.call(s['indexed'])
+ g.take('488bd0','488bcb');g.call(s['cast']);g.take('4885c0');g.branch('0f84',False)
+ g.take('488b5c2438','4883c420','5f','c3')
+ return dict(selectedBytes=g.seen,typeClassCell=type_cell,providerClassCell=provider,contextSlots=[0,1],
+  successfulCastReturnsBackendUnchangedRequired=True,normalReturn=True,entryRspRestored=True,
+  actualRuntimeProviderChoiceObserved=False,closedPointerEquivalenceProved=False)
+
+
+def value_provider48_program_current(regions,entry,s):
+ """Current layout of the same warm provider: the guard compare precedes the
+ RCX copy and each cold initializer is laid out out of line (fallthrough warm).
+ Every warm instruction, target and the cast-success return are exact; the
+ returned facts equal the legacy program's."""
+ g=BytesPath(regions,entry)
+ g.take('48895c2410','57','4883ec20','4883793800','488bf9');g.branch('74',False,1)
+ type_cell=g.relative('488b0d');g.take('488b5f38','83b9e000000000','488b1b');g.branch('0f84',False)
+ g.take('33d2','488bcb');g.call(s['typeHandle']);provider=g.relative('488b0d')
+ g.take('488bd8','83b9e000000000');g.branch('74',False,1)
  g.take('488bcb');g.call(s['backend']);g.take('488b4f38','ba01000000','488bd8');g.call(s['indexed'])
  g.take('488bd0','488bcb');g.call(s['cast']);g.take('4885c0');g.branch('0f84',False)
  g.take('488b5c2438','4883c420','5f','c3')
@@ -306,7 +354,7 @@ def _derive_dictionary(image,pins,*,typed_request,call_target,value_profile):
  need('provider-open-slots',[0,1],sorted(pslots))
  for item in(pslots[0]['type'],pslots[1]['type']['classArguments'][0]):need('provider-own-MVAR',(pcontext['definition'],0),(item['parameterOwner']['methodIndex'],item['parameterOwner']['ordinal']))
  key_symbols={k:base+v for k,v in generic['referenceProviderSymbols'].items()}
- key_provider=lang_key_list_sources.wrapper_provider_program(bodies['keyProvider']['regions'],s['keyProvider'],key_symbols)
+ key_provider=lang_key_list_sources.wrapper_provider_any(image,bodies['keyProvider']['regions'],s['keyProvider'],key_symbols)
  value_calls=calls(bodies['valueProvider']);need('value-provider-hot-scope',True,len(value_calls)>=4)
  # The last three calls on the physical warm family are backend/indexed/cast;
  # the full program below independently enforces their exact data flow.

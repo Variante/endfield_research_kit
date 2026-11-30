@@ -7,6 +7,8 @@ SHAPE='Beyond.Gameplay.LevelMapShapeData'
 CAP='story-map-region'
 SHAPE_CAP='story-map-shape'
 SHAPES='System.Collections.Generic.List`1<'+SHAPE+'>'
+CONDITION='Beyond.Gameplay.ConditionRuntimeBase'
+CONDITION_CAP='story-condition-runtime'
 SHAPES_CAP='story-map-shape-list'
 VECTORS='System.Collections.Generic.List`1<UnityEngine.Vector2>'
 VECTORS_CAP='story-map-vector2-list'
@@ -20,8 +22,9 @@ PLANS={
  REGION:(('groupId','int','scalar32'),('hideByMistId','int','scalar32'),('isMist','bool','bool-byte'),
   ('levelId','string','byte-payload'),('mapRegionId','int','scalar32'),('mapRegionIdName','string','byte-payload'),
   ('mapRegionType','Beyond.Gameplay.MapRegionType','scalar32'),('priority','int','scalar32'),
-  ('shapeList',SHAPES,'map-shape-list'),('tierIndex','int','scalar32'),('tierMapRegionIds',integers.TYPE,'int32-list'))}
-OPERATIONS={'byte-payload':'byte-payload','vector2-list':VECTORS_CAP,'map-shape-list':SHAPES_CAP,'int32-list':integers.CAP}
+  ('shapeList',SHAPES,'map-shape-list'),('tierIndex','int','scalar32'),('tierMapRegionIds',integers.TYPE,'int32-list'),
+  ('visibilityCondition',CONDITION,'condition-runtime'))}
+OPERATIONS={'byte-payload':'byte-payload','vector2-list':VECTORS_CAP,'map-shape-list':SHAPES_CAP,'int32-list':integers.CAP,'condition-runtime':CONDITION_CAP}
 
 
 def bind_program(name,source,program,pending):
@@ -34,7 +37,7 @@ def bind_program(name,source,program,pending):
     (index,n,k,OPERATIONS.get(k))for index,(n,t,k)in enumerate(plan)]
    or program.get('requiredCapabilities')!=sorted({OPERATIONS[k]for n,t,k in plan if k in OPERATIONS})
    or[(r.get('fieldName'),r.get('typeName'),r.get('capability'))for r in program.get('childBindings',[])]!=[
-    (n,t,OPERATIONS[k])for n,t,k in plan if k in('vector2-list','map-shape-list','int32-list')]):
+    (n,t,OPERATIONS[k])for n,t,k in plan if k in('vector2-list','map-shape-list','int32-list','condition-runtime')]):
   raise ValueError('storyMapRegion.exact-finite-program:'+name)
 
 
@@ -56,12 +59,13 @@ def bind_collection(pins,join,child,capability):
   actualCallbackEqualsProvedChildRequired=True)
 
 
-def derive(image,pins,host):
+def derive(image,pins,host,*,condition=None):
  from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
  from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context
  from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext
  from scripts.game_data.memorypack import generated_reader_sources,leveldata_vector2_list_sources,pooled_source_helper,scalar_param_native as scalar
  from scripts.game_data.memorypack.generated_record_components import compile_member_program
+ from scripts.game_data.memorypack import leveldata_levelwide_condition as condition_scope
  from scripts.game_data.memorypack.reference_list_induction_sources import derive as reference_list
  from scripts.game_data.memorypack.reference_object_sources import derive_adapter
  from scripts.game_data.memorypack.reference_param_profile import derive_pair
@@ -73,9 +77,17 @@ def derive(image,pins,host):
  for name,result in zip(names,generated['owners'],strict=True):
   need('complete-own-reader:'+name,'complete-reader-source-proved',result['status']if result['status']=='complete-reader-source-proved'else result)
   source=result['proof'];need('exact-nominal-order:'+name,[(n,t)for n,t,k in PLANS[name]],[(r['fieldName'],r['declaredType'])for r in source['orderedSourceReads']])
-  requests={};collections={};children={};child_caps={};child_proofs={}
+  requests={};collections={};children={};child_caps={};child_proofs={};references={};reference_children={}
   for read in source['orderedSourceReads']:
    index=read['memberIndex'];kind=PLANS[name][index][2]
+   if kind=='condition-runtime':
+    need('independent-condition-child-required',True,type(condition)is dict and CONDITION_CAP in condition.get('capabilities',{}))
+    context=read['context']
+    requests[index]=dict(instructionRva=context['instructionRva'],instructionHex=context['instructionHex'],tag=6,
+     methodSpec=context['methodSpec'],typeName=context['methodOwner'],methodName=context['methodName'],
+     classArguments=[],methodArguments=[read['declaredType']])
+    references[CONDITION]=(CONDITION_CAP,'condition-runtime',CONDITION_CAP);reference_children[CONDITION]=condition
+    continue
    if kind not in('vector2-list','int32-list','map-shape-list'):continue
    usage=derive_typed_usage_context(image,read['context']['instructionRva'],label='storyMapRegion.actualChild')
    requests[index]=usage;target=base+read['sourceTargetRva'];key=OPERATIONS[kind]
@@ -99,7 +111,8 @@ def derive(image,pins,host):
    collections[read['declaredType']]=(key,kind,key);children[index]=dict(nativeInputs=pins,capabilities={key:cap})
    child_caps[key]=cap;child_proofs[read['fieldName']]=proof
   program,pending=compile_member_program(source,pins,wrapper_name=wrappers[name].name,type_name=name,value4={},
-   typed_requests=requests,collections=collections,collection_children=children,collection_binder=bind_collection)
+   typed_requests=requests,collections=collections,collection_children=children,collection_binder=bind_collection,
+   references=references,reference_children=reference_children,reference_binder=condition_scope.bind_reference)
   bind_program(name,source,program,pending)
   pool={read['fieldName']:pooled_source_helper.validate_on_image(image,base+read['sourceTargetRva'],pins)for read in source['orderedSourceReads']if read['kind']=='byte-payload'}
   enums={}
@@ -114,6 +127,7 @@ def derive(image,pins,host):
   cap=dict(typeName=name,memberCount=len(PLANS[name]),program=program,enumBackings=enums,childCapabilities=child_caps,nodeLimit=NODE_LIMIT,
    nullAdmitted=True,positiveAdmitted=True,profileAdmitted=True,wholeGrammarAdmitted=False,finiteFloatProfile=True,
    ordinaryAdapterAdmitted=True,actualCallbackEqualsProvedChildRequired=True,liveFormatterSelectionObserved=False)
+  if references:cap['condition']=condition['capabilities'][CONDITION_CAP]
   caps[name]=cap;records[name]=dict(source=source,compiled=program,pooled=pool,enums=enums,pair=pair,adapter=adapter,children=child_proofs)
  declaration,read=next((f,r)for f,r in zip(host['fields'],host['program']['orderedReads'],strict=True)if f['name']=='mapVolumeDatas')
  need('exact-host-map-list','System.Collections.Generic.List`1<'+REGION+'>',declaration['typeName'])
@@ -127,6 +141,6 @@ def derive(image,pins,host):
  validate(REGION,caps[REGION]);_publication_gate(image,pins)
  return json.loads(json.dumps(dict(schema='endfield.story-map-region-components.v1',status='validated-finite-current-map-region-profile',nativeInputs=pins,
   records=records,capabilities=caps,parent=dict(declaration=declaration,source=read,typedRequest=usage,collection=listing,binding=binding),
-  parentFieldAdmitted=False,wholeOwnerAdmitted=False,evidenceBoundary=dict(exact='Complete MapRegion11/MapShape7 generated sources/ordinary adapters, explicit finite typed wire plans, independently proved Vector2/Int32/shape collections and actual host parent.',
+  parentFieldAdmitted=False,wholeOwnerAdmitted=False,evidenceBoundary=dict(exact='Complete MapRegion'+str(len(PLANS[REGION]))+'/MapShape'+str(len(PLANS[SHAPE]))+' generated sources/ordinary adapters, explicit finite typed wire plans, independently proved Vector2/Int32/shape collections, the shared independently proved condition child and actual host parent.',
    conditional='Compatible current ready callbacks/providers, fresh count-sized lists, coherent original/cache, buffered disjoint nonwrapping storage and normal helper effects. Finite floats/counts/node budget are separate consumer bounds.',
    unresolved=['runtime provider/formatter selection','whole owner/physical EOF']))))

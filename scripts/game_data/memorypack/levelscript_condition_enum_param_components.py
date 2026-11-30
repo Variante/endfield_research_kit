@@ -27,9 +27,14 @@ def derive_many(image,pins,parameter_types):
     and source.get('nativeInputs')==pins and source.get('typeName')==name and source.get('sourceAdmitted')is True)
    value=source['valueType'];forwarder=None
    from scripts.game_data.memorypack.levelscript_bitset_param_forwarder_sources import TYPES as INLINE_ENUMS,derive as bitset_forwarder
-   if name in INLINE_ENUMS:
-    need('own-inline-Bitset-source-profile',source['proof'].get('sourceProfile')=='bitset-inline-enum-raw4')
+   if source['proof'].get('sourceProfile')=='bitset-inline-enum-raw4':
+    need('own-inline-Bitset-source-profile',name in INLINE_ENUMS)
     forwarder=bitset_forwarder
+   elif name in INLINE_ENUMS:
+    fmt_name=source['nominal']['wrapperName']+'+'+source['nominal']['wrapperName'].rsplit('.',1)[-1]+'Formatter'
+    fmt_methods=[m for m in image.metadata.methods_for(image.named_types[fmt_name])if image.metadata.string(m.name_index)=='Deserialize']
+    if len(fmt_methods)==1 and image.pe.bytes_at_va(image.method_pointer_va(fmt_methods[0]),3)==b'\x40\x55\x56':
+     forwarder=bitset_forwarder
    reference=_reference_join(image,pins,value,forwarder_prover=forwarder)
    need('enum-source-same-actual-GetValue',source['proof']['parameter']['methods']['GetValue']['methodIndex']==reference['getterMethodDefinition'])
    cap=_capability(value,source['constantWireKind'],source['constantWireBytes'],reader,reference['adapter'])

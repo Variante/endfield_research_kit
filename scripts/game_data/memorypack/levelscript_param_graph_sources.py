@@ -106,6 +106,59 @@ def key_value_program(regions,entry,o,s,*,mode='lookup',null=False,new=True):
         condition='Initialized generated formatter/static reader metadata, buffered disjoint input/output, compatible existing wrapper or normal exact typed zeroed allocation plus independently proved constructor; matched nonnull pool and normal lookup, typed ParamValue child, disabled collector. No cold/refill/live provider/default-selection or child grammar inferred.')
 
 
+KEY_VALUE_EVENTS=[('cmp','$formatterReady'),('lea','$wrapperClass'),('call','$metadataInit'),('mov','$formatterReady'),
+    ('mov','$wrapperClass'),('call','$classInit'),('cmp','$readerReady'),
+    ('lea','$readerClass'),('call','$metadataInit'),('lea','$wrapperClass'),('call','$metadataInit'),
+    ('lea','$valueContext'),('call','$metadataInit'),('lea','$errorClass'),('call','$metadataInit'),('mov','$readerReady'),
+    ('imm','edx',1),('call','$refill'),('imm','edx',1),('call','$refillHeader'),
+    ('mov','$wrapperClass'),('call','$allocate'),('call','$constructor'),('call','$barrier'),
+    ('call','$keyReader'),('cmp','$collector'),('lea','$cardTable'),
+    ('mov','$valueContext'),('call','$valueReader'),('cmp','$collector'),('jmp','$join'),
+    ('call','$barrier'),('ret',)]
+
+
+def key_value_events(image,entry,s):
+    """Codegen-agnostic current ParamKeyValue callback (no inlined pooled read).
+
+    Newer builds call the independently proved pooled reader instead of
+    inlining it and inline the card-mark write barrier. The normal path's
+    ordered helper calls and metadata cells are matched symbolically; the two
+    stores are pinned to the instruction directly reached from each call's
+    result with no intervening RAX write.
+    """
+    from scripts.game_data.il2cpp.ordered_events import normal_events,match
+    from scripts.game_data.il2cpp.field_events import family_rows
+    base=image.pe.image_base;rva=entry-base
+    got=match(normal_events(image,rva),KEY_VALUE_EVENTS,label='currentParamKV.events')
+    for key,want in (('keyReader',s['keyReader']),('constructor',s['constructor']),('valueReader',s['valueReader'])):
+        if got[key]!=want:raise ValueError(f'currentParamKV.events.{key}')
+    rows=family_rows(image,rva);va=lambda r:int(r['va'],16) if isinstance(r['va'],str) else r['va']
+    def after_call(target,store):
+        i=next(i for i,r in enumerate(rows) if r['text']==f'call {target:#x}')
+        for r in rows[i+1:]:
+            t=r['text']
+            if t==store:return va(r)
+            if t.split(' ')[0] in('call','ret','jmp') or (t.split(' ')[0] not in('cmp','test') and t.split(' ',1)[-1].split(',')[0].strip() in('rax','eax')):
+                raise ValueError(f'currentParamKV.events.store:{store}')
+        raise ValueError(f'currentParamKV.events.store:{store}')
+    key_store=after_call(got['keyReader'],'mov [r8+0x10], rax');value_store=after_call(got['valueReader'],'mov [r8+0x18], rax')
+    def site(text):
+        hit=[va(r) for r in rows if r['text'].startswith(text)]
+        if len(hit)!=1:raise ValueError(f'currentParamKV.events.site:{text}')
+        return hit[0]
+    alloc_rows=[i for i,r in enumerate(rows) if r['text']==f'call {got["allocate"]:#x}']
+    if len(alloc_rows)!=1 or not rows[alloc_rows[0]-1]['text'].startswith('mov rcx, [rip'):raise ValueError('currentParamKV.events.allocation')
+    alloc=dict(site=va(rows[alloc_rows[0]-1]),cell=got['wrapperClass'])
+    context=dict(site=site('mov rdx, [rip'),cell=got['valueContext'])
+    return dict(readerTargetMode='independently-proved-call',eventsMatched=len(KEY_VALUE_EVENTS),
+        null=None,newWrapper=None,mode='called-pooled-reader',memberCount=2,entryReader='rdx',entryOutput='r8',
+        sameReader=True,headerBytes=1,allocation=alloc,wrapperClassCell=got['wrapperClass'],
+        readerReadyFlag=got['readerReady'],formatterReadyFlag=got['formatterReady'],typedValueRequest=context,
+        valueReadCall=None,keyReadCall=got['keyReader'],keyStore=key_store,valueStore=value_store,poolClassCell=None,
+        keyFieldOffset=16,valueFieldOffset=24,pooledKeyBytes=4,normalReturn=True,childGrammarAdmitted=False,
+        condition='Selected normal path: ordered helper calls/cells matched symbolically; key from the independently proved pooled reader call, value from typed ReadValue<ParamValue>; stores pinned to each call result. Header -1 null branch and !=2 error exit are structural; no register dataflow, cold/refill or live provider selection inferred.')
+
+
 def reference_constructor(regions,entry,s):
     g=BytesPath(regions,entry)
     g.take('48895c2410','57','4883ec20');ready=flag(g)
@@ -271,6 +324,61 @@ def atom_program(regions,entry,o,s,*,mode='lookup',null=False,new=True):
         condition='Initialized generated formatter/static reader and StringPool; compatible wrapper or normal exact typed allocation cleared16 bytes, disjoint stable buffered Reader/output; pool sentinel -2/-1/nonnegative and normal lookup, disabled collector. FF clears wrapper reference; independently proved hidden16 conversion supplies default zero16. No runtime provider/default selection.')
 
 
+ATOM_EVENTS=[('cmp','$formatterReady'),('lea','$formatterClass'),('call','$metadataInit'),('mov','$formatterReady'),
+    ('mov','$formatterClass'),('call','$classInit'),('cmp','$readerReady'),
+    ('lea','$wrapperClass'),('call','$metadataInit'),('lea','$formatterClass'),('call','$metadataInit'),
+    ('lea','$errorClass'),('call','$metadataInit'),('mov','$readerReady'),
+    ('imm','edx',1),('call','$refill'),('imm','edx',1),('call','$refillHeader'),('jmp','$barrier'),
+    ('mov','$formatterClass'),('call','$allocate'),('call','$barrier'),
+    ('imm','edx',8),('call','$refill'),('imm','edx',8),('call','$refillHeader'),
+    ('call','$stringReader'),('cmp','$collector'),('lea','$cardTable'),('ret',)]
+
+
+def atom_events(image,entry,s,*,static=False):
+    """Codegen-agnostic current ParamValueAtom callback (pooled read called, not inlined).
+
+    The normal path's ordered helper calls and metadata cells are matched
+    symbolically (FF header tail-jumps to the barrier after clearing the
+    output; a null output allocates a zeroed wrapper). The header compares, the
+    raw 64-bit store and the pooled-string store are pinned to exact rows.
+    ``static`` proves the wrapper's static Deserialize instead: the same events
+    without the formatter's own ready-flag/class-init prefix.
+    """
+    from scripts.game_data.il2cpp.ordered_events import normal_events,match
+    from scripts.game_data.il2cpp.field_events import family_rows
+    base=image.pe.image_base;rva=entry-base
+    pattern=ATOM_EVENTS[6:] if static else ATOM_EVENTS
+    got=match(normal_events(image,rva,whole_family=True),pattern,label='currentParamAtom.events')
+    for key in('allocate','barrier','stringReader'):
+        if got[key]!=s[key]:raise ValueError(f'currentParamAtom.events.{key}')
+    rows=family_rows(image,rva);texts=[r['text'] for r in rows]
+    va=lambda r:int(r['va'],16) if isinstance(r['va'],str) else r['va']
+    def one(text):
+        hit=[va(r) for r in rows if r['text']==text]
+        if len(hit)!=1:raise ValueError(f'currentParamAtom.events.site:{text}')
+        return hit[0]
+    header=next((r for r in('sil','bpl','dil')if f'cmp {r}, -0x1' in texts),None)
+    if header is None:raise ValueError('currentParamAtom.events.header-register')
+    sites=dict(nullHeader=one(f'cmp {header}, -0x1'),memberCount=one(f'cmp {header}, 0x2'),nullStore=one('mov qword [rdi], 0x0'),
+        zeroWrapper=one('movups [rax+0x10], xmm0'),rawStore=one('mov [rsi+0x10], r14'),rawLoad=one('mov r14, [rax]'))
+    i=texts.index(f'call {got["stringReader"]:#x}')
+    for r in rows[i+1:]:
+        t=r['text']
+        if t=='mov [rdi+0x18], rax':sites['stringStore']=va(r);break
+        if t.split(' ')[0] in('call','ret','jmp') or (t.split(' ')[0] not in('cmp','test') and t.split(' ',1)[-1].split(',')[0].strip() in('rax','eax')):
+            raise ValueError('currentParamAtom.events.string-store')
+    else:raise ValueError('currentParamAtom.events.string-store')
+    j=texts.index(f'call {got["allocate"]:#x}')
+    if not texts[j-1].startswith('mov rcx, [rip'):raise ValueError('currentParamAtom.events.allocation')
+    allocation=dict(site=va(rows[j-1]),instruction=va(rows[j-1]),cell=got['formatterClass'])
+    return dict(readerTargetMode='independently-proved-call',eventsMatched=len(pattern),static=static,
+        null=None,newWrapper=None,mode='called-pooled-reader',allocation=allocation,typedAllocation=allocation,
+        wrapperClassCell=got['formatterClass'],formatterReadyFlag=got.get('formatterReady'),readerReadyFlag=got['readerReady'],
+        stringReadCall=got['stringReader'],sites=sites,memberCount=2,headerBytes=1,wireBytes=13,
+        rawBits=64,pooledStringBytes=4,managedValueBytes=16,normalReturn=True,
+        condition='Selected normal path: ordered helper calls/cells matched symbolically; FF clears the output, member count must be 2, raw 8 bytes stored at +16 and the independently proved pooled reader result at +24. No register dataflow, cold/refill or runtime provider selection inferred.')
+
+
 def atom_static_program(regions,entry,o,s,*,mode='lookup',null=False,new=True):
     """Independently prove the actual static reader reached by the fast slot."""
     if mode not in('null','empty','lookup')or type(null)is not bool or type(new)is not bool:
@@ -378,8 +486,12 @@ def derive_key_value_callback(image,pair,wrapper):
         barrier=_body_target(source,'mov [rdi], rsi'),
         valueReader=_body_target(source,'mov rdi, [rdi]'))
     offsets=scalar.reader_offsets(image,'currentParamKV')
-    programs=[key_value_program(source['regions'],source['pointer'],offsets,symbols,
-        null=n,new=c,mode=mode)for n in(False,True)for c in(False,True)for mode in('null','empty','lookup')]
+    try:
+        programs=[key_value_program(source['regions'],source['pointer'],offsets,symbols,
+            null=n,new=c,mode=mode)for n in(False,True)for c in(False,True)for mode in('null','empty','lookup')]
+    except ValueError as byte_error:
+        try:programs=[key_value_events(image,source['pointer'],dict(symbols,keyReader=base+pool_fact['targetRva']))]
+        except ValueError as event_error:raise ValueError(f'{byte_error}; events: {event_error}') from None
     constructor=reference_constructor(ctor['regions'],ctor['pointer'],symbols)
     allocations=[]
     for role,site,expected in(('original',constructor['allocation']['site'],wrapper.wrapped_type),
@@ -427,7 +539,7 @@ def derive_key_value(image,pins):
     scalar.need('currentParamKV','actual-reference-source',symbols['readValue']if 'readValue'in symbols else
         base+fact['sources']['readValue']['entryRva'],base+callback['valueReaderTargetRva'])
     source=owned(image,base+callback['valueReaderTargetRva'])
-    reference=levelscript_interactive_sources.read_value_reference_program(source['regions'],source['pointer'],symbols)
+    reference=levelscript_interactive_sources.read_value_reference_events_program(image,source['pointer']-base,symbols)
     contexts=fact['methodContexts'];fresh=ContextSymbols(image)
     for c in contexts:validate_claims(c,fresh.context(c['definition'],is_method=True),label='currentParamKV.reference-context')
     context=validate_read_value_context(image,*contexts,GenericEntries(image),
@@ -547,8 +659,12 @@ def derive_atom(image,pins,dispatch_target):
     source_symbols=dict(ps,allocate=_body_target(source,'test rax, rax',before=True),
         barrier=_body_target(source,'movups [rax+0x10], xmm0'))
     offsets=scalar.reader_offsets(image,'currentParamAtom')
-    programs=[atom_program(source['regions'],source['pointer'],offsets,source_symbols,
-        mode=m,null=n,new=c)for n in(False,True)for c in(False,True)for m in('null','empty','lookup')]
+    try:
+        programs=[atom_program(source['regions'],source['pointer'],offsets,source_symbols,
+            mode=m,null=n,new=c)for n in(False,True)for c in(False,True)for m in('null','empty','lookup')]
+    except ValueError as byte_error:
+        try:programs=[atom_events(image,source['pointer'],dict(source_symbols,stringReader=base+pool_fact['targetRva']))]
+        except ValueError as event_error:raise ValueError(f'{byte_error}; events: {event_error}') from None
     allocation=next(p['allocation']for p in programs if p['allocation'])
     usage=derive_typed_usage_context(image,allocation['site']-base,label='currentParamAtom.allocate')
     need('typed-wrapper-allocation',(1,wrapper.name),(usage['tag'],usage['typeName']))
@@ -574,8 +690,12 @@ def derive_atom(image,pins,dispatch_target):
     invocation=owned(image,symbols['wrapperInvoke'])
     static=owned(image,image.method_pointer_va(mm['Deserialize']))
     primitive_param.reader_abi(image,ctx,mm['Deserialize'],wrapper)
-    static_programs=[atom_static_program(static['regions'],static['pointer'],offsets,source_symbols,
-        mode=m,null=n,new=c)for n in(False,True)for c in(False,True)for m in('null','empty','lookup')]
+    try:
+        static_programs=[atom_static_program(static['regions'],static['pointer'],offsets,source_symbols,
+            mode=m,null=n,new=c)for n in(False,True)for c in(False,True)for m in('null','empty','lookup')]
+    except ValueError as byte_error:
+        try:static_programs=[atom_events(image,static['pointer'],dict(source_symbols,stringReader=base+pool_fact['targetRva']),static=True)]
+        except ValueError as event_error:raise ValueError(f'{byte_error}; events: {event_error}') from None
     allocation=next(p['typedAllocation']for p in static_programs if p['typedAllocation'])
     static_allocation=derive_typed_usage_context(image,allocation['instruction']-base,label='currentParamAtom.static-allocate')
     need('static-typed-wrapper-allocation',(1,wrapper.name),(static_allocation['tag'],static_allocation['typeName']))

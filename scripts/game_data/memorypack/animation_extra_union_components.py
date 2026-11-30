@@ -6,6 +6,10 @@ from scripts.game_data.memorypack.animation_custom_dictionary_callbacks import r
 SCHEMA='endfield.animation-extra-union-components.v1'
 CAPABILITY='animation-extra-selected-union'
 TYPES=['Beyond.Gameplay.View.Animation.'+name for name in('CharacterAnimExtraData','EnemyAnimExtraData','UpperBodyFightExtraData')]
+CURRENT_TYPES=['Beyond.Gameplay.View.Animation.'+name for name in(
+    'AbilityEntityAnimExtraData','CharacterAnimExtraData','EnemyAnimExtraData',
+    'InteractiveSweetpieExtraData','UpperBodyFightExtraData')]
+ROUTE_DOMAINS={3:TYPES,5:CURRENT_TYPES}
 
 
 def need(check,condition):
@@ -16,16 +20,18 @@ def normalized(v):return json.loads(json.dumps(v))
 
 
 def replay_transport(transport,pins):
+    tags=transport.get('admittedRouteTags')
+    expected_types=ROUTE_DOMAINS.get(len(tags)if isinstance(tags,list)else -1)
     need('own-complete-transport',transport.get('schema')=='endfield.animation-extra-union-transport.v1'
         and transport.get('status')=='validated-conditional-animation-extra-union-transport'
         and transport.get('nativeInputs')==pins and transport.get('typeName')==source.TYPE
-        and transport.get('admittedRouteTags')==[0,1,2]and transport.get('nullUnionMarker')==255
+        and expected_types is not None and tags==list(range(len(expected_types)))and transport.get('nullUnionMarker')==255
         and transport.get('reservedMarkersRefused')==[251,252,253,254]and transport.get('canonicalTagEncoding')is True
         and transport.get('concreteChildGrammarAdmitted')is False and transport.get('parentFieldAdmitted')is False
         and transport.get('wholeOwnerAdmitted')is False)
     selected=transport.get('programs',[]);method=transport.get('slot5Method',[])
-    need('exact-three-nominal-routes',len(selected)==3 and[r.get('tag')for r in selected]==[0,1,2]
-        and[r.get('wrappedType')for r in selected]==TYPES and len(method)==4 and method[2]=='Deserialize')
+    need('exact-nominal-routes',len(selected)==len(expected_types)and[r.get('tag')for r in selected]==tags
+        and[r.get('wrappedType')for r in selected]==expected_types and len(method)==4 and method[2]=='Deserialize')
     base=selected[0]['source']['selectedBytes'][0][0]-method[3];need('literal-selected-native-base',type(base)is int and base>=2**32)
     raw=regions(transport['ownedWindows'],[[r['start']-base,r['hex']]for r in transport['sourceRegions']],base,'extra-union')
     symbols={k:base+v for k,v in transport['symbolRvas'].items()}
@@ -50,7 +56,7 @@ def replay_transport(transport,pins):
         and adapter.get('pair')==pair and adapter.get('callbackBinding',{}).get('actualCallbackEqualsCanonicalRequired')is True
         and adapter['callbackBinding'].get('runtimeSelectionObserved')is False)
     conversions=transport.get('inheritedConversions',[])
-    need('all-own-inherited-base-conversions',len(conversions)==3
+    need('all-own-inherited-base-conversions',len(conversions)==len(expected_types)
         and{r.get('wrapperName')for r in conversions}=={r['wrapperName']for r in selected})
     for row in conversions:
         proof=row['conversion'];need('same-whole-inherited-reference',row['holder']['declaredType']==source.TYPE
@@ -62,7 +68,9 @@ def replay_transport(transport,pins):
 def compose(transport,records):
     from scripts.game_data.memorypack.animation_extra_record_components import validate_component
     pins=transport.get('nativeInputs');replay_transport(transport,pins)
-    need('all-and-only-three-own-strong-records',isinstance(records,list)and len(records)==3 and{r.get('typeName')for r in records}==set(TYPES))
+    expected_types=ROUTE_DOMAINS[len(transport['admittedRouteTags'])]
+    need('all-and-only-own-strong-records',isinstance(records,list)and len(records)==len(expected_types)
+        and{r.get('typeName')for r in records}==set(expected_types))
     caps={};required=set();routes=[];by_name={r['typeName']:r for r in records}
     for selected in transport['programs']:
         record=by_name[selected['wrappedType']];joined=validate_component(record,pins)
@@ -79,7 +87,8 @@ def compose(transport,records):
             memberCount=child['memberCount'],childCapability=record['capability']))
     callback=transport['adapter']['callbackBinding']
     caps[CAPABILITY]=dict(typeName=source.TYPE,wrapperName=transport['wrapperName'],wholeGrammarAdmitted=True,nullable=True,
-        nullMarker=255,tagEncoding='short-byte',wideTagsAdmitted=False,selectedRoutes=routes,declaredUnionEntries=3,allDeclaredTagsCovered=True,
+        nullMarker=255,tagEncoding='short-byte',wideTagsAdmitted=False,selectedRoutes=routes,
+        declaredUnionEntries=len(expected_types),allDeclaredTagsCovered=True,
         canonicalAdapterTargetRva=callback['canonicalTargetRva'],ordinaryBaseAdapterAdmitted=True,inheritedBaseConversionsAdmitted=True,
         selectedStoredByteGrammarAdmitted=True,compatibleExistingWrapperAdmitted=False,collectionParentAdmitted=False,wholeOwnerAdmitted=False)
     return normalized(dict(schema=SCHEMA,status='validated-conditional-animation-extra-union-components',nativeInputs=pins,

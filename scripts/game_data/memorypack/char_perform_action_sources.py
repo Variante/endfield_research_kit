@@ -101,7 +101,10 @@ def inherited_setter(regions,entry,slot,kind,barrier):
  if type(slot)is not int or not 0<slot<124 or kind not in('bool','float32','scalar32','string','object'):raise ValueError('action.base-setter-scope')
  h=bytes((slot,)).hex();g=BytesPath(regions,entry);g.take('4883ec28','488b4910'if kind=='string'else'488b4110')
  if kind=='object':g.take('4889542430')
- g.take('4885c9'if kind=='string'else'4885c0');g.branch('74',False,1)
+ g.take('4885c9'if kind=='string'else'4885c0')
+ first=g.bytes.get(g.at)
+ if first in(0x75,0x0f)and(first==0x75 or g.bytes.get(g.at+1)==0x85):g.branch('75',True,1)
+ else:g.branch('74',False,1)
  if kind=='string':
   g.take('488951'+h,'4883c1'+h,'4883c428')
   if g.relative('e9')!=barrier:raise ValueError('action.base-reference-barrier')
@@ -117,6 +120,12 @@ def union_new(regions,entry,s,*,tag,count,table,selected,existing=False):
  g.at=selected;g.take('488b0b','4885c9');g.branch('0f84',not existing)
  classUsage=None
  if existing:
-  at=g.at;classCell=g.relative('488b15');classUsage=dict(instruction=at,cell=classCell);g.take('488b09');g.call(s['assignable']);g.take('84c0');g.branch('0f84',True)
- site=g.at;cell=g.relative('488b15');g.take('488bcf');g.call(s['packable']);g.take('488903','488bcb');g.call(s['barrier']);g.take('488b5c2430','488b742440','4883c420','5f','c3')
+  at=g.at;classCell=g.relative('488b15');classUsage=dict(instruction=at,cell=classCell);g.take('488b09');g.call(s['assignable']);g.take('84c0')
+  first=g.bytes.get(g.at)
+  if first==0x75 or(first==0x0f and g.bytes.get(g.at+1)==0x85):g.branch('0f85',False)
+  else:g.branch('0f84',True)
+ site=g.at;cell=g.relative('488b15');g.take('488bcf');g.call(s['packable']);g.take('488903')
+ if g.bytes.get(g.at)==0xeb:g.jump('eb',1)
+ elif g.bytes.get(g.at)==0xe9:g.jump('e9')
+ g.take('488bcb');g.call(s['barrier']);g.take('488b5c2430','488b742440','4883c420','5f','c3')
  return dict(selectedBytes=g.seen,tag=tag,existingBaseWrapper=existing,comparisonTypeUsage=classUsage,entryCount=count,table=table,imageBase=imageBase,childContext=dict(instruction=site,cell=cell),sameReader='incoming RDX savedRDI passed unchanged RCX to short-header and child ReadPackable',sameOutput='incoming R8 savedRBX, initial null or incompatible freshly allocated BaseW branches to fresh concrete wrapper read; returnedRAX stored full8 to same output',normalReturn=True,condition='Initialized union, short header returns selected tag, output initially null or coherent initialized BaseW incompatible with derived ChildW; current authenticated table entry, normal typed concrete-wrapper callback and disabled barrier; all other positive tags refused by consumer profile.')

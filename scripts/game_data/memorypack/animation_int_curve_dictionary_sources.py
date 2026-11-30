@@ -148,7 +148,17 @@ def derive(image,pins,*,typed_request,call_target,count_limit=4096):
         and(item['parameterOwner']['typeIndex'],item['parameterOwner']['ordinal'])==(td.index,0))
     helpers={}
     for name in('initialize','keyProvider','valueProvider','valueDispatch','insert'):
-        body=pointer.owned(image,symbols[name]);helpers[name]=dict(entryRva=symbols[name]-base,windows=body['windows'],regions=[[a-base,h.hex()]for a,h in body['regions']],rows=body['rows'])
+        entry_va=symbols[name];thunk=image.pe.bytes_at_va(entry_va,5)
+        if entry_va-base not in image.unwind_index.entries and thunk[:1]==b'\xe9':
+            import hashlib
+            jumped=entry_va+5+int.from_bytes(thunk[1:],'little',signed=True);body=pointer.owned(image,jumped)
+            thunk_win=dict(startRva=entry_va-base,endRva=entry_va-base+5,sha256=hashlib.sha256(thunk).hexdigest().upper())
+            helpers[name]=dict(entryRva=entry_va-base,thunkTargetRva=jumped-base,windows=[thunk_win]+body['windows'],
+                regions=[[entry_va-base,thunk.hex()]]+[[a-base,h.hex()]for a,h in body['regions']],
+                rows=image.body_index._decode(entry_va,5)+body['rows'])
+        else:
+            body=pointer.owned(image,entry_va)
+            helpers[name]=dict(entryRva=entry_va-base,windows=body['windows'],regions=[[a-base,h.hex()]for a,h in body['regions']],rows=body['rows'])
     for p,before in dep_bytes.items():need('reference-declaration-bookend',p.read_bytes()==before)
     result=dict(schema=SCHEMA,status='validated-conditional-int-reference-dictionary-source',nativeInputs=dict(pins),typeName=TYPE,
         packableReaderMethodDefinition=typed_request['methodSpec'][0],packableReaderTargetRva=call_target-base,

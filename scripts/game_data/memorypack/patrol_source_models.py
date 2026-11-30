@@ -77,7 +77,7 @@ def point_record(regions,entry,offsets,slots,packable,barrier):
 
 
 
-def union(regions,entry,s,*,tag=-1,existing=False):
+def _union_legacy(regions,entry,s,*,tag=-1,existing=False):
  if type(tag)is not int or tag not in(-1,0,1)or type(existing)is not bool:raise ValueError('patrolUnion.profile')
  g=BytesPath(regions,entry);g.take('48895c2408','4889742418','57','4883ec20');g.relative('803d');g.take('00','498bf0','488bda');g.branch('0f84',False)
  g.take('33ff','488d542438','488bcb','66897c2438');g.call(s['header']);g.take('84c0');g.branch('0f84',tag==-1);child=comparison=None
@@ -95,6 +95,37 @@ def union(regions,entry,s,*,tag=-1,existing=False):
  if tag==-1:g.take('488bce');g.call(s['barrier']);g.jump('eb',1)
  g.take('488b5c2430','488b742440','4883c420','5f','c3')
  return dict(selectedBytes=g.seen,tag=tag,existingIncompatible=existing,comparisonUsage=comparison,childUsage=child,sameReader='incoming RDX retained RBX; same RCX to header/child',sameOutput='incoming R8 retained RSI; complete null or returned ChildWrapper stored unchanged',normalReturn=True,condition='Initialized actual union, selected short tag/null; matching typed context, null or incompatible BaseWrapper output and normal assignability/typed ReadPackable/barrier helpers. Only tags0/1/null admitted; provider/live execution separate.')
+
+def union(regions,entry,s,*,tag=-1,existing=False):
+    """Exact union read; legacy byte program, else the current-codegen one."""
+    try:return _union_legacy(regions,entry,s,tag=tag,existing=existing)
+    except ValueError:return _union_current(regions,entry,s,tag=tag,existing=existing)
+
+
+def _union_current(regions,entry,s,*,tag=-1,existing=False):
+    """Current codegen: same reader/output registers and helpers; the header-false
+    null store is a cold block joining the tag-1 barrier, and the tag-0/tag-1
+    output store/argument order is swapped relative to the legacy program."""
+    if type(tag)is not int or tag not in(-1,0,1)or type(existing)is not bool:raise ValueError('patrolUnion.profile')
+    g=BytesPath(regions,entry);g.take('48895c2408','4889742418','57','4883ec20');g.relative('803d');g.take('00','498bf0','488bda');g.branch('0f84',False)
+    g.take('33ff','488d542438','488bcb','66897c2438');g.call(s['header']);g.take('84c0');g.branch('0f84',tag==-1);child=comparison=None
+    if tag==-1:
+        g.take('48893e');g.jump('e9');g.take('488bce');g.call(s['barrier']);g.jump('eb',1)
+    else:
+        g.take('0fb77c2438','6685ff');g.branch('74',tag==0,1)
+        if tag==1:g.take('6683ff01');g.branch('0f85',False)
+        g.take('488b0e','4885c9');g.branch('74',not existing,1)
+        if existing:
+            site=g.at;cell=g.relative('488b15');comparison=dict(site=site,cell=cell);g.take('488b09');g.call(s['assignable']);g.take('84c0');g.branch('74',True,1)
+        site=g.at;cell=g.relative('488b15');child=dict(site=site,cell=cell);g.take('488bcb');g.call(s['packable'])
+        if tag==1:g.take('488906','488bce')
+        else:g.take('488bce','488906')
+        g.call(s['barrier'])
+        if tag==1:g.jump('eb',1)
+        else:g.jump('e9')
+    g.take('488b5c2430','488b742440','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,tag=tag,existingIncompatible=existing,comparisonUsage=comparison,childUsage=child,sameReader='incoming RDX retained RBX; same RCX to header/child',sameOutput='incoming R8 retained RSI; complete null or returned ChildWrapper stored unchanged',normalReturn=True,codegen='current')
+
 
 
 def child(regions,entry,s,*,audio=False):
@@ -176,3 +207,153 @@ def value32_empty(regions,entry,o,s,*,count=0,new=True):
   g.take('4c8bac24a8000000','4c8bbc24b0000000')
  g.take('488bbc24a0000000','4883c470','415e','415c','5e','5d','5b','c3')
  return dict(selectedBytes=g.seen,count=count,newList=new,providerClassCell=provider,elementCallbacks=0,headerWireBytes=4,elementWireAdmitted=False,concreteElementFormatterRequired=False,condition='Selected actual closed managed32 ListFormatter/DataPair context, buffered disjoint Reader/output/storage, initialized context/constructor/static empty array and normally returning actual Clear/context/allocation/provider/barrier calls. Count0 provider result is unused; no formatter registration or successful provider lookup is fabricated. Positive DataPair elements stay refused.')
+
+
+def _jcc(t):
+    import re
+    return bool(re.match(r'j(?!mp)[a-z]+ 0x',t))
+
+
+def inline_dword_block(rows,span_va,offsets,field_offset,value_ref):
+    """Exact inline 4-byte read of one member in the current codegen.
+
+    From the span-opening ``cmp [reader+bufferLength], 4`` the value is loaded
+    from ``[currentPtr]``, the remaining length is reduced by 4 with a sign
+    check, currentPtr/advancedCount/consumed each advance by 4, the length is
+    written back, the holder ``[valueRef]`` is null-guarded with its object
+    slot, and the loaded dword is stored at ``field_offset``. Interleaved holder
+    loads are allowed only as ``mov reg, [valueRef]``; nothing else is.
+    Returns ``(reader, value register, store row index)``.
+    """
+    import re
+    def fail(why):raise ValueError(f'Patrol.inline-dword:{field_offset:#x}:{why}')
+    # Operand-size keywords differ between decoders; the operands are exact.
+    rows=[dict(r,text=re.sub(r'\b(?:byte|word|dword|qword) ','',r['text']))for r in rows]
+    at=next((i for i,r in enumerate(rows)if int(r['va'],16)==span_va),None)
+    if at is None:fail('span')
+    m=re.fullmatch(rf"cmp \[(r\w+)\+{offsets['bufferLength']:#x}\], 0x4",rows[at]['text'])
+    if not m:fail(rows[at]['text'])
+    R=m.group(1);holder=None;i=at+1;seq=[]
+    while len(seq)<11 and i<len(rows):
+        t=rows[i]['text'];h=re.fullmatch(r'mov (r\w+), \[(r\w+)\]',t)
+        if h and h.group(2)==value_ref and holder is None:
+            holder=h.group(1);i+=1;continue
+        seq.append(t);i+=1
+    if holder is None:
+        # Hoisted form: the holder load sits just before the span, separated
+        # only by rows that neither write that register nor are calls.
+        for k in range(at-1,max(-1,at-4),-1):
+            t=rows[k]['text'];h=re.fullmatch(r'mov (r\w+), \[(r\w+)\]',t)
+            if h and h.group(2)==value_ref:
+                between=[rows[j]['text']for j in range(k+1,at)]
+                if all(not x.startswith(('call','jmp','jcc'))and not re.match(rf'\w+ {h.group(1)}\b',x)for x in between):holder=h.group(1)
+                break
+    if holder is None:fail('holder-load')
+    if not _jcc(seq[0]):fail(seq[0])
+    a=re.fullmatch(rf"mov (r\w+), \[{R}\+{offsets['currentPtr']:#x}\]",seq[1])
+    if not a:fail(seq[1])
+    v=re.fullmatch(rf"mov (\w+), \[{a.group(1)}\]",seq[2])
+    if not v or not(v.group(1).endswith('d')or v.group(1).startswith('e')):fail(seq[2])
+    c=re.fullmatch(rf"mov (\w+), \[{R}\+{offsets['bufferLength']:#x}\]",seq[3])
+    if not c:fail(seq[3])
+    C=c.group(1)
+    if seq[4]not in(f'add {C}, -0x4',f'sub {C}, 0x4')or not _jcc(seq[5]):fail(seq[4:6])
+    want=[f"add [{R}+{offsets['currentPtr']:#x}], 0x4",f"add [{R}+{offsets['advancedCount']:#x}], 0x4",
+          f"add [{R}+{offsets['consumed']:#x}], 0x4",f"mov [{R}+{offsets['bufferLength']:#x}], {C}"]
+    if seq[6:10]!=want:fail(seq[6:10])
+    tail=[r['text']for r in rows[i-1:i+6]]
+    V=v.group(1)
+    exp=[f'test {holder}, {holder}',None,None,None,None,None]
+    if tail[0]!=exp[0]or not _jcc(tail[1]):fail(tail[:2])
+    o=re.fullmatch(rf'mov (r\w+), \[{holder}\+0x10\]',tail[2])
+    if not o or tail[3]!=f'test {o.group(1)}, {o.group(1)}'or not _jcc(tail[4])or tail[5]!=f'mov [{o.group(1)}+{field_offset:#x}], {V}':fail(tail)
+    return R,V,i+4
+
+
+def events_record(rows,events,fields,offsets,count,base,value_ref):
+    """Current-codegen record program from ordered store events.
+
+    Every declared member has exactly one store event, in declaration order,
+    at its field offset; call-sourced members must call their proved target and
+    inline members must pass :func:`inline_dword_block`. The header is the
+    inline byte read compared with -1 (null) and the member count.
+    """
+    import re
+    def fail(why):raise ValueError('Patrol.events-record:'+str(why)[:600])
+    header=[r['text']for r in rows[:40]]
+    cmps=[t for t in header if re.fullmatch(r'cmp \w+l, (-0x1|0x[0-9a-f]+)',t)]
+    if len(cmps)<2 or not cmps[0].endswith(', -0x1')or int(cmps[1].split(', ')[1],16)!=count:fail(('header',cmps))
+    if [e['offset']for e in events]!=[f['offset']for f in fields]:fail(('order',[e['offset']for e in events],[f['offset']for f in fields]))
+    reads=[]
+    for e,f in zip(events,fields):
+        src=e['source']
+        if src[0]=='inline':
+            if f['mode']!='dword-inline'or src[1:4]!=(4,0,4)or e['width']!=4:fail(('inline',f['name'],src))
+            inline_dword_block(rows,src[4],offsets,f['offset'],value_ref)
+        elif src[0]=='call':
+            if src[1]!=f['target']-base:fail(('call',f['name'],src[1],f['target']-base))
+        else:fail(('source',f['name'],src))
+        reads.append([f['name'],src[0],f['offset'],e['width']])
+    return dict(kind='ordered-store-events',memberCount=count,headerWireBytes=1,reads=reads)
+
+
+VALUE32_EMPTY_EVENTS=[('call','$context'),('call','$allocate'),('call','$context'),('call','$context'),
+    ('call','$barrier'),('call','$barrier'),('mov','$providerClass'),('call','$provider'),('ret',)]
+
+
+def value32_empty_events(image,entry_rva,o,*,allow_ready_flag=False):
+    """Current-codegen proof of a closed value-element ListFormatter null/empty body.
+
+    The normal path must match :data:`VALUE32_EMPTY_EVENTS` (or with one leading
+    ``cmp $readyFlag`` when ``allow_ready_flag`` is enabled: new list context/
+    allocate, element context, static empty array store with barrier, output
+    store with barrier, provider). The 4-byte count read and its exact
+    cursor/counter advance, the -1 null store of zero to the output with a
+    barrier, the existing-list Clear call on the loaded output and the positive
+    count branch away from the empty return are pinned by instruction text.
+    Positive counts are not admitted. Returns the captured symbols with ``clear``.
+    """
+    import re
+    from scripts.game_data.il2cpp.ordered_events import match,normal_events
+    from scripts.game_data.il2cpp.field_events import family_rows
+    def fail(why):raise ValueError('patrolEmptyList.events:'+str(why)[:600])
+    evs=normal_events(image,entry_rva,whole_family=True)
+    pattern=([('cmp','$readyFlag'),*VALUE32_EMPTY_EVENTS]
+        if allow_ready_flag and len(evs)==len(VALUE32_EMPTY_EVENTS)+1 else VALUE32_EMPTY_EVENTS)
+    got=match(evs,pattern,label='patrolEmptyList.events')
+    got.pop('readyFlag',None)
+    rows=family_rows(image,entry_rva)
+    texts=[re.sub(r'\b(?:byte|word|dword|qword) ','',str(r['text']))for r in rows]
+    rem,cur,adv,con=(o[k]for k in('bufferLength','currentPtr','advancedCount','consumed'))
+    head=texts[:18]
+    out_reg='r15'if'mov r15, r8'in head else'r14'if allow_ready_flag and'mov r14, r8'in head else None
+    has_len_cmp=(re.search(rf"cmp \[rdx\+{rem:#x}\], 0x4",' | '.join(head))
+        or (allow_ready_flag and re.search(rf"cmp \[rbx\+{rem:#x}\], 0x4",' | '.join(head))))
+    if not has_len_cmp or 'mov rbx, rdx'not in head or out_reg is None:fail(('head',head))
+    i=texts.index(f'mov rax, [rbx+{cur:#x}]')
+    rem_reg='esi'if allow_ready_flag and texts[i+2]==f'mov esi, [rbx+{rem:#x}]'else'ebp'
+    want=['mov edi, [rax]',f'mov {rem_reg}, [rbx+{rem:#x}]',f'add {rem_reg}, -0x4',None,f'add [rbx+{cur:#x}], 0x4',
+          f'add [rbx+{adv:#x}], 0x4',f'add [rbx+{con:#x}], 0x4',f'mov [rbx+{rem:#x}], {rem_reg}']
+    got_rows=texts[i+1:i+9]
+    if any(w is not None and w!=a for w,a in zip(want,got_rows)):fail(('count-read',got_rows))
+    def seq(*want):
+        for k in range(len(texts)-len(want)+1):
+            if all(w is None or texts[k+j]==w for j,w in enumerate(want)):return k
+        fail(('missing',want))
+    seq('cmp edi, -0x1')
+    zero_reg,zero_d=('rsi','esi')if out_reg=='r14'else('r14','r14d')
+    k=seq(f'xor {zero_d}, {zero_d}',f'mov rcx, {out_reg}',f'mov [{out_reg}], {zero_reg}',None)
+    if int(str(rows[k+3]['text']).split()[-1],16)!=got['barrier']:fail('null-barrier')
+    holder_reg='rsi'if out_reg=='r14'else'rbp'
+    clears=[]
+    for k in[k for k,t in enumerate(texts)if t==f'mov {holder_reg}, [{out_reg}]']:
+        window=texts[k:k+20]
+        calls=[j for j,t in enumerate(window)if re.fullmatch(r'call 0x[0-9a-f]+',t)]
+        if len(calls)==1 and f'mov rcx, {holder_reg}'in window[:calls[0]]:clears.append(int(window[calls[0]].split()[1],16))
+    if len(clears)!=1:fail(('reuse-clear',clears))
+    k=seq(f'call {got["provider"]:#x}')
+    if not any(texts[j]=='test edi, edi'and(texts[j+1].startswith('jg ')or bytes.fromhex(rows[j+1]['bytes'])[:2]==b'\x0f\x8f')for j in range(k,k+6)):fail('positive-count-branch')
+    sites=[int(r['va'],16)for r,t in zip(rows,texts)if t.startswith('mov rcx, [rip')and t.endswith(f'=> {got["providerClass"]:#x}]')]
+    if len(sites)!=1:fail(('provider-site',sites))
+    return dict(symbols=dict(got,clear=clears[-1]),providerSite=sites[0],headerWireBytes=4,countProfiles=['null','zero'],
+        elementWireAdmitted=False,kind='ordered-normal-events')

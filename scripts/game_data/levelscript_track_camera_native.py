@@ -31,9 +31,9 @@ def _contract(path):
     if (set(fact)!=KEYS or fact['schema']!=SCHEMA or fact['status']!='exact-current-build'
             or set(fact['nativeInputs'])!={'GameAssembly.dll','global-metadata.dat','UnityPlayer.dll'}
             or route['family']!='ActionBase' or route['typeName']!='Beyond.Gameplay.Actions.EnterDollyTrackCamera'
-            or fact['sourceReceipts'] or len(enums)!=1
-            or enums[0]['typeName']!='Beyond.Gameplay.Actions.EnterDollyTrackCamera+TrackCameraMoveState'
-            or enums[0]['underlyingType']!='int'):
+            or fact['sourceReceipts'] or len(enums) not in (1,2)
+            or not any(e.get('typeName')=='Beyond.Gameplay.Actions.EnterDollyTrackCamera+TrackCameraMoveState' and e.get('underlyingType')=='int' for e in enums)
+            or any(e.get('underlyingType')!='int' for e in enums)):
         raise ValueError(LABEL+'.contract:shape')
     layouts=json.loads(LAYOUT_PATH.read_bytes());rows=[r for r in layouts['layouts'] if (r['family'],r['wrapperName'])==(route['family'],route['wrapperName'])]
     if (layouts['schema']!='endfield.action-map-layouts.v5' or len(rows)!=1
@@ -71,7 +71,8 @@ def validate_track_camera_native_contract(*,contract_path=CONTRACT_PATH,game_roo
         if failed:return failed
         if raw!=path.read_bytes() or layout!=LAYOUT_PATH.read_bytes():raise ValueError(LABEL+'.contract:declaration changed during validation')
         route=fact['route']
-        return dict(status='validated',evidenceBoundary=fact['evidenceBoundary'],route={k:route[k] for k in ('family','tag','wrapperName','fields')},enumMembers=[[r['name'],r['id']] for r in fact['enumTypes'][0]['members']],sourceReceiptsChecked=0)
+        move_enum=next(e for e in fact['enumTypes'] if e['typeName']=='Beyond.Gameplay.Actions.EnterDollyTrackCamera+TrackCameraMoveState')
+        return dict(status='validated',evidenceBoundary=fact['evidenceBoundary'],route={k:route[k] for k in ('family','tag','wrapperName','fields')},enumMembers=[[r['name'],r['id']] for r in move_enum['members']],sourceReceiptsChecked=0)
     except (ValueError,KeyError,IndexError,TypeError,OSError,RuntimeError) as error:
         audit=native_validation_failure(error,label=LABEL,source_path=contract_path)
         if hasattr(error,'diagnostic'):audit['failedCheck']=error.diagnostic['gate']

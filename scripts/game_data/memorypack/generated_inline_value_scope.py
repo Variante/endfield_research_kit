@@ -143,6 +143,7 @@ def derive_scope(image,pins,wrapper,targets,barrier,claim,enums,method,family,wi
             if macro.get('independentAdvanceSourceRequired'):
                 from scripts.game_data.memorypack.generated_called_advance_sources import derive as derive_advance
                 plunging=kind=='value16:Beyond.Gameplay.Core.AbilitySystemData+PlungingAttackData'
+                quaternion=kind=='value16:UnityEngine.Quaternion'
                 color=kind in('value16:UnityEngine.Color','value16:UnityEngine.Vector4')or plunging
                 vector=kind=='value12:UnityEngine.Vector3'
                 integer_vector=kind=='value12:UnityEngine.Vector3Int'
@@ -152,18 +153,23 @@ def derive_scope(image,pins,wrapper,targets,barrier,claim,enums,method,family,wi
                 need('finite-called-advance-kind',kind in('scalar32','value4:Beyond.Gameplay.Core.GameplayTag','value4:UnityEngine.LayerMask')and macro['wireBytes']==4
                     or color and macro['wireBytes']==16 and (macro.get('completeSourceBitsSpilledBeforeAdvance')is True
                         or(kind=='value16:UnityEngine.Vector4'or plunging)and macro.get('preservedCaptureRegistersRequired')==['xmm6'])
+                    or quaternion and macro['wireBytes']==16 and macro.get('preservedCaptureRegistersRequired')==['xmm6']
+                        and macro.get('actualReaderArgument')=='rbx'and macro.get('wrapperLoad',{}).get('outputRegister')=='rsi'
                     or vector and macro['wireBytes']==12 and(macro.get('preservedCaptureRegistersRequired')==['xmm6','r14']
                         or macro.get('preservedCaptureRegistersRequired')==['xmm6','rsi']and macro.get('actualReaderArgument')=='rdi'
-                            and macro.get('wrapperLoad',{}).get('outputRegister')=='r14')
+                            and macro.get('wrapperLoad',{}).get('outputRegister')=='r14'
+                        or macro.get('preservedCaptureRegistersRequired')==['xmm6','rbp']and macro.get('actualReaderArgument')=='rbx'
+                            and macro.get('wrapperLoad',{}).get('outputRegister')=='rsi')
                     or integer_vector and macro['wireBytes']==12 and macro.get('preservedCaptureRegistersRequired')in(['rbp'],['rsi'])
                         and macro.get('completeLowEightSpilledBeforeAdvance')is True
                     or initial24 and macro['wireBytes']==24 and macro.get('preservedCaptureRegistersRequired')==['xmm6','xmm7']
                     or posrot24 and wrapper.wrapped_type=='Beyond.Gameplay.EncounterData+IntroPart'
                         and macro['wireBytes']==24 and macro.get('preservedCaptureRegistersRequired')==['xmm6','xmm7']
-                    or clip36 and macro['wireBytes']==36 and macro.get('preservedCaptureRegistersRequired')==['xmm6','rbp','xmm7'])
+                    or clip36 and macro['wireBytes']==36 and macro.get('preservedCaptureRegistersRequired')==['xmm6','rbp','xmm7'],
+                    (n,kind,macro['wireBytes'],macro.get('preservedCaptureRegistersRequired')))
                 cache=targets.setdefault('_actualAdvanceCache',{});target=macro['advanceTargetVa']
                 if target not in cache:cache[target]=derive_advance(image,pins,target=target,offsets=offsets)
-                event.update(mode='buffered-called-advance-raw16'if plunging else'buffered-called-advance-posrot24'if posrot24 else'buffered-called-advance-clip36'if clip36 else('buffered-called-advance-color16'if kind=='value16:UnityEngine.Color'else'buffered-called-advance-float4')if color else'buffered-called-advance-value12'if vector else'buffered-called-advance-int-vector12'if integer_vector else'buffered-called-advance-initial24'if initial24 else'buffered-called-advance-scalar',actualSourceProved=True,inlineAdvanceSource=cache[target])
+                event.update(mode='buffered-called-advance-raw16'if plunging else'buffered-called-advance-posrot24'if posrot24 else'buffered-called-advance-clip36'if clip36 else('buffered-called-advance-color16'if kind=='value16:UnityEngine.Color'else'buffered-called-advance-float4')if color else'buffered-called-advance-value12'if vector else'buffered-called-advance-quaternion16'if quaternion else'buffered-called-advance-int-vector12'if integer_vector else'buffered-called-advance-initial24'if initial24 else'buffered-called-advance-scalar',actualSourceProved=True,inlineAdvanceSource=cache[target])
                 if posrot24:
                     from scripts.game_data.memorypack.generated_posrot_field_sources import validate_event
                     layout=nominal_layout(image,ctx,member.declared_type);event['inlineNominalLayout']=layout
@@ -179,7 +185,8 @@ def derive_scope(image,pins,wrapper,targets,barrier,claim,enums,method,family,wi
                 if color:
                     layout=nominal_layout(image,ctx,member.declared_type)
                     need('independent-current-Color-setter-layout',layout==setters[n].get('nominalValueLayout')and layout['managedBytes']==16
-                        and layout['referenceLaneOffsets']==[]and(layout['paddingByteRanges']==[]or plunging and layout['paddingByteRanges']==[[9,3]]))
+                        and layout['referenceLaneOffsets']==[]and(layout['paddingByteRanges']==[]or plunging and layout['paddingByteRanges']==[[9,3]]),
+                        (kind,layout,setters[n].get('nominalValueLayout')))
                     if plunging:
                         from scripts.game_data.memorypack.interactive_plunging_layout import require_event
                         require_event(event,setters[n])
@@ -189,6 +196,13 @@ def derive_scope(image,pins,wrapper,targets,barrier,claim,enums,method,family,wi
                     raw=bytes.fromhex(setters[n]['parameterTypeRecordHex'])
                     need('independent-current-called-Vector3-layout',layout['managedBytes']==12 and len(raw)==16
                         and raw[10:12]==bytes((17,128))and int.from_bytes(raw[:8],'little')==layout['typeDefinition'])
+                    event['inlineNominalLayout']=layout
+                if quaternion:
+                    layout=nominal_layout(image,ctx,member.declared_type)
+                    raw=bytes.fromhex(setters[n]['parameterTypeRecordHex'])
+                    need('independent-current-called-Quaternion-layout',layout['managedBytes']==16
+                        and layout['fields']==[(a,'float',16+4*i)for i,a in enumerate('xyzw')]and len(raw)==16
+                        and raw[10:12]==bytes((17,128))and int.from_bytes(raw[:8],'little')==layout['typeDefinition'],(layout,raw.hex()))
                     event['inlineNominalLayout']=layout
                 if integer_vector:
                     layout=setters[n].get('nominalValueLayout',{});raw=bytes.fromhex(setters[n]['parameterTypeRecordHex'])
@@ -206,7 +220,7 @@ def derive_scope(image,pins,wrapper,targets,barrier,claim,enums,method,family,wi
                         and setters[n]['parameterTypeRecordHex'][20:24].upper()=='1180'
                         and int.from_bytes(bytes.fromhex(setters[n]['parameterTypeRecordHex'])[:8],'little')==cap['typeDefinition'])
                     event['inlineNamedValueSource']=cap
-            if kind in('value16:UnityEngine.Color','value16:UnityEngine.Vector4','value16:Beyond.Gameplay.Core.AbilitySystemData+PlungingAttackData')or kind in('value12:UnityEngine.Vector3','value12:UnityEngine.Vector3Int','value24:Beyond.Gameplay.View.CameraControlStateInitialParam','value24:Beyond.PosRot','value36:Beyond.Montage.AnimationClipAsyncInfo')and macro.get('independentAdvanceSourceRequired'):
+            if kind in('value16:UnityEngine.Color','value16:UnityEngine.Vector4','value16:Beyond.Gameplay.Core.AbilitySystemData+PlungingAttackData')or kind in('value16:UnityEngine.Quaternion','value12:UnityEngine.Vector3','value12:UnityEngine.Vector3Int','value24:Beyond.Gameplay.View.CameraControlStateInitialParam','value24:Beyond.PosRot','value36:Beyond.Montage.AnimationClipAsyncInfo')and macro.get('independentAdvanceSourceRequired'):
                 values[str(n)]=dict(typeName=member.declared_type,layout=layout,sourceProgram=macro,advanceSource=event['inlineAdvanceSource'],
                     actualSourceProved=True,wireBytes=macro['wireBytes'],resultAbi='inline-bits-to-owned-field')
             elif kind.startswith('value')and not macro.get('independentAdvanceSourceRequired'):
@@ -237,7 +251,7 @@ def derive_scope(image,pins,wrapper,targets,barrier,claim,enums,method,family,wi
             and context is not None and context['methodName']=='ReadUnmanagedArray'
             and context['fullTypeName']=='Beyond.Gameplay.Core.GameplayTag'and context['typeKind']==17)
         primitive_array=(owns_primitive_array(wrapper.wrapped_type,n,member.name,member.declared_type)and context is not None
-            and context['methodName']=='ReadUnmanagedArray'and member.declared_type in('int[]','bool[]')
+            and context['methodName']=='ReadUnmanagedArray'and member.declared_type in('int[]','bool[]','Beyond.Gameplay.GainAtbMethod[]','Beyond.Gameplay.GainAtbType[]')
             and member.declared_type==context['fullTypeName']+'[]')
         if context is not None:
             need('exact-source-context-owner-type',context['methodOwner']==('Beyond.SerializeFieldDictionary`2'if static_out else'MemoryPack.MemoryPackReader')and(context['fullTypeName']==member.declared_type or reference_array or primitive_array or interactive_tags),
@@ -423,6 +437,14 @@ def derive_scope(image,pins,wrapper,targets,barrier,claim,enums,method,family,wi
             need('same-own-marker-setter-layout',cap['wireBytes']==setters[n]['storedBytes']==8
                 and cap['proof']['layout']==setters[n].get('nominalValueLayout'))
             primitive_sources[str(n)]=cap;event['wireBytes']=8
+        elif wrapper.wrapped_type=='Beyond.Gameplay.Core.InteractiveTemplateVariant'and member.declared_type in raw_optionals and kind==f'value{raw_optionals[member.declared_type]}:{member.declared_type}':
+            from scripts.game_data.memorypack.interactive_raw_optional_capture_sources import derive_called_source
+            need('typed-raw-Optional-owned-context',context is not None)
+            layout=setters[n].get('nominalValueLayout',{})
+            cap=derive_called_source(image,pins,context=context,source_target=target,layout=layout)
+            need('same-raw-Optional-setter-layout',cap['wireBytes']==setters[n]['storedBytes']==raw_optionals[member.declared_type])
+            event.update(mode='typed-register-raw-optional',resultAbi='rax',actualSourceProved=True,wireBytes=cap['wireBytes'])
+            values[str(n)]=dict(typeName=member.declared_type,layout=layout,sourceProgram=cap['proof']['actualSource']['program'],typedSource=cap,actualSourceProved=True,wireBytes=cap['wireBytes'],resultAbi='rax-to-owned-field')
         elif kind=='value8:Beyond.Resource.StringPathHash':
             from scripts.game_data.memorypack.nominal_qword_value_sources import derive as derive_qword
             need('typed-QWORD-owned-context',context is not None)
@@ -647,7 +669,7 @@ def derive_scope(image,pins,wrapper,targets,barrier,claim,enums,method,family,wi
         disabled_collector=base+targets['_disabledCollectorFlagRva'],**options)
     for event in events:
         n=event['memberIndex']
-        if str(n)in values and event.get('mode')in('buffered-inline-value','buffered-called-advance-color16','buffered-called-advance-float4','buffered-called-advance-raw16','buffered-called-advance-value12','buffered-called-advance-int-vector12','buffered-called-advance-initial24','buffered-called-advance-posrot24'):
+        if str(n)in values and event.get('mode')in('buffered-inline-value','buffered-called-advance-color16','buffered-called-advance-float4','buffered-called-advance-raw16','buffered-called-advance-value12','buffered-called-advance-quaternion16','buffered-called-advance-int-vector12','buffered-called-advance-initial24','buffered-called-advance-posrot24'):
             source=values[str(n)]['sourceProgram'];values[str(n)]['sourceProgram']=dict(source,sourceBytes=source['selectedBytes'],storedBytes=event['wireBytes'],
                 fullValueBitsStoredUnchanged=True,fieldStoreProgram=[s for s in program['fieldStores']if s['memberIndex']==n])
     result=dict(schema='endfield.generated-action-source-scope.v2',nativeInputs=dict(pins),wrapperName=wrapper.name,wrappedType=wrapper.wrapped_type,

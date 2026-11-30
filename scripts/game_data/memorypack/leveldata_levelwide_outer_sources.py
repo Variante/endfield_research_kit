@@ -35,16 +35,18 @@ def prove_count_induction(paths):
     from scripts.game_data.memorypack.leveldata_levelwide_records import LIMIT
     inductions=[]
     need('both-exact-comparer-paths',len(paths)==10 and all(type(p.get('sameComparer'))is bool for p in paths))
+    r15_counter=paths[0].get('counter')=='r15d'
+    init,inc,cmp_op,ctr,saved=('4533ff','41ffc7','453bfc','r15d','r12d')if r15_counter else('33ff','ffc7','3b7c2430','edi','rsp+48')
     for comparer in(False,True):
         programs=[dict(p,elementCallbacks=len(p['keyValueCallbackSites']))for p in paths if p['sameComparer']is comparer]
         singles=[p for p in programs if p['countWitness']==1]
         need('one-complete-positive-witness-per-comparer',len(singles)==1)
         single=singles[0]['selectedBytes']
         edges=[single[i+2][0]for i,(_,raw)in enumerate(single[:-3])
-            if raw.lower()=='ffc7'and single[i+1][1].lower()=='3b7c2430'and single[i+2][1].lower()=='0f8c']
+            if raw.lower()==inc and single[i+1][1].lower()==cmp_op and single[i+2][1].lower()=='0f8c']
         need('sole-actual-counter-comparison-backedge',len(edges)==1)
-        induction=prove_induction(programs,initial='33ff',increment='ffc7',comparison='3b7c2430',
-            counter='edi',saved_count='rsp+48',max_count=LIMIT,mode_key='newDictionary',backedge_sites=edges)
+        induction=prove_induction(programs,initial=init,increment=inc,comparison=cmp_op,
+            counter=ctr,saved_count=saved,max_count=LIMIT,mode_key='newDictionary',backedge_sites=edges)
         inductions.append(dict(sameComparer=comparer,proof=induction))
     return inductions
 
@@ -58,7 +60,8 @@ def derive(image,pins,*,parent_request,key_source,inner_source):
     from scripts.game_data.il2cpp.formatter_value_paths import deserialize_slot
     from scripts.game_data.il2cpp.initializer_control import control_transfer
     from scripts.game_data.memorypack.leveldata_levelwide_inner_sources import validate_parent_carrier
-    from scripts.game_data.memorypack.leveldata_levelwide_dictionary_programs import enum_dictionary,enum_pair
+    from scripts.game_data.memorypack.leveldata_levelwide_dictionary_programs import (
+        enum_dictionary,enum_pair,enum_key_dispatch,enum_key_provider)
     from scripts.game_data.memorypack.levelscript_interactive_sources import dictionary_context,dictionary_add_program
     from scripts.game_data.memorypack.pointer_param import owned
     from scripts.game_data.memorypack.scalar_param_native import reader_offsets
@@ -105,18 +108,36 @@ def derive(image,pins,*,parent_request,key_source,inner_source):
             need('same-owned-helper:'+role,role not in symbols or symbols[role]==target)
             symbols[role]=target
     need('one-owned-positive-loop',all(p['normalReturn']and p['entryRspRestored']
-        and p['keyOutputBytes']==4 and p['valueOutputBytes']==8 and p['countSlot']==48
-        and p['counter']=='edi'and p['valueReferenceUnchanged']is True for p in paths))
+        and p['keyOutputBytes']==4 and p['valueOutputBytes']==8
+        and((p['countSlot']==48 and p['counter']=='edi')or(p.get('inlinedPair')is True and p['counter']=='r15d'))
+        and p['valueReferenceUnchanged']is True for p in paths))
     from scripts.game_data.memorypack.leveldata_levelwide_records import LIMIT
     inductions=prove_count_induction(paths)
     pair_registration=ge.resolve(slots[8]['methodSpec'][0],[],['System.Int32Enum','object'])
     add_registration=ge.resolve(slots[9]['methodSpec'][0],['System.Int32Enum','object'],[])
-    helper_entries=helper_entry_observations(symbols,pair_registration,add_registration)
-    pair_body=owned(image,symbols['keyValue'])
-    pair=enum_pair(pair_body['regions'],pair_body['pointer'],offsets,callback=selected['pointer'])
     inner_target=inner_source['registration']['pointer']
-    dispatch=owned(image,pair['valueDispatcher'])
-    value_dispatch=deserialize_slot(dispatch['regions'],dispatch['pointer'],prepare=pair['prepareTarget'],callback=inner_target)
+    if 'keyValue' in symbols:
+        helper_entries=helper_entry_observations(symbols,pair_registration,add_registration)
+        pair_body=owned(image,symbols['keyValue'])
+        pair=enum_pair(pair_body['regions'],pair_body['pointer'],offsets,callback=selected['pointer'])
+        dispatch=owned(image,pair['valueDispatcher'])
+        value_dispatch=deserialize_slot(dispatch['regions'],dispatch['pointer'],prepare=pair['prepareTarget'],callback=inner_target)
+    else:
+        need('same-actual-selected-typed-Add',symbols['Add']==add_registration['pointer'])
+        pair_body=owned(image,symbols['keyDispatch'])
+        pair=enum_key_dispatch(pair_body['regions'],pair_body['pointer'],offsets,callback=selected['pointer'])
+        need('same-owned-prepare-helper',pair['prepareTarget']==symbols['prepare'])
+        kp_body=owned(image,symbols['keyProvider'])
+        kp=enum_key_provider(kp_body['regions'],kp_body['pointer'])
+        helper_entries=dict(inlinedPair=True,canonicalPairRegistration=pair_registration,
+            actualKeyDispatchTarget=symbols['keyDispatch'],actualKeyProviderTarget=symbols['keyProvider'],
+            keyProviderProgram=kp,keyProviderWindows=kp_body['windows'],
+            actualAddRegistration=add_registration,sameAddPhysicalEntry=True,
+            closedPointerEquivalenceProved=False)
+        value_dispatch=dict(mode='inline-vtable-slot5',prepareTargetRva=symbols['prepare']-base,
+            vtableFunctionOffset=400,vtableMethodInfoOffset=408,slot=5,
+            receiverRegister='rcx',readerRegister='rdx',outputRegister='r8',
+            callbackTargetRva=inner_target-base)
     add_body=owned(image,symbols['Add']);calls=[]
     for row in add_body['rows']:
         raw=bytes.fromhex(row['bytes'])

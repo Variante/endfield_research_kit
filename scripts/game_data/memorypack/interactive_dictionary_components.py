@@ -43,10 +43,12 @@ def replay_source(actual,pins):
 
 def bind_parent_source(owner,scope,read,pins,actual):
     """Authenticate the existing source's own typed call, null home and field."""
-    from scripts.game_data.memorypack.interactive_dictionary_parent import ROSTERS,validate_setup
+    from scripts.game_data.memorypack.interactive_dictionary_parent import ROSTERS,roster_for,validate_setup
     base,key,value=replay_source(actual,pins);index=read.get('memberIndex');name=owner.get('wrappedType')
-    need('finite-own-enclosing-field',name in ROSTERS and index in ROSTERS[name]
-        and (read.get('fieldName'),read.get('declaredType'))==ROSTERS[name][index][:2]
+    rich=scope.get('richProgram',{});parent_setup=rich.get('staticOutParentSetup',{})
+    roster=roster_for(name,[z.get('displacement')for z in parent_setup.get('initializedZeroLocals',[])])
+    need('finite-own-enclosing-field',name in ROSTERS and index in roster
+        and (read.get('fieldName'),read.get('declaredType'))==roster[index][:2]
         and owner.get('schema')=='endfield.generated-concrete-reader-source.v1'
         and owner.get('nativeInputs')==scope.get('nativeInputs')==pins
         and owner.get('completeSelectedCallerAdmitted')is True and owner.get('childGrammarAdmitted')is False
@@ -57,15 +59,14 @@ def bind_parent_source(owner,scope,read,pins,actual):
     at,h=read['instruction'];raw=bytes.fromhex(h)
     need('actual-source-E8',len(raw)==5 and raw[0]==232
         and at+5+int.from_bytes(raw[1:],'little',signed=True)==actual['sourceTargetRva'])
-    rich=scope.get('richProgram',{});stores=[s for s in rich.get('fieldStores',[])if s.get('memberIndex')==index]
-    parent_setup=rich.get('staticOutParentSetup',{})
+    stores=[s for s in rich.get('fieldStores',[])if s.get('memberIndex')==index]
     need('independent-complete-parent-null-and-class-setup',validate_setup(parent_setup,scope['events'])==parent_setup
         and parent_setup.get('parentType')==name)
     setup=[s for s in parent_setup.get('initializedZeroLocals',[])if s.get('memberIndex')==index]
     need('whole-reference-and-complete-parent-program',rich.get('completeSelectedNormalProgram')is True
         and rich.get('selectedProgram')==scope.get('selectedProgram')
         and _coverage(stores,8,'sourceOffset','storedBytes')and len(setup)==1
-        and setup[0].get('displacement')==ROSTERS[name][index][2]
+        and setup[0].get('displacement')==roster[index][2]
         and setter.get('incomingValueStoredUnchanged')is True and setter.get('storedBytes')==8)
     paths=owner.get('programs',[])
     need('four-complete-enclosing-frames',len(paths)==4

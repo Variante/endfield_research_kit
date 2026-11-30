@@ -51,6 +51,46 @@ def prove_induction(programs,*,initial,increment,comparison,counter,saved_count,
             delta=int.from_bytes(operand,'little',signed=True);end=at+len(raw)+width
             target=end+delta
             if target in indices and indices[target]<i:edges.append((indices[target],i+1,target))
+        if not edges:
+            inverted=[]
+            for i,(at,h)in enumerate(rows):
+                if backedge_sites is not None and at not in backedge_sites:continue
+                raw=bytes.fromhex(h)
+                width=4 if raw==b'\x0f\x8d'else 1 if raw==b'\x7d'else None
+                if width is None or i+2>=len(rows):continue
+                operand_at,operand=rows[i+1];operand=bytes.fromhex(operand)
+                if operand_at!=at+len(raw)or len(operand)!=width:continue
+                end_exit=at+len(raw)+width
+                exit_target=end_exit+int.from_bytes(operand,'little',signed=True)
+                if rows[i+2][0]!=exit_target or len(selected[2])<=i+3:continue
+                jmp_at,jmp_h=selected[2][i+2];jmp_raw=bytes.fromhex(jmp_h)
+                jmp_width=4 if jmp_raw==b'\xe9'else 1 if jmp_raw==b'\xeb'else None
+                if jmp_at!=end_exit or jmp_width is None:continue
+                jmp_op_at,jmp_op=selected[2][i+3];jmp_op_bytes=bytes.fromhex(jmp_op)
+                if jmp_op_at!=jmp_at+1 or len(jmp_op_bytes)!=jmp_width:continue
+                target=jmp_at+1+jmp_width+int.from_bytes(jmp_op_bytes,'little',signed=True)
+                if target in indices and indices[target]<i:
+                    inverted.append((indices[target],i+1,target,selected[2][i+2:i+4]))
+            if len(inverted)!=1:raise ValueError('countedLoop.unique-signed-backedge')
+            begin,end,target,jump_pair=inverted[0]
+            prefix,core,suffix=rows[:begin],rows[begin:end+1],rows[end+1:]
+            body=core+jump_pair
+            if not prefix or not core or not suffix:raise ValueError('countedLoop.complete-loop-scope')
+            if suffix[-1][1]!='c3':raise ValueError('countedLoop.positive-complete-return')
+            if sum(h==initial for _,h in prefix)!=1 or any(h==initial for _,h in body):
+                raise ValueError('countedLoop.counter-initialization')
+            if sum(h==increment for _,h in core)!=1 or any(h==increment for _,h in jump_pair)or core[-3][1]!=comparison:
+                raise ValueError('countedLoop.counter-increment-or-comparison')
+            if selected[1]!=prefix+core+suffix:raise ValueError('countedLoop.byte-identical-induction-body')
+            for count in(2,3):
+                if selected[count]!=prefix+body*(count-1)+core+suffix:
+                    raise ValueError('countedLoop.byte-identical-induction-body')
+            proofs.append({mode_key:new,**dict(counter=counter,savedCount=saved_count,
+                loopEntry=target,incrementSite=next(a for a,h in core if h==increment),
+                compareSite=core[-3][0],exitBranch=[core[-2][0],core[-2][1]+core[-1][1]],
+                backedge=[jump_pair[0][0],jump_pair[0][1]+jump_pair[1][1]],body=body,finalIterationBody=core,
+                positiveWitnesses=[1,2,3],zeroProgramHasCompleteReturn=True)})
+            continue
         if len(edges)!=1:raise ValueError('countedLoop.unique-signed-backedge')
         begin,end,target=edges[0];prefix,body,suffix=rows[:begin],rows[begin:end+1],rows[end+1:]
         if not prefix or not body or not suffix:raise ValueError('countedLoop.complete-loop-scope')

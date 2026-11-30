@@ -242,7 +242,7 @@ def _decode_area(data: bytes, offset: int) -> tuple[dict[str, Any], int] | None:
     max_count, offset = max_decoded
     return {
         "memberCount": 6,
-        "fenceHeight": fence_height,
+        "coreRegionHeight": fence_height,
         "index": index,
         "isMain": is_main,
         "levelCnt": level_count,
@@ -519,9 +519,13 @@ def _decode_factory_region(
     data: bytes, offset: int
 ) -> tuple[dict[str, Any], int] | None:
     start = offset
-    offset = _read_member(data, offset, 26)
-    if offset is None:
+    # The member-count header selects one of two exact generated layouts:
+    # 26 members (earlier builds) or 27, which adds ``dynamicEntityId``
+    # (ulong) between ``cropPanels`` and ``initialBelts``.
+    member_count = data[offset] if offset < len(data) else None
+    if member_count not in (26, 27):
         return None
+    offset += 1
     base_decoded = _decode_level_entity_base(data, offset)
     if base_decoded is None:
         return None
@@ -532,9 +536,18 @@ def _decode_factory_region(
         ("buildableRange", _decode_buildable_range),
         ("buses", _decode_bus),
         ("cropPanels", _decode_area),
+        ("dynamicEntityId", None),
         ("initialBelts", _decode_initial_belt),
         ("initialBuildings", _decode_initial_building),
     ):
+        if decoder is None:
+            if member_count == 27:
+                entity_decoded = read_u64(data, offset)
+                if entity_decoded is None:
+                    return None
+                entity_id, offset = entity_decoded
+                members[name] = str(entity_id)
+            continue
         decoded = _read_object_list(data, offset, decoder)
         if decoded is None:
             return None
@@ -564,7 +577,7 @@ def _decode_factory_region(
         return None
     members["settlementAreas"], offset = settlement_decoded
     return {
-        "memberCount": 26,
+        "memberCount": member_count,
         "startOffset": start,
         "endOffset": offset,
         **base,
@@ -584,7 +597,7 @@ def decode_level_factory_region_list(data: bytes, offset: int) -> dict[str, Any]
         "entityDataIdKey", "entityType", "forceLoad", "keepCrossMap",
         "levelLogicId", "overrideSendDieEvent", "position", "rotation", "scale",
         "sendDieEvent", "areas", "buildableRange", "buses", "cropPanels",
-        "initialBelts", "initialBuildings", "isMainRegion", "mines",
+        "dynamicEntityId", "initialBelts", "initialBuildings", "isMainRegion", "mines",
         "powerStorageCapacity", "regionId", "roads", "settlementAreas",
     ]
     value["fieldOrderSource"] = (

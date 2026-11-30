@@ -10,7 +10,7 @@
 - ``LevelMapRegionData``: nested map-shape polygons and tier links.
 - ``LevelSplineData``: Unity Splines' current ``BezierKnot`` layout
   (position, in/out tangents, quaternion, width).
-- ``LevelWaterVolumeData``: all 26 generated fields, including OBB/pivot
+- ``LevelWaterVolumeData``: all 26 (earlier) or 28 (current) generated fields, including OBB/pivot
   geometry, polygon points, mesh/Luna/navmesh identities, fill/flow
   settings, localized name key and start/stop audio names. LevelData's
   ``riftVolumes`` declares the same ``List<LevelWaterVolumeData>`` type and
@@ -558,7 +558,13 @@ def decode_level_spline_list(data: bytes, offset: int) -> dict[str, Any] | None:
 
 
 def decode_level_water_volume_list(data: bytes, offset: int) -> dict[str, Any] | None:
-    """Decode the generated 26-field ``LevelWaterVolumeData`` records."""
+    """Decode generated ``LevelWaterVolumeData`` records.
+
+    The MemoryPack member-count byte selects the exact layout: 26 members
+    (earlier build) or 28 (current build, adding ``customConfigPathHash``
+    after ``amountMax`` and ``isUseCustomConfig`` after ``isPrototype``).
+    Any other count is refused.
+    """
 
     start = offset
     count_decoded = read_count(data, offset, max_count=100_000)
@@ -570,19 +576,32 @@ def decode_level_water_volume_list(data: bytes, offset: int) -> dict[str, Any] |
     rows: list[dict[str, Any]] = []
     for index in range(count):
         row_start = cursor
-        if cursor >= len(data) or data[cursor] != 26:
+        if cursor >= len(data) or data[cursor] not in (26, 28):
             return None
+        member_count = data[cursor]
+        if rows and member_count != rows[0]["memberCount"]:
+            return None
+        current = member_count == 28
         cursor += 1
         row: dict[str, Any] = {
             "indexInCollection": index,
             "startOffset": row_start,
-            "memberCount": 26,
+            "memberCount": member_count,
         }
-        for name in ("amountCurrent", "amountMax", "fillEaseRaw"):
+        for name in ("amountCurrent", "amountMax"):
             decoded = read_i32(data, cursor)
             if decoded is None:
                 return None
             row[name], cursor = decoded
+        if current:
+            decoded = read_i64(data, cursor)
+            if decoded is None:
+                return None
+            row["customConfigPathHash"], cursor = decoded
+        decoded = read_i32(data, cursor)
+        if decoded is None:
+            return None
+        row["fillEaseRaw"], cursor = decoded
         for name in ("fillSpeed", "flowDirection", "flowSpeed", "heightMax"):
             decoded = read_f32(data, cursor)
             if decoded is None:
@@ -594,8 +613,8 @@ def decode_level_water_volume_list(data: bytes, offset: int) -> dict[str, Any] |
         volume_id, cursor = id_decoded
         row["id"] = str(volume_id)
         for name in (
-            "intContainedWater", "isConnectNavMesh", "isInfinite",
-            "isPrototype", "isUseLunaConfig",
+            "intContainedWater", "isConnectNavMesh", "isInfinite", "isPrototype",
+            *(("isUseCustomConfig",) if current else ()), "isUseLunaConfig",
         ):
             decoded = read_bool(data, cursor)
             if decoded is None:
@@ -673,15 +692,18 @@ def decode_level_water_volume_list(data: bytes, offset: int) -> dict[str, Any] |
             row[name], cursor = decoded
         row["endOffset"] = cursor
         rows.append(row)
+    current = bool(rows) and rows[0]["memberCount"] == 28
     return {
         "startOffset": start,
         "endOffset": cursor,
         "count": count,
         "rows": rows,
         "itemFieldOrder": [
-            "amountCurrent", "amountMax", "fillEase", "fillSpeed", "flowDirection",
+            "amountCurrent", "amountMax", *(("customConfigPathHash",) if current else ()),
+            "fillEase", "fillSpeed", "flowDirection",
             "flowSpeed", "heightMax", "id", "intContainedWater", "isConnectNavMesh",
-            "isInfinite", "isPrototype", "isUseLunaConfig", "lunaConfigPathHash",
+            "isInfinite", "isPrototype", *(("isUseCustomConfig",) if current else ()),
+            "isUseLunaConfig", "lunaConfigPathHash",
             "meshPathHash", "navMeshEntityId", "obbCenter", "obbRotation", "obbSize",
             "parentId", "pivot", "points", "waterItemType", "waterNameLangKey",
             "waterStartAudio", "waterStopAudio",

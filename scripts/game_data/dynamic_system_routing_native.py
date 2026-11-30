@@ -117,6 +117,9 @@ def _registered_switch(raw: bytes, data_type: int) -> int:
         elif tail[:1] == b"\x8d" and len(tail) >= 3 and tail[1] in lea_regs:
             regs[lea_regs[tail[1]]] = _signed32(regs["eax"] + struct.unpack_from("<b", raw, pc + 2)[0])
             pc += 3
+        elif tail.startswith(b"\x8d\x4a"):
+            regs["ecx"] = _signed32(regs["edx"] + struct.unpack_from("<b", raw, pc + 2)[0])
+            pc += 3
         elif tail.startswith(b"\x44\x8d\x40"):
             regs["r8d"] = _signed32(regs["eax"] + struct.unpack_from("<b", raw, pc + 3)[0])
             pc += 4
@@ -128,6 +131,9 @@ def _registered_switch(raw: bytes, data_type: int) -> int:
             pc += 2
         elif tail.startswith(b"\x85\xd2"):
             zero, greater, above = regs["edx"] == 0, regs["edx"] > 0, False
+            pc += 2
+        elif tail.startswith(b"\x85\xc9"):
+            zero, greater, above = regs["ecx"] == 0, regs["ecx"] > 0, False
             pc += 2
         elif tail.startswith(b"\x32\xc9"):
             regs["ecx"] &= ~0xFF

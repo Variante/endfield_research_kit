@@ -63,7 +63,15 @@ def derive(image,pins,airwalls,current_children):
     # The independently current Interactive component proves this actual
     # ReadValue reference helper, its own MVAR contexts and canonical dispatch.
     reader=current_children['interactive']['readValue']
-    need('actual-MissionTotal-parent-source',reader['selectedBytes'][0][0],actual['source']['sourceTarget'])
+    if 'selectedBytes' in reader:entry=reader['selectedBytes'][0][0]
+    else:
+        # Events-shaped readValue proof: its entry is the Interactive contract's
+        # readValue source, re-proved above on this image with the same pins.
+        from scripts.game_data import levelscript_interactive_native as interactive_native
+        fact=json.loads(interactive_native.CONTRACT_PATH.read_bytes())
+        need('interactive-readValue-pins',pins,fact['nativeInputs'])
+        entry=base+fact['sources']['readValue']['entryRva']
+    need('actual-MissionTotal-parent-source',entry,actual['source']['sourceTarget'])
     need('actual-MissionTotal-request',('ReadValue',[TOTAL]),
         (actual['typedRequest']['methodName'],actual['typedRequest']['methodArguments']))
     parents=[]

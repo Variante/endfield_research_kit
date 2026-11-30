@@ -228,6 +228,8 @@ def derive(image, inputs, value_type):
         kind = value if field == 'constValue' else 'string' if field == 'path' else 'int'
         scalar.owned_method_abi(image, ctx, method.index, wrapper.type_definition, ('void', 1, False), [(kind, 17 if field == 'constValue' else 14 if field == 'path' else 8, field == 'path')], 'targetEnum.setter')
         if field == 'path':
+            if len(rows) == 10 and bytes.fromhex(rows[1]['bytes']) == b'\x48\x8b\x49\x10':
+                return primitive.derive_parameter(image, inputs, 'int', value_type=value_type)
             slot = bytes.fromhex(rows[5]['bytes'])[-1]
             g = _Path(rows)
             g.take('sub rsp, 0x28', 'mov r8, [rcx+0x10]', 'test r8, r8')
@@ -240,17 +242,28 @@ def derive(image, inputs, value_type):
             g.branch(4, True)
             g.take('add rsp, 0x28', 'ret')
         else:
-            slot = bytes.fromhex(rows[4]['bytes'])[-1]
+            inline_null = len(rows) > 6 and rows[3]['text'].startswith('jne ')
+            slot = bytes.fromhex(rows[6 if inline_null else 4]['bytes'])[-1]
             g = ProgramGrammar(rows, label='targetEnum.integerSetter')
             g.take('sub rsp, 0x28', 'mov rax, [rcx+0x10]', 'test rax, rax')
-            g.branch('je', 'null')
-            actual = g.take(f'mov [rax+{slot:#x}], edx')
-            scalar.need('inlinedIntegerParam', "check:bytes.fromhex(actual['bytes']) == b'\\x89P' + bytes((slot,))", b'\x89P' + bytes((slot,)), bytes.fromhex(actual['bytes']))
-            g.take('add rsp, 0x28', 'ret')
-            g.mark('null')
-            g.pattern('call 0x[0-9a-f]+')
-            g.take('int3')
-            g.finish()
+            if inline_null:
+                g.branch('jne', 'store')
+                g.pattern('call 0x[0-9a-f]+')
+                g.take('int3')
+                g.mark('store')
+                actual = g.take(f'mov [rax+{slot:#x}], edx')
+                scalar.need('inlinedIntegerParam', "check:bytes.fromhex(actual['bytes']) == b'\\x89P' + bytes((slot,))", b'\x89P' + bytes((slot,)), bytes.fromhex(actual['bytes']))
+                g.take('add rsp, 0x28', 'ret')
+                g.finish()
+            else:
+                g.branch('je', 'null')
+                actual = g.take(f'mov [rax+{slot:#x}], edx')
+                scalar.need('inlinedIntegerParam', "check:bytes.fromhex(actual['bytes']) == b'\\x89P' + bytes((slot,))", b'\x89P' + bytes((slot,)), bytes.fromhex(actual['bytes']))
+                g.take('add rsp, 0x28', 'ret')
+                g.mark('null')
+                g.pattern('call 0x[0-9a-f]+')
+                g.take('int3')
+                g.finish()
         slots[field] = slot
         setters[field] = dict(methodIndex=method.index, codeWindows=windows, selectedInstructions=getattr(g, 'seen', None))
     occupied = [n for field, width in (('constValue', 4), ('idRef', 4), ('paramSource', 4), ('path', 8)) for n in range(slots[field], slots[field] + width)]

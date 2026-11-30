@@ -34,7 +34,7 @@ def _nonnull(g):
     else:g.branch('0f84',False)
 
 
-def factory_program(regions,entry,barrier,*,ctor,original_ctor,base_slot,cache_slot,original_initializers=None,base_ctor=None):
+def factory_program(regions,entry,barrier,*,ctor,original_ctor,base_slot,cache_slot,original_initializers=None,base_ctor=None,disabled=None):
     """Typed cached construction, with an optional exact original constructor."""
     need('factory-role-domain',type(ctor)is bool and type(base_slot)is int and type(cache_slot)is int and
         16<=base_slot<cache_slot<128 and(original_ctor is None or type(original_ctor)is int and original_ctor>0))
@@ -70,8 +70,9 @@ def factory_program(regions,entry,barrier,*,ctor,original_ctor,base_slot,cache_s
     if original_ctor is None and original_initializers is None and(base_slot,cache_slot)==(16,24):
         from scripts.game_data.memorypack.skill_selector_current_sources import factory_program as zero_factory
         return zero_factory(regions,entry,barrier,ctor=ctor)
-    g=BytesPath(regions,entry);delayed=_peek(g)==b'\x57'or _peek(g,2)==b'\x40\x57'
+    g=BytesPath(regions,entry);delayed=_peek(g)==b'\x57'or _peek(g,2)==b'\x40\x57';rbx_home='30'
     if delayed:g.take('4057'if _peek(g,2)==b'\x40\x57'else'57')
+    elif _peek(g,5)==bytes.fromhex('48895c2410'):rbx_home='38';g.take('48895c2410','57')
     else:g.take('48895c2408','57')
     g.take('4883ec20');flag=g.relative('803d')+1
     g.take('00','488bf9');_initialized(g);base_usage=None;base_ready=None
@@ -131,13 +132,19 @@ def factory_program(regions,entry,barrier,*,ctor,original_ctor,base_slot,cache_s
         casts.append(g.relative('e8'))
         if i==0:g.take('488947'+cache,'488bcb')
     need('same-actual-class-and-cast',len(set(casts))==1 and all(u['cell']==allocation['cell']for u in usages))
-    g.take('488d4f'+cache,'488b5c2430','4883c420','5f');need('same-tail-barrier',g.relative('e9')==barrier)
+    if _peek(g,2)==b'\x83\x3d':
+        need('inline-disabled-collector-supplied',type(disabled)is int and disabled>0)
+        need('same-inline-disabled-collector',g.relative('833d')+1==disabled)
+        g.take('00');g.branch('74',True,1);g.take('488b5c24'+rbx_home,'4883c420','5f','c3');via_barrier=False
+    else:
+        g.take('488d4f'+cache,'488b5c24'+rbx_home,'4883c420','5f');need('same-tail-barrier',g.relative('e9')==barrier);via_barrier=True
     proof=dict(selectedBytes=g.seen,initializedFlag=flag,constructor=ctor,allocation=allocation,
         baseClassUsage=base_usage,baseReady=base_ready,allocationTarget=allocator,instanceSetter=setter,
         strictCast=casts[0],classUsages=usages,baseHolderOffset=base_slot,typedCacheOffset=cache_slot,
         originalConstructorCalled=original_ctor is not None,originalConstructorTarget=original_ctor,
-        originalConstructorEffectsProved=False,normalReturnViaBarrier=True,
+        originalConstructorEffectsProved=False,normalReturnViaBarrier=via_barrier,
         condition='Initialized current classes, normal successful typed allocation and exact owned holder setter, compatible same-reference casts and disabled barrier. Optional original constructor has its own metadata/body/call identity; its runtime effects remain unproved.')
+    if not via_barrier:proof.update(disabledCollectorCell=disabled,disabledCollectorRequired=True,normalReturn=True)
     if original_initializers is not None:proof['inlinedOriginalInitializers']=original_initializers
     if inline_writes is not None:proof['inlineHolderWrites']=inline_writes
     if base_ctor is not None:proof['baseConstructorTarget']=base_ctor
@@ -335,6 +342,14 @@ def _original_constructor(image,ctx,method,original,*,_owners=(),pins=None):
         source=derive_original(image,pins,original_type=original)
         need('same-actual-vector-default-constructor',source['method']==_method_row(image,method))
         return dict(method=source['method'],codeWindows=source['codeWindows'],vectorDefaultSource=source,
+            completeReachableEntryProgramProved=True,physicalFunctionExtentProved=False,
+            normalConstructorReturnRequired=True,runtimeExecutionKnown=False)
+    if data[:4]==bytes.fromhex('f30f100d'):
+        from scripts.game_data.memorypack.generated_vector_default_sources import derive_yz_vector_scalar_leaf
+        need('yz-vector-default-explicit-selected-inputs',isinstance(pins,dict)and bool(pins))
+        source=derive_yz_vector_scalar_leaf(image,pins,original_type=original)
+        need('same-actual-yz-vector-default-constructor',source['method']==_method_row(image,method))
+        return dict(method=source['method'],codeWindows=source['codeWindows'],yzVectorScalarLeafSource=source,
             completeReachableEntryProgramProved=True,physicalFunctionExtentProved=False,
             normalConstructorReturnRequired=True,runtimeExecutionKnown=False)
     if data[:6]==bytes.fromhex('0f57d20f57c0'):
@@ -539,6 +554,26 @@ def two_list_factory_program(regions,entry,s):
         normalReturn=True,nonvolatileRegistersRestored=['rbp','rdi','rbx','rsi'],entryRspRestored=True)
 
 
+def one_called_list_factory_program(regions,entry,s):
+    """Current factory whose original constructor (one default List field) is
+    inlined: exact original allocation, one closed List allocation initialized
+    by the called List constructor, its barriered parent store and the barriered
+    wrapper holder tail. Cold metadata/throw paths stay out of line."""
+    g=BytesPath(regions,entry);g.take('48895c2410','56','4883ec20');metadata=_direct_flag(g,'803d');g.take('488bf1');_initialized(g)
+    at=g.at;cell=g.relative('488b0d');g.take('48897c2430');g.call(s['allocate']);original=dict(site=at,cell=cell)
+    g.take('488bd8','4885c0');_nonnull(g)
+    first=_direct_allocation(g,s['allocate']);g.take('488bf8','4885c0');_nonnull(g)
+    site=g.at;cell=g.relative('488b15');context=dict(site=site,cell=cell);g.take('488bc8');list_constructor=g.relative('e8')
+    g.take('488d4b');slot=g.read(1)[0];store=g.at;g.take('48897b');need('same-list-parent-slot',g.read(1)[0]==slot)
+    g.call(s['barrier']);g.take('488d4e10','48895e10','488b7c2430','488b5c2438','4883c420','5e')
+    need('one-called-list-actual-tail-barrier',g.relative('e9')==s['barrier'])
+    return dict(selectedBytes=g.seen,metadata=metadata,allocation=original,allocationTarget=s['allocate'],baseHolderOffset=16,typedCacheOffset=None,
+        inlineHolderWrites=[dict(offset=16,bytes=8,sameAllocatedReference=True)],sameAllocatedOriginalStored=True,disabledCollectorCell=s['disabled'],
+        actualListConstructor=list_constructor,inlineListItemsOffset=16,
+        listAllocations=[dict(allocation=first,methodContext=context,referenceOffset=slot,referenceStoreVa=store,inlineInitializer=False)],
+        normalReturnViaBarrier=True,nonvolatileRegistersRestored=['rsi','rdi','rbx'],entryRspRestored=True,allNonvolatilesRestored=True)
+
+
 def empty_reference_constructor_program(regions,entry,*,indexer,disabled):
     """Actual called default reference-list initialization, independent of maps."""
     g=BytesPath(regions,entry);g.take('48895c2410','57','4883ec20','488bf9','488bda','488b4a20','33d2','488b89c0000000');g.call(indexer)
@@ -641,8 +676,13 @@ def _bind_default_lists(image,ctx,wrapper,program,disabled):
         result.append(dict(allocation=allocation,constructorMethodInfo=method_info,parentReferenceField=fields[0],sourceProgram=record,
             registeredNativeEntryIdentityClaimed=False,physicalItemsOffsetFromSelectedSource=True,openGenericFieldOffsetsUsed=False))
     helper=members._body(image,program['actualListConstructor'])
-    helper_program=empty_reference_constructor_program(helper['regions'],helper['pointer'],indexer=program['initializedClassResolver'],disabled=disabled)
-    indexer=_initialized_indexer(image,program['initializedClassResolver'])
+    resolver=program.get('initializedClassResolver')
+    if resolver is None:
+        # no inline initializer in the caller: the called constructor's own first call is the
+        # candidate; its program requires both calls equal and the resolver is proved below
+        resolver=next(control_transfer(row)['target']for row in helper['rows']if members.ec.raw(row)[:1]==bytes.fromhex('e8'))
+    helper_program=empty_reference_constructor_program(helper['regions'],helper['pointer'],indexer=resolver,disabled=disabled)
+    indexer=_initialized_indexer(image,resolver)
     return dict(lists=result,listClassContext=class_context,staticEmptyArrayField=dict(name=md.string(empty.name_index),typeName=ctx.type_name(empty.type_index),rawTypeHex=raw.hex().upper(),soleStoredStaticReference=True),
         actualCalledConstructor=dict(targetRva=helper['pointer']-base,**_body_proof(helper),program=helper_program),initializedContextHelper=indexer,
         registeredNativeEntryIdentityClaimed=False,childWireGrammarAdmitted=False,
@@ -661,7 +701,8 @@ def _direct_factory_proof(image,ctx,wrapper,body,barrier,original_ctor,*,direct_
         raw=members.ec.raw(row)
         if len(raw)!=7 or raw[:3]!=bytes.fromhex('488b0d'):continue
         next_index=i+1
-        if members.ec.raw(body['rows'][next_index])==bytes.fromhex('48897c2438'):next_index+=1
+        # candidate scan only (typed usage + exact factory program decide): RDI spill home varies by frame
+        if members.ec.raw(body['rows'][next_index])in(bytes.fromhex('48897c2438'),bytes.fromhex('48897c2430')):next_index+=1
         if next_index>=len(body['rows'])or members.ec.raw(body['rows'][next_index])[:1]!=b'\xe8':continue
         try:usage=derive_typed_usage_context(image,members.ec.va(row)-base,label=LABEL+'.directAllocationCandidate')
         except(ValueError,KeyError,IndexError):continue
@@ -691,7 +732,7 @@ def _direct_factory_proof(image,ctx,wrapper,body,barrier,original_ctor,*,direct_
             return program,dict(childAllocation=None,constantFields=[],defaultLists=None,
                 originalConstructor=supplied['originalConstructor'],independentFactory=proof)
     errors=[];programs=[]
-    for profile in(direct_holder_factory_program,constant_tail_factory_program,direct_constant_tail,constant_guarded_factory_program,nested_constant_factory_program,two_list_factory_program,
+    for profile in(direct_holder_factory_program,constant_tail_factory_program,direct_constant_tail,constant_guarded_factory_program,nested_constant_factory_program,two_list_factory_program,one_called_list_factory_program,
         direct_values.shared_constant_program,direct_values.vector3_one_program):
         try:
             result=profile(body['regions'],body['pointer'],base+barrier)if profile is direct_holder_factory_program else profile(body['regions'],body['pointer'],symbols)
@@ -819,14 +860,17 @@ def _concrete_formatter(image,ctx,wrapper,reader,*,formatter_prover=None,pins=No
     from scripts.game_data.il2cpp.zero_wrapper_programs import prove_zero_wrapper_forwarder
     from scripts.game_data.memorypack import scalar_param_native as scalar
     md=image.metadata;base=image.pe.image_base
-    if formatter_prover is None and wrapper.wrapped_type=='Beyond.Gameplay.ParamListForGraph':
-        from scripts.game_data.memorypack.interactive_graph_factory_sources import formatter_source
-        def formatter_prover(image,wrapper,reader,method,body):
-            return formatter_source(image,wrapper,reader,method,body,pins=pins)
     formatter_name=wrapper.name+'+'+wrapper.name.rsplit('.',1)[-1]+'Formatter'
     definitions=image.named_type_definitions.get(formatter_name,());need('one-own-concrete-formatter',len(definitions)==1)
     formatter=definitions[0];methods=[m for m in md.methods_for(formatter)if md.string(m.name_index)=='Deserialize']
     need('one-own-slot5-method',len(methods)==1);method=methods[0]
+    if formatter_prover is None and wrapper.wrapped_type in('Beyond.Gameplay.ParamListForGraph',
+            'Beyond.Gameplay.Core.TimelineAction+TimelineActionData',
+            'Beyond.Gameplay.Core.TimelineAction+ForceSyncAnimData'):
+        if not image.pe.bytes_at_va(image.method_pointer_va(method),10).startswith(bytes.fromhex('48895c2408574883ec20')):
+            from scripts.game_data.memorypack.interactive_graph_factory_sources import formatter_source
+            def formatter_prover(image,wrapper,reader,method,body):
+                return formatter_source(image,wrapper,reader,method,body,pins=pins)
     _vtable(image,formatter.index,5,method.index,LABEL)
     need('instance-slot5-void-two-byrefs',not method.flags&16 and method.slot==5 and
         ctx.type_name(method.return_type)=='void'and method.parameter_count==2)
@@ -948,16 +992,16 @@ def _derive(image,pins,wrapper,wrappers,barrier,getter_cache,*,formatter_prover=
                 scalar.owned_method_abi(image,ctx,candidate.index,candidate.declaring_type,('void',1,False),[],LABEL+'.baseWrapperCtor')
                 base_constructor=_original_constructor(image,ctx,candidate,owner,pins=pins);base_ctor=image.method_pointer_va(candidate)
         inlined_base_source=None
-        if name=='.ctor'and any(raw.startswith(bytes.fromhex('488bc4535556574883ec78'))for at,raw in body['regions']if at==body['pointer']):
+        if name=='.ctor'and base_ctor is None and any(raw.startswith(bytes.fromhex(p))for at,raw in body['regions']if at==body['pointer']for p in('488bc4535556574883ec78','488bc4535556574883ec68')):
             inlined_base_source=_inline_base_initializer_source(image,ctx,wrapper,original_chain,base_holder[2],pins=pins)
         value_initialization=None
         try:
             from scripts.game_data.memorypack import generated_nested_header_factory_sources as nested_header
             from scripts.game_data.memorypack import generated_default_list_factory_sources as default_list
-            if original==nested_header.TYPE:
+            if original==nested_header.TYPE and any(raw.startswith(bytes.fromhex(p))for at,raw in body['regions']if at==body['pointer']for p in('488bc4535556574883ec78','48895c2410555741574883ec40')):
                 program,value_initialization=nested_header.derive_program(image,pins,ctx,wrapper,body,base+barrier,
                     original_chain=original_chain,wrapper_chain=wrapper_chain)
-            elif original in default_list.TYPES:
+            elif original in default_list.TYPES and any(raw.startswith(bytes.fromhex('405355'))for at,raw in body['regions']if at==body['pointer']):
                 program,value_initialization=default_list.derive_program(image,pins,ctx,wrapper,body,base+barrier,
                     original_chain=original_chain,wrapper_chain=wrapper_chain)
             elif(coherent['program'].get('getterProfile')=='rsi-zero-rbp-image-base-inline-collector'
@@ -995,8 +1039,12 @@ def _derive(image,pins,wrapper,wrappers,barrier,getter_cache,*,formatter_prover=
                     program=selected(body['regions'],body['pointer'],base+barrier,**arguments)
                 value_initialization=vector_defaults.bind_initialization(image,pins,original,program,base+barrier)
             else:
+                disabled_va=None
+                if any(raw.startswith(bytes.fromhex('48895c2410'))for at,raw in body['regions']if at==body['pointer']):
+                    from scripts.game_data.memorypack.skill_passive_map_sources import _barrier
+                    disabled_va=base+_barrier(image,base+barrier)['result']['disabledFlagRva']
                 program=factory_program(body['regions'],body['pointer'],base+barrier,ctor=name=='.ctor',original_ctor=target,
-                    base_slot=base_holder[2],cache_slot=typed_cache[2],original_initializers=initializers,base_ctor=base_ctor)
+                    base_slot=base_holder[2],cache_slot=typed_cache[2],original_initializers=initializers,base_ctor=base_ctor,disabled=disabled_va)
         except(ValueError,KeyError,IndexError)as error:
             need('only-constructor-inline-holders',name=='.ctor',str(error))
             try:

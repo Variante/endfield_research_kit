@@ -77,6 +77,60 @@ def selected_program(regions,entry,offsets,s,*,count,new=False):
             (['rbp','r14']if count==0 else[]),normalReturn=True,elementWireBytes=None)
 
 
+def selected_program_current(regions,entry,offsets,s,*,count,new=False):
+    """Current codegen: same paths with output in r15, owner context in rbp,
+    count in r14d and the loop index in r12; null and reused-list paths moved
+    to the function tail / cold region. Exact bytes for each selected path."""
+    need('finite-value-list-count-domain',True,type(count)is int and count in(-1,0)and type(new)is bool)
+    need('finite-value-list-null-no-allocation',False,count==-1 and new)
+    cur,rem,adv,used,total=(bytes((offsets[n],)).hex()for n in
+        ('currentPtr','bufferLength','advancedCount','consumed','totalLength'))
+    g=BytesPath(regions,entry)
+    g.take('4053','55','57','4156','4157','4881ece0000000','0f57c0','33c0',
+        '837a'+rem+'04','498be9','4d8bf8','4889442460','488bda',
+        '0f11442430','0f11442440','0f11442450');g.branch('0f8c',False)
+    g.take('488b43'+cur,'448b30','8b7b'+rem,'83c7fc');g.branch('0f88',False)
+    g.take('488343'+cur+'04','8343'+adv+'04','8343'+used+'04','897b'+rem,
+        '486343'+used,'488b4b'+total,'482bc8','4963c6','483bc8');g.branch('0f8c',False)
+    g.take('4c89a42420010000','4533e4','4183feff');g.branch('0f84',count==-1)
+    owner=None
+    if count==-1:
+        g.take('498bcf','4d8927');g.call(s['barrier']);g.jump('eb',1)
+    else:
+        g.take('4889b42410010000','4c89ac2428010000','4d3927');g.branch('0f85',not new)
+        if new:
+            g.take('488b4d20','33d2','488b89c0000000');g.call(s['context'])
+            g.take('488bc8');g.call(s['allocate']);g.take('488bf8','4885c0');g.branch('0f84',False)
+            g.take('488b4d20','488b91c0000000','488b4a08','4c396120');g.branch('0f84',False)
+            g.take('4585f6');g.branch('0f88',False)
+            g.take('488b4520','488b88c0000000','488b7108','488b4620','488b88c0000000');g.branch('0f84',True)
+            g.take('33d2');g.call(s['context']);g.take('4439a0e0000000');g.branch('74',False,1)
+            g.take('488b4e20','33d2','488b89c0000000');g.call(s['context'])
+            g.take('488b88b8000000','488b01');g.jump('e9')
+            g.take('488d4f10','48894710');g.call(s['barrier'])
+            g.take('498bcf','49893f');g.call(s['barrier'])
+        else:
+            g.take('488b4520','498b3f','488b88c0000000','488b4110','4c396020');g.branch('75',True,1)
+            g.take('ff471c','44896718');g.jump('e9')
+        owner=g.at;owner_cell=g.relative('488b0d')
+        g.take('4439a1e0000000');g.branch('0f84',False)
+        g.take('488b4520','488b88c0000000','488b4918');g.call(s['provider'])
+        g.take('488bf0','4585f6');g.branch('0f8e',True)
+        g.take('488bb42410010000','4c8bac2428010000')
+    g.take('4c8ba42420010000','4881c4e0000000','415f','415e','5f','5d','5b','c3')
+    return dict(selectedBytes=g.seen,codegen='current',collectionCount=count,newList=new,headerBytes=4,
+        signedCountBits=32,countRegister='r14d',readerRegister='rbx',outputRegister='r15',
+        countAndReaderUpdatesUnchanged=True,elementCallbacks=0,providerResultUsed=False,
+        providerOwnerUsage=None if owner is None else dict(instruction=owner,cell=owner_cell),
+        returnedReference=0 if count==-1 else'exact selected typed list',
+        originalListSizeRequired=None if count==-1 or new else 0,
+        newAllocationZeroedRequired=count==0 and new,
+        typedStaticEmptyArrayStored=count==0 and new,listItemsOffset=16,listCountOffset=24,listVersionOffset=28,
+        existingZeroVersionIncremented=count==0 and not new,existingZeroElementsTouched=False,
+        entryRspRestored=True,nonvolatilesRestored=['rbx','rbp','rdi','r12','r14','r15']+
+            (['rsi','r13']if count==0 else[]),normalReturn=True,elementWireBytes=None)
+
+
 def derive(image,pins,*,typed_request,call_target,element_type):
     from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
     from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context
@@ -91,16 +145,24 @@ def derive(image,pins,*,typed_request,call_target,element_type):
     need('finite-value-list-literal-parent-target',True,type(call_target)is int and call_target>image.pe.image_base)
     context,body=context_source(image,pins,typed_request=typed_request,call_target=call_target,element_type=element_type)
     base=image.pe.image_base;ctx=NativeReferenceContext(image);rows=body['rows'];s={}
-    for role,before,after in(('context','mov rcx, [rcx+0xc0]',None),
-            ('allocate','mov rcx, rax','mov rdi, rax'),
-            ('provider','mov rcx, [rcx+0x18]',None),('barrier','mov [r13+0x0], rsi',None)):
-        targets={control_transfer(r)['target']for i,r in enumerate(rows)
+    import os
+    def helper(before,after):
+        return{control_transfer(r)['target']for i,r in enumerate(rows)
             if i and i+1<len(rows)and bytes.fromhex(r['bytes'])[:1]==b'\xe8'
             and rows[i-1]['text']==before and(after is None or rows[i+1]['text']==after)}
+    # Legacy output register r13 / current r15; the selected programs below
+    # re-check every helper at its exact position either way.
+    current=not helper('mov [r13+0x0], rsi',None)
+    for role,before,after in(('context','mov rcx, [rcx+0xc0]',None),
+            ('allocate','mov rcx, rax','mov rdi, rax'),
+            ('provider','mov rcx, [rcx+0x18]',None),
+            ('barrier','mov [r15], rdi'if current else'mov [r13+0x0], rsi',None)):
+        targets=helper(before,after)
         need('finite-value-list-unique-source-helper:'+role,1,len(targets));s[role],=targets
     offsets=scalar.reader_offsets(image,'finiteValueListEmpty');offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
-    programs=[selected_program(body['regions'],body['pointer'],offsets,s,count=-1)]+[
-        selected_program(body['regions'],body['pointer'],offsets,s,count=0,new=new)for new in(False,True)]
+    program=selected_program_current if current else selected_program
+    programs=[program(body['regions'],body['pointer'],offsets,s,count=-1)]+[
+        program(body['regions'],body['pointer'],offsets,s,count=0,new=new)for new in(False,True)]
     sites={p['providerOwnerUsage']['instruction']for p in programs if p['providerOwnerUsage']is not None}
     need('finite-value-list-one-provider-owner',1,len(sites));site,=sites
     owner=derive_typed_usage_context(image,site-base,label='finiteValueListEmpty.providerOwner')

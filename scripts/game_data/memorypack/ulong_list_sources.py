@@ -20,6 +20,25 @@ def source(regions,entry,offsets,symbols,*,count,new=False):
  return dict(selectedBytes=g.seen,collectionCount=count,newList=new,wireCountBytes=4,elementCallbacks=0,providerResultUsed=False,providerOwnerCell=None if count==-1 else provider_owner,reader='incoming RDX retained RBX',output='incoming R8 retained R14',normalFrameAndReturn=True,condition='Actual closed UInt64 ListFormatter with coherent initialized owned contexts, sufficient contiguous input and consistent nonoverflowing reader counters; valid disjoint source/reader/output/frame and ordinary context/allocation/barrier helpers. New-zero inlines the separately proved matching zero-capacity constructor; existing-zero inlines the separately proved matching Clear effects. Zero calls the optimized provider with normal noninterfering return and ignores its result. Null avoids constructor/Clear/provider. Positive elements, cold helpers and live selection remain unproved.')
 
 
+def source_current(regions,entry,offsets,symbols,*,count,new=False):
+ """Current-codegen variant of source(): RBX reader, R12 output, R14 context, R15 zero, EDI count; same selected semantics."""
+ if type(count)is not int or count not in (-1,0) or type(new)is not bool:raise ValueError('ulongList.selected-count')
+ g=BytesPath(regions,entry);cur,rem,adv,used,total=(bytes((offsets[n],)).hex() for n in ('currentPtr','bufferLength','advancedCount','consumed','totalLength'))
+ g.take('48895c2420','56','57','4154','4156','4157','4883ec30','4533ff','4d8bf1','837a'+rem+'04','4d8be0','488bda','4c897c2468');g.branch('0f8c',False)
+ g.take('488b43'+cur,'8b38','8b73'+rem,'83c6fc');g.branch('0f88',False);g.take('488343'+cur+'04','8343'+adv+'04','8343'+used+'04','8973'+rem,'486343'+used,'488b4b'+total,'482bc8','4863c7','483bc8');g.branch('0f8c',False);g.take('83ffff');g.branch('0f84',count==-1)
+ if count==-1:
+  g.take('498bcc','4d893c24');g.call(symbols['barrier']);g.take('488b5c2478')
+ else:
+  g.take('48896c2460','4c896c2470','4d393c24');g.branch('0f85',not new)
+  if new:
+   g.take('498b4e20','33d2','488b89c0000000');g.call(symbols['context']);g.take('488bc8');g.call(symbols['allocate']);g.take('488bf0','4885c0');g.branch('0f84',False);g.take('498b4e20','488b91c0000000','488b4a08','4c397920');g.branch('0f84',False);g.take('85ff');g.branch('0f88',False);g.take('498b4620','488b88c0000000','488b6908','488b4520','488b88c0000000');g.branch('0f84',True)
+   g.take('33d2');g.call(symbols['context']);g.take('4439b8e0000000');g.branch('74',False,1);g.take('488b4d20','33d2','488b89c0000000');g.call(symbols['context']);g.take('488b88b8000000','488b01');g.jump('e9');g.take('488d4e10','48894610');g.call(symbols['barrier']);g.take('498bcc','49893424');g.call(symbols['barrier'])
+  else:
+   g.take('498b4620','498b3424','488b88c0000000','488b4110','4c397820');g.branch('75',True,1);g.take('ff461c','44897e18');g.jump('e9')
+  provider_owner=g.relative('488b0d');g.take('4439b9e0000000');g.branch('0f84',False);g.take('498b4620','488b88c0000000','488b4918');g.call(symbols['provider']);g.take('4c8be8','418bef','85ff');g.branch('0f8e',True);g.take('488b6c2460','4c8b6c2470','488b5c2478')
+ g.take('4883c430','415f','415e','415c','5f','5e','c3')
+ return dict(selectedBytes=g.seen,collectionCount=count,newList=new,wireCountBytes=4,elementCallbacks=0,providerResultUsed=False,providerOwnerCell=None if count==-1 else provider_owner,reader='incoming RDX retained RBX',output='incoming R8 retained R12',normalFrameAndReturn=True,condition='Actual closed UInt64 ListFormatter (current codegen: positive loop inlined after the provider) with coherent initialized owned contexts, sufficient contiguous input and consistent nonoverflowing reader counters; valid disjoint source/reader/output/frame and ordinary context/allocation/barrier helpers. New-zero inlines the separately proved matching zero-capacity constructor; existing-zero inlines the separately proved matching Clear effects. Zero calls the optimized provider with normal noninterfering return and its result is consumed only by the untaken positive loop. Null avoids constructor/Clear/provider. Positive elements, cold helpers and live selection remain unproved.')
+
 def derive(image,pins,ctx,entry,body,*,constructor_program):
  import hashlib,json
  from scripts.game_data.contracts import CONTRACTS_DIR
@@ -37,9 +56,10 @@ def derive(image,pins,ctx,entry,body,*,constructor_program):
  reader=ctx.index.types['MemoryPack.MemoryPackReader'];formal=image.pe.bytes_at_va(ctx.type_pointer(parameters[0].type_index),16);byval=image.pe.bytes_at_va(ctx.type_pointer(reader.byval_type_index),16);need('reader-kinds',(b'\x11\x80',b'\x11\x20'),(byval[10:12],formal[10:12]));need('reader-identity',('MemoryPack.MemoryPackReader','System.ValueType',byval[:8]),(ctx.type_name(parameters[0].type_index),ctx.parent('MemoryPack.MemoryPackReader'),formal[:8]))
  formal=image.pe.bytes_at_va(ctx.type_pointer(parameters[1].type_index),16);byval=image.pe.bytes_at_va(ctx.type_pointer(slots[0]['index']),16);need('list-byref',(b'\x15\x20',b'\x15\x00',byval[:8]),(formal[10:12],byval[10:12],formal[:8]));offsets=scalar.reader_offsets(image,label);offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
  rows=body['rows'];symbols={}
- for role,previous,following in [('context','mov rcx, [rcx+0xc0]',None),('allocate',None,'mov rdi, rax'),('provider','mov rcx, [rcx+0x18]',None),('barrier','mov [r14], r13',None)]:
+ current=image.pe.bytes_at_va(body['pointer'],5)==bytes.fromhex('48895c2420');program=source_current if current else source
+ for role,previous,following in [('context','mov rcx, [rcx+0xc0]',None),('allocate',None,'mov rsi, rax' if current else 'mov rdi, rax'),('provider','mov rcx, [rcx+0x18]',None),('barrier','mov [r12], r15' if current else 'mov [r14], r13',None)]:
   found=[r for i,r in enumerate(rows) if i and i+1<len(rows) and bytes.fromhex(r['bytes'])[:1]==b'\xe8' and (previous is None or rows[i-1]['text']==previous) and (following is None or rows[i+1]['text']==following)];targets={int(r['va'],16)+5+int.from_bytes(bytes.fromhex(r['bytes'])[1:],'little',signed=True) for r in found};need('helper-unique-target.'+role,1,len(targets));symbols[role]=next(iter(targets))
- programs=[source(body['regions'],body['pointer'],offsets,symbols,count=-1)]+[source(body['regions'],body['pointer'],offsets,symbols,count=0,new=new) for new in (False,True)]
+ programs=[program(body['regions'],body['pointer'],offsets,symbols,count=-1)]+[program(body['regions'],body['pointer'],offsets,symbols,count=0,new=new) for new in (False,True)]
  owner,=[r for r in rows if bytes.fromhex(r['bytes'])[:3]==b'\x48\x8b\x0d' and int(r['va'],16)+7+int.from_bytes(bytes.fromhex(r['bytes'])[3:],'little',signed=True)==programs[1]['providerOwnerCell']];owner_usage=derive_typed_usage_context(image,int(owner['va'],16)-base,label=label+'.provider-owner');need('provider-owner',(1,'MemoryPack.MemoryPackFormatterProvider'),(owner_usage['tag'],owner_usage['typeName']))
  ctor_spec=slots[1]['methodSpec'];clear_spec=slots[2]['methodSpec'];ctor_method=md.methods[ctor_spec[0]];need('constructor-declaration',('System.Collections.Generic.List`1','.ctor',False,'void',['int']),(image.type_name(ctor_method.declaring_type),md.string(ctor_method.name_index),bool(ctor_method.flags&16),ctx.type_name(ctor_method.return_type),[ctx.type_name(p.type_index) for p in md.parameters_for(ctor_method)]));need('constructor-no-method-args',-1,ctor_spec[2]);need('constructor-owned-var',[a.type_pointer_va for a in image.instantiations.resolve(clear_spec[1]).arguments],[a.type_pointer_va for a in image.instantiations.resolve(ctor_spec[1]).arguments])
  helpers={}

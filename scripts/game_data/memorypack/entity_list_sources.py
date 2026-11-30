@@ -27,10 +27,57 @@ LABEL='entityListSource'
 def need(k,e,a):scalar.need(LABEL,k,e,a)
 
 
+def list_program_current(regions,entry,s,*,count,new=True):
+    if type(count)is not int or not 0<=count<=3 or type(new)is not bool:
+        raise ValueError(LABEL+'.witness-domain')
+    g=BytesPath(regions,entry)
+    g.take('4c8bdc','53','55','56','57','4881eca8000000','488bf2','0f57c0','33c0','498d5310',
+        '0f11442440','33ff','488bce','0f11442450','49894398','498be9','498bd8','41897b10')
+    g.call(s['header']);g.take('84c0');g.branch('75',True,1)
+    g.take('4c89a424d0000000','4c89b424e0000000','4c89bc24a0000000','448ba424d8000000','48393b')
+    g.branch('0f85',not new)
+    if new:
+        g.take('488b4d20','33d2','488b89c0000000');g.call(s['context'])
+        g.take('488bc8');g.call(s['allocate']);g.take('4c8bf0','4885c0');g.branch('0f84',False)
+        g.take('488b4d20','488b91c0000000','488b4a08','48397920');g.branch('0f84',False)
+        g.take('488b4520','418bd4','498bce','4c8b80c0000000','4d8b4008');g.call(s['constructor'])
+        g.take('488bcb','4c8933');g.call(s['barrier'])
+    else:
+        g.take('488b4520','4c8b33','488b90c0000000','488b4210','48397820');g.branch('75',True,1)
+        g.take('488b4520','498bce','488b90c0000000','488b5210');g.call(s['clear']);g.take('90');g.jump('e9')
+    provider=g.relative('488b0d');g.take('39b9e0000000');g.branch('0f84',False)
+    g.take('488b4520','488b88c0000000','488b4918');g.call(s['provider'])
+    g.take('4c8bf0','4585e4');g.branch('0f8e',count==0)
+    loop=g.at
+    for index in range(count):
+        need('same-loop-entry',loop,g.at)
+        g.take('33c0','0f57c0','4889442460','0f11442440','0f11442450','4d85f6');g.branch('0f84',False)
+        g.take('4c8d4c2440','4c8bc6','498bd6');g.call(s['dispatch'])
+        g.take('0f10442440','4c8b3b','f20f10542460','f20f119424d8000000','0f104c2450',
+            '0f11442420','0f114c2430','4d85ff');g.branch('74',False,1)
+        g.take('488b4520','488b88c0000000','488b4130','4883782000');g.branch('0f84',False)
+        g.take('488b4520','488d542470','498bcf','0f29442470','0f298c2480000000',
+            'f20f11942490000000','4c8b80c0000000','4d8b4030');g.call(s['add'])
+        g.take('ffc7','413bfc');g.branch('0f8c',index+1<count)
+    g.take('4c8bb424e0000000','4c8bbc24a0000000','4c8ba424d0000000');g.jump('e9')
+    g.take('4881c4a8000000','5f','5e','5d','5b','c3')
+    return dict(selectedBytes=g.seen,countWitness=count,newList=new,providerClassCell=provider,
+        headerBytes=4,elementCallbacks=count,elementOutputBytes=40,elementOutputFrameOffset=64,
+        addArgumentFrameOffset=112,completeElementTransfer=[16,16,8],reader='incoming RDX preserved RSI',
+        output='incoming R8 preserved RBX',formatterMethodInfo='incoming R9 preserved RBP',
+        elementDispatch=dict(receiver='R14->RDX',reader='RSI->R8',output='RSP+64->R9',slot=5),
+        addArgument='exact 16+16+8 byte child output copied unchanged to RSP+112 then RDX',
+        counter='EDI initialized0, increment once per Add; signed compare to saved R12D count; exact back edge',
+        nonvolatilesRestored=['rbx','rbp','rsi','rdi','r12','r14','r15'],normalReturn=True,
+        condition='Initialized exact closed EntityPtr list/provider/child contexts; nonnegative signed count, fresh capacity=count or cleared reused capacity>=count, normal child/Add/helper effects and disjoint frame/buffer.')
+
+
 def list_program(regions,entry,s,*,count,new=True):
     if type(count)is not int or not 0<=count<=3 or type(new)is not bool:
         raise ValueError(LABEL+'.witness-domain')
     g=BytesPath(regions,entry)
+    if bytes(g.bytes.get(entry+31+i,0)for i in range(2))==bytes.fromhex('33ff'):
+        return list_program_current(regions,entry,s,count=count,new=new)
     g.take('4c8bdc','53','55','56','57','4881eca8000000','488bf2','0f57c0','33c0','498d5310',
         '0f11442440','33db','488bce','0f11442450','49894398','498be9','498bf8','41895b10')
     g.call(s['header']);g.take('84c0');g.branch('75',True,1)
@@ -144,8 +191,10 @@ def _derive(image,pins,*,parent=None,count_limit=10000):
     programs=[list_program(body['regions'],body['pointer'],s,count=count,new=new)
         for new in(False,True)for count in range(4)]
     from scripts.game_data.memorypack.counted_loop_sources import prove_induction
-    induction=prove_induction(programs,initial='33db',increment='ffc3',comparison='413bdc',
-        counter='ebx',saved_count='R12D loaded once from the collection header output; preserved nonvolatile through callbacks.',max_count=count_limit)
+    edi_counter=programs[0].get('counter','').startswith('EDI')
+    induction=prove_induction(programs,initial='33ff'if edi_counter else'33db',increment='ffc7'if edi_counter else'ffc3',
+        comparison='413bfc'if edi_counter else'413bdc',counter='edi'if edi_counter else'ebx',
+        saved_count='R12D loaded once from the collection header output; preserved nonvolatile through callbacks.',max_count=count_limit)
     actual_add=ptr.owned(image,s['add']);addition=add_program(actual_add['regions'],s['add'],s['barrier'])
     context=empty['context'];slots={e['relativeSlot']:e for e in context['entries']}
     base_context=validate_list_formatter_base_context(image,context,entries,fail=need)
@@ -206,13 +255,15 @@ def _derive(image,pins,*,parent=None,count_limit=10000):
         result['sourceWindows']['constructor']=constructor['windows']
         # Capture-only additions for the independent collection validator. The
         # legacy Param result above deliberately retains its exact old shape.
-        from scripts.game_data.il2cpp.string_source_instructions import decode_utf8_decoder_instructions
+        from scripts.game_data.il2cpp.string_source_instructions import decode_string_source_instructions,decode_utf8_decoder_instructions
         from scripts.game_data.memorypack import utf8_source_helper
         headers=json.loads(utf8_source_helper.CONTRACT_PATH.read_bytes())
         need('replay-header-selected-pins',pins,headers['nativeInputs'])
-        def packet(at,*,header=False):
+        def packet(at,*,header=False,string_source=False):
             b=ptr.owned(image,at)
-            rows=b['rows'] if not header else [r for a,raw in b['regions'] for r in decode_utf8_decoder_instructions(image.mapper,raw,a)]
+            rows=([r for a,raw in b['regions'] for r in decode_utf8_decoder_instructions(image.mapper,raw,a)]if header
+                else [r for a,raw in b['regions'] for r in decode_string_source_instructions(image.mapper,raw,a)]if string_source
+                else b['rows'])
             return dict(entryRva=at-base,windows=b['windows'],regions=[[a-base,raw.hex().upper()]for a,raw in b['regions']],rows=rows,
                 boundary='complete-native-owned-family')
         clear_fact=parent['emptyList']['helperProofs'];clear_at=clear_fact['registeredClearEntry']['pointer']
@@ -227,8 +278,9 @@ def _derive(image,pins,*,parent=None,count_limit=10000):
         header_symbols['advanceFallback']=headers['opaqueCalls']['advanceFallback']
         generic=json.loads((CONTRACTS_DIR/'leveldata_npc_patrol_native.json').read_bytes())
         reference_symbols=dict(generic['declarations']['adapters']['referenceRoutes']['symbolRvas'])
-        reference_symbols['backend']=ps['backend']-base
-        result['replay']=dict(sources=dict(clear=packet(s['clear']),registeredClear=registered_clear,header=packet(s['header'],header=True),frontend=packet(base+parent['context']['callTargetRva'])),
+        inlined_frontend=parent['context']['referenceSource']['backendForwarder'].get('inlined')is True
+        if not inlined_frontend:reference_symbols['backend']=ps['backend']-base
+        result['replay']=dict(sources=dict(clear=packet(s['clear']),registeredClear=registered_clear,header=packet(s['header'],header=True),frontend=packet(base+parent['context']['callTargetRva'],string_source=inlined_frontend)),
             headerReaderOffsets=headers['readerFieldOffsets'],headerSymbolRvas=header_symbols,
             providerSymbolRvas={k:v-base for k,v in ps.items()},backendTargetRva=int_fact['calls']['backend'],
             referenceSymbolRvas=reference_symbols)

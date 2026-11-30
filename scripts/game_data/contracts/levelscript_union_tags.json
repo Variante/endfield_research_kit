@@ -87,6 +87,12 @@
    "tableVa": "0x18669cb60",
    "entryCount": 6
   },
+  "SpawnerPreprocessData": {
+   "base": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_DataForMemoryPack",
+   "dispatcherVa": "0x18b33285c",
+   "tableVa": null,
+   "entryCount": 7
+  },
   "PatrolSubActionData": {
    "base": "Beyond.MemoryPack.Beyond_Gameplay_Core_PatrolSubActionDataForMemoryPack",
    "dispatcherVa": "0x1858a80b0",
@@ -28448,6 +28454,57 @@
     "tag": 5,
     "memberCount": 13,
     "wrappedType": "Beyond.Gameplay.SpawnerActions+SpawnMonsterFromTemplateV2"
+   }
+  ],
+  "SpawnerPreprocessData": [
+   {
+    "name": "SpawnerPreprocess_EnableOrDisableAction",
+    "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableActionForMemoryPack",
+    "tag": 0,
+    "memberCount": 3,
+    "wrappedType": "Beyond.Gameplay.SpawnerPreprocess+EnableOrDisableAction"
+   },
+   {
+    "name": "SpawnerPreprocess_EnableOrDisableGroup",
+    "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableGroupForMemoryPack",
+    "tag": 1,
+    "memberCount": 3,
+    "wrappedType": "Beyond.Gameplay.SpawnerPreprocess+EnableOrDisableGroup"
+   },
+   {
+    "name": "SpawnerPreprocess_EnableOrDisableWave",
+    "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_EnableOrDisableWaveForMemoryPack",
+    "tag": 2,
+    "memberCount": 3,
+    "wrappedType": "Beyond.Gameplay.SpawnerPreprocess+EnableOrDisableWave"
+   },
+   {
+    "name": "SpawnerPreprocess_ModifyActionLibraryKey",
+    "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionLibraryKeyForMemoryPack",
+    "tag": 3,
+    "memberCount": 3,
+    "wrappedType": "Beyond.Gameplay.SpawnerPreprocess+ModifyActionLibraryKey"
+   },
+   {
+    "name": "SpawnerPreprocess_ModifyActionTimestamp",
+    "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyActionTimestampForMemoryPack",
+    "tag": 4,
+    "memberCount": 3,
+    "wrappedType": "Beyond.Gameplay.SpawnerPreprocess+ModifyActionTimestamp"
+   },
+   {
+    "name": "SpawnerPreprocess_ModifyGroupTimestamp",
+    "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyGroupTimestampForMemoryPack",
+    "tag": 5,
+    "memberCount": 3,
+    "wrappedType": "Beyond.Gameplay.SpawnerPreprocess+ModifyGroupTimestamp"
+   },
+   {
+    "name": "SpawnerPreprocess_ModifyWaveTimestamp",
+    "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_SpawnerPreprocess_ModifyWaveTimestampForMemoryPack",
+    "tag": 6,
+    "memberCount": 3,
+    "wrappedType": "Beyond.Gameplay.SpawnerPreprocess+ModifyWaveTimestamp"
    }
   ],
   "PatrolSubActionData": [

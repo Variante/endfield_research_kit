@@ -3415,6 +3415,8 @@ class _Cursor:
             'Param<Gender>',
             'Param<RollingStoneController.ManipulateLauncherOp>',
             'Param<CinematicOptionBrain.EOperation>',
+            'Param<EBlackScreenTransitionStyle>',
+            'Param<EnterDollyTrackCamera.LookAtMode>',
         ):
             from scripts.game_data.levelscript_enum_param_native import validate_enum_param_native_contract
             from .int_param import decode_int_param

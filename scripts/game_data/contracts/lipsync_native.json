@@ -2,44 +2,44 @@
   "schema": "endfield.lipsync-native.v1",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "proof": {
     "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
     "wrappedType": "Beyond.Gameplay.View.LipSync.LipSyncTrack+LipSyncRawDataCriware",
-    "typeDefinition": 47430,
+    "typeDefinition": 22699,
     "methods": [
       [
-        243330,
+        170082,
         "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
         "Deserialize",
-        204990112
+        187159912
       ],
       [
-        243331,
+        170083,
         "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack+Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPackFormatter",
         "Deserialize",
-        204989880
+        187159680
       ]
     ],
     "codeWindows": [
       {
-        "startRva": 204990112,
-        "endRva": 204990971,
-        "sha256": "21C157E4C5A21FB0DE175611A67C78F92295E8F282CDB95F5F8B2279818B6F16",
+        "startRva": 187159912,
+        "endRva": 187160771,
+        "sha256": "85204DD5CA832DBCD363BA597698071319C35B56CFC356081325DAA2F0C5BC53",
         "boundary": "complete owned reader or formatter body"
       },
       {
-        "startRva": 204989880,
-        "endRva": 204989969,
-        "sha256": "B145C83A15928FD65F3E64E5E245EAE51038D6F84110150C237E5F44C34EFA95",
+        "startRva": 187159680,
+        "endRva": 187159769,
+        "sha256": "CE2BCF3C0194525337953FF97612A614332BFBBA26ED12DFBFB1401639731041",
         "boundary": "complete owned reader or formatter body"
       }
     ],
     "memberCountInstruction": {
-      "rva": 204990274,
+      "rva": 187160074,
       "hex": "807C24300F"
     },
     "fields": [
@@ -47,16 +47,16 @@
         "name": "A",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990285,
-          "instructionHex": "488B1574630E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160085,
+          "instructionHex": "488B15E4CCA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -65,30 +65,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990298,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990321,
+        "readCallRva": 187160098,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160121,
         "setterMethod": [
-          243313,
+          170065,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___A__",
-          96103632
+          97078352
         ]
       },
       {
         "name": "E",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990326,
-          "instructionHex": "488B154B630E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160126,
+          "instructionHex": "488B15BBCCA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -97,30 +97,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990339,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990362,
+        "readCallRva": 187160139,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160162,
         "setterMethod": [
-          243314,
+          170066,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___E__",
-          111673952
+          85603168
         ]
       },
       {
         "name": "EyebrowRaise",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990367,
-          "instructionHex": "488B1522630E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160167,
+          "instructionHex": "488B1592CCA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -129,30 +129,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990380,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990403,
+        "readCallRva": 187160180,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160203,
         "setterMethod": [
-          243315,
+          170067,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___EyebrowRaise__",
-          204979680
+          187158800
         ]
       },
       {
         "name": "EyePitch",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990408,
-          "instructionHex": "488B15F9620E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160208,
+          "instructionHex": "488B1569CCA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -161,30 +161,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990421,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990444,
+        "readCallRva": 187160221,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160244,
         "setterMethod": [
-          243316,
+          170068,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___EyePitch__",
-          204991476
+          187161276
         ]
       },
       {
         "name": "EyeYaw",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990449,
-          "instructionHex": "488B15D0620E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160249,
+          "instructionHex": "488B1540CCA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -193,30 +193,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990462,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990485,
+        "readCallRva": 187160262,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160285,
         "setterMethod": [
-          243317,
+          170069,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___EyeYaw__",
-          204979068
+          187158188
         ]
       },
       {
         "name": "HeadPitch",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990490,
-          "instructionHex": "488B15A7620E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160290,
+          "instructionHex": "488B1517CCA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -225,30 +225,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990503,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990526,
+        "readCallRva": 187160303,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160326,
         "setterMethod": [
-          243318,
+          170070,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___HeadPitch__",
-          204991512
+          187161312
         ]
       },
       {
         "name": "HeadRoll",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990531,
-          "instructionHex": "488B157E620E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160331,
+          "instructionHex": "488B15EECBA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -257,30 +257,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990544,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990567,
+        "readCallRva": 187160344,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160367,
         "setterMethod": [
-          243319,
+          170071,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___HeadRoll__",
-          204991548
+          187161348
         ]
       },
       {
         "name": "HeadYaw",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990572,
-          "instructionHex": "488B1555620E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160372,
+          "instructionHex": "488B15C5CBA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -289,30 +289,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990585,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990608,
+        "readCallRva": 187160385,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160408,
         "setterMethod": [
-          243320,
+          170072,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___HeadYaw__",
-          204979280
+          187158400
         ]
       },
       {
         "name": "Height",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990613,
-          "instructionHex": "488B152C620E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160413,
+          "instructionHex": "488B159CCBA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -321,30 +321,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990626,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990649,
+        "readCallRva": 187160426,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160449,
         "setterMethod": [
-          243321,
+          170073,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___Height__",
-          112945472
+          96270160
         ]
       },
       {
         "name": "I",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990654,
-          "instructionHex": "488B1503620E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160454,
+          "instructionHex": "488B1573CBA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -353,30 +353,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990667,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990690,
+        "readCallRva": 187160467,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160490,
         "setterMethod": [
-          243322,
+          170074,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___I__",
-          97936528
+          85603120
         ]
       },
       {
         "name": "O",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990695,
-          "instructionHex": "488B15DA610E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160495,
+          "instructionHex": "488B154ACBA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -385,30 +385,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990708,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990731,
+        "readCallRva": 187160508,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160531,
         "setterMethod": [
-          243323,
+          170075,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___O__",
-          111673904
+          95050960
         ]
       },
       {
         "name": "Squint",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990736,
-          "instructionHex": "488B15B1610E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160536,
+          "instructionHex": "488B1521CBA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -417,30 +417,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990749,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990768,
+        "readCallRva": 187160549,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160568,
         "setterMethod": [
-          243324,
+          170076,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___Squint__",
-          204991584
+          187161384
         ]
       },
       {
         "name": "U",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990773,
-          "instructionHex": "488B158C610E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160573,
+          "instructionHex": "488B15FCCAA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -449,30 +449,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990786,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990805,
+        "readCallRva": 187160586,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160605,
         "setterMethod": [
-          243325,
+          170077,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___U__",
-          96103584
+          97078400
         ]
       },
       {
         "name": "WidthClose",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990810,
-          "instructionHex": "488B1567610E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160610,
+          "instructionHex": "488B15D7CAA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -481,30 +481,30 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990823,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990842,
+        "readCallRva": 187160623,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160642,
         "setterMethod": [
-          243326,
+          170078,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___WidthClose__",
-          114022288
+          97733376
         ]
       },
       {
         "name": "WidthOpen",
         "declaredType": "float[][]",
         "context": {
-          "instructionRva": 204990847,
-          "instructionHex": "488B1542610E05",
-          "usageCellRva": 289819336,
-          "usageRawHex": "3F6E13C000000000",
+          "instructionRva": 187160647,
+          "instructionHex": "488B15B2CAA804",
+          "usageCellRva": 265331456,
+          "usageRawHex": "A31514C000000000",
           "tag": 6,
-          "methodSpecIndex": 636703,
+          "methodSpecIndex": 658129,
           "methodSpec": [
-            550353,
+            458096,
             -1,
-            18835
+            19340
           ],
           "typeName": "MemoryPack.MemoryPackReader",
           "methodName": "ReadArray",
@@ -513,21 +513,21 @@
             "float[]"
           ]
         },
-        "readCallRva": 204990860,
-        "readTargetRva": 99317328,
-        "setterCallRva": 204990879,
+        "readCallRva": 187160660,
+        "readTargetRva": 82987984,
+        "setterCallRva": 187160679,
         "setterMethod": [
-          243327,
+          170079,
           "Beyond.MemoryPack.Beyond_Gameplay_View_LipSync_LipSyncTrack_LipSyncRawDataCriwareForMemoryPack",
           "set___WidthOpen__",
-          111674000
+          85603216
         ]
       }
     ]
   },
   "evidenceBoundary": {
     "direct": "Complete selected channel reader, member count, ordered named setter calls and closed ReadArray<float[]> contexts.",
-    "conditional": "Compatible selected array formatter, initialized metadata and valid reader/output storage; the corpus separately proves fifteen count-framed arrays of six finite floats through physical EOF.",
+    "conditional": "Compatible selected array formatter, initialized metadata and valid reader/output storage; the corpus separately proves fifteen count-framed arrays of six non-NaN floats (finite time, value and weights; finite or infinite tangents) through physical EOF.",
     "unresolved": "Live formatter/provider selection, Keyframe consumer semantics, voice ownership and playback selection."
   }
 }

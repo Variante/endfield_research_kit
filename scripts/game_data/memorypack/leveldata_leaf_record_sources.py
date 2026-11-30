@@ -16,6 +16,8 @@ PLANS={
   ('loopEffectName','string','byte-payload'),('position','UnityEngine.Vector3','unity-vector3-raw12')),
  'Beyond.Gameplay.LevelDataBlackboxGeneralAbilityEntry':(('abilityType','Beyond.GEnums.GeneralAbilityType','scalar32'),
   ('customState','Beyond.Gameplay.GeneralAbilitySystem+AbilityState','scalar32')),
+ 'Beyond.Gameplay.LevelDataBlackboxWonder':(('wonderStage','int','scalar32'),),
+ 'Beyond.Gameplay.PredefinedParamComponent_FormationStake+Slot':(('isLocked','bool','bool-byte'),('selectedFormationId','string','byte-payload')),
  'Beyond.Gameplay.InventoryItemBundle':(('count','int','scalar32'),('id','string','byte-payload')),
  'Beyond.Gameplay.InventoryItemBundleWithInfinite':(('count','int','scalar32'),('id','string','byte-payload'),('infinite','bool','bool-byte')),
  'Beyond.Gameplay.Rectangle2D':(('eulerAngle','UnityEngine.Vector3','unity-vector3-raw12'),('worldPos','UnityEngine.Vector3','unity-vector3-raw12'),

@@ -2,9 +2,9 @@
   "schema": "endfield.dynamic-data-index-native-contract.v1",
   "status": "validated",
   "nativeInputs": {
-    "gameAssemblySha256": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "metadataSha256": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "unityPlayerSha256": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "gameAssemblySha256": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "metadataSha256": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "unityPlayerSha256": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "layout": {
     "gridType": "Beyond.Gameplay.Core.DynamicScene.FBDynamicSceneSingleGrid",
@@ -23,56 +23,56 @@
         "name": "Type",
         "offset": 4,
         "type": "System.Int32",
-        "getterMethodIndex": 94210
+        "getterMethodIndex": 98909
       },
       {
         "name": "Grid",
         "offset": 8,
         "type": "System.UInt32",
-        "getterMethodIndex": 94211
+        "getterMethodIndex": 98910
       },
       {
         "name": "Index",
         "offset": 12,
         "type": "System.Int32",
-        "getterMethodIndex": 94212
+        "getterMethodIndex": 98911
       }
     ],
-    "builderMethodIndex": 94213
+    "builderMethodIndex": 98912
   },
   "methods": [
     {
-      "index": 94210,
+      "index": 98909,
       "type": "Beyond.Gameplay.Core.DynamicScene.FBDynamicSceneDataIndex",
       "method": "get_Type",
       "parameters": [],
       "returnType": "System.Int32",
-      "rva": 88039984,
+      "rva": 69556272,
       "bodyExtent": 538,
-      "bodySha256": "64D576B6501EFEA3AA4C0923C0097126ECA96F43DE5C35C29E32874CADF5E3A6"
+      "bodySha256": "4A734A00BAEE67A5A129E4508D3E74AA76E883D16C3415A84E8EC2FA02FCEED4"
     },
     {
-      "index": 94211,
+      "index": 98910,
       "type": "Beyond.Gameplay.Core.DynamicScene.FBDynamicSceneDataIndex",
       "method": "get_Grid",
       "parameters": [],
       "returnType": "System.UInt32",
-      "rva": 88072352,
-      "bodyExtent": 471,
-      "bodySha256": "F31C60A754F8B9E2AF325077EA6231E9DC7F557C484B61F30D3FB9C6C8056140"
+      "rva": 69556160,
+      "bodyExtent": 97,
+      "bodySha256": "0660A24447D80F7B551B957E744DF36E5D0F45490FBC3067E006CC3039CB8CCA"
     },
     {
-      "index": 94212,
+      "index": 98911,
       "type": "Beyond.Gameplay.Core.DynamicScene.FBDynamicSceneDataIndex",
       "method": "get_Index",
       "parameters": [],
       "returnType": "System.Int32",
-      "rva": 88040528,
+      "rva": 69554400,
       "bodyExtent": 538,
-      "bodySha256": "BF78AAE5834D0D9AB7D98F1C318599D28C1418DFA394E1DD640A39D9DE211B46"
+      "bodySha256": "9D85961F039FE34BDA08757C64AA8D965507A526854CBC87EF1C674E9E094A00"
     },
     {
-      "index": 94213,
+      "index": 98912,
       "type": "Beyond.Gameplay.Core.DynamicScene.FBDynamicSceneDataIndex",
       "method": "CreateFBDynamicSceneDataIndex",
       "parameters": [
@@ -82,10 +82,10 @@
         "System.UInt32",
         "System.Int32"
       ],
-      "returnType": "<type-index:64186>",
-      "rva": 154223116,
+      "returnType": "<type-index:65875>",
+      "rva": 135119312,
       "bodyExtent": 262,
-      "bodySha256": "8C176862131FD700B348EDD634D44AAFDE39356D4414C868ABB2BFFD1C96816F"
+      "bodySha256": "B99E7CEE188B3DF6A62719CC3C070D1B0A1ECC68866F3F3251B487726B8DA529"
     }
   ],
   "evidenceBoundary": {

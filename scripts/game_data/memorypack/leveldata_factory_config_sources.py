@@ -14,9 +14,10 @@ CAP='story-factory-config-graph'
 LIST=lambda name:'System.Collections.Generic.List`1<'+name+'>'
 LEAF_NAMES=tuple(PREFIX+n for n in(
  'LevelDataBlackboxBasic','LevelDataBlackBoxCompleteCondition','LevelDataBlackBoxTaskConfig',
- 'LevelDataBlackBoxIntroEffectConfig','LevelDataBlackboxGeneralAbilityEntry','InventoryItemBundle',
+ 'LevelDataBlackBoxIntroEffectConfig','LevelDataBlackboxGeneralAbilityEntry','LevelDataBlackboxWonder','InventoryItemBundle',
  'InventoryItemBundleWithInfinite','CommonItemBundle','SocialBuildingConfig','HUBSelectorPort',
- 'PredefinedParamComponent_Cache','PredefinedParamComponent_EnvGenWithActivator','PredefinedParamComponent_PowerDiffuser',
+ 'PredefinedParamComponent_Cache','PredefinedParamComponent_EnvGenWithActivator','PredefinedParamComponent_FormationStake+Slot',
+ 'PredefinedParamComponent_PowerDiffuser',
  'PredefinedParamComponent_PowerGate','PredefinedParamComponent_PowerPole','PredefinedParamComponent_PowerPort',
  'PredefinedParamComponent_Selector','PredefinedParamComponent_SewageTreatPlantExport','PredefinedParamComponent_SewageTreatPlantImport',
  'PredefinedParamComponent_TravelPole','PredefinedParamComponent_Valve'))
@@ -31,6 +32,7 @@ PLANS.update({
   ('isSocialBuilding','bool','bool-byte'),('needRepair','bool','bool-byte'),SEQ('repairNeedItem','CommonItemBundle'),REF('socialBuildingConfig','SocialBuildingConfig')),
  R('PredefinedParamComponent_FluidContainer'):(('itemInfinite','bool','bool-byte'),('lockManualInout','bool','bool-byte'),REF('prePlacedItem','CommonItemBundle')),
  R('PredefinedParamComponent_FluidReaction'):(('preFinalCacheUnlock','bool','bool-byte'),STRINGS('visibleFormulas')),
+ R('PredefinedParamComponent_FormationStake'):(STRINGS('selectableFormationIds'),SEQ('slots','PredefinedParamComponent_FormationStake+Slot')),
  R('PredefinedParamComponent_GridBox'):(SEQ('content','CommonItemBundle'),('defaultStorageMode','bool','bool-byte'),('enableAutoTransfer','bool','bool-byte'),('lockManualInOut','bool','bool-byte')),
  R('PredefinedParamComponent_Hub'):(('powerGenerate','int','scalar32'),('powerSaveAmount','int','scalar32'),SEQ('selectors','HUBSelectorPort')),
  R('PredefinedParamComponent_Miner'):(STRINGS('forbiddenMineItems'),),
@@ -40,7 +42,7 @@ PLANS.update({
  R('PredefinedParamComponent_UdPipeLoaderUnloader'):(('connUdPipeNode','string','byte-payload'),REF('container','PredefinedParamComponent_FluidContainer')),
  PREDEFINED:tuple(REF(field,'PredefinedParamComponent_'+suffix)for field,suffix in(
   ('cache','Cache'),('common','Common'),('envGenWithActivator','EnvGenWithActivator'),('fluidContainer','FluidContainer'),
-  ('fluidReaction','FluidReaction'),('gridBox','GridBox'),('hub','Hub'),('miner','Miner'),('powerDiffuser','PowerDiffuser'),
+  ('fluidReaction','FluidReaction'),('formationStake','FormationStake'),('gridBox','GridBox'),('hub','Hub'),('miner','Miner'),('powerDiffuser','PowerDiffuser'),
   ('powerGate','PowerGate'),('powerPole','PowerPole'),('powerPort','PowerPort'),('producer','Producer'),('selector','Selector'),
   ('sewageTreatPlantExport','SewageTreatPlantExport'),('sewageTreatPlantImport','SewageTreatPlantImport'),('sign','Sign'),
   ('travelPole','TravelPole'),('udPipe','UdPipeLoaderUnloader'),('valve','Valve'))),
@@ -61,7 +63,7 @@ PLANS.update({
   REF('equipCraft','LevelDataBlackBoxEquipCraft'),SEQ('extraTask','LevelDataBlackBoxTaskConfig'),SEQ('failTask','LevelDataBlackBoxFailTaskConfig'),
   REF('generalAbility','LevelDataBlackboxGeneralAbility'),REF('introEffect','LevelDataBlackBoxIntroEffectConfig'),REF('inventory','InventoryContentInfo'),
   SEQ('mainTask','LevelDataBlackBoxTaskConfig'),REF('manualCraft','LevelDataBlackBoxManualCraft'),SEQ('predefinedTemplates','PredefinedParamTemplate'),
-  REF('presetBluePrints','LevelDataBlackBoxBluePrint'),REF('statistics','LevelDataBlackBoxStatistics')),
+  REF('presetBluePrints','LevelDataBlackBoxBluePrint'),REF('statistics','LevelDataBlackBoxStatistics'),REF('wonder','LevelDataBlackboxWonder')),
 })
 COLLECTIONS={declared:('string'if kind=='pooled-string-list'else'int'if kind=='int32-list'else declared[len(LIST(''))-1:-1],kind)
  for plan in PLANS.values()for field,declared,kind in plan if kind in('pooled-string-list','int32-list','factory-config-record-list')}

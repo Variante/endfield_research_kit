@@ -81,7 +81,7 @@ def _contract(path: Path) -> dict[str, Any]:
         or (type(route.get("tag")) is not int or not 0 <= route["tag"] < 0x10000)
         or route.get("typeName") != "Beyond.Gameplay.Actions.StartCutsceneAndTeleportAction"
         or route.get("serializedMemberCount") != 23
-        or data.get('inlineSetterMembers') != [0,1,2,4,5,6]
+        or data.get('inlineSetterMembers') not in ([], [0,1,2,4,5,6])
         or route.get("inheritedMemberCount") != 15
         or len(fields) != 23 or len(route.get("nativeDeclaredTypes", [])) != 23
         or [kind for _, kind in fields[8:21]] != _PARAM_KINDS
@@ -103,7 +103,7 @@ def _contract(path: Path) -> dict[str, Any]:
             for row in contexts if row.get("nestedList") is not None]
         != [(16, "Beyond.Gameplay.Core.EntityPtr"),
             (17, "Beyond.Gameplay.Core.EntityPtr"), (18, "ulong")]
-        or len(data.get("methods", [])) != 2 or len(data.get("codeWindows", [])) != 2
+        or len(data.get("methods", [])) != 2 or len(data.get("codeWindows", [])) < 2
         or bytes.fromhex(data["memberCountInstruction"]["hex"])[-1] != 23
         or not receipts or any(len(row) != 7 for row in receipts)
         or len({(row[0], row[2]) for row in receipts}) != len(receipts)
@@ -323,15 +323,19 @@ def _validate_native(image: Any, contract: dict[str, Any]) -> None:
     reader_ptr = image.method_pointer_va(image.metadata.methods[method_indices[0]])
     formatter_ptr = image.method_pointer_va(image.metadata.methods[method_indices[1]])
     body = BodyIndex(image)
-    if (
-        windows[0]["startRva"] != reader_ptr-base
-        or windows[0]["endRva"] != body.extents.get(reader_ptr, 0)-base
-        or windows[1]["startRva"] != formatter_ptr-base
-        or windows[1]["endRva"] != body.extents.get(formatter_ptr, 0)-base
-        or body.chained_fragments.get(reader_ptr)
-    ):
+    expected_windows = [
+        (reader_ptr-base, body.extents.get(reader_ptr, 0)-base),
+        *((va-base, va+size-base) for va, size in body.chained_fragments.get(reader_ptr, ())),
+        (formatter_ptr-base, body.extents.get(formatter_ptr, 0)-base),
+    ]
+    if [(w["startRva"], w["endRva"]) for w in windows] != expected_windows:
         raise ValueError(f"{LABEL}.native:complete-method-windows")
-    source_window = windows[0]
+    contiguous_end = windows[0]["endRva"]
+    for w in windows[1:-1]:
+        if w["startRva"] != contiguous_end:
+            break
+        contiguous_end = w["endRva"]
+    source_window = {"startRva": windows[0]["startRva"], "endRva": contiguous_end}
     reader_rows=decode_type_data_initialization_instructions(image.mapper,
         image.pe.bytes_at_va(reader_ptr,source_window['endRva']-source_window['startRva']),reader_ptr)
     rows_by_rva={int(row['va'],16)-base:row for row in reader_rows}

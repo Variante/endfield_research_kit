@@ -151,7 +151,7 @@ def validate_fields(image,pins,selected):
      typed=typed_source_context(image,setup[:-1],field=member.name,method=method,argument=member.declared_type)
     leaf=dict(status='child-wire-unproved')
     try:
-     native=recorder(target-base,fragments=True)
+     native=None if member.kind=='string' else recorder(target-base,fragments=True)
      if member.kind=='bool':scalar.boolean_source(image,native,offsets,'montage.bool')
      elif member.kind=='scalar32':scalar.integer_source(image,native,offsets,'montage.int')
      elif member.kind=='scalar64':scalar.integer_source(image,native,offsets,'montage.long',width=8)

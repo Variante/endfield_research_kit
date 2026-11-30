@@ -19,17 +19,25 @@ def caller_program(regions,entry,s,*,ff=False):
  g=BytesPath(regions,entry);g.take('48895c2408','4889742418','57','4883ec20')
  flag=g.relative('803d')+1;g.take('00','498bd8','488bfa');g.branch('75',True,1)
  g.take('33f6','488d542438','488bcf','6689742438');g.call(s['header']);g.take('84c0');g.branch('74',ff,1)
- usage=None
+ usage=None;tested=None
  if ff:g.take('488933');g.jump('eb',1)
  else:
-  g.take('0fb7742438','6685f6');g.branch('0f85',False)
+  # legacy tests SI, current tests the movzx-widened ESI: the same zero-extended tag
+  g.take('0fb7742438');tested='esi' if g.bytes.get(g.at)==0x85 else 'si'
+  g.take('85f6' if tested=='esi' else '6685f6');g.branch('0f85',False)
   g.take('488b0b','4885c9');g.branch('74',True,1)
   site=g.at;cell=g.relative('488b15');usage=dict(instruction=site,cell=cell)
   g.take('488bcf');g.call(s['packable']);g.take('488903')
- g.take('488bcb','488b5c2430','488b742440','4883c420','5f')
- if g.relative('e9')!=s['barrier']:raise ValueError(LABEL+'.exact-tail-barrier')
+ g.take('488bcb')
+ if g.bytes.get(g.at)==0xe8:
+  # current: barrier called, short jump back to the shared restore, plain return
+  g.call(s['barrier']);g.jump('eb',1);g.take('488b5c2430','488b742440','4883c420','5f','c3');tail=False
+ else:
+  g.take('488b5c2430','488b742440','4883c420','5f')
+  if g.relative('e9')!=s['barrier']:raise ValueError(LABEL+'.exact-tail-barrier')
+  tail=True
  return dict(selectedBytes=g.seen,initializedFlag=flag,canonicalFF=ff,tag=None if ff else 0,headerTarget=s['header'],
-  childUsage=usage,childTarget=None if ff else s['packable'],tailBarrierTarget=s['barrier'],
+  childUsage=usage,childTarget=None if ff else s['packable'],tailBarrierTarget=s['barrier'],barrierTailJump=tail,
   outputInitiallyNull=not ff,clearedOutputBytes=8 if ff else 0,positiveResultBytes=0 if ff else 8,
   sameReaderAndOutput=True,entryRspRestored=True,nonvolatilesRestored=['rbx','rsi','rdi'],
   normalReturnConditionalOnBarrier=True,existingOutputByrefPathAdmitted=False,concreteChildGrammarAdmitted=False)

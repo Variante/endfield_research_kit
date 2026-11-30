@@ -2,9 +2,9 @@
   "schema": "endfield.levelscript-camera-initial-param-native.v1",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "profile": {
     "fields": [
@@ -48,30 +48,30 @@
       "originalType": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.View.CameraControlStateInitialParam>",
       "wrapperType": "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_View_CameraControlStateInitialParam_ForMemoryPack",
       "window": {
-        "startRva": 80296492,
-        "endRva": 80296607,
-        "sha256": "9A43FD5195CCE54C2446B7DD3A6B9A923228511A8728918709AD28430609EBC0"
+        "startRva": 65323532,
+        "endRva": 65323647,
+        "sha256": "5B40FD1AA18280703A195763029127B05E7466B212D1B85D5F519657F700B7C7"
       },
       "allocation": {
-        "instructionRva": 80296492,
-        "instructionHex": "488B0DC5ECA80B",
-        "usageCellRva": 275916536,
-        "usageRawHex": "F9FC062000000000",
+        "instructionRva": 65323532,
+        "instructionHex": "488B0D5DB22D0B",
+        "usageCellRva": 252867696,
+        "usageRawHex": "9931062000000000",
         "tag": 1,
-        "typeIndex": 228988,
+        "typeIndex": 202956,
         "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.View.CameraControlStateInitialParam>,Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_View_CameraControlStateInitialParam_ForMemoryPack>",
-        "typeRawHex": "5043AB90010000000000150000000000"
+        "typeRawHex": "E0EB3C8F010000000000150000000000"
       },
       "constructor": {
-        "instructionRva": 80296525,
-        "instructionHex": "488B15042AA90B",
-        "usageCellRva": 275932248,
-        "usageRawHex": "99E511C000000000",
+        "instructionRva": 65323565,
+        "instructionHex": "488B1534E22D0B",
+        "usageCellRva": 252879976,
+        "usageRawHex": "377D12C000000000",
         "tag": 6,
-        "methodSpecIndex": 586444,
+        "methodSpecIndex": 605851,
         "methodSpec": [
-          242568,
-          37503,
+          169295,
+          38542,
           -1
         ],
         "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
@@ -83,52 +83,52 @@
         "methodArguments": []
       },
       "key": {
-        "instructionRva": 80296545,
-        "instructionHex": "488B053899A80B",
-        "usageCellRva": 275895200,
-        "usageRawHex": "B3F9014000000000",
+        "instructionRva": 65323585,
+        "instructionHex": "488B0500562D0B",
+        "usageCellRva": 252844104,
+        "usageRawHex": "0107024000000000",
         "tag": 2,
-        "typeIndex": 64729,
+        "typeIndex": 66432,
         "typeName": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.View.CameraControlStateInitialParam>",
-        "typeRawHex": "10CF8C90010000000000150000000000"
+        "typeRawHex": "1067458F010000000000150000000000"
       },
       "actualCalls": {
-        "allocation": 132640,
-        "objectCheck": 12576,
-        "constructor": 929536,
-        "typeFromHandle": 83483248,
-        "registerWrap": 92647504
+        "allocation": 346096,
+        "objectCheck": 14352,
+        "constructor": 915744,
+        "typeFromHandle": 67635216,
+        "registerWrap": 77749584
       },
       "helperMethods": {
         "typeFromHandle": [
-          394692,
+          328300,
           "System.Type",
           "GetTypeFromHandle",
-          83483248
+          67635216
         ],
         "registerWrap": [
-          550270,
+          458013,
           "MemoryPack.MemoryPackFormatterProvider",
           "RegisterWrap",
-          92647504
+          77749584
         ]
       },
       "constructorThunk": {
         "window": {
-          "startRva": 929536,
-          "endRva": 929548,
-          "sha256": "437988EC78A4EE61251520951C2BADE6D4BD1B6B286E37AE8087122173C12DEA"
+          "startRva": 915744,
+          "endRva": 915756,
+          "sha256": "2BC52FB31FBE27E16C068251044E218CBEB7CDD8B619CBB7AF8B0247BEDE4972"
         },
         "context": {
-          "instructionRva": 929536,
-          "instructionHex": "488B1551356410",
-          "usageCellRva": 275932248,
-          "usageRawHex": "99E511C000000000",
+          "instructionRva": 915744,
+          "instructionHex": "488B1541AB040F",
+          "usageCellRva": 252879976,
+          "usageRawHex": "377D12C000000000",
           "tag": 6,
-          "methodSpecIndex": 586444,
+          "methodSpecIndex": 605851,
           "methodSpec": [
-            242568,
-            37503,
+            169295,
+            38542,
             -1
           ],
           "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
@@ -139,7 +139,7 @@
           ],
           "methodArguments": []
         },
-        "sharedTargetRva": 106252544
+        "sharedTargetRva": 89475504
       }
     },
     "composition": {
@@ -147,13 +147,13 @@
         {
           "originalType": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.View.CameraControlStateInitialParam>",
           "wrapperType": "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_View_CameraControlStateInitialParam_ForMemoryPack",
-          "classInstantiation": 37503,
-          "adapterTypeIndex": 228988,
-          "keyTypeIndex": 64729,
-          "constructorMethodSpecIndex": 586444,
+          "classInstantiation": 38542,
+          "adapterTypeIndex": 202956,
+          "keyTypeIndex": 66432,
+          "constructorMethodSpecIndex": 605851,
           "constructorMethodSpec": [
-            242568,
-            37503,
+            169295,
+            38542,
             -1
           ]
         }
@@ -162,19 +162,19 @@
         {
           "originalType": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.View.CameraControlStateInitialParam>",
           "wrapperType": "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_View_CameraControlStateInitialParam_ForMemoryPack",
-          "wrapperDefinition": 56788,
-          "interfaceTypeIndex": 43842,
+          "wrapperDefinition": 32243,
+          "interfaceTypeIndex": 45031,
           "interfaceOffset": 4,
-          "getValueMethodIndex": 307789,
-          "formatterDefinition": 56787,
-          "formatterDeserializeMethodIndex": 307798
+          "getValueMethodIndex": 235895,
+          "formatterDefinition": 32242,
+          "formatterDeserializeMethodIndex": 235904
         }
       ],
       "genericContexts": [
         {
-          "definition": 47356,
+          "definition": 22621,
           "isMethod": false,
-          "token": 33554445,
+          "token": 33554448,
           "image": "MemoryPack.Beyond.dll",
           "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
           "methodName": null,
@@ -184,47 +184,47 @@
             {
               "relativeSlot": 0,
               "moduleEntryIndex": 4,
-              "entryVa": 6705636256,
-              "rawHex": "0300000000000000FCA1748F01000000",
+              "entryVa": 6684459456,
+              "rawHex": "0300000000000000D4E0378E01000000",
               "kind": 3,
-              "index": 173373,
+              "index": 179442,
               "methodSpec": [
-                242564,
-                36751,
+                169291,
+                37788,
                 -1
               ],
               "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
               "methodName": "ReadIsNull",
               "classArguments": [
                 {
-                  "name": "VAR[14700]",
-                  "typePointerVa": 6719547312,
-                  "rawHex": "6C390000000000000000130000000000",
+                  "name": "VAR[15534]",
+                  "typePointerVa": 6696334576,
+                  "rawHex": "AE3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14700,
-                    "parameterOffset": 54078904,
-                    "parameterRawHex": "161000005F928F000000000000000000",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15534,
+                    "parameterOffset": 47551936,
+                    "parameterRawHex": "F9100000129886000000000000000000",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 0,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                   }
                 },
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -236,50 +236,50 @@
             {
               "relativeSlot": 1,
               "moduleEntryIndex": 5,
-              "entryVa": 6705636272,
-              "rawHex": "0200000000000000F0A1748F01000000",
+              "entryVa": 6684459472,
+              "rawHex": "0200000000000000D0E0378E01000000",
               "kind": 2,
-              "index": 228236,
+              "index": 202202,
               "type": {
-                "name": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<VAR[14700],VAR[14701]>",
-                "typePointerVa": 6704834216,
-                "rawHex": "C86E1491010000000000150000000000",
+                "name": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<VAR[15534],VAR[15535]>",
+                "typePointerVa": 6684074072,
+                "rawHex": "3837A58F010000000000150000000000",
                 "definition": {
                   "name": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
-                  "typePointerVa": 6719765680,
-                  "rawHex": "FCB80000000000000000120000000000"
+                  "typePointerVa": 6697504320,
+                  "rawHex": "5D580000000000000000120000000000"
                 },
-                "classInstantiationIndex": 36751,
+                "classInstantiationIndex": 37788,
                 "classArguments": [
                   {
-                    "name": "VAR[14700]",
-                    "typePointerVa": 6719547312,
-                    "rawHex": "6C390000000000000000130000000000",
+                    "name": "VAR[15534]",
+                    "typePointerVa": 6696334576,
+                    "rawHex": "AE3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14700,
-                      "parameterOffset": 54078904,
-                      "parameterRawHex": "161000005F928F000000000000000000",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15534,
+                      "parameterOffset": 47551936,
+                      "parameterRawHex": "F9100000129886000000000000000000",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 0,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                     }
                   },
                   {
-                    "name": "VAR[14701]",
-                    "typePointerVa": 6721801952,
-                    "rawHex": "6D390000000000000000130000000000",
+                    "name": "VAR[15535]",
+                    "typePointerVa": 6697975392,
+                    "rawHex": "AF3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14701,
-                      "parameterOffset": 54078920,
-                      "parameterRawHex": "1610000069928F00D901020001000400",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15535,
+                      "parameterOffset": 47551952,
+                      "parameterRawHex": "F91000001C9886007D03020001000400",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 1,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -287,38 +287,38 @@
                   }
                 ]
               },
-              "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<VAR[14700],VAR[14701]>"
+              "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2<VAR[15534],VAR[15535]>"
             },
             {
               "relativeSlot": 2,
               "moduleEntryIndex": 6,
-              "entryVa": 6705636288,
-              "rawHex": "0200000000000000D844748F01000000",
+              "entryVa": 6684459488,
+              "rawHex": "020000000000000040F4388E01000000",
               "kind": 2,
-              "index": 57267,
+              "index": 58800,
               "type": {
-                "name": "MemoryPack.MemoryPackFormatter`1<VAR[14700]>",
-                "typePointerVa": 6704607432,
-                "rawHex": "B05E9090010000000000150000000000",
+                "name": "MemoryPack.MemoryPackFormatter`1<VAR[15534]>",
+                "typePointerVa": 6681348496,
+                "rawHex": "9064498F010000000000150000000000",
                 "definition": {
                   "name": "MemoryPack.MemoryPackFormatter`1",
-                  "typePointerVa": 6719626848,
-                  "rawHex": "82540100000000000000120000000000"
+                  "typePointerVa": 6697359232,
+                  "rawHex": "AEE20000000000000000120000000000"
                 },
-                "classInstantiationIndex": 11908,
+                "classInstantiationIndex": 12243,
                 "classArguments": [
                   {
-                    "name": "VAR[14700]",
-                    "typePointerVa": 6719547312,
-                    "rawHex": "6C390000000000000000130000000000",
+                    "name": "VAR[15534]",
+                    "typePointerVa": 6696334576,
+                    "rawHex": "AE3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14700,
-                      "parameterOffset": 54078904,
-                      "parameterRawHex": "161000005F928F000000000000000000",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15534,
+                      "parameterOffset": 47551936,
+                      "parameterRawHex": "F9100000129886000000000000000000",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 0,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -326,52 +326,52 @@
                   }
                 ]
               },
-              "typeName": "MemoryPack.MemoryPackFormatter`1<VAR[14700]>"
+              "typeName": "MemoryPack.MemoryPackFormatter`1<VAR[15534]>"
             },
             {
               "relativeSlot": 3,
               "moduleEntryIndex": 7,
-              "entryVa": 6705636304,
-              "rawHex": "030000000000000038A2748F01000000",
+              "entryVa": 6684459504,
+              "rawHex": "0300000000000000C8E0378E01000000",
               "kind": 3,
-              "index": 173372,
+              "index": 179441,
               "methodSpec": [
-                242566,
-                36751,
+                169293,
+                37788,
                 -1
               ],
               "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2",
               "methodName": "DeserializeNotNull",
               "classArguments": [
                 {
-                  "name": "VAR[14700]",
-                  "typePointerVa": 6719547312,
-                  "rawHex": "6C390000000000000000130000000000",
+                  "name": "VAR[15534]",
+                  "typePointerVa": 6696334576,
+                  "rawHex": "AE3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14700,
-                    "parameterOffset": 54078904,
-                    "parameterRawHex": "161000005F928F000000000000000000",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15534,
+                    "parameterOffset": 47551936,
+                    "parameterRawHex": "F9100000129886000000000000000000",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 0,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                   }
                 },
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -383,31 +383,31 @@
             {
               "relativeSlot": 4,
               "moduleEntryIndex": 8,
-              "entryVa": 6705636320,
-              "rawHex": "0300000000000000F445748F01000000",
+              "entryVa": 6684459520,
+              "rawHex": "03000000000000005002398E01000000",
               "kind": 3,
-              "index": 535206,
+              "index": 553423,
               "methodSpec": [
-                550278,
+                458021,
                 -1,
-                42193
+                43357
               ],
               "typeName": "MemoryPack.MemoryPackFormatterProvider",
               "methodName": "GetFormatter",
               "classArguments": [],
               "methodArguments": [
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -418,33 +418,33 @@
             {
               "relativeSlot": 5,
               "moduleEntryIndex": 9,
-              "entryVa": 6705636336,
-              "rawHex": "02000000000000003045748F01000000",
+              "entryVa": 6684459536,
+              "rawHex": "020000000000000008F4388E01000000",
               "kind": 2,
-              "index": 237042,
+              "index": 211251,
               "type": {
-                "name": "MemoryPack.MemoryPackFormatter`1<VAR[14701]>",
-                "typePointerVa": 6705281192,
-                "rawHex": "58A61291010000000000150000000000",
+                "name": "MemoryPack.MemoryPackFormatter`1<VAR[15535]>",
+                "typePointerVa": 6683940632,
+                "rawHex": "887CA38F010000000000150000000000",
                 "definition": {
                   "name": "MemoryPack.MemoryPackFormatter`1",
-                  "typePointerVa": 6719626848,
-                  "rawHex": "82540100000000000000120000000000"
+                  "typePointerVa": 6697359232,
+                  "rawHex": "AEE20000000000000000120000000000"
                 },
-                "classInstantiationIndex": 42193,
+                "classInstantiationIndex": 43357,
                 "classArguments": [
                   {
-                    "name": "VAR[14701]",
-                    "typePointerVa": 6721801952,
-                    "rawHex": "6D390000000000000000130000000000",
+                    "name": "VAR[15535]",
+                    "typePointerVa": 6697975392,
+                    "rawHex": "AF3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14701,
-                      "parameterOffset": 54078920,
-                      "parameterRawHex": "1610000069928F00D901020001000400",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15535,
+                      "parameterOffset": 47551952,
+                      "parameterRawHex": "F91000001C9886007D03020001000400",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 1,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -452,35 +452,35 @@
                   }
                 ]
               },
-              "typeName": "MemoryPack.MemoryPackFormatter`1<VAR[14701]>"
+              "typeName": "MemoryPack.MemoryPackFormatter`1<VAR[15535]>"
             },
             {
               "relativeSlot": 6,
               "moduleEntryIndex": 10,
-              "entryVa": 6705636352,
-              "rawHex": "0300000000000000CC46748F01000000",
+              "entryVa": 6684459552,
+              "rawHex": "03000000000000008CFA388E01000000",
               "kind": 3,
-              "index": 291790,
+              "index": 302327,
               "methodSpec": [
-                550292,
-                42193,
+                458035,
+                43357,
                 -1
               ],
               "typeName": "MemoryPack.MemoryPackFormatter`1",
               "methodName": "Deserialize",
               "classArguments": [
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -492,59 +492,59 @@
             {
               "relativeSlot": 7,
               "moduleEntryIndex": 11,
-              "entryVa": 6705636368,
-              "rawHex": "0200000000000000D8F6738F01000000",
+              "entryVa": 6684459568,
+              "rawHex": "02000000000000002C8A388E01000000",
               "kind": 2,
-              "index": 10895,
+              "index": 11198,
               "type": {
-                "name": "VAR[14701]",
-                "typePointerVa": 6721801952,
-                "rawHex": "6D390000000000000000130000000000",
+                "name": "VAR[15535]",
+                "typePointerVa": 6697975392,
+                "rawHex": "AF3C0000000000000000130000000000",
                 "parameterOwner": {
-                  "parameterIndex": 14701,
-                  "parameterOffset": 54078920,
-                  "parameterRawHex": "1610000069928F00D901020001000400",
-                  "containerIndex": 4118,
-                  "containerOffset": 54328796,
-                  "containerRawHex": "FCB8000002000000000000006C390000",
-                  "typeIndex": 47356,
+                  "parameterIndex": 15535,
+                  "parameterOffset": 47551952,
+                  "parameterRawHex": "F91000001C9886007D03020001000400",
+                  "containerIndex": 4345,
+                  "containerOffset": 47806772,
+                  "containerRawHex": "5D5800000200000000000000AE3C0000",
+                  "typeIndex": 22621,
                   "ordinal": 1,
                   "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                   "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                 }
               },
-              "typeName": "VAR[14701]"
+              "typeName": "VAR[15535]"
             },
             {
               "relativeSlot": 8,
               "moduleEntryIndex": 12,
-              "entryVa": 6705636384,
-              "rawHex": "0200000000000000486A748F01000000",
+              "entryVa": 6684459584,
+              "rawHex": "020000000000000048C3378E01000000",
               "kind": 2,
-              "index": 43087,
+              "index": 44274,
               "type": {
-                "name": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1<VAR[14700]>",
-                "typePointerVa": 6703951720,
-                "rawHex": "48200D91010000000000150000000000",
+                "name": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1<VAR[15534]>",
+                "typePointerVa": 6684094712,
+                "rawHex": "E8C1AD8F010000000000150000000000",
                 "definition": {
                   "name": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1",
-                  "typePointerVa": 6719705136,
-                  "rawHex": "54EC0000000000000000120000000000"
+                  "typePointerVa": 6697449712,
+                  "rawHex": "CF8D0000000000000000120000000000"
                 },
-                "classInstantiationIndex": 11908,
+                "classInstantiationIndex": 12243,
                 "classArguments": [
                   {
-                    "name": "VAR[14700]",
-                    "typePointerVa": 6719547312,
-                    "rawHex": "6C390000000000000000130000000000",
+                    "name": "VAR[15534]",
+                    "typePointerVa": 6696334576,
+                    "rawHex": "AE3C0000000000000000130000000000",
                     "parameterOwner": {
-                      "parameterIndex": 14700,
-                      "parameterOffset": 54078904,
-                      "parameterRawHex": "161000005F928F000000000000000000",
-                      "containerIndex": 4118,
-                      "containerOffset": 54328796,
-                      "containerRawHex": "FCB8000002000000000000006C390000",
-                      "typeIndex": 47356,
+                      "parameterIndex": 15534,
+                      "parameterOffset": 47551936,
+                      "parameterRawHex": "F9100000129886000000000000000000",
+                      "containerIndex": 4345,
+                      "containerOffset": 47806772,
+                      "containerRawHex": "5D5800000200000000000000AE3C0000",
+                      "typeIndex": 22621,
                       "ordinal": 0,
                       "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                       "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -552,35 +552,35 @@
                   }
                 ]
               },
-              "typeName": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1<VAR[14700]>"
+              "typeName": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1<VAR[15534]>"
             },
             {
               "relativeSlot": 9,
               "moduleEntryIndex": 13,
-              "entryVa": 6705636400,
-              "rawHex": "03000000000000004C6A748F01000000",
+              "entryVa": 6684459600,
+              "rawHex": "030000000000000028C3378E01000000",
               "kind": 3,
-              "index": 181723,
+              "index": 188248,
               "methodSpec": [
-                359790,
-                11908,
+                298646,
+                12243,
                 -1
               ],
               "typeName": "Beyond.MemoryPack.IMemoryPackDeSerializeWrapper`1",
               "methodName": "GetValue",
               "classArguments": [
                 {
-                  "name": "VAR[14700]",
-                  "typePointerVa": 6719547312,
-                  "rawHex": "6C390000000000000000130000000000",
+                  "name": "VAR[15534]",
+                  "typePointerVa": 6696334576,
+                  "rawHex": "AE3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14700,
-                    "parameterOffset": 54078904,
-                    "parameterRawHex": "161000005F928F000000000000000000",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15534,
+                    "parameterOffset": 47551936,
+                    "parameterRawHex": "F9100000129886000000000000000000",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 0,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -592,57 +592,57 @@
             {
               "relativeSlot": 10,
               "moduleEntryIndex": 14,
-              "entryVa": 6705636416,
-              "rawHex": "0100000000000000D8F6738F01000000",
+              "entryVa": 6684459616,
+              "rawHex": "01000000000000002C8A388E01000000",
               "kind": 1,
-              "index": 10895,
+              "index": 11198,
               "type": {
-                "name": "VAR[14701]",
-                "typePointerVa": 6721801952,
-                "rawHex": "6D390000000000000000130000000000",
+                "name": "VAR[15535]",
+                "typePointerVa": 6697975392,
+                "rawHex": "AF3C0000000000000000130000000000",
                 "parameterOwner": {
-                  "parameterIndex": 14701,
-                  "parameterOffset": 54078920,
-                  "parameterRawHex": "1610000069928F00D901020001000400",
-                  "containerIndex": 4118,
-                  "containerOffset": 54328796,
-                  "containerRawHex": "FCB8000002000000000000006C390000",
-                  "typeIndex": 47356,
+                  "parameterIndex": 15535,
+                  "parameterOffset": 47551952,
+                  "parameterRawHex": "F91000001C9886007D03020001000400",
+                  "containerIndex": 4345,
+                  "containerOffset": 47806772,
+                  "containerRawHex": "5D5800000200000000000000AE3C0000",
+                  "typeIndex": 22621,
                   "ordinal": 1,
                   "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                   "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
                 }
               },
-              "typeName": "VAR[14701]"
+              "typeName": "VAR[15535]"
             },
             {
               "relativeSlot": 11,
               "moduleEntryIndex": 15,
-              "entryVa": 6705636432,
-              "rawHex": "03000000000000005C3F758F01000000",
+              "entryVa": 6684459632,
+              "rawHex": "03000000000000002029388E01000000",
               "kind": 3,
-              "index": 475898,
+              "index": 491852,
               "methodSpec": [
-                395375,
+                328982,
                 -1,
-                42193
+                43357
               ],
               "typeName": "System.Activator",
               "methodName": "CreateInstance",
               "classArguments": [],
               "methodArguments": [
                 {
-                  "name": "VAR[14701]",
-                  "typePointerVa": 6721801952,
-                  "rawHex": "6D390000000000000000130000000000",
+                  "name": "VAR[15535]",
+                  "typePointerVa": 6697975392,
+                  "rawHex": "AF3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14701,
-                    "parameterOffset": 54078920,
-                    "parameterRawHex": "1610000069928F00D901020001000400",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15535,
+                    "parameterOffset": 47551952,
+                    "parameterRawHex": "F91000001C9886007D03020001000400",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 1,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -653,30 +653,30 @@
             {
               "relativeSlot": 12,
               "moduleEntryIndex": 16,
-              "entryVa": 6705636448,
-              "rawHex": "03000000000000004046748F01000000",
+              "entryVa": 6684459648,
+              "rawHex": "0300000000000000E0FD388E01000000",
               "kind": 3,
-              "index": 291763,
+              "index": 302300,
               "methodSpec": [
-                550294,
-                11908,
+                458037,
+                12243,
                 -1
               ],
               "typeName": "MemoryPack.MemoryPackFormatter`1",
               "methodName": ".ctor",
               "classArguments": [
                 {
-                  "name": "VAR[14700]",
-                  "typePointerVa": 6719547312,
-                  "rawHex": "6C390000000000000000130000000000",
+                  "name": "VAR[15534]",
+                  "typePointerVa": 6696334576,
+                  "rawHex": "AE3C0000000000000000130000000000",
                   "parameterOwner": {
-                    "parameterIndex": 14700,
-                    "parameterOffset": 54078904,
-                    "parameterRawHex": "161000005F928F000000000000000000",
-                    "containerIndex": 4118,
-                    "containerOffset": 54328796,
-                    "containerRawHex": "FCB8000002000000000000006C390000",
-                    "typeIndex": 47356,
+                    "parameterIndex": 15534,
+                    "parameterOffset": 47551936,
+                    "parameterRawHex": "F9100000129886000000000000000000",
+                    "containerIndex": 4345,
+                    "containerOffset": 47806772,
+                    "containerRawHex": "5D5800000200000000000000AE3C0000",
+                    "typeIndex": 22621,
                     "ordinal": 0,
                     "boundary": "Exact reciprocal identity only; constraints and names remain uninterpreted.",
                     "typeName": "Beyond.MemoryPack.GenericMemoryPackFormatter`2"
@@ -690,28 +690,28 @@
       ],
       "methods": [
         [
-          307789,
+          235895,
           "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_View_CameraControlStateInitialParam_ForMemoryPack",
           "GetValue",
-          43147504
+          58755488
         ],
         [
-          307798,
+          235904,
           "Beyond.MemoryPack.Beyond_Gameplay_Actions_Param_Beyond_Gameplay_View_CameraControlStateInitialParam_ForMemoryPack+Beyond_Gameplay_Actions_Param_Beyond_Gameplay_View_CameraControlStateInitialParam_ForMemoryPackFormatter",
           "Deserialize",
-          102092672
+          84850608
         ]
       ],
       "codeWindows": [
         {
-          "startRva": 43147504,
-          "endRva": 43147509,
+          "startRva": 58755488,
+          "endRva": 58755493,
           "sha256": "01B97D2DA374096B4359DFB781DA44EA9EB61BA0541DE9F2D557CFAD9ADEF8D3"
         },
         {
-          "startRva": 102092672,
-          "endRva": 102092765,
-          "sha256": "08FFFE527AB4DA73EED215FD17BA150372C575DE00E7170F02BFFD3B6CDABF0C"
+          "startRva": 84850608,
+          "endRva": 84850701,
+          "sha256": "0CECA0BC5D55659C24369A8226DC454F39752DDC26459B0CB5B3A277CB5EAC3D"
         }
       ]
     }
@@ -758,440 +758,440 @@
     "marshalledSize": 28,
     "ownedMethods": {
       ".ctor": {
-        "methodIndex": 307786,
-        "pointerRva": 117231360,
+        "methodIndex": 235892,
+        "pointerRva": 100797920,
         "window": {
-          "startRva": 117231360,
-          "endRva": 117231459,
-          "sha256": "69C81381FB0F3D1F134AF1841E260DCD08FF38A477996CE2F32DEEB16B45BD36"
+          "startRva": 100797920,
+          "endRva": 100798019,
+          "sha256": "E3FC28795A856B8FF2E5B5403756E887A27BC8643711722D012923F9B0FAD86F"
         },
         "instructions": [
           [
-            117231360,
+            100797920,
             "4053"
           ],
           [
-            117231362,
+            100797922,
             "4883EC20"
           ],
           [
-            117231366,
-            "803DB60B760A00"
+            100797926,
+            "803D4E38050A00"
           ],
           [
-            117231373,
+            100797933,
             "488BD9"
           ],
           [
-            117231376,
+            100797936,
             "742A"
           ],
           [
-            117231378,
-            "488B0D677C7709"
+            100797938,
+            "488B0D97781F09"
           ],
           [
-            117231385,
-            "E8F28E04F9"
+            100797945,
+            "E8922BFFF9"
           ],
           [
-            117231390,
+            100797950,
             "4885C0"
           ],
           [
-            117231393,
+            100797953,
             "743A"
           ],
           [
-            117231395,
+            100797955,
             "C74038FFFFFFFF"
           ],
           [
-            117231402,
+            100797962,
             "488D4B10"
           ],
           [
-            117231406,
+            100797966,
             "48894310"
           ],
           [
-            117231410,
+            100797970,
             "4883C420"
           ],
           [
-            117231414,
+            100797974,
             "5B"
           ],
           [
-            117231415,
-            "E9247413F9"
+            100797975,
+            "E97439FFF9"
           ],
           [
-            117231420,
-            "488D0D357C7709"
+            100797980,
+            "488D0D75781F09"
           ],
           [
-            117231427,
-            "E8584507F9"
+            100797987,
+            "E8482F02FA"
           ],
           [
-            117231432,
-            "488D0D317C7709"
+            100797992,
+            "488D0D61781F09"
           ],
           [
-            117231439,
-            "E84C4507F9"
+            100797999,
+            "E83C2F02FA"
           ],
           [
-            117231444,
-            "C605680B760A01"
+            100798004,
+            "C6050038050A01"
           ],
           [
-            117231451,
+            100798011,
             "EBB5"
           ],
           [
-            117231453,
-            "E8DE1911F9"
+            100798013,
+            "E8924EB7FA"
           ],
           [
-            117231458,
+            100798018,
             "CC"
           ]
         ]
       },
       "CreateInstance": {
-        "methodIndex": 307790,
-        "pointerRva": 210152480,
+        "methodIndex": 235896,
+        "pointerRva": 192458600,
         "window": {
-          "startRva": 210152480,
-          "endRva": 210152577,
-          "sha256": "1C21BBAA5E9EC9A6C269103C96329AF63F33E155E882CC3A5B2E352EF05CE0F6"
+          "startRva": 192458600,
+          "endRva": 192458697,
+          "sha256": "CF65265759BDC033425966CD4561B7BB992B653E012DF1394DE9ADDEC226A705"
         },
         "instructions": [
           [
-            210152480,
+            192458600,
             "4053"
           ],
           [
-            210152482,
+            192458602,
             "4883EC20"
           ],
           [
-            210152486,
-            "803D1928EF0400"
+            192458606,
+            "803DD485910400"
           ],
           [
-            210152493,
+            192458613,
             "488BD9"
           ],
           [
-            210152496,
+            192458616,
             "751F"
           ],
           [
-            210152498,
-            "488D0D3F9FED03"
+            192458618,
+            "488D0D17D7A803"
           ],
           [
-            210152505,
-            "E862687DF3"
+            192458625,
+            "E8EA8D8BF4"
           ],
           [
-            210152510,
-            "488D0D3B9FED03"
+            192458630,
+            "488D0D03D7A803"
           ],
           [
-            210152517,
-            "E856687DF3"
+            192458637,
+            "E8DE8D8BF4"
           ],
           [
-            210152522,
-            "C605F527EF0401"
+            192458642,
+            "C605B085910401"
           ],
           [
-            210152529,
-            "488B0D289FED03"
+            192458649,
+            "488B0DF0D6A803"
           ],
           [
-            210152536,
-            "E8B3B17AF3"
+            192458656,
+            "E8EB8988F4"
           ],
           [
-            210152541,
+            192458661,
             "4885C0"
           ],
           [
-            210152544,
+            192458664,
             "7506"
           ],
           [
-            210152546,
-            "E8D93C87F3"
+            192458666,
+            "E825AD40F5"
           ],
           [
-            210152551,
+            192458671,
             "CC"
           ],
           [
-            210152552,
+            192458672,
             "C74038FFFFFFFF"
           ],
           [
-            210152559,
+            192458679,
             "488D4B10"
           ],
           [
-            210152563,
+            192458683,
             "48894310"
           ],
           [
-            210152567,
+            192458687,
             "4883C420"
           ],
           [
-            210152571,
+            192458691,
             "5B"
           ],
           [
-            210152572,
-            "E9DF9689F3"
+            192458692,
+            "E9C79788F4"
           ]
         ]
       },
       "GetValue": {
-        "methodIndex": 307789,
-        "pointerRva": 43147504,
+        "methodIndex": 235895,
+        "pointerRva": 58755488,
         "window": {
-          "startRva": 43147504,
-          "endRva": 43147509,
+          "startRva": 58755488,
+          "endRva": 58755493,
           "sha256": "01B97D2DA374096B4359DFB781DA44EA9EB61BA0541DE9F2D557CFAD9ADEF8D3"
         },
         "instructions": [
           [
-            43147504,
+            58755488,
             "488B4110"
           ],
           [
-            43147508,
+            58755492,
             "C3"
           ]
         ]
       },
       "set___constValue__": {
-        "methodIndex": 307791,
-        "pointerRva": 126072988,
+        "methodIndex": 235897,
+        "pointerRva": 108464884,
         "window": {
-          "startRva": 126072988,
-          "endRva": 126073029,
-          "sha256": "6C5E9B7D272087C9CC3B2BA98863B1EE0C1DE8D9EA284627AFB757E6414EF865"
+          "startRva": 108464884,
+          "endRva": 108464925,
+          "sha256": "F29D5F99C1F7E609C5BE217924D0F73D0A149B19995716AEFCA87AAB4E0EA4DF"
         },
         "instructions": [
           [
-            126072988,
+            108464884,
             "4883EC28"
           ],
           [
-            126072992,
+            108464888,
             "488B4110"
           ],
           [
-            126072996,
+            108464892,
             "4885C0"
           ],
           [
-            126072999,
+            108464895,
             "7506"
           ],
           [
-            126073001,
-            "E892308AF8"
+            108464897,
+            "E8CE5142FA"
           ],
           [
-            126073006,
+            108464902,
             "CC"
           ],
           [
-            126073007,
+            108464903,
             "0F1002"
           ],
           [
-            126073010,
+            108464906,
             "F20F104A10"
           ],
           [
-            126073015,
+            108464911,
             "0F114020"
           ],
           [
-            126073019,
+            108464915,
             "F20F114830"
           ],
           [
-            126073024,
+            108464920,
             "4883C428"
           ],
           [
-            126073028,
+            108464924,
             "C3"
           ]
         ]
       },
       "set___idRef__": {
-        "methodIndex": 307792,
-        "pointerRva": 126061272,
+        "methodIndex": 235898,
+        "pointerRva": 108451340,
         "window": {
-          "startRva": 126061272,
-          "endRva": 126061299,
-          "sha256": "5E4936FE58C7AF5C89457E420D7BE0AB7C2642832C48C812B86CBDC6E3A943C8"
+          "startRva": 108451340,
+          "endRva": 108451367,
+          "sha256": "F53577D79346889C6DA00BCCAAC18D8E7C533D2659B2B5485CFB05664F82955D"
         },
         "instructions": [
           [
-            126061272,
+            108451340,
             "4883EC28"
           ],
           [
-            126061276,
+            108451344,
             "488B4110"
           ],
           [
-            126061280,
+            108451348,
             "4885C0"
           ],
           [
-            126061283,
+            108451351,
             "7506"
           ],
           [
-            126061285,
-            "E8565E8AF8"
+            108451353,
+            "E8B68642FA"
           ],
           [
-            126061290,
+            108451358,
             "CC"
           ],
           [
-            126061291,
+            108451359,
             "895038"
           ],
           [
-            126061294,
+            108451362,
             "4883C428"
           ],
           [
-            126061298,
+            108451366,
             "C3"
           ]
         ]
       },
       "set___paramSource__": {
-        "methodIndex": 307793,
-        "pointerRva": 126046456,
+        "methodIndex": 235899,
+        "pointerRva": 108442616,
         "window": {
-          "startRva": 126046456,
-          "endRva": 126046483,
-          "sha256": "DC6B41838B5D15D97654EEA8C298225F58B42B73007367EDC36F11CDF19F0932"
+          "startRva": 108442616,
+          "endRva": 108442643,
+          "sha256": "95CAC2026501A3A20DC57BB5516D95FAB0D7FC5D512F1E3F2938985D36968717"
         },
         "instructions": [
           [
-            126046456,
+            108442616,
             "4883EC28"
           ],
           [
-            126046460,
+            108442620,
             "488B4110"
           ],
           [
-            126046464,
+            108442624,
             "4885C0"
           ],
           [
-            126046467,
+            108442627,
             "7506"
           ],
           [
-            126046469,
-            "E836988AF8"
+            108442629,
+            "E8CAA842FA"
           ],
           [
-            126046474,
+            108442634,
             "CC"
           ],
           [
-            126046475,
+            108442635,
             "895010"
           ],
           [
-            126046478,
+            108442638,
             "4883C428"
           ],
           [
-            126046482,
+            108442642,
             "C3"
           ]
         ]
       },
       "set___path__": {
-        "methodIndex": 307794,
-        "pointerRva": 85897088,
+        "methodIndex": 235900,
+        "pointerRva": 71194976,
         "window": {
-          "startRva": 85897088,
-          "endRva": 85897124,
-          "sha256": "CE85982081BE3B661C6213E5F4306CF41CD2C51D86F020418D02E97689C6B43C"
+          "startRva": 71194976,
+          "endRva": 71195012,
+          "sha256": "FF40BDC52B83E2D19A4B670420359A8572CFEE4BB4BA192E440454BDD0C61EE8"
         },
         "instructions": [
           [
-            85897088,
+            71194976,
             "4883EC28"
           ],
           [
-            85897092,
+            71194980,
             "488B4910"
           ],
           [
-            85897096,
+            71194984,
             "4885C9"
           ],
           [
-            85897099,
+            71194987,
             "7411"
           ],
           [
-            85897101,
+            71194989,
             "48895118"
           ],
           [
-            85897105,
+            71194993,
             "4883C118"
           ],
           [
-            85897109,
+            71194997,
             "4883C428"
           ],
           [
-            85897113,
-            "E9C293F1FA"
+            71195001,
+            "E912EEC2FB"
           ],
           [
-            85897118,
-            "E89D39EFFA"
+            71195006,
+            "E851037BFC"
           ],
           [
-            85897123,
+            71195011,
             "CC"
           ]
         ]
       }
     },
     "allocation": {
-      "instructionRva": 117231378,
-      "instructionHex": "488B0D677C7709",
-      "usageCellRva": 276056960,
-      "usageRawHex": "B3F9012000000000",
+      "instructionRva": 100797938,
+      "instructionHex": "488B0D97781F09",
+      "usageCellRva": 253855376,
+      "usageRawHex": "0107022000000000",
       "tag": 1,
-      "typeIndex": 64729,
+      "typeIndex": 66432,
       "typeName": "Beyond.Gameplay.Actions.Param`1<Beyond.Gameplay.View.CameraControlStateInitialParam>",
-      "typeRawHex": "10CF8C90010000000000150000000000"
+      "typeRawHex": "1067458F010000000000150000000000"
     },
     "slots": {
       "idRef": 56,
@@ -1201,406 +1201,406 @@
     },
     "readerWindows": [
       {
-        "startRva": 102092320,
-        "endRva": 102092375,
-        "sha256": "84724038009AFEA27CFBE7179F77D29ADCB45FCE9944D046CD0184C6D5BA0E15"
+        "startRva": 84850704,
+        "endRva": 84850759,
+        "sha256": "1D789EA8458910E5D334D70531118755E159D54B6BE2A2C141549937E41C612D"
       },
       {
-        "startRva": 102092375,
-        "endRva": 102092585,
-        "sha256": "2A565313FB87FC26F019B0DF700FF18D6A95B787CDB7A14F5250CA88C2720C9F"
+        "startRva": 84850759,
+        "endRva": 84850969,
+        "sha256": "EC2FBE3FED35320F7AE31601D9BAF27094B4C2427155A7E6C88193D7CC295065"
       },
       {
-        "startRva": 102092585,
-        "endRva": 102092596,
+        "startRva": 84850969,
+        "endRva": 84850980,
         "sha256": "036EA2B84AA465695DA1C7E6D61B70EEA91754445FC83EF49EE9390BACA62AEA"
       },
       {
-        "startRva": 102092596,
-        "endRva": 102092602,
-        "sha256": "C9BB77616A6F08F46219D280F72B2C963DDE33F8A91F3437F4774DB920CF512A"
+        "startRva": 84850980,
+        "endRva": 84850986,
+        "sha256": "D135607854178C6F0C6FD0E099CC74AE44DC1AF1E820B9C39C14096A6E90F761"
       },
       {
-        "startRva": 102092602,
-        "endRva": 102092662,
-        "sha256": "2F0EF8EC59A098DC617A5ED164D112A460B1730E5A88B2DF47AC04D6D7101800"
+        "startRva": 84850986,
+        "endRva": 84851046,
+        "sha256": "1EC7635C2FD182640D9311EE93481DFEE70D31D586ACF53ACB0473E13CE0FA44"
       },
       {
-        "startRva": 124287334,
-        "endRva": 124287463,
-        "sha256": "3F866146ACDFFFF0266EF6C622EAECAA2FC8827543D98CAF8143EEBE0EAAF525"
+        "startRva": 106469702,
+        "endRva": 106469831,
+        "sha256": "F8F7D763788F63EE1F9136D91B954A94A561085767C2C8D39CCAEC9772F15DB8"
       },
       {
-        "startRva": 124287463,
-        "endRva": 124287484,
-        "sha256": "F83BD57458945058D316486BD3284660EAF70557004D8604284E9AEE00B90E26"
+        "startRva": 106469831,
+        "endRva": 106469852,
+        "sha256": "AF30A4F9CE67A8E0443D588A3B62202A04DF9932F5F4B7AA40D673F1FC7B3AC0"
       }
     ],
     "paths": [
       {
         "selectedBytes": [
           [
-            6544543264,
+            6527301648,
             "48895c2418"
           ],
           [
-            6544543269,
+            6527301653,
             "57"
           ],
           [
-            6544543270,
+            6527301654,
             "4883ec30"
           ],
           [
-            6544543274,
+            6527301658,
             "803d"
           ],
           [
-            6544543276,
-            "940c5d0b"
+            6527301660,
+            "1c8ef80a"
           ],
           [
-            6544543280,
+            6527301664,
             "00"
           ],
           [
-            6544543281,
+            6527301665,
             "488bfa"
           ],
           [
-            6544543284,
+            6527301668,
             "488bd9"
           ],
           [
-            6544543287,
+            6527301671,
             "0f84"
           ],
           [
-            6544543289,
+            6527301673,
             "fd000000"
           ],
           [
-            6544543293,
+            6527301677,
             "488d542440"
           ],
           [
-            6544543298,
+            6527301682,
             "c644244000"
           ],
           [
-            6544543303,
+            6527301687,
             "488bcb"
           ],
           [
-            6544543306,
+            6527301690,
             "e8"
           ],
           [
-            6544543307,
-            "212fe8fe"
+            6527301691,
+            "c1ee2fff"
           ],
           [
-            6544543311,
+            6527301695,
             "84c0"
           ],
           [
-            6544543313,
+            6527301697,
             "0f84"
           ],
           [
-            6544543315,
-            "90ab5201"
+            6527301699,
+            "80e14901"
           ],
           [
-            6544543319,
+            6527301703,
             "4889742448"
           ],
           [
-            6544543324,
+            6527301708,
             "48833f00"
           ],
           [
-            6544543328,
+            6527301712,
             "0f84"
           ],
           [
-            6544543330,
-            "00ab5201"
+            6527301714,
+            "f0e04901"
           ],
           [
-            6544543334,
+            6527301718,
             "0fb6742440"
           ],
           [
-            6544543339,
+            6527301723,
             "4080fe04"
           ],
           [
-            6544543343,
+            6527301727,
             "0f85"
           ],
           [
-            6544543345,
-            "3aab5201"
+            6527301729,
+            "2ae14901"
           ],
           [
-            6544543349,
+            6527301733,
             "837b3018"
           ],
           [
-            6544543353,
+            6527301737,
             "488b37"
           ],
           [
-            6544543356,
+            6527301740,
             "0f8c"
           ],
           [
-            6544543358,
-            "17ab5201"
+            6527301742,
+            "07e14901"
           ],
           [
-            6544543362,
+            6527301746,
             "488b4350"
           ],
           [
-            6544543366,
+            6527301750,
             "ba18000000"
           ],
           [
-            6544543371,
+            6527301755,
             "488bcb"
           ],
           [
-            6544543374,
+            6527301758,
             "0f1000"
           ],
           [
-            6544543377,
+            6527301761,
             "0f11442420"
           ],
           [
-            6544543382,
+            6527301766,
             "f20f104010"
           ],
           [
-            6544543387,
+            6527301771,
             "f20f11442440"
           ],
           [
-            6544543393,
+            6527301777,
             "e8"
           ],
           [
-            6544543394,
-            "aa2fe8fe"
+            6527301778,
+            "4aef2fff"
           ],
           [
-            6544543398,
+            6527301782,
             "4885f6"
           ],
           [
-            6544543401,
+            6527301785,
             "0f84"
           ],
           [
-            6544543403,
+            6527301787,
             "85000000"
           ],
           [
-            6544543407,
+            6527301791,
             "488b4610"
           ],
           [
-            6544543411,
+            6527301795,
             "4885c0"
           ],
           [
-            6544543414,
+            6527301798,
             "74"
           ],
           [
-            6544543415,
+            6527301799,
             "7c"
           ],
           [
-            6544543416,
+            6527301800,
             "0f10442420"
           ],
           [
-            6544543421,
+            6527301805,
             "488bcb"
           ],
           [
-            6544543424,
+            6527301808,
             "0f114020"
           ],
           [
-            6544543428,
+            6527301812,
             "f20f10442440"
           ],
           [
-            6544543434,
+            6527301818,
             "f20f114030"
           ],
           [
-            6544543439,
+            6527301823,
             "488b37"
           ],
           [
-            6544543442,
+            6527301826,
             "e8"
           ],
           [
-            6544543443,
-            "7927e8fe"
+            6527301827,
+            "19e72fff"
           ],
           [
-            6544543447,
+            6527301831,
             "4885f6"
           ],
           [
-            6544543450,
+            6527301834,
             "74"
           ],
           [
-            6544543451,
+            6527301835,
             "58"
           ],
           [
-            6544543452,
+            6527301836,
             "4533c0"
           ],
           [
-            6544543455,
+            6527301839,
             "8bd0"
           ],
           [
-            6544543457,
+            6527301841,
             "488bce"
           ],
           [
-            6544543460,
+            6527301844,
             "e8"
           ],
           [
-            6544543461,
-            "efbb6d01"
+            6527301845,
+            "331d6801"
           ],
           [
-            6544543465,
+            6527301849,
             "488b37"
           ],
           [
-            6544543468,
+            6527301852,
             "488bcb"
           ],
           [
-            6544543471,
+            6527301855,
             "e8"
           ],
           [
-            6544543472,
-            "5c27e8fe"
+            6527301856,
+            "fce62fff"
           ],
           [
-            6544543476,
+            6527301860,
             "4885f6"
           ],
           [
-            6544543479,
+            6527301863,
             "74"
           ],
           [
-            6544543480,
+            6527301864,
             "3b"
           ],
           [
-            6544543481,
+            6527301865,
             "4533c0"
           ],
           [
-            6544543484,
+            6527301868,
             "8bd0"
           ],
           [
-            6544543486,
+            6527301870,
             "488bce"
           ],
           [
-            6544543489,
+            6527301873,
             "e8"
           ],
           [
-            6544543490,
-            "f2816d01"
+            6527301874,
+            "02fb6701"
           ],
           [
-            6544543494,
+            6527301878,
             "488b3f"
           ],
           [
-            6544543497,
+            6527301881,
             "488bcb"
           ],
           [
-            6544543500,
+            6527301884,
             "e8"
           ],
           [
-            6544543501,
-            "af5e09ff"
+            6527301885,
+            "6fbd2fff"
           ],
           [
-            6544543505,
+            6527301889,
             "4885ff"
           ],
           [
-            6544543508,
+            6527301892,
             "74"
           ],
           [
-            6544543509,
+            6527301893,
             "1e"
           ],
           [
-            6544543510,
+            6527301894,
             "4533c0"
           ],
           [
-            6544543513,
+            6527301897,
             "488bd0"
           ],
           [
-            6544543516,
+            6527301900,
             "488bcf"
           ],
           [
-            6544543519,
+            6527301903,
             "e8"
           ],
           [
-            6544543520,
-            "5ce008ff"
+            6527301904,
+            "4ca02fff"
           ],
           [
-            6544543524,
+            6527301908,
             "488b742448"
           ],
           [
-            6544543529,
+            6527301913,
             "488b5c2450"
           ],
           [
-            6544543534,
+            6527301918,
             "4883c430"
           ],
           [
-            6544543538,
+            6527301922,
             "5f"
           ],
           [
-            6544543539,
+            6527301923,
             "c3"
           ]
         ],
@@ -1610,443 +1610,443 @@
       {
         "selectedBytes": [
           [
-            6544543264,
+            6527301648,
             "48895c2418"
           ],
           [
-            6544543269,
+            6527301653,
             "57"
           ],
           [
-            6544543270,
+            6527301654,
             "4883ec30"
           ],
           [
-            6544543274,
+            6527301658,
             "803d"
           ],
           [
-            6544543276,
-            "940c5d0b"
+            6527301660,
+            "1c8ef80a"
           ],
           [
-            6544543280,
+            6527301664,
             "00"
           ],
           [
-            6544543281,
+            6527301665,
             "488bfa"
           ],
           [
-            6544543284,
+            6527301668,
             "488bd9"
           ],
           [
-            6544543287,
+            6527301671,
             "0f84"
           ],
           [
-            6544543289,
+            6527301673,
             "fd000000"
           ],
           [
-            6544543293,
+            6527301677,
             "488d542440"
           ],
           [
-            6544543298,
+            6527301682,
             "c644244000"
           ],
           [
-            6544543303,
+            6527301687,
             "488bcb"
           ],
           [
-            6544543306,
+            6527301690,
             "e8"
           ],
           [
-            6544543307,
-            "212fe8fe"
+            6527301691,
+            "c1ee2fff"
           ],
           [
-            6544543311,
+            6527301695,
             "84c0"
           ],
           [
-            6544543313,
+            6527301697,
             "0f84"
           ],
           [
-            6544543315,
-            "90ab5201"
+            6527301699,
+            "80e14901"
           ],
           [
-            6544543319,
+            6527301703,
             "4889742448"
           ],
           [
-            6544543324,
+            6527301708,
             "48833f00"
           ],
           [
-            6544543328,
+            6527301712,
             "0f84"
           ],
           [
-            6544543330,
-            "00ab5201"
+            6527301714,
+            "f0e04901"
           ],
           [
-            6566738278,
+            6548920646,
             "488b0d"
           ],
           [
-            6566738281,
-            "8bce0f09"
+            6548920649,
+            "7b6dc108"
           ],
           [
-            6566738285,
+            6548920653,
             "e8"
           ],
           [
-            6566738286,
-            "9ee498f8"
+            6548920654,
+            "3ea0a8f9"
           ],
           [
-            6566738290,
+            6548920658,
             "488bf0"
           ],
           [
-            6566738293,
+            6548920661,
             "4885c0"
           ],
           [
-            6566738296,
+            6548920664,
             "0f84"
           ],
           [
-            6566738298,
-            "b655adfe"
+            6548920666,
+            "c61fb6fe"
           ],
           [
-            6566738302,
+            6548920670,
             "33d2"
           ],
           [
-            6566738304,
+            6548920672,
             "488bc8"
           ],
           [
-            6566738307,
+            6548920675,
             "e8"
           ],
           [
-            6566738308,
-            "785594ff"
+            6548920676,
+            "7874a9ff"
           ],
           [
-            6566738312,
+            6548920680,
             "488bcf"
           ],
           [
-            6566738315,
+            6548920683,
             "488937"
           ],
           [
-            6566738318,
+            6548920686,
             "e8"
           ],
           [
-            6566738319,
-            "cdc9a7f8"
+            6548920687,
+            "1daea8f9"
           ],
           [
-            6566738323,
+            6548920691,
             "90"
           ],
           [
-            6566738324,
+            6548920692,
             "e9"
           ],
           [
-            6566738325,
-            "cd54adfe"
+            6548920693,
+            "dd1eb6fe"
           ],
           [
-            6544543334,
+            6527301718,
             "0fb6742440"
           ],
           [
-            6544543339,
+            6527301723,
             "4080fe04"
           ],
           [
-            6544543343,
+            6527301727,
             "0f85"
           ],
           [
-            6544543345,
-            "3aab5201"
+            6527301729,
+            "2ae14901"
           ],
           [
-            6544543349,
+            6527301733,
             "837b3018"
           ],
           [
-            6544543353,
+            6527301737,
             "488b37"
           ],
           [
-            6544543356,
+            6527301740,
             "0f8c"
           ],
           [
-            6544543358,
-            "17ab5201"
+            6527301742,
+            "07e14901"
           ],
           [
-            6544543362,
+            6527301746,
             "488b4350"
           ],
           [
-            6544543366,
+            6527301750,
             "ba18000000"
           ],
           [
-            6544543371,
+            6527301755,
             "488bcb"
           ],
           [
-            6544543374,
+            6527301758,
             "0f1000"
           ],
           [
-            6544543377,
+            6527301761,
             "0f11442420"
           ],
           [
-            6544543382,
+            6527301766,
             "f20f104010"
           ],
           [
-            6544543387,
+            6527301771,
             "f20f11442440"
           ],
           [
-            6544543393,
+            6527301777,
             "e8"
           ],
           [
-            6544543394,
-            "aa2fe8fe"
+            6527301778,
+            "4aef2fff"
           ],
           [
-            6544543398,
+            6527301782,
             "4885f6"
           ],
           [
-            6544543401,
+            6527301785,
             "0f84"
           ],
           [
-            6544543403,
+            6527301787,
             "85000000"
           ],
           [
-            6544543407,
+            6527301791,
             "488b4610"
           ],
           [
-            6544543411,
+            6527301795,
             "4885c0"
           ],
           [
-            6544543414,
+            6527301798,
             "74"
           ],
           [
-            6544543415,
+            6527301799,
             "7c"
           ],
           [
-            6544543416,
+            6527301800,
             "0f10442420"
           ],
           [
-            6544543421,
+            6527301805,
             "488bcb"
           ],
           [
-            6544543424,
+            6527301808,
             "0f114020"
           ],
           [
-            6544543428,
+            6527301812,
             "f20f10442440"
           ],
           [
-            6544543434,
+            6527301818,
             "f20f114030"
           ],
           [
-            6544543439,
+            6527301823,
             "488b37"
           ],
           [
-            6544543442,
+            6527301826,
             "e8"
           ],
           [
-            6544543443,
-            "7927e8fe"
+            6527301827,
+            "19e72fff"
           ],
           [
-            6544543447,
+            6527301831,
             "4885f6"
           ],
           [
-            6544543450,
+            6527301834,
             "74"
           ],
           [
-            6544543451,
+            6527301835,
             "58"
           ],
           [
-            6544543452,
+            6527301836,
             "4533c0"
           ],
           [
-            6544543455,
+            6527301839,
             "8bd0"
           ],
           [
-            6544543457,
+            6527301841,
             "488bce"
           ],
           [
-            6544543460,
+            6527301844,
             "e8"
           ],
           [
-            6544543461,
-            "efbb6d01"
+            6527301845,
+            "331d6801"
           ],
           [
-            6544543465,
+            6527301849,
             "488b37"
           ],
           [
-            6544543468,
+            6527301852,
             "488bcb"
           ],
           [
-            6544543471,
+            6527301855,
             "e8"
           ],
           [
-            6544543472,
-            "5c27e8fe"
+            6527301856,
+            "fce62fff"
           ],
           [
-            6544543476,
+            6527301860,
             "4885f6"
           ],
           [
-            6544543479,
+            6527301863,
             "74"
           ],
           [
-            6544543480,
+            6527301864,
             "3b"
           ],
           [
-            6544543481,
+            6527301865,
             "4533c0"
           ],
           [
-            6544543484,
+            6527301868,
             "8bd0"
           ],
           [
-            6544543486,
+            6527301870,
             "488bce"
           ],
           [
-            6544543489,
+            6527301873,
             "e8"
           ],
           [
-            6544543490,
-            "f2816d01"
+            6527301874,
+            "02fb6701"
           ],
           [
-            6544543494,
+            6527301878,
             "488b3f"
           ],
           [
-            6544543497,
+            6527301881,
             "488bcb"
           ],
           [
-            6544543500,
+            6527301884,
             "e8"
           ],
           [
-            6544543501,
-            "af5e09ff"
+            6527301885,
+            "6fbd2fff"
           ],
           [
-            6544543505,
+            6527301889,
             "4885ff"
           ],
           [
-            6544543508,
+            6527301892,
             "74"
           ],
           [
-            6544543509,
+            6527301893,
             "1e"
           ],
           [
-            6544543510,
+            6527301894,
             "4533c0"
           ],
           [
-            6544543513,
+            6527301897,
             "488bd0"
           ],
           [
-            6544543516,
+            6527301900,
             "488bcf"
           ],
           [
-            6544543519,
+            6527301903,
             "e8"
           ],
           [
-            6544543520,
-            "5ce008ff"
+            6527301904,
+            "4ca02fff"
           ],
           [
-            6544543524,
+            6527301908,
             "488b742448"
           ],
           [
-            6544543529,
+            6527301913,
             "488b5c2450"
           ],
           [
-            6544543534,
+            6527301918,
             "4883c430"
           ],
           [
-            6544543538,
+            6527301922,
             "5f"
           ],
           [
-            6544543539,
+            6527301923,
             "c3"
           ]
         ],
@@ -2056,119 +2056,119 @@
       {
         "selectedBytes": [
           [
-            6544543264,
+            6527301648,
             "48895c2418"
           ],
           [
-            6544543269,
+            6527301653,
             "57"
           ],
           [
-            6544543270,
+            6527301654,
             "4883ec30"
           ],
           [
-            6544543274,
+            6527301658,
             "803d"
           ],
           [
-            6544543276,
-            "940c5d0b"
+            6527301660,
+            "1c8ef80a"
           ],
           [
-            6544543280,
+            6527301664,
             "00"
           ],
           [
-            6544543281,
+            6527301665,
             "488bfa"
           ],
           [
-            6544543284,
+            6527301668,
             "488bd9"
           ],
           [
-            6544543287,
+            6527301671,
             "0f84"
           ],
           [
-            6544543289,
+            6527301673,
             "fd000000"
           ],
           [
-            6544543293,
+            6527301677,
             "488d542440"
           ],
           [
-            6544543298,
+            6527301682,
             "c644244000"
           ],
           [
-            6544543303,
+            6527301687,
             "488bcb"
           ],
           [
-            6544543306,
+            6527301690,
             "e8"
           ],
           [
-            6544543307,
-            "212fe8fe"
+            6527301691,
+            "c1ee2fff"
           ],
           [
-            6544543311,
+            6527301695,
             "84c0"
           ],
           [
-            6544543313,
+            6527301697,
             "0f84"
           ],
           [
-            6544543315,
-            "90ab5201"
+            6527301699,
+            "80e14901"
           ],
           [
-            6566738407,
+            6548920775,
             "488bcf"
           ],
           [
-            6566738410,
+            6548920778,
             "48c70700000000"
           ],
           [
-            6566738417,
+            6548920785,
             "e8"
           ],
           [
-            6566738418,
-            "6ac9a7f8"
+            6548920786,
+            "baada8f9"
           ],
           [
-            6566738422,
+            6548920790,
             "90"
           ],
           [
-            6566738423,
+            6548920791,
             "e9"
           ],
           [
-            6566738424,
-            "2d55adfe"
+            6548920792,
+            "3d1fb6fe"
           ],
           [
-            6544543529,
+            6527301913,
             "488b5c2450"
           ],
           [
-            6544543534,
+            6527301918,
             "4883c430"
           ],
           [
-            6544543538,
+            6527301922,
             "5f"
           ],
           [
-            6544543539,
+            6527301923,
             "c3"
           ]
         ],
@@ -2177,18 +2177,18 @@
       }
     ],
     "targets": {
-      "header": 6526205296,
-      "advance": 6526205520,
-      "integer": 6526203472,
-      "idSetter": 6568512216,
-      "sourceSetter": 6568497400,
-      "path": 6528380352,
-      "pathSetter": 6528348032,
-      "initFlag": 6735190725,
-      "barrier": 6443516768,
-      "wrapperCell": 6718769144,
-      "allocate": 6442540560,
-      "ctor": 6559682304
+      "header": 6513665792,
+      "advance": 6513666016,
+      "integer": 6513663968,
+      "idSetter": 6550902284,
+      "sourceSetter": 6550893560,
+      "path": 6513653360,
+      "pathSetter": 6513645920,
+      "initFlag": 6711363133,
+      "barrier": 6442534800,
+      "wrapperCell": 6695814856,
+      "allocate": 6442531216,
+      "ctor": 6543248864
     },
     "readerFieldOffsets": {
       "currentPtr": 80,
@@ -2197,318 +2197,318 @@
       "consumed": 68
     },
     "header": {
-      "pointerRva": 83754352,
+      "pointerRva": 71214848,
       "window": {
-        "startRva": 83754352,
-        "endRva": 83754439,
-        "sha256": "F5D54185CAD8DFD22FDB3C92312594556C9ADB3126526D28898ECD14CC96159E"
+        "startRva": 71214848,
+        "endRva": 71214935,
+        "sha256": "3AF2F20AF3B4E554410F869DB240144F8C53D351C37A84D2A575397B8FC0DAD4"
       },
       "fragmentWindows": [],
       "instructions": [
         [
-          83754352,
+          71214848,
           "48895C2408"
         ],
         [
-          83754357,
+          71214853,
           "4889742410"
         ],
         [
-          83754362,
+          71214858,
           "57"
         ],
         [
-          83754363,
+          71214859,
           "4883EC20"
         ],
         [
-          83754367,
+          71214863,
           "83793001"
         ],
         [
-          83754371,
+          71214867,
           "488BFA"
         ],
         [
-          83754374,
+          71214870,
           "488BD9"
         ],
         [
-          83754377,
-          "0F8C5F552F02"
+          71214873,
+          "0F8C5558DE01"
         ],
         [
-          83754383,
+          71214879,
           "488B4350"
         ],
         [
-          83754387,
+          71214883,
           "0FB608"
         ],
         [
-          83754390,
+          71214886,
           "880F"
         ],
         [
-          83754392,
+          71214888,
           "8B7330"
         ],
         [
-          83754395,
+          71214891,
           "83EE01"
         ],
         [
-          83754398,
-          "0F885D552F02"
+          71214894,
+          "0F885358DE01"
         ],
         [
-          83754404,
+          71214900,
           "48FF4350"
         ],
         [
-          83754408,
+          71214904,
           "FF4340"
         ],
         [
-          83754411,
+          71214907,
           "FF4344"
         ],
         [
-          83754414,
+          71214910,
           "897330"
         ],
         [
-          83754417,
+          71214913,
           "803FFF"
         ],
         [
-          83754420,
+          71214916,
           "488B5C2430"
         ],
         [
-          83754425,
+          71214921,
           "488B742438"
         ],
         [
-          83754430,
+          71214926,
           "0F95C0"
         ],
         [
-          83754433,
+          71214929,
           "4883C420"
         ],
         [
-          83754437,
+          71214933,
           "5F"
         ],
         [
-          83754438,
+          71214934,
           "C3"
         ]
       ]
     },
     "advance": {
-      "pointerRva": 83754576,
+      "pointerRva": 71215072,
       "window": {
-        "startRva": 83754576,
-        "endRva": 83754641,
-        "sha256": "798871A4E95E154AB0AAC0B29AA0682DFCFC6473976E7270D5C74FAAA3532ABA"
+        "startRva": 71215072,
+        "endRva": 71215137,
+        "sha256": "BF0433E379375B311C662BC2040DA61C77057E69F8438E6DCEF680AA9A48DC99"
       },
       "fragmentWindows": [
         {
-          "startRva": 83754596,
-          "endRva": 83754640,
-          "sha256": "D108697763A7CCE8BB7D1EBC367F2515321CFF391C7B7152AF651B86BF079111"
+          "startRva": 71215092,
+          "endRva": 71215136,
+          "sha256": "0DC08E81EA3F3B628E5044376495ECA0FB5965B41C388A01D0418495F75A25F7"
         },
         {
-          "startRva": 83754640,
-          "endRva": 83754641,
+          "startRva": 71215136,
+          "endRva": 71215137,
           "sha256": "AE3F4619B0413D70D3004B9131C3752153074E45725BE13B9A148978895E359E"
         },
         {
-          "startRva": 120410922,
-          "endRva": 120410942,
-          "sha256": "16FBBADC19B00C2EB14CE33A7D3DDBFDEF95EFE35C0ED7D5DF9D234193733FBC"
+          "startRva": 102563792,
+          "endRva": 102563812,
+          "sha256": "5DA9B0E8FB49045E8A7A43200A9767994EA9A3B3A7B1C2E9DFF15239BE6E860D"
         }
       ],
       "instructions": [
         [
-          83754576,
+          71215072,
           "85D2"
         ],
         [
-          83754578,
+          71215074,
           "743C"
         ],
         [
-          83754580,
+          71215076,
           "48895C2410"
         ],
         [
-          83754585,
+          71215081,
           "57"
         ],
         [
-          83754586,
+          71215082,
           "4883EC20"
         ],
         [
-          83754590,
+          71215086,
           "4863FA"
         ],
         [
-          83754593,
+          71215089,
           "488BD9"
         ],
         [
-          83754596,
+          71215092,
           "4889742430"
         ],
         [
-          83754601,
+          71215097,
           "8B7130"
         ],
         [
-          83754604,
+          71215100,
           "2BF7"
         ],
         [
-          83754606,
-          "0F88B6542F02"
+          71215102,
+          "0F88CC57DE01"
         ],
         [
-          83754612,
+          71215108,
           "48017B50"
         ],
         [
-          83754616,
+          71215112,
           "017B40"
         ],
         [
-          83754619,
+          71215115,
           "017B44"
         ],
         [
-          83754622,
+          71215118,
           "897330"
         ],
         [
-          83754625,
+          71215121,
           "488B742430"
         ],
         [
-          83754630,
+          71215126,
           "488B5C2438"
         ],
         [
-          83754635,
+          71215131,
           "4883C420"
         ],
         [
-          83754639,
+          71215135,
           "5F"
         ],
         [
-          83754640,
+          71215136,
           "C3"
         ]
       ]
     },
     "integer": {
-      "pointerRva": 83752528,
+      "pointerRva": 71213024,
       "window": {
-        "startRva": 83752528,
-        "endRva": 83752608,
-        "sha256": "C1D63B45B187409C02CE9DC3291CDDC2ED578D0B4080B37C62CD3333DC5B4A6B"
+        "startRva": 71213024,
+        "endRva": 71213104,
+        "sha256": "0E7E01966B13E5E4FB21A306C136D39589494D9F5312BE3D172473F30D5934B6"
       },
       "fragmentWindows": [],
       "instructions": [
         [
-          83752528,
+          71213024,
           "48895C2408"
         ],
         [
-          83752533,
+          71213029,
           "4889742410"
         ],
         [
-          83752538,
+          71213034,
           "57"
         ],
         [
-          83752539,
+          71213035,
           "4883EC20"
         ],
         [
-          83752543,
+          71213039,
           "83793004"
         ],
         [
-          83752547,
+          71213043,
           "488BD9"
         ],
         [
-          83752550,
-          "0F8CBEDD4302"
+          71213046,
+          "0F8C965EDE01"
         ],
         [
-          83752556,
+          71213052,
           "488B4350"
         ],
         [
-          83752560,
+          71213056,
           "8B30"
         ],
         [
-          83752562,
+          71213058,
           "8B7B30"
         ],
         [
-          83752565,
+          71213061,
           "83C7FC"
         ],
         [
-          83752568,
-          "0F88BFDD4302"
+          71213064,
+          "0F88975EDE01"
         ],
         [
-          83752574,
+          71213070,
           "4883435004"
         ],
         [
-          83752579,
+          71213075,
           "83434004"
         ],
         [
-          83752583,
+          71213079,
           "83434404"
         ],
         [
-          83752587,
+          71213083,
           "897B30"
         ],
         [
-          83752590,
+          71213086,
           "488B5C2430"
         ],
         [
-          83752595,
+          71213091,
           "8BC6"
         ],
         [
-          83752597,
+          71213093,
           "488B742438"
         ],
         [
-          83752602,
+          71213098,
           "4883C420"
         ],
         [
-          83752606,
+          71213102,
           "5F"
         ],
         [
-          83752607,
+          71213103,
           "C3"
         ]
       ]
@@ -2516,21 +2516,21 @@
     "pooledPath": {
       "status": "validated",
       "nativeInputs": {
-        "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-        "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-        "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+        "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+        "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+        "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
       },
       "sourceHelpers": [
-        85929408
+        71202416
       ],
       "wireEncoding": "int32-pool-index",
       "emptyIndex": -1,
       "nullIndex": -2,
       "evidenceBoundary": {
-        "exact": "Complete pdata/chained windows of the anonymous optimized reader and metadata-named BeyondReadString, plus the shared lookup helper.",
-        "direct": "On the pool-present branch, both consume an Int32 index, return the same empty-string literal for -1 and null for -2, and tail-forward the remaining index and identical pool instance to the same lookup helper.",
-        "conditional": "Selected initialized pool-present branch, compatible reader and pool, sufficient buffered index bytes and normal helpers. Pool-absent behavior and live pool selection are not admitted.",
-        "unresolved": "This proves a string-valued read, not inline MemoryPack string wire compatibility or current corpus admission."
+        "exact": "Complete pdata/chained windows of the anonymous optimized reader (the direct callee of generated Beyond MemoryPack string-member reads) and of the metadata-named RuntimeUniqueStringPool.GetString(Int32) it tail-forwards to.",
+        "direct": "With a non-null pool read from MemoryPackReaderExtensions static storage (typed class usage cell), the reader consumes a little-endian Int32 index and advances the cursor by four, returns null for -2 and the metadata empty-string literal for -1, and on the pool-class branch tail-forwards (pool, index, 0) to RuntimeUniqueStringPool.GetString.",
+        "conditional": "The class-check immediate 0x2345 is not a metadata token; selecting the devirtualized branch for the live pool is conditional. The other branch dispatches through Beyond.SparkBuffer.Runtime.IStringPool and is not admitted. Pool-absent (UTF8) behavior, live pool contents and the exact static field name behind storage offset 0 are not proved.",
+        "unresolved": "This proves a string-valued read of an Int32 pool index, not inline MemoryPack string wire compatibility or current corpus admission."
       }
     },
     "forwarding": {
@@ -2538,32 +2538,32 @@
       "localJoins": [
         {
           "name": "init",
-          "targetVA": 6544543681,
+          "targetVA": 6527301617,
           "predicate": "je"
         },
         {
           "name": "classInit",
-          "targetVA": 6544543702,
+          "targetVA": 6527301638,
           "predicate": "je"
         },
         {
           "name": "class",
-          "targetVA": 6544543641,
+          "targetVA": 6527301577,
           "predicate": "jmp"
         },
         {
           "name": "forward",
-          "targetVA": 6544543657,
+          "targetVA": 6527301593,
           "predicate": "jmp"
         }
       ],
       "actualReaderTailcall": {
         "offset": 60,
-        "va": "0x18615cfbc",
-        "bytes": "e9 5f fe ff ff",
-        "text": "jmp 0x18615ce20",
+        "va": "0x1850eb7ec",
+        "bytes": "e9 1f 00 00 00",
+        "text": "jmp 0x1850eb810",
         "write": null,
-        "target": 6544543264,
+        "target": 6527301648,
         "predicate": "jmp"
       },
       "conditionalReaderAndOutputForwardingProved": true,

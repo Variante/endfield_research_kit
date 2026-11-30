@@ -104,6 +104,35 @@ def wrapper_provider_program(regions,entry,s):
  return dict(selectedBytes=g.seen,typeClassCell=type_class,providerClassCell=provider,readyFlag=flag,classKeyCacheCell=cache,enterCell=enter,leaveCell=leave,contextSlots=[0,1],backendResultUnchanged=True,normalReturn=True,boundary='Ready own wrapper MVAR context, normal ClassFromType returning wrapper class, selected readable first-probe raw slot predicates with matching typed class-key to System.Type mapping, stable cache and ordinary lock/hash/equality effects. Successful Type-key backend and assignable expected formatter. No live cache/registration/inflation/default selection claim.')
 
 
+def wrapper_provider_any(image,regions,entry,s):
+ """Byte template first; the ordered-events form when the current codegen differs."""
+ try:return wrapper_provider_program(regions,entry,s)
+ except ValueError as error:
+  try:return wrapper_provider_events_program(image,entry-image.pe.image_base,s)
+  except ValueError as events_error:raise ValueError(f'{error}; events: {events_error}')from events_error
+
+
+def wrapper_provider_events_program(image,entry_rva,s):
+ """Codegen-agnostic form of ``wrapper_provider_program``.
+
+ Matches the ordered normal-path events (``il2cpp.ordered_events``) instead of
+ bytes: ClassFromType of the wrapper type class, the class-key cache lookup
+ under the enter/leave lock (hash then up to two equality probes), the ready
+ flag and provider class, the Type-key backend, ``context`` with selector 1 and
+ the assignable check before the normal return. Returns the same cells as the
+ byte template; it does not pin register dataflow or branch predicates.
+ """
+ from scripts.game_data.il2cpp.ordered_events import match,normal_events
+ events=normal_events(image,entry_rva)
+ equals=sum(1 for e in events if e==('call',s['classEquals']))
+ pattern=[('mov','$typeClass'),('call',s['classFromType']),('mov','$cache'),('icall','$enter'),('call',s['classHash'])]+[('call',s['classEquals'])]*equals+[
+  ('icall','$leave'),('mov','$provider'),('cmp','$flag'),('mov','$provider'),('call',s['backend']),('imm','edx',1),('call',s['context']),('call',s['assignable']),('ret',)]
+ c=match(events,pattern,label='langKeyList.wrapper-provider-events')
+ if not 1<=equals<=2:raise ValueError('langKeyList.wrapper-provider-events.equality-probes')
+ return dict(typeClassCell=c['typeClass'],providerClassCell=c['provider'],readyFlag=c['flag']-1,classKeyCacheCell=c['cache'],enterCell=c['enter'],leaveCell=c['leave'],
+  equalityProbes=equals,contextSelector=1,normalReturn=True,boundary='Ordered normal-path helper/cell events of the selected provider body: wrapper ClassFromType, locked class-key cache lookup, ready provider class, Type-key backend, context selector 1, assignable check, return. No register dataflow, predicate or cold-path claim; no live cache/registration/inflation/default selection claim.')
+
+
 def inline_dispatch_program(regions,entry,s,*,null=False,create=True,wrapper_null=False,ordinal=1):
  if type(ordinal)is not int or not 0<=ordinal<=4:raise ValueError('langKeyList.interface-ordinal')
  g=BytesPath(regions,entry);g.take('66894c2408','53','55','56','57','4883ec38','488b0a','498bf9','498bf0','488bda');g.call(s['prepare']);g.take('488b03','4c8b9090010000','488ba898010000')
@@ -180,7 +209,7 @@ def derive(image,pins,profile):
  lcslot,=[r for r in list_ctor_context['entries']if r['relativeSlot']==0];var,=lcslot['type']['classArguments'];static=[f for f in md.fields_for(list_owner)if ctx.field_attributes(f.type_index)&16 and not ctx.field_attributes(f.type_index)&64];need('sole-stored-static-array',1,len(static));empty=static[0];raw=image.pe.bytes_at_va(ctx.type_pointer(empty.type_index),16);need('static-array-VAR',(29,0,var['typePointerVa']),(raw[10],raw[11],int.from_bytes(raw[:8],'little')))
  offset=scalar.reader_offsets(image,LABEL);need('reader-source-profile',dict(currentPtr=80,bufferLength=48,advancedCount=64,consumed=68),offset);headers=utf8_source_helper._contract();need('header-inputs',pins,headers['nativeInputs']);need('actual-count-header',headers['bodies']['header']['entryRva'],s['header']-base);header=utf8_source_helper._validate_native(image,headers)
  nominal_path=CONTRACTS_DIR/'levelscript_nominal_key_param_native.json';nominal_raw=nominal_path.read_bytes();nominal=json.loads(nominal_raw);need('nominal-current-inputs',pins,nominal['nativeInputs']);need('nominal-schema','endfield.levelscript-nominal-key-param-native.v1',nominal['schema']);pooled_nominal_key_sources.validate_components(image,nominal);adapter=nominal['adapterContext'];adapter_slots={r['relativeSlot']:r for r in adapter['entries']};provider=ContextSymbols(image).context(slots[3]['methodSpec'][0],is_method=True);activator=ContextSymbols(image).context(adapter_slots[11]['methodSpec'][0],is_method=True);validate_generic_contexts(image,[provider,activator],label=LABEL);instance=validate_instance_context(image,adapter,[provider,activator],entries,adapter_slots[3]['methodSpec'][0],fail=fail);need('same-GetFormatter-definition',slots[3]['methodSpec'][0],adapter_slots[4]['methodSpec'][0]);need('actual-matched-callback',nominal['wideEntries']['Deserialize']['registration']['pointer'],s['callback']);need('shared-ordinary-dispatch',nominal['wideSymbols']['dispatch'],s['ordinaryDispatch']-base);need('shared-object-header',nominal['wideSymbols']['header'],s['objectHeader']-base)
- proofs['valueProvider']=value_provider_program(*capture('valueProvider',s['provider']),s);proofs['wrapperProvider']=wrapper_provider_program(*capture('wrapperProvider',s['wrapperProvider']),s);ds=dict(s,header=s['objectHeader']);proofs['dispatch']=[inline_dispatch_program(*capture('inlineDispatch',s['dispatch']),ds,null=True)]+[inline_dispatch_program(*capture('inlineDispatch',s['dispatch']),ds,create=c,wrapper_null=n,ordinal=nominal['interfaceOrdinal'])for c in(False,True)for n in(False,True)]
+ proofs['valueProvider']=value_provider_program(*capture('valueProvider',s['provider']),s);proofs['wrapperProvider']=wrapper_provider_any(image,*capture('wrapperProvider',s['wrapperProvider']),s);ds=dict(s,header=s['objectHeader']);proofs['dispatch']=[inline_dispatch_program(*capture('inlineDispatch',s['dispatch']),ds,null=True)]+[inline_dispatch_program(*capture('inlineDispatch',s['dispatch']),ds,create=c,wrapper_null=n,ordinal=nominal['interfaceOrdinal'])for c in(False,True)for n in(False,True)]
  shared=generic_provider_factory(image,pins,s,need);need('same-provider-class',[shared['providerClassCell']]*3,[programs[1]['providerOwnerCell'],proofs['valueProvider']['providerClassCell'],proofs['wrapperProvider']['providerClassCell']]);need('same-provider-ready-flag',proofs['valueProvider']['readyFlag'],proofs['wrapperProvider']['readyFlag']);need('same-System.Type-class',proofs['valueProvider']['typeClassCell'],proofs['wrapperProvider']['typeClassCell']);need('ordinary-shared-context-helper',s['context'],base+shared['contextHelperRva'])
  provider_owner,=[r for r in body['rows']if bytes.fromhex(r['bytes'])[:3]==b'\x48\x8b\x0d' and int(r['va'],16)+7+int.from_bytes(bytes.fromhex(r['bytes'])[3:],'little',signed=True)==programs[1]['providerOwnerCell']];owner_usage=derive_typed_usage_context(image,int(provider_owner['va'],16)-base,label=LABEL);need('typed-provider-owner',(1,'MemoryPack.MemoryPackFormatterProvider'),(owner_usage['tag'],owner_usage['typeName']))
  if nominal_raw!=nominal_path.read_bytes():raise ValueError(LABEL+'.nominal-dependency-changed')
@@ -199,3 +228,24 @@ def generic_provider_factory(image,pins,s,need):
  need('open-List-factory',['System.Collections.Generic.List`1','MemoryPack.Formatters.ListFormatter`1'],[u['typeName']for u in f['usages'][:2]]);mapping=int_list_sources.factory_pair(regions(f),base+f['entryRva'],type_handle=base+f['typeHandleRva'],add=base+f['addRva']);need('factory-usage-cells',[base+u['usageCellRva']for u in f['usages']],[mapping[k]for k in('keyTypeCell','valueTypeCell','addMethodInfoCell')]);u=f['usages'][2];need('factory-map-Add',('System.Collections.Generic.Dictionary`2','Add',['System.Type','System.Type'],[]),(u['typeName'],u['methodName'],u['classArguments'],u['methodArguments']));need('factory-Add-entry',base+f['addRva'],GenericEntries(image).resolve(u['methodSpec'][0],['object','object'],[])['pointer']);rows=f['receiverInstructions'];image.check_instruction_windows(rows,label=LABEL);code=b''.join(bytes.fromhex(h)for _,h in rows);need('factory-receiver-contiguous',code,image.pe.bytes_at_va(base+rows[0][0],len(code)));receiver=int_list_sources.factory_receiver(decode_consumer_instructions(image.mapper,code,base+rows[0][0]));ctx=NativeReferenceContext(image);td=ctx.index.types['MemoryPack.MemoryPackFormatterProvider'];field,=[f for f in image.metadata.fields_for(td)if image.metadata.string(f.name_index)=='CollectionFormatters'];need('factory-static-field',('System.Collections.Generic.Dictionary`2<System.Type,System.Type>',True,8),(ctx.type_name(field.type_index),bool(ctx.field_attributes(field.type_index)&16),runtime_type_field_offsets(image.metadata,image.pe,image.registration,td.index)['CollectionFormatters']))
  if raw!=path.read_bytes():raise ValueError(LABEL+'.factory-dependency-changed')
  return dict(dependency=path.name,provider=provider,providerClassCell=provider['providerClassCell'],contextHelperRva=context['entryRva'],contextResolver=resolver,factory=mapping,factoryReceiver=receiver,boundary='Fresh generic Type-key backend and open List-to-ListFormatter factory source/context only. No Int32 storage or element grammar reused; runtime map/cache contents/default inflation are conditional.')
+
+
+_SELECTED_IMAGE={}
+
+
+def verify_wrapper_provider(regions,entry,s,stored,pins):
+ """Re-derive a stored wrapper provider program in the form it was recorded.
+
+ Byte-form programs replay from the captured regions. Events-form programs
+ (current codegen) need the decoded image: the selected build must carry the
+ exact pins, and every captured region must equal the image bytes, so the
+ events are re-derived from the same code the record captured.
+ """
+ if 'selectedBytes' in stored:return wrapper_provider_program(regions,entry,s)
+ from scripts.game_data.levelscript_two_routes_native import open_selected_build
+ if 'image' not in _SELECTED_IMAGE:_SELECTED_IMAGE['image']=open_selected_build()
+ image,selected=_SELECTED_IMAGE['image']
+ if selected!=pins:raise ValueError('langKeyList.events-provider-selected-pins')
+ for at,raw in regions:
+  if image.pe.bytes_at_va(at,len(raw))!=bytes(raw):raise ValueError('langKeyList.events-provider-captured-bytes')
+ return wrapper_provider_events_program(image,entry-image.pe.image_base,s)

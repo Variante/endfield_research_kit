@@ -93,9 +93,15 @@ def boolean_callback(regions,entry,offsets,advance):
 def boolean_add(regions,entry):
     g=BytesPath(regions,entry)
     g.take('48895c2408','4889742410','57','4883ec20','ff411c','488bd9','488b4910','498bf0','0fb6fa','4c634b18','4885c9');g.branch('74',False,1)
-    g.take('443b4918');g.branch('72',True,1)
-    g.take('418d4101','894318','443b4918');g.branch('73',False,1)
-    g.take('41887c0920');g.jump('eb',1)
+    g.take('443b4918')
+    if g.bytes.get(g.at)==0x73:
+        g.branch('73',False,1)
+        g.take('418d4101','894318','443b4918');g.branch('73',False,1)
+        g.take('4188540920')
+    else:
+        g.branch('72',True,1)
+        g.take('418d4101','894318','443b4918');g.branch('73',False,1)
+        g.take('41887c0920');g.jump('eb',1)
     g.take('488b5c2430','488b742438','4883c420','5f','c3')
     return dict(selectedBytes=g.seen,arrayStrideBytes=1,arrayElementOffset=32,storedBits=8,
         sizeIncrement=1,versionIncrement=1,normalReturn=True,spareCapacityRequired=True)

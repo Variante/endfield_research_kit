@@ -4,17 +4,17 @@
   "evidenceBoundary": "exact",
   "evidenceNote": "Selected native stored layout re-proved. sourceReceipts are historical, separately hash-gated cursor evidence; no current corpus or runtime claim.",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "route": {
     "family": "ActionBase",
-    "tag": 879,
+    "tag": 887,
     "typeName": "Beyond.Gameplay.Actions.PlayEffectOnNpc",
     "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayEffectOnNpcForMemoryPack",
-    "typeDefinition": 53482,
-    "registeredTypeIndex": 99446,
+    "typeDefinition": 28897,
+    "registeredTypeIndex": 102002,
     "serializedMemberCount": 12,
     "inheritedMemberCount": 8,
     "fields": [
@@ -119,201 +119,201 @@
     ]
   },
   "dispatcher": {
-    "switchTableRva": 78241800,
-    "switchEntryCount": 1364,
-    "switchTableSha256": "82027FD5D674D2C0E33CF24E0D692B5CB516831830FDE3323E09CFE396884E79",
-    "switchTargetRva": 77859220,
-    "switchEntryHex": "E998A70300",
-    "bodyRva": 78098737,
-    "usageCellRva": 275437856,
-    "usageRawHex": "ED08032000000000",
+    "switchTableRva": 63559404,
+    "switchEntryCount": 1387,
+    "switchTableSha256": "C19B3C7769B05C827FC53840CDBB913A7D25D72818E3148815D846598236AB71",
+    "switchTargetRva": 63170304,
+    "switchEntryHex": "E986B00300",
+    "bodyRva": 63412107,
+    "usageCellRva": 253063544,
+    "usageRawHex": "E51C032000000000",
     "branchWindow": {
-      "startRva": 78098737,
-      "endRva": 78098779,
-      "sha256": "101C2F0CDA17645719D394DA6D32B5E95CBFCE50F7B3D986752FE5C5FBE88C13",
+      "startRva": 63412107,
+      "endRva": 63412149,
+      "sha256": "F2248C677D8FEE93080825763F31C46A9393B466570447C689EDD599131F8D47",
       "boundary": "selected wrapper usage and branch prefix"
     },
-    "typeLoadRva": 78098772,
-    "typeLoadHex": "488B15C527C30B"
+    "typeLoadRva": 63412142,
+    "typeLoadHex": "488B15C3D94D0B"
   },
   "methods": [
     [
-      286068,
+      213904,
       "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayEffectOnNpcForMemoryPack",
       "Deserialize",
-      106206272
+      85261440
     ],
     [
-      286069,
+      213905,
       "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayEffectOnNpcForMemoryPack+Beyond_Gameplay_Actions_PlayEffectOnNpcForMemoryPackFormatter",
       "Deserialize",
-      106206176
+      85261344
     ]
   ],
   "codeWindows": [
     {
-      "startRva": 106206272,
-      "endRva": 106206339,
-      "sha256": "483B911D3F6306AE9D3B2A5D09D0F90F5EE4D6411FA9B072D990C40BB15B2AF1",
+      "startRva": 85261440,
+      "endRva": 85261507,
+      "sha256": "CE599A5B61F189683738FE607561E1DDC8E147D6D4F43DFDF4EEE71A9CDDB489",
       "boundary": "complete source reader hot body"
     },
     {
-      "startRva": 106206339,
-      "endRva": 106206843,
-      "sha256": "6B7D90A5CCCF3A249DC078A89723A0E597BD48C18E85B7378B18594910FC9744",
+      "startRva": 85261507,
+      "endRva": 85262011,
+      "sha256": "E230CA471731A3F5922483CC9C575A8F2A6B83EA3460DF1815A67A5952F5FADD",
       "boundary": "complete owned source reader fragment"
     },
     {
-      "startRva": 106206843,
-      "endRva": 106206854,
+      "startRva": 85262011,
+      "endRva": 85262022,
       "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
       "boundary": "complete owned source reader fragment"
     },
     {
-      "startRva": 106206854,
-      "endRva": 106206860,
-      "sha256": "E8E27182E42D5F4CA1B83A97D3384AA9257A8C04D584EF2F74B05F6B59CB3268",
+      "startRva": 85262022,
+      "endRva": 85262028,
+      "sha256": "0AEA8F7EB7265B4B46B29B950EAE1EC09AF4E4CCEC91018AE0EEF36AA9B8C05A",
       "boundary": "complete owned source reader fragment"
     },
     {
-      "startRva": 106206860,
-      "endRva": 106206956,
-      "sha256": "DE60D489B501BF25B9E0643A010790A3B2DA5062B8239E343DB10FAECEDB4EC2",
+      "startRva": 85262028,
+      "endRva": 85262124,
+      "sha256": "C9B24BFD9554B43CD337D2AD6CF2307691EC35C16F91C77AC1AED9027471242E",
       "boundary": "complete owned source reader fragment"
     },
     {
-      "startRva": 124752756,
-      "endRva": 124752769,
-      "sha256": "29715C94CA6BB5D3045264D7427A25C03EDE76DFE4F5775368D048A22F4EABA6",
+      "startRva": 106539936,
+      "endRva": 106539949,
+      "sha256": "894770B0D16B1091F9C2AC4FE53A478923D6A3F7727397AB1C5BA1E12E2E211C",
       "boundary": "complete owned source reader fragment"
     },
     {
-      "startRva": 124752769,
-      "endRva": 124752825,
-      "sha256": "960BCBFE3E7AB6CBA05FC767E7EE227916FAE7BAF92D468E83CB4A666B51523D",
+      "startRva": 106539949,
+      "endRva": 106540005,
+      "sha256": "7C76F4DB5ED951579C0695680E4619244802C6061607D59664CF2AF23D120297",
       "boundary": "complete owned source reader fragment"
     },
     {
-      "startRva": 124752825,
-      "endRva": 124752846,
-      "sha256": "C97B4B0070E4AE2C829B982A1BFE8F717A3A94C221BB94FDF8264BCA9D2B46AC",
+      "startRva": 106540005,
+      "endRva": 106540026,
+      "sha256": "8A28BF3AA0AE41E16D20B2C7F9DE9327398EC5E6EF4E87D5EEF44612C0EF65BE",
       "boundary": "complete owned source reader fragment"
     },
     {
-      "startRva": 106206176,
-      "endRva": 106206269,
-      "sha256": "F2CA77A3EA3882D634CED28B0901CE5E092A6AFEB2BC44891F4C230126831AD0",
+      "startRva": 85261344,
+      "endRva": 85261437,
+      "sha256": "F28F8466A11D5BE162CDF1FD81B76D42394F3313EDEBE012F0B67833EBC81663",
       "boundary": "complete forwarding formatter body"
     }
   ],
   "memberCountInstruction": {
-    "rva": 106206400,
+    "rva": 85261568,
     "hex": "4080FE0C"
   },
   "readerHelpers": {
-    "bool": 83754448,
-    "int32": 83752528,
-    "string": 85929408,
-    "Param<string>": 83900608,
-    "Param<NpcEffectType>": 83900608,
-    "Param<MountPoint>": 83900608
+    "bool": 71214944,
+    "int32": 71213024,
+    "string": 71202416,
+    "Param<string>": 67626320,
+    "Param<NpcEffectType>": 67626320,
+    "Param<MountPoint>": 67626320
   },
   "orderedReads": [
     {
       "memberIndex": 0,
       "fieldName": "dontLogWarning",
       "readKind": "bool",
-      "sourceCallsiteRva": 106206416,
-      "sourceCallHex": "E8FB68A9FE",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 85261584,
+      "sourceCallHex": "E84BAA29FF",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 1,
       "fieldName": "ID",
       "readKind": "int32",
-      "sourceCallsiteRva": 106206450,
-      "sourceCallHex": "E85961A9FE",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 85261618,
+      "sourceCallHex": "E8A9A229FF",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 2,
       "fieldName": "releaseWhenExecutionFinished",
       "readKind": "bool",
-      "sourceCallsiteRva": 106206483,
-      "sourceCallHex": "E8B868A9FE",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 85261651,
+      "sourceCallHex": "E808AA29FF",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 3,
       "fieldName": "uid",
       "readKind": "string",
-      "sourceCallsiteRva": 106206517,
-      "sourceCallHex": "E88698CAFE",
-      "sourceTargetRva": 85929408
+      "sourceCallsiteRva": 85261685,
+      "sourceCallHex": "E8F67829FF",
+      "sourceTargetRva": 71202416
     },
     {
       "memberIndex": 4,
       "fieldName": "scopeMask",
       "readKind": "int32",
-      "sourceCallsiteRva": 106206558,
-      "sourceCallHex": "E8ED60A9FE",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 85261726,
+      "sourceCallHex": "E83DA229FF",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 5,
       "fieldName": "useCurrentScope",
       "readKind": "bool",
-      "sourceCallsiteRva": 106206591,
-      "sourceCallHex": "E84C68A9FE",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 85261759,
+      "sourceCallHex": "E89CA929FF",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 6,
       "fieldName": "useGraphScope",
       "readKind": "bool",
-      "sourceCallsiteRva": 106206625,
-      "sourceCallHex": "E82A68A9FE",
-      "sourceTargetRva": 83754448
+      "sourceCallsiteRva": 85261793,
+      "sourceCallHex": "E87AA929FF",
+      "sourceTargetRva": 71214944
     },
     {
       "memberIndex": 7,
       "fieldName": "nextID",
       "readKind": "int32",
-      "sourceCallsiteRva": 106206659,
-      "sourceCallHex": "E88860A9FE",
-      "sourceTargetRva": 83752528
+      "sourceCallsiteRva": 85261827,
+      "sourceCallHex": "E8D8A129FF",
+      "sourceTargetRva": 71213024
     },
     {
       "memberIndex": 8,
       "fieldName": "effectId",
       "readKind": "Param<string>",
-      "sourceCallsiteRva": 106206699,
-      "sourceCallHex": "E8D0A2ABFE",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 85261867,
+      "sourceCallHex": "E820E7F2FE",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 9,
       "fieldName": "effectType",
       "readKind": "Param<NpcEffectType>",
-      "sourceCallsiteRva": 106206740,
-      "sourceCallHex": "E8A7A2ABFE",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 85261908,
+      "sourceCallHex": "E8F7E6F2FE",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 10,
       "fieldName": "mountPoint",
       "readKind": "Param<MountPoint>",
-      "sourceCallsiteRva": 106206777,
-      "sourceCallHex": "E882A2ABFE",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 85261945,
+      "sourceCallHex": "E8D2E6F2FE",
+      "sourceTargetRva": 67626320
     },
     {
       "memberIndex": 11,
       "fieldName": "npcId",
       "readKind": "Param<string>",
-      "sourceCallsiteRva": 106206814,
-      "sourceCallHex": "E85DA2ABFE",
-      "sourceTargetRva": 83900608
+      "sourceCallsiteRva": 85261982,
+      "sourceCallHex": "E8ADE6F2FE",
+      "sourceTargetRva": 67626320
     }
   ],
   "ownSetters": [
@@ -321,80 +321,80 @@
       "memberIndex": 8,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayEffectOnNpcForMemoryPack",
       "setterName": "set____effectId__",
-      "callsiteRva": 106206722,
+      "callsiteRva": 85261890,
       "callHex": "E8E9000000",
-      "targetRva": 106206960,
-      "methodIndex": 286062
+      "targetRva": 85262128,
+      "methodIndex": 213898
     },
     {
       "memberIndex": 9,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayEffectOnNpcForMemoryPack",
       "setterName": "set____effectType__",
-      "callsiteRva": 106206759,
+      "callsiteRva": 85261927,
       "callHex": "E804010000",
-      "targetRva": 106207024,
-      "methodIndex": 286063
+      "targetRva": 85262192,
+      "methodIndex": 213899
     },
     {
       "memberIndex": 10,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayEffectOnNpcForMemoryPack",
       "setterName": "set____mountPoint__",
-      "callsiteRva": 106206796,
+      "callsiteRva": 85261964,
       "callHex": "E81F010000",
-      "targetRva": 106207088,
-      "methodIndex": 286064
+      "targetRva": 85262256,
+      "methodIndex": 213900
     },
     {
       "memberIndex": 11,
       "declaringWrapper": "Beyond.MemoryPack.Beyond_Gameplay_Actions_PlayEffectOnNpcForMemoryPack",
       "setterName": "set____npcId__",
-      "callsiteRva": 106206833,
+      "callsiteRva": 85262001,
       "callHex": "E83A010000",
-      "targetRva": 106207152,
-      "methodIndex": 286065
+      "targetRva": 85262320,
+      "methodIndex": 213901
     }
   ],
   "nestedContexts": [
     {
       "memberIndex": 8,
-      "instructionRva": 106206686,
-      "instructionHex": "488B15F38E230A",
-      "cellRva": 276309208,
-      "usageRawHex": "7FB813C000000000",
-      "methodSpecIndex": 646207,
+      "instructionRva": 85261854,
+      "instructionHex": "488B1563E9030A",
+      "cellRva": 253290376,
+      "usageRawHex": "596114C000000000",
+      "methodSpecIndex": 667820,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12746
+        13088
       ],
-      "argumentRawHex": "C0CB8C90010000000000150000000000",
+      "argumentRawHex": "203A458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704352424,
-        "typeRawHex": "C0CB8C90010000000000150000000000",
-        "carrierPointerVa": 6720113600,
-        "carrierRawHex": "E0AD84900100000000B5178E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6678885632,
+        "typePointerVa": 6683855608,
+        "typeRawHex": "203A458F010000000000150000000000",
+        "carrierPointerVa": 6698646048,
+        "carrierRawHex": "C0AD308F01000000E838D68C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657816808,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 913,
-        "table_slot_va": 6679689160,
-        "record_va": 6678885632,
-        "argument_vector_va": 6727151064,
+        "index": 924,
+        "table_slot_va": 6657917792,
+        "record_va": 6657816808,
+        "argument_vector_va": 6703523848,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6718844112,
-            "raw_type_record_hex": "7B0701000000000000000E0000000000"
+            "type_pointer_va": 6696811120,
+            "raw_type_record_hex": "FD9D00000000000000000E0000000000"
           }
         ]
       },
-      "elementRawHex": "7B0701000000000000000E0000000000",
+      "elementRawHex": "FD9D00000000000000000E0000000000",
       "elementTypeKind": 14,
       "elementTypeDefinition": null,
       "elementTypeName": "System.String",
@@ -402,134 +402,134 @@
     },
     {
       "memberIndex": 9,
-      "instructionRva": 106206727,
-      "instructionHex": "488B154AFE140A",
-      "cellRva": 275354712,
-      "usageRawHex": "55B813C000000000",
-      "methodSpecIndex": 646186,
+      "instructionRva": 85261895,
+      "instructionHex": "488B155AC8FF09",
+      "cellRva": 253019816,
+      "usageRawHex": "2B6114C000000000",
+      "methodSpecIndex": 667797,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12725
+        13065
       ],
-      "argumentRawHex": "70C78C90010000000000150000000000",
+      "argumentRawHex": "B03D458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704351576,
-        "typeRawHex": "70C78C90010000000000150000000000",
-        "carrierPointerVa": 6720112496,
-        "carrierRawHex": "E0AD84900100000070AB228E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6679604080,
+        "typePointerVa": 6683854280,
+        "typeRawHex": "B03D458F010000000000150000000000",
+        "carrierPointerVa": 6698646960,
+        "carrierRawHex": "C0AD308F01000000B82FEA8C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6659125176,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 26236,
-        "table_slot_va": 6679891744,
-        "record_va": 6679604080,
-        "argument_vector_va": 6727754808,
+        "index": 26918,
+        "table_slot_va": 6658125744,
+        "record_va": 6659125176,
+        "argument_vector_va": 6704115296,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6720474848,
-            "raw_type_record_hex": "5E010000000000000000118000000000"
+            "type_pointer_va": 6699264864,
+            "raw_type_record_hex": "62010000000000000000118000000000"
           }
         ]
       },
-      "elementRawHex": "5E010000000000000000118000000000",
+      "elementRawHex": "62010000000000000000118000000000",
       "elementTypeKind": 17,
-      "elementTypeDefinition": 350,
+      "elementTypeDefinition": 354,
       "elementTypeName": "Beyond.NPC.Config.NpcEffectType",
       "baseTypeName": "Beyond.Gameplay.Actions.Param`1"
     },
     {
       "memberIndex": 10,
-      "instructionRva": 106206764,
-      "instructionHex": "488B15E5A41A0A",
-      "cellRva": 275725080,
-      "usageRawHex": "4DB813C000000000",
-      "methodSpecIndex": 646182,
+      "instructionRva": 85261932,
+      "instructionHex": "488B156D2D050A",
+      "cellRva": 253373408,
+      "usageRawHex": "236114C000000000",
+      "methodSpecIndex": 667793,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12721
+        13061
       ],
-      "argumentRawHex": "20C88C90010000000000150000000000",
+      "argumentRawHex": "603E458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704350936,
-        "typeRawHex": "20C88C90010000000000150000000000",
-        "carrierPointerVa": 6720112672,
-        "carrierRawHex": "E0AD84900100000060621E8E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6679323232,
+        "typePointerVa": 6683853992,
+        "typeRawHex": "603E458F010000000000150000000000",
+        "carrierPointerVa": 6698647136,
+        "carrierRawHex": "C0AD308F01000000D8F7D18C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657538008,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 9226,
-        "table_slot_va": 6679755664,
-        "record_va": 6679323232,
-        "argument_vector_va": 6727531504,
+        "index": 9606,
+        "table_slot_va": 6657987248,
+        "record_va": 6657538008,
+        "argument_vector_va": 6703290440,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6719968816,
-            "raw_type_record_hex": "EE050000000000000000118000000000"
+            "type_pointer_va": 6696702800,
+            "raw_type_record_hex": "16060000000000000000118000000000"
           }
         ]
       },
-      "elementRawHex": "EE050000000000000000118000000000",
+      "elementRawHex": "16060000000000000000118000000000",
       "elementTypeKind": 17,
-      "elementTypeDefinition": 1518,
+      "elementTypeDefinition": 1558,
       "elementTypeName": "Beyond.Gameplay.MountPoint",
       "baseTypeName": "Beyond.Gameplay.Actions.Param`1"
     },
     {
       "memberIndex": 11,
-      "instructionRva": 106206801,
-      "instructionHex": "488B15808E230A",
-      "cellRva": 276309208,
-      "usageRawHex": "7FB813C000000000",
-      "methodSpecIndex": 646207,
+      "instructionRva": 85261969,
+      "instructionHex": "488B15F0E8030A",
+      "cellRva": 253290376,
+      "usageRawHex": "596114C000000000",
+      "methodSpecIndex": 667820,
       "methodSpec": [
-        550348,
+        458091,
         -1,
-        12746
+        13088
       ],
-      "argumentRawHex": "C0CB8C90010000000000150000000000",
+      "argumentRawHex": "203A458F010000000000150000000000",
       "typeKind": 21,
       "classCarrier": {
-        "typePointerVa": 6704352424,
-        "typeRawHex": "C0CB8C90010000000000150000000000",
-        "carrierPointerVa": 6720113600,
-        "carrierRawHex": "E0AD84900100000000B5178E0100000000000000000000000000000000000000",
-        "basePointerVa": 6719581664,
-        "baseRawHex": "361B0000000000000000120000000000",
-        "baseDefinitionIndex": 6966,
-        "classInstantiationPointerVa": 6678885632,
+        "typePointerVa": 6683855608,
+        "typeRawHex": "203A458F010000000000150000000000",
+        "carrierPointerVa": 6698646048,
+        "carrierRawHex": "C0AD308F01000000E838D68C0100000000000000000000000000000000000000",
+        "basePointerVa": 6697299392,
+        "baseRawHex": "9E1C0000000000000000120000000000",
+        "baseDefinitionIndex": 7326,
+        "classInstantiationPointerVa": 6657816808,
         "opaqueCarrierTailHex": "00000000000000000000000000000000"
       },
       "classInstantiation": {
-        "index": 913,
-        "table_slot_va": 6679689160,
-        "record_va": 6678885632,
-        "argument_vector_va": 6727151064,
+        "index": 924,
+        "table_slot_va": 6657917792,
+        "record_va": 6657816808,
+        "argument_vector_va": 6703523848,
         "padding_hex": "00000000",
         "arguments": [
           {
             "index": 0,
-            "type_pointer_va": 6718844112,
-            "raw_type_record_hex": "7B0701000000000000000E0000000000"
+            "type_pointer_va": 6696811120,
+            "raw_type_record_hex": "FD9D00000000000000000E0000000000"
           }
         ]
       },
-      "elementRawHex": "7B0701000000000000000E0000000000",
+      "elementRawHex": "FD9D00000000000000000E0000000000",
       "elementTypeKind": 14,
       "elementTypeDefinition": null,
       "elementTypeName": "System.String",
@@ -539,605 +539,605 @@
   "enumTypes": [
     {
       "memberIndex": 9,
-      "typeDefinition": 350,
+      "typeDefinition": 354,
       "typeName": "Beyond.NPC.Config.NpcEffectType",
       "underlyingType": "int",
       "members": [
         {
           "id": 0,
           "name": "ET_Normal",
-          "fieldIndex": 2187,
-          "token": "0x0400088c"
+          "fieldIndex": 2204,
+          "token": "0x0400089d"
         },
         {
           "id": 1,
           "name": "ET_Material",
-          "fieldIndex": 2188,
-          "token": "0x0400088d"
+          "fieldIndex": 2205,
+          "token": "0x0400089e"
         }
       ]
     },
     {
       "memberIndex": 10,
-      "typeDefinition": 1518,
+      "typeDefinition": 1558,
       "typeName": "Beyond.Gameplay.MountPoint",
       "underlyingType": "int",
       "members": [
         {
           "id": 0,
           "name": "None",
-          "fieldIndex": 10023,
-          "token": "0x04002728"
+          "fieldIndex": 10339,
+          "token": "0x04002864"
         },
         {
           "id": 1,
           "name": "HeadBar",
-          "fieldIndex": 10024,
-          "token": "0x04002729"
+          "fieldIndex": 10340,
+          "token": "0x04002865"
         },
         {
           "id": 2,
           "name": "FootBar",
-          "fieldIndex": 10025,
-          "token": "0x0400272a"
+          "fieldIndex": 10341,
+          "token": "0x04002866"
         },
         {
           "id": 3,
           "name": "LockPoint",
-          "fieldIndex": 10026,
-          "token": "0x0400272b"
+          "fieldIndex": 10342,
+          "token": "0x04002867"
         },
         {
           "id": 4,
           "name": "HeadStatus",
-          "fieldIndex": 10027,
-          "token": "0x0400272c"
+          "fieldIndex": 10343,
+          "token": "0x04002868"
         },
         {
           "id": 5,
           "name": "DmgTxtSpawnPoint",
-          "fieldIndex": 10028,
-          "token": "0x0400272d"
+          "fieldIndex": 10344,
+          "token": "0x04002869"
         },
         {
           "id": 6,
           "name": "AirborneEffect",
-          "fieldIndex": 10029,
-          "token": "0x0400272e"
+          "fieldIndex": 10345,
+          "token": "0x0400286a"
         },
         {
           "id": 50,
           "name": "ModelStart",
-          "fieldIndex": 10030,
-          "token": "0x0400272f"
+          "fieldIndex": 10346,
+          "token": "0x0400286b"
         },
         {
           "id": 51,
           "name": "Head",
-          "fieldIndex": 10031,
-          "token": "0x04002730"
+          "fieldIndex": 10347,
+          "token": "0x0400286c"
         },
         {
           "id": 52,
           "name": "VBHit",
-          "fieldIndex": 10032,
-          "token": "0x04002731"
+          "fieldIndex": 10348,
+          "token": "0x0400286d"
         },
         {
           "id": 53,
           "name": "Muzzle",
-          "fieldIndex": 10033,
-          "token": "0x04002732"
+          "fieldIndex": 10349,
+          "token": "0x0400286e"
         },
         {
           "id": 54,
           "name": "Foot",
-          "fieldIndex": 10034,
-          "token": "0x04002733"
+          "fieldIndex": 10350,
+          "token": "0x0400286f"
         },
         {
           "id": 55,
           "name": "Hip",
-          "fieldIndex": 10035,
-          "token": "0x04002734"
+          "fieldIndex": 10351,
+          "token": "0x04002870"
         },
         {
           "id": 56,
           "name": "HipL",
-          "fieldIndex": 10036,
-          "token": "0x04002735"
+          "fieldIndex": 10352,
+          "token": "0x04002871"
         },
         {
           "id": 57,
           "name": "HipR",
-          "fieldIndex": 10037,
-          "token": "0x04002736"
+          "fieldIndex": 10353,
+          "token": "0x04002872"
         },
         {
           "id": 58,
           "name": "Spine1",
-          "fieldIndex": 10038,
-          "token": "0x04002737"
+          "fieldIndex": 10354,
+          "token": "0x04002873"
         },
         {
           "id": 59,
           "name": "Spine2",
-          "fieldIndex": 10039,
-          "token": "0x04002738"
+          "fieldIndex": 10355,
+          "token": "0x04002874"
         },
         {
           "id": 60,
           "name": "Spine3",
-          "fieldIndex": 10040,
-          "token": "0x04002739"
+          "fieldIndex": 10356,
+          "token": "0x04002875"
         },
         {
           "id": 61,
           "name": "WepM",
-          "fieldIndex": 10041,
-          "token": "0x0400273a"
+          "fieldIndex": 10357,
+          "token": "0x04002876"
         },
         {
           "id": 62,
           "name": "WepL",
-          "fieldIndex": 10042,
-          "token": "0x0400273b"
+          "fieldIndex": 10358,
+          "token": "0x04002877"
         },
         {
           "id": 63,
           "name": "WepR",
-          "fieldIndex": 10043,
-          "token": "0x0400273c"
+          "fieldIndex": 10359,
+          "token": "0x04002878"
         },
         {
           "id": 64,
           "name": "KneeL",
-          "fieldIndex": 10044,
-          "token": "0x0400273d"
+          "fieldIndex": 10360,
+          "token": "0x04002879"
         },
         {
           "id": 65,
           "name": "KneeR",
-          "fieldIndex": 10045,
-          "token": "0x0400273e"
+          "fieldIndex": 10361,
+          "token": "0x0400287a"
         },
         {
           "id": 66,
           "name": "AnkleL",
-          "fieldIndex": 10046,
-          "token": "0x0400273f"
+          "fieldIndex": 10362,
+          "token": "0x0400287b"
         },
         {
           "id": 67,
           "name": "AnkleR",
-          "fieldIndex": 10047,
-          "token": "0x04002740"
+          "fieldIndex": 10363,
+          "token": "0x0400287c"
         },
         {
           "id": 68,
           "name": "ToesL",
-          "fieldIndex": 10048,
-          "token": "0x04002741"
+          "fieldIndex": 10364,
+          "token": "0x0400287d"
         },
         {
           "id": 69,
           "name": "ToesR",
-          "fieldIndex": 10049,
-          "token": "0x04002742"
+          "fieldIndex": 10365,
+          "token": "0x0400287e"
         },
         {
           "id": 70,
           "name": "Chest",
-          "fieldIndex": 10050,
-          "token": "0x04002743"
+          "fieldIndex": 10366,
+          "token": "0x0400287f"
         },
         {
           "id": 71,
           "name": "Neck",
-          "fieldIndex": 10051,
-          "token": "0x04002744"
+          "fieldIndex": 10367,
+          "token": "0x04002880"
         },
         {
           "id": 72,
           "name": "ScapulaL",
-          "fieldIndex": 10052,
-          "token": "0x04002745"
+          "fieldIndex": 10368,
+          "token": "0x04002881"
         },
         {
           "id": 73,
           "name": "ScapulaR",
-          "fieldIndex": 10053,
-          "token": "0x04002746"
+          "fieldIndex": 10369,
+          "token": "0x04002882"
         },
         {
           "id": 74,
           "name": "ShoulderL",
-          "fieldIndex": 10054,
-          "token": "0x04002747"
+          "fieldIndex": 10370,
+          "token": "0x04002883"
         },
         {
           "id": 75,
           "name": "ShoulderR",
-          "fieldIndex": 10055,
-          "token": "0x04002748"
+          "fieldIndex": 10371,
+          "token": "0x04002884"
         },
         {
           "id": 76,
           "name": "WristL",
-          "fieldIndex": 10056,
-          "token": "0x04002749"
+          "fieldIndex": 10372,
+          "token": "0x04002885"
         },
         {
           "id": 77,
           "name": "WristR",
-          "fieldIndex": 10057,
-          "token": "0x0400274a"
+          "fieldIndex": 10373,
+          "token": "0x04002886"
         },
         {
           "id": 78,
           "name": "FingerL",
-          "fieldIndex": 10058,
-          "token": "0x0400274b"
+          "fieldIndex": 10374,
+          "token": "0x04002887"
         },
         {
           "id": 79,
           "name": "FingerR",
-          "fieldIndex": 10059,
-          "token": "0x0400274c"
+          "fieldIndex": 10375,
+          "token": "0x04002888"
         },
         {
           "id": 80,
           "name": "LookAtPoint",
-          "fieldIndex": 10060,
-          "token": "0x0400274d"
+          "fieldIndex": 10376,
+          "token": "0x04002889"
         },
         {
           "id": 81,
           "name": "ModelRoot",
-          "fieldIndex": 10061,
-          "token": "0x0400274e"
+          "fieldIndex": 10377,
+          "token": "0x0400288a"
         },
         {
           "id": 82,
           "name": "RootM",
-          "fieldIndex": 10062,
-          "token": "0x0400274f"
+          "fieldIndex": 10378,
+          "token": "0x0400288b"
         },
         {
           "id": 83,
           "name": "ThrowPoint",
-          "fieldIndex": 10063,
-          "token": "0x04002750"
+          "fieldIndex": 10379,
+          "token": "0x0400288c"
         },
         {
           "id": 84,
           "name": "IKWepL",
-          "fieldIndex": 10064,
-          "token": "0x04002751"
+          "fieldIndex": 10380,
+          "token": "0x0400288d"
         },
         {
           "id": 85,
           "name": "IKWepR",
-          "fieldIndex": 10065,
-          "token": "0x04002752"
+          "fieldIndex": 10381,
+          "token": "0x0400288e"
         },
         {
           "id": 86,
           "name": "NarrativeFx",
-          "fieldIndex": 10066,
-          "token": "0x04002753"
+          "fieldIndex": 10382,
+          "token": "0x0400288f"
         },
         {
           "id": 87,
           "name": "GoldCoinPoint",
-          "fieldIndex": 10067,
-          "token": "0x04002754"
+          "fieldIndex": 10383,
+          "token": "0x04002890"
         },
         {
           "id": 151,
           "name": "Custom1",
-          "fieldIndex": 10068,
-          "token": "0x04002755"
+          "fieldIndex": 10384,
+          "token": "0x04002891"
         },
         {
           "id": 152,
           "name": "Custom2",
-          "fieldIndex": 10069,
-          "token": "0x04002756"
+          "fieldIndex": 10385,
+          "token": "0x04002892"
         },
         {
           "id": 153,
           "name": "Custom3",
-          "fieldIndex": 10070,
-          "token": "0x04002757"
+          "fieldIndex": 10386,
+          "token": "0x04002893"
         },
         {
           "id": 154,
           "name": "Custom4",
-          "fieldIndex": 10071,
-          "token": "0x04002758"
+          "fieldIndex": 10387,
+          "token": "0x04002894"
         },
         {
           "id": 155,
           "name": "Custom5",
-          "fieldIndex": 10072,
-          "token": "0x04002759"
+          "fieldIndex": 10388,
+          "token": "0x04002895"
         },
         {
           "id": 156,
           "name": "Custom6",
-          "fieldIndex": 10073,
-          "token": "0x0400275a"
+          "fieldIndex": 10389,
+          "token": "0x04002896"
         },
         {
           "id": 157,
           "name": "Custom7",
-          "fieldIndex": 10074,
-          "token": "0x0400275b"
+          "fieldIndex": 10390,
+          "token": "0x04002897"
         },
         {
           "id": 158,
           "name": "Custom8",
-          "fieldIndex": 10075,
-          "token": "0x0400275c"
+          "fieldIndex": 10391,
+          "token": "0x04002898"
         },
         {
           "id": 159,
           "name": "Custom9",
-          "fieldIndex": 10076,
-          "token": "0x0400275d"
+          "fieldIndex": 10392,
+          "token": "0x04002899"
         },
         {
           "id": 160,
           "name": "Custom10",
-          "fieldIndex": 10077,
-          "token": "0x0400275e"
+          "fieldIndex": 10393,
+          "token": "0x0400289a"
         },
         {
           "id": 161,
           "name": "Custom11",
-          "fieldIndex": 10078,
-          "token": "0x0400275f"
+          "fieldIndex": 10394,
+          "token": "0x0400289b"
         },
         {
           "id": 162,
           "name": "Custom12",
-          "fieldIndex": 10079,
-          "token": "0x04002760"
+          "fieldIndex": 10395,
+          "token": "0x0400289c"
         },
         {
           "id": 163,
           "name": "Custom13",
-          "fieldIndex": 10080,
-          "token": "0x04002761"
+          "fieldIndex": 10396,
+          "token": "0x0400289d"
         },
         {
           "id": 164,
           "name": "Custom14",
-          "fieldIndex": 10081,
-          "token": "0x04002762"
+          "fieldIndex": 10397,
+          "token": "0x0400289e"
         },
         {
           "id": 165,
           "name": "Custom15",
-          "fieldIndex": 10082,
-          "token": "0x04002763"
+          "fieldIndex": 10398,
+          "token": "0x0400289f"
         },
         {
           "id": 166,
           "name": "Custom16",
-          "fieldIndex": 10083,
-          "token": "0x04002764"
+          "fieldIndex": 10399,
+          "token": "0x040028a0"
         },
         {
           "id": 167,
           "name": "Custom17",
-          "fieldIndex": 10084,
-          "token": "0x04002765"
+          "fieldIndex": 10400,
+          "token": "0x040028a1"
         },
         {
           "id": 168,
           "name": "Custom18",
-          "fieldIndex": 10085,
-          "token": "0x04002766"
+          "fieldIndex": 10401,
+          "token": "0x040028a2"
         },
         {
           "id": 169,
           "name": "Custom19",
-          "fieldIndex": 10086,
-          "token": "0x04002767"
+          "fieldIndex": 10402,
+          "token": "0x040028a3"
         },
         {
           "id": 170,
           "name": "Custom20",
-          "fieldIndex": 10087,
-          "token": "0x04002768"
+          "fieldIndex": 10403,
+          "token": "0x040028a4"
         },
         {
           "id": 171,
           "name": "Custom21",
-          "fieldIndex": 10088,
-          "token": "0x04002769"
+          "fieldIndex": 10404,
+          "token": "0x040028a5"
         },
         {
           "id": 172,
           "name": "Custom22",
-          "fieldIndex": 10089,
-          "token": "0x0400276a"
+          "fieldIndex": 10405,
+          "token": "0x040028a6"
         },
         {
           "id": 173,
           "name": "Custom23",
-          "fieldIndex": 10090,
-          "token": "0x0400276b"
+          "fieldIndex": 10406,
+          "token": "0x040028a7"
         },
         {
           "id": 174,
           "name": "Custom24",
-          "fieldIndex": 10091,
-          "token": "0x0400276c"
+          "fieldIndex": 10407,
+          "token": "0x040028a8"
         },
         {
           "id": 175,
           "name": "Custom25",
-          "fieldIndex": 10092,
-          "token": "0x0400276d"
+          "fieldIndex": 10408,
+          "token": "0x040028a9"
         },
         {
           "id": 176,
           "name": "Custom26",
-          "fieldIndex": 10093,
-          "token": "0x0400276e"
+          "fieldIndex": 10409,
+          "token": "0x040028aa"
         },
         {
           "id": 177,
           "name": "Custom27",
-          "fieldIndex": 10094,
-          "token": "0x0400276f"
+          "fieldIndex": 10410,
+          "token": "0x040028ab"
         },
         {
           "id": 178,
           "name": "Custom28",
-          "fieldIndex": 10095,
-          "token": "0x04002770"
+          "fieldIndex": 10411,
+          "token": "0x040028ac"
         },
         {
           "id": 179,
           "name": "Custom29",
-          "fieldIndex": 10096,
-          "token": "0x04002771"
+          "fieldIndex": 10412,
+          "token": "0x040028ad"
         },
         {
           "id": 180,
           "name": "Custom30",
-          "fieldIndex": 10097,
-          "token": "0x04002772"
+          "fieldIndex": 10413,
+          "token": "0x040028ae"
         },
         {
           "id": 181,
           "name": "Custom31",
-          "fieldIndex": 10098,
-          "token": "0x04002773"
+          "fieldIndex": 10414,
+          "token": "0x040028af"
         },
         {
           "id": 182,
           "name": "Custom32",
-          "fieldIndex": 10099,
-          "token": "0x04002774"
+          "fieldIndex": 10415,
+          "token": "0x040028b0"
         },
         {
           "id": 183,
           "name": "Custom33",
-          "fieldIndex": 10100,
-          "token": "0x04002775"
+          "fieldIndex": 10416,
+          "token": "0x040028b1"
         },
         {
           "id": 184,
           "name": "Custom34",
-          "fieldIndex": 10101,
-          "token": "0x04002776"
+          "fieldIndex": 10417,
+          "token": "0x040028b2"
         },
         {
           "id": 185,
           "name": "Custom35",
-          "fieldIndex": 10102,
-          "token": "0x04002777"
+          "fieldIndex": 10418,
+          "token": "0x040028b3"
         },
         {
           "id": 186,
           "name": "Custom36",
-          "fieldIndex": 10103,
-          "token": "0x04002778"
+          "fieldIndex": 10419,
+          "token": "0x040028b4"
         },
         {
           "id": 187,
           "name": "Custom37",
-          "fieldIndex": 10104,
-          "token": "0x04002779"
+          "fieldIndex": 10420,
+          "token": "0x040028b5"
         },
         {
           "id": 188,
           "name": "Custom38",
-          "fieldIndex": 10105,
-          "token": "0x0400277a"
+          "fieldIndex": 10421,
+          "token": "0x040028b6"
         },
         {
           "id": 189,
           "name": "Custom39",
-          "fieldIndex": 10106,
-          "token": "0x0400277b"
+          "fieldIndex": 10422,
+          "token": "0x040028b7"
         },
         {
           "id": 190,
           "name": "Custom40",
-          "fieldIndex": 10107,
-          "token": "0x0400277c"
+          "fieldIndex": 10423,
+          "token": "0x040028b8"
         },
         {
           "id": 191,
           "name": "Custom41",
-          "fieldIndex": 10108,
-          "token": "0x0400277d"
+          "fieldIndex": 10424,
+          "token": "0x040028b9"
         },
         {
           "id": 192,
           "name": "Custom42",
-          "fieldIndex": 10109,
-          "token": "0x0400277e"
+          "fieldIndex": 10425,
+          "token": "0x040028ba"
         },
         {
           "id": 193,
           "name": "Custom43",
-          "fieldIndex": 10110,
-          "token": "0x0400277f"
+          "fieldIndex": 10426,
+          "token": "0x040028bb"
         },
         {
           "id": 194,
           "name": "Custom44",
-          "fieldIndex": 10111,
-          "token": "0x04002780"
+          "fieldIndex": 10427,
+          "token": "0x040028bc"
         },
         {
           "id": 195,
           "name": "Custom45",
-          "fieldIndex": 10112,
-          "token": "0x04002781"
+          "fieldIndex": 10428,
+          "token": "0x040028bd"
         },
         {
           "id": 196,
           "name": "Custom46",
-          "fieldIndex": 10113,
-          "token": "0x04002782"
+          "fieldIndex": 10429,
+          "token": "0x040028be"
         },
         {
           "id": 197,
           "name": "Custom47",
-          "fieldIndex": 10114,
-          "token": "0x04002783"
+          "fieldIndex": 10430,
+          "token": "0x040028bf"
         },
         {
           "id": 198,
           "name": "Custom48",
-          "fieldIndex": 10115,
-          "token": "0x04002784"
+          "fieldIndex": 10431,
+          "token": "0x040028c0"
         },
         {
           "id": 199,
           "name": "Custom49",
-          "fieldIndex": 10116,
-          "token": "0x04002785"
+          "fieldIndex": 10432,
+          "token": "0x040028c1"
         },
         {
           "id": 200,
           "name": "Custom50",
-          "fieldIndex": 10117,
-          "token": "0x04002786"
+          "fieldIndex": 10433,
+          "token": "0x040028c2"
         },
         {
           "id": 1000,
           "name": "HeadLabel",
-          "fieldIndex": 10118,
-          "token": "0x04002787"
+          "fieldIndex": 10434,
+          "token": "0x040028c3"
         }
       ]
     }

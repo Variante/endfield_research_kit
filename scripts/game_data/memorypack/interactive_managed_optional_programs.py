@@ -30,7 +30,7 @@ def inline_setter(regions,entry,*,field,disabled):
         entryRspRestored=True,allNonvolatilesRestored=True,normalReturn=True,normalReturnViaBarrier=False)
 
 
-def provider(regions,entry):
+def _legacy_provider(regions,entry):
     g=BytesPath(regions,entry);s={};classes=[]
     def call(role):
         target=g.relative('e8');need('same-helper.'+role,role not in s or s[role]==target);s[role]=target
@@ -51,7 +51,89 @@ def provider(regions,entry):
         resultClassPredicateOutcomeObserved=False,wireGrammarAdmitted=False)
 
 
+def provider(regions,entry):
+    try:return _legacy_provider(regions,entry)
+    except ValueError:pass
+    g=BytesPath(regions,entry);s={};classes=[]
+    def call(role):
+        target=g.relative('e8');need('same-helper.'+role,role not in s or s[role]==target);s[role]=target
+    def ready():g.take('83b9e000000000');g.branch('0f84',False)
+    def cls():classes.append(dict(instructionVa=g.at,cellVa=g.relative('488b0d')))
+    g.take('48895c2410','57','4883ec20','4883793800','488bf9');g.branch('0f84',False)
+    cls();g.take('488b5f38','83b9e000000000','488b1b');g.branch('0f84',False)
+    g.take('33d2','488bcb');call('typeHandle')
+    cls();g.take('488bd8');ready();g.take('488bcb');call('backend')
+    g.take('488b4f38','ba01000000','488bd8');call('indexed')
+    g.take('4885db');g.branch('74',False,1)
+    g.take('488b0b','488bd0');call('assignable');g.take('84c0');g.branch('74',False,1)
+    g.take('488bc3','488b5c2438','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen,helperTargets=s,classUsages=classes,providerReadyFlagVa=None,
+        requestedTypeContextSlot=0,resultFormatterTypeContextSlot=1,sameRequestedTypePassedToBackend=True,
+        sameNonNullCompatibleBackendReturned=True,entryRspRestored=True,normalReturn=True,
+        resultClassPredicateOutcomeObserved=False,wireGrammarAdmitted=False)
+
+
+def split_read(regions,entry,*,ordinal,ff=False,create=True,wrapper_null=False):
+    need('finite-explicit-path',type(ordinal)is int and 0<=ordinal<=16
+        and all(type(v)is bool for v in(ff,create,wrapper_null)))
+    g=BytesPath(regions,entry);s={};classes=[];flags=[];interface_calls=[]
+    def call_into(bg,role):
+        target=bg.relative('e8');need('same-helper.'+role,role not in s or s[role]==target);s[role]=target;return target
+    def cls_into(bg):classes.append(dict(instructionVa=bg.at,cellVa=bg.relative('488b0d')))
+    g.take('48895c2408','4889742410','57','4883ec20','4983783800','498bf8','488bf2','488bd9');g.branch('74',False,1)
+    g.take('0f57c0','0f1103');cls_into(g);g.take('83b9e000000000');g.branch('74',False,1)
+    g.take('488b4f38','488b09');call_into(g,'provider');g.take('4885c0');g.branch('74',False,1)
+    g.take('4c8bcb','4c8bc6','488bd0');dispatch_va=call_into(g,'dispatch')
+    g.take('488bc3','488b5c2430','488b742438','4883c420','5f','c3')
+    dg=BytesPath(regions,dispatch_va)
+    dg.take('48895c2410','48896c2418','4889742420','66894c2408','57','4883ec20','488b0a','498be9','498bf0','488bda')
+    call_into(dg,'prepare');dg.take('488b03','4c8b9090010000','488bb898010000');canonical=dg.relative('488d05')
+    dg.take('4c3bd0');dg.branch('0f85',False);flags.append(dg.relative('803d')+1);dg.take('00');dg.branch('0f84',False)
+    dg.take('488bce','c644243000');call_into(dg,'peek');dg.take('84c0');dg.branch('0f85',ff)
+    if ff:
+        dg.take('488d542430','488bce');call_into(dg,'header');dg.take('0f57c0','0f114500');dg.jump('e9');barrier_va=None
+    else:
+        dg.take('488b4720');cls_into(dg);dg.take('488b98c0000000','83b9e000000000','488b5b50');dg.branch('0f84',False)
+        dg.take('33d2','488bcb');call_into(dg,'typeHandle');dg.take('4885c0');dg.branch('74',False,1)
+        dg.take('b944000000','488bd0');call_into(dg,'typeFlags');dg.take('a980000000');dg.branch('77',not create,1)
+        if create:dg.take('488b4720','488b88c0000000','488b4958');call_into(dg,'activate')
+        else:dg.take('33c0');dg.jump('eb',1)
+        dg.take('488b4f20','4c8bc0','488bd5','4c8b89c0000000','488bce','4d8b4918');notnull_va=call_into(dg,'notNull')
+        ng=BytesPath(regions,notnull_va)
+        ng.take('48895c2410','48896c2420','4c89442418','57','4883ec30');flags.append(ng.relative('803d')+1)
+        ng.take('00','498bd9','488bea','488bf9');ng.branch('0f84',False)
+        cls_into(ng);ng.take('83b9e000000000');ng.branch('0f84',False)
+        ng.take('488b4b20');call_into(ng,'context');ng.take('488b88c0000000','488b4920');call_into(ng,'wrapperProvider')
+        ng.take('4885c0');ng.branch('0f84',False)
+        ng.take('b905000000','4889742440','4c8d4c2450','4c8bc7','488bd0');call_into(ng,'wrapperInvoke')
+        ng.take('488b742450','4885f6');ng.branch('0f84',wrapper_null)
+        if wrapper_null:ng.take('0f57c0','0f114500');ng.jump('e9');barrier_va=None
+        else:
+            ng.take('488b4b20');call_into(ng,'context');ng.take('ba08000000','488b88c0000000');call_into(ng,'indexed')
+            ng.take('488b3e','488bd8','488bcf');call_into(ng,'prepare')
+            ng.take('440fb78730010000','33c9','66413bc8');ng.branch('73',False,1);ng.take('488b97b0000000');loop=ng.at
+            for i in range(ordinal+1):
+                ng.take('0fb7c1','4803c0','48391cc2');ng.branch('74',i==ordinal,1)
+                if i<ordinal:ng.take('66ffc1','66413bc8');ng.branch('72',True,1);need('same-interface-loop',ng.at==loop)
+            ng.take('488b87b0000000','0fb7d1','4803d2','486344d008','4883c014','48c1e004','4803c7')
+            ng.take('4c8b08','488d4c2420','4c8b4008','488bd6');interface_calls.append(ng.at);ng.take('41ffd1')
+            ng.take('488d4d08','0f1000','0f114500');barrier_va=call_into(ng,'barrier')
+        ng.take('488b742440','488b5c2448','488b6c2458','4883c430','5f','c3')
+    dg.take('488b5c2438','488b6c2440','488b742448','4883c420','5f','c3')
+    return dict(selectedBytes=g.seen+dg.seen+([]if ff else ng.seen),helperTargets=s,classUsages=classes,
+        readyFlagVas=flags,comparedCanonicalTargetVa=canonical,ff=ff,createWrapper=None if ff else create,
+        wrapperNull=None if ff else wrapper_null,managedBytes=16,hiddenGetterLocal=[32,16],
+        initializedWrapperLocal=[80,8],interfaceOrdinal=ordinal,interfaceGetValueSlot=0,
+        interfaceGetValueCallSites=interface_calls,completeOutputBitsCopied=not(ff or wrapper_null),
+        completeOutputDefaultZeroed=ff or wrapper_null,disabledCollectorFlagVa=None,barrierTargetVa=barrier_va,
+        sameHiddenOutputReturnedInRax=True,entryRspRestored=True,allNonvolatilesRestored=True,
+        normalReturn=True,wireGrammarAdmitted=False,providerSelectionObserved=False)
+
+
 def read(regions,entry,*,ordinal,ff=False,create=True,wrapper_null=False):
+    probe=BytesPath(regions,entry)
+    if bytes(probe.bytes.get(entry+i,0)for i in range(10))==bytes.fromhex('48895c24084889742410'):
+        return split_read(regions,entry,ordinal=ordinal,ff=ff,create=create,wrapper_null=wrapper_null)
     need('finite-explicit-path',type(ordinal)is int and 0<=ordinal<=16
         and all(type(v)is bool for v in(ff,create,wrapper_null)))
     g=BytesPath(regions,entry);s={};classes=[];flags=[];interface_calls=[]

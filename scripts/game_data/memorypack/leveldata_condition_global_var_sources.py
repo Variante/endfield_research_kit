@@ -72,7 +72,7 @@ def derive_transport(image,pins):
  from scripts.game_data.memorypack.leveldata_condition_runtime_sources import derive_transport as derive_base
  from scripts.game_data.memorypack.skill_action_union_sources import original_lineage
  from scripts.game_data.memorypack.skill_root_prefix_sources import bind_typed_read
- from scripts.game_data.memorypack.skill_selector_union_sources import finder_program,closed_packable_thunk_program
+ from scripts.game_data.memorypack.skill_selector_union_sources import finder_program,finder_program_current,closed_packable_thunk_program
  from scripts.game_data.memorypack.skill_shared_sequence_sources import _wrapper_holder
  need=lambda k,e,a:scalar.need('storyConditionGlobalVarTransport',k,e,a)
  _publication_gate(image,pins);base=image.pe.image_base;ctx=NativeReferenceContext(image);md=image.metadata
@@ -84,15 +84,22 @@ def derive_transport(image,pins):
  need('exact-current-tag9-child',wrapper.name,selected['wrapperName'])
  need('direct-indexed-table-case',selected['targetVa'],selected['bodyVa']);at=int(selected['bodyVa'],16);table=int(switch['tableVa'],16)
  first=common['programs'][0];first_at=int(switch['entries'][first['tag']]['bodyVa'],16)
- cast_raw=image.pe.bytes_at_va(first_at+10,5);need('fresh-base-cast-E8',b'\xe8',cast_raw[:1])
- cast=first_at+15+int.from_bytes(cast_raw[1:],'little',signed=True)
- packable=common['referencePackable']['source']['selectedBytes'][0][0]
- symbols=dict(imageBase=base,header=first['source']['headerTarget'],packable=packable,cast=cast,barrier=first['source']['barrierTarget'])
+ packable_src=common['referencePackable']['source']
+ packable=packable_src['entry']if 'entry'in packable_src else packable_src['selectedBytes'][0][0];count=len(switch['entries'])
  thunk=None
- if image.pe.bytes_at_va(at+23,3)!=bytes.fromhex('488b15'):
-  raw=image.pe.bytes_at_va(at+23,5);need('actual-child-closed-thunk-E8',b'\xe8',raw[:1]);actual=at+28+int.from_bytes(raw[1:],'little',signed=True)
-  thunk=closed_packable_thunk_program(image.pe.bytes_at_va(actual,12),actual,packable);symbols['closedPackable']=actual
- program=finder_program(body['regions'],entry,symbols,tag=TAG,count=50,table=table,selected=at)
+ if first['source'].get('inlineHeader')is not None:
+  from scripts.game_data.memorypack.leveldata_condition_runtime_sources import current_inline_tag
+  symbols=dict(imageBase=base,packable=packable,barrier=first['source']['barrierTarget'])
+  program=finder_program_current(body['regions'],entry,symbols,tag=TAG,count=count,table=table,selected=at,
+   offsets=first['source']['inlineHeader']['readerOffsets'],inline_tag=current_inline_tag(image,body,entry))
+ else:
+  cast_raw=image.pe.bytes_at_va(first_at+10,5);need('fresh-base-cast-E8',b'\xe8',cast_raw[:1])
+  cast=first_at+15+int.from_bytes(cast_raw[1:],'little',signed=True)
+  symbols=dict(imageBase=base,header=first['source']['headerTarget'],packable=packable,cast=cast,barrier=first['source']['barrierTarget'])
+  if image.pe.bytes_at_va(at+23,3)!=bytes.fromhex('488b15'):
+   raw=image.pe.bytes_at_va(at+23,5);need('actual-child-closed-thunk-E8',b'\xe8',raw[:1]);actual=at+28+int.from_bytes(raw[1:],'little',signed=True)
+   thunk=closed_packable_thunk_program(image.pe.bytes_at_va(actual,12),actual,packable);symbols['closedPackable']=actual
+  program=finder_program(body['regions'],entry,symbols,tag=TAG,count=count,table=table,selected=at)
  context=program['childUsage']['instruction']if program['childUsage']is not None else thunk['contextInstruction']
  usage=derive_typed_usage_context(image,context-base,label='storyConditionGlobalVarTransport.child')
  typed=bind_typed_read(image,usage,method_name='ReadPackable',argument=wrapper.name,kind=18,reference=True)

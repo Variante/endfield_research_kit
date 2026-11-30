@@ -158,11 +158,12 @@ def programs(regions, entry, offsets, profile):
 def induction(checked, *, count_limit):
     from scripts.game_data.memorypack.counted_loop_sources import prove_induction
     need('literal-bounded-count-domain', type(count_limit) is int and 3 <= count_limit <= 4096)
-    montage = checked[0]['profile'] == 'reference-Montage'
-    return prove_induction(checked[1:], initial='448bef' if montage else '4533e4',
-        increment='41ffc5' if montage else '41ffc4',
-        comparison='443bac2490000000' if montage else '443ba424a0000000',
-        counter='r13d' if montage else 'r12d', saved_count='RSP+144' if montage else 'RSP+160',
+    if checked[0]['profile'] == 'reference-Montage':
+        return paths.montage_induction(checked, count_limit=count_limit, saved_count='RSP+144')
+    return prove_induction(checked[1:], initial='4533e4',
+        increment='41ffc4',
+        comparison='443ba424a0000000',
+        counter='r12d', saved_count='RSP+160',
         max_count=count_limit, mode_key='newDictionary', backedge_sites=checked[2]['backedgeSites'])
 
 

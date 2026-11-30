@@ -61,7 +61,7 @@ def derive(image, pins, *, count_limit=4096):
     from scripts.game_data.memorypack.buff_ptr_sources import _call
     from scripts.game_data.memorypack.levelscript_condition_storage_param_components import derive_many
     from scripts.game_data.memorypack.skill_cost_data_list_sources import _load
-    from scripts.game_data.memorypack.skill_passive_map_sources import _barrier
+    from scripts.game_data.memorypack.skill_passive_map_sources import _barrier, sequence_array_current_symbols
     from scripts.game_data.memorypack.skill_reference_array_sources import array_program, provider_program, induction
     from scripts.game_data.memorypack.skill_root_prefix_sources import bind_typed_read
     need('exact-count-domain', type(count_limit) is int and count_limit == 4096)
@@ -91,9 +91,12 @@ def derive(image, pins, *, count_limit=4096):
     need('same-recorded-array-target', target - base == event['sourceTargetRva'])
     array = pointer.owned(image, target)
     helpers = {name: _call(array, offset) for name, offset in dict(arrayAllocate=247, provider=373, prepare=435).items()}
+    collector = _load('model_view_state_controller_native.json', pins)
+    barrier = _barrier(image, collector['collector']['entryRva'] + base)
+    ps_array = sequence_array_current_symbols(image, array, helpers, barrier['result'])
     offsets = scalar.reader_offsets(image, 'entityParamArray')
     offsets['totalLength'] = ctx.field('MemoryPack.MemoryPackReader::totalLength')[2] - 16
-    programs = [array_program(array['regions'], target, offsets, helpers, count=n, count_limit=3) for n in range(-1, 4)]
+    programs = [array_program(array['regions'], target, offsets, ps_array, count=n, count_limit=3) for n in range(-1, 4)]
     loop = induction(programs, count_limit=count_limit)
     children = derive_many(image, pins, [VALUE])
     owners = [owner for owner in children['owners'] if owner.get('status') == 'validated-conditional-Param-child']
@@ -126,8 +129,8 @@ def derive(image, pins, *, count_limit=4096):
         need('actual-provider-class', (actual['tag'], actual['typeName']) == (1, 'MemoryPack.MemoryPackFormatterProvider')
              and actual['usageCellRva'] + base == provider_proof['providerClassCell'])
         provider_usages.append(actual)
-    collector = _load('model_view_state_controller_native.json', pins)
-    barrier = _barrier(image, collector['collector']['entryRva'] + base)
+    if 'indexedType' in ps_array:
+        need('same-indexed-type-helper', provider_helpers['indexedType'] == ps_array['indexedType'])
     need('one-disabled-collector', all(program['collectorFlag'] == base + barrier['result']['disabledFlagRva'] for program in programs))
     cap = capability(child, reader_definition=usage['methodSpec'][0], reader_target=target-base,
                      canonical_target=child['canonicalCallbackTargetRva'], count_limit=count_limit)

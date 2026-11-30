@@ -459,8 +459,81 @@ def _decode_patrol_data(
     }, offset
 
 
+_SPAWNER_PREPROCESS_LAYOUTS = {
+    "SpawnerPreprocess_EnableOrDisableAction": 3,
+    "SpawnerPreprocess_EnableOrDisableGroup": 3,
+    "SpawnerPreprocess_EnableOrDisableWave": 3,
+    "SpawnerPreprocess_ModifyActionLibraryKey": 3,
+    "SpawnerPreprocess_ModifyActionTimestamp": 3,
+    "SpawnerPreprocess_ModifyGroupTimestamp": 3,
+    "SpawnerPreprocess_ModifyWaveTimestamp": 3,
+}
+
+
+def _decode_spawner_preprocess_item(
+    data: bytes,
+    offset: int,
+    field: str,
+    *,
+    strings: StringPool | None = None,
+    routes: dict[int, tuple[str, int]],
+) -> tuple[dict[str, Any] | None, int]:
+    start = offset
+    if offset >= len(data):
+        raise SpawnerEnemyLibraryDecodeError(f"{field}: truncated union tag")
+    tag = data[offset]
+    offset += 1
+    if tag == 0xFF:
+        return None, offset
+    if tag not in routes:
+        raise SpawnerEnemyLibraryDecodeError(
+            f"{field}: unsupported preprocess union tag {tag}{union_tags.unavailable_note()}"
+        )
+    variant, member_count = routes[tag]
+    if offset >= len(data) or data[offset] != member_count:
+        raise SpawnerEnemyLibraryDecodeError(f"{field}: tag {tag} member count changed")
+    offset += 1
+    key, offset = _enemy_read_string(data, offset, f"{field}.key", strings=strings)
+    base_row = {
+        "sourceOffset": start,
+        "unionTag": tag,
+        "memberCount": member_count,
+        "concreteType": variant.replace("_", "."),
+        "key": key or "",
+    }
+    if variant == "SpawnerPreprocess_EnableOrDisableAction":
+        action_id, offset = _enemy_read_i32(data, offset, f"{field}.actionId")
+        disabled, offset = _enemy_read_bool(data, offset, f"{field}.disabled")
+        return {**base_row, "endOffset": offset, "actionId": action_id, "disabled": disabled}, offset
+    if variant == "SpawnerPreprocess_EnableOrDisableGroup":
+        disabled, offset = _enemy_read_bool(data, offset, f"{field}.disabled")
+        group_id, offset = _enemy_read_i32(data, offset, f"{field}.groupId")
+        return {**base_row, "endOffset": offset, "disabled": disabled, "groupId": group_id}, offset
+    if variant == "SpawnerPreprocess_EnableOrDisableWave":
+        disabled, offset = _enemy_read_bool(data, offset, f"{field}.disabled")
+        wave_id, offset = _enemy_read_i32(data, offset, f"{field}.waveId")
+        return {**base_row, "endOffset": offset, "disabled": disabled, "waveId": wave_id}, offset
+    if variant == "SpawnerPreprocess_ModifyActionLibraryKey":
+        action_id, offset = _enemy_read_i32(data, offset, f"{field}.actionId")
+        new_key, offset = _enemy_read_string(data, offset, f"{field}.newKey", strings=strings)
+        return {**base_row, "endOffset": offset, "actionId": action_id, "newKey": new_key or ""}, offset
+    if variant == "SpawnerPreprocess_ModifyActionTimestamp":
+        action_id, offset = _enemy_read_i32(data, offset, f"{field}.actionId")
+        timestamp, offset = _enemy_read_f32(data, offset, f"{field}.timestamp")
+        return {**base_row, "endOffset": offset, "actionId": action_id, "timestamp": timestamp}, offset
+    if variant == "SpawnerPreprocess_ModifyGroupTimestamp":
+        group_id, offset = _enemy_read_i32(data, offset, f"{field}.groupId")
+        timestamp, offset = _enemy_read_f32(data, offset, f"{field}.timestamp")
+        return {**base_row, "endOffset": offset, "groupId": group_id, "timestamp": timestamp}, offset
+    if variant == "SpawnerPreprocess_ModifyWaveTimestamp":
+        timestamp, offset = _enemy_read_f32(data, offset, f"{field}.timestamp")
+        wave_id, offset = _enemy_read_i32(data, offset, f"{field}.waveId")
+        return {**base_row, "endOffset": offset, "timestamp": timestamp, "waveId": wave_id}, offset
+    raise SpawnerEnemyLibraryDecodeError(f"{field}: unsupported preprocess union tag {tag}")
+
+
 def decode_spawner_named_prefix(data: bytes, *, strings: StringPool | None = None) -> dict[str, Any]:
-    """Decode configId, enemyLibrary, routeMap and settings at one cursor.
+    """Decode configId, enemyLibrary, preprocessList, routeMap and settings at one cursor.
 
     Route patrols are accepted only for the current profile: positive
     ``PatrolAction`` lists are read exactly, but each subaction's
@@ -473,8 +546,25 @@ def decode_spawner_named_prefix(data: bytes, *, strings: StringPool | None = Non
     offset = int(enemy_prefix["enemyLibraryEndOffset"])
     preprocess_start = offset
     preprocess_count, offset = _enemy_read_u32(data, offset, "preprocessList.count")
-    if preprocess_count not in (0, NULL_COUNT):
-        raise SpawnerEnemyLibraryDecodeError(f"preprocessList: unsupported positive count {preprocess_count}")
+    preprocess_items: list[dict[str, Any] | None] = []
+    if preprocess_count != NULL_COUNT:
+        if preprocess_count > MAX_GROUP_COUNT:
+            raise SpawnerEnemyLibraryDecodeError(
+                f"preprocessList: implausible count {preprocess_count}"
+            )
+        if preprocess_count > 0:
+            selected_pre = union_tags.routes("SpawnerPreprocessData", _SPAWNER_PREPROCESS_LAYOUTS)
+            pre_routes = {key[0]: (name, key[1]) for key, name in selected_pre.items()}
+            for p_idx in range(preprocess_count):
+                item, offset = _decode_spawner_preprocess_item(
+                    data, offset, f"preprocessList[{p_idx}]", strings=strings, routes=pre_routes
+                )
+                preprocess_items.append(item)
+            if union_tags.routes("SpawnerPreprocessData", _SPAWNER_PREPROCESS_LAYOUTS) != selected_pre:
+                raise SpawnerEnemyLibraryDecodeError(
+                    "preprocessList: native union routes changed during decode"
+                )
+    route_map_offset = offset
     raw_route_count, offset = _enemy_read_u32(data, offset, "routeMap.count")
     route_count = 0 if raw_route_count == NULL_COUNT else raw_route_count
     if route_count > MAX_GROUP_COUNT:
@@ -530,9 +620,10 @@ def decode_spawner_named_prefix(data: bytes, *, strings: StringPool | None = Non
     settings["endOffset"] = offset
     return {
         **enemy_prefix,
-        "preprocessList": None if preprocess_count == NULL_COUNT else [],
+        "preprocessList": None if preprocess_count == NULL_COUNT else preprocess_items,
+        "preprocessCount": 0 if preprocess_count == NULL_COUNT else len(preprocess_items),
         "preprocessListOffset": preprocess_start,
-        "routeMapOffset": preprocess_start + 4,
+        "routeMapOffset": route_map_offset,
         "routeMapCount": route_count,
         "routeMap": routes,
         "settings": settings,

@@ -31,7 +31,7 @@ def validate(cap):
     if value=='Beyond.Gameplay.CommonMaskBlendData':
         from scripts.game_data.codecs.levelscript.current_mask_curve_param import validate as mask
         mask(cap.get('constantCapability'))
-    elif value in ('Beyond.Gameplay.AI.Config.NpcBehaviorTag','Beyond.Gameplay.ForbidSettings+ForbidPhaseItem'):
+    elif value in ('Beyond.Gameplay.AI.Config.NpcBehaviorTag','Beyond.Gameplay.ForbidSettings+ForbidPhaseItem','Beyond.Gameplay.Actions.PhaseRedirectActionConfig','Beyond.Gameplay.Actions.PhaseForbiddenOverrideActionConfig'):
         from scripts.game_data.codecs.levelscript.current_action_nominal_param import validate_constant
         validate_constant(cap.get('constantCapability'),value)
     elif value in ('UnityEngine.Quaternion','System.Collections.Generic.List`1<Beyond.PosRot>'):
@@ -59,7 +59,7 @@ def read(reader,field,cap):
     raw=None;was_null=None
     if spec['kind']=='gameplay-tag-raw4':
         at=reader.offset;constant=reader.number('<i',field+'.constValue');raw=bytes(reader.data[at:reader.offset]).hex().upper()
-    elif spec['kind'] in ('npc-behavior-tag-raw4','forbid-phase-record'):
+    elif spec['kind'] in ('npc-behavior-tag-raw4','forbid-phase-record','phase-redirect-record','phase-forbidden-override-record'):
         from scripts.game_data.codecs.levelscript.current_action_nominal_param import read_constant
         constant=read_constant(reader,field+'.constValue',cap['constantCapability'],value)
     elif spec['kind'] in ('quaternion-raw16','posrot-list'):

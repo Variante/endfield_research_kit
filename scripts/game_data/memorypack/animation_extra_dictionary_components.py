@@ -55,13 +55,10 @@ def replay_source(actual,pins):
     raw=regions(p['windows'],p['regions'],base,'extra-dictionary')
     if profile=='string-reference':
         from scripts.game_data.memorypack import animation_custom_dictionary_programs as string_paths
-        from scripts.game_data.memorypack.counted_loop_sources import prove_induction
         symbols=string_paths.symbols(raw,'reference-Montage')
         checked=[string_paths.montage_program(raw,base+actual['sourceTargetRva'],p['readerOffsets'],symbols,count=n)
             for n in(-1,0,1,2,3)]
-        counted=prove_induction(checked[1:],initial='448bef',increment='41ffc5',comparison='443bac2490000000',
-            counter='r13d',saved_count='signed Int32 stack144',max_count=4096,mode_key='newDictionary',
-            backedge_sites=checked[2]['backedgeSites'])
+        counted=string_paths.montage_induction(checked,count_limit=4096,saved_count='signed Int32 stack144')
     else:
         symbols=paths.symbols(raw,key_bytes=key_bytes)
         checked=[paths.program(raw,base+actual['sourceTargetRva'],p['readerOffsets'],symbols,count=n,key_bytes=key_bytes)
@@ -183,13 +180,13 @@ def dispatch_program(actual,role,callback,base,*,adapter=None):
     # The complete helper owns the preparation call. Decode that E8 at the
     # exact selected prologue boundary, then replay the complete byte program.
     entry=base+helper['targetRva'];g=BytesPath(raw,entry)
-    if role=='keyDispatch':
+    if role=='keyDispatch'and actual['keyType']!='string':
         need('own-int32-enum-dispatch',actual['profile']=='enum4-reference')
         g.take('48895c2408','4889742410','57','4883ec20','488b0a','498bf1','498bd8','488bfa')
         prepare=g.relative('e8')
         from scripts.game_data.memorypack.skill_gait_dictionary_callbacks import dispatch_program as enum_dispatch
         return normalized(enum_dispatch(raw,entry,actual['proof']['readerOffsets'],prepare=prepare,callback=base+callback,kind='enum'))
-    need('own-reference-dispatch',actual['valueStorageKind']=='reference8')
+    need('own-reference-dispatch',actual['keyType']=='string'if role=='keyDispatch'else actual['valueStorageKind']=='reference8')
     g.take('48895c2408','55','56','57','4154','4155','4156','4157','4883ec70','4d8be9','4d8bf8','488bfa','0fb7d9','488b0a')
     prepare=g.relative('e8')
     return normalized(deserialize_slot(raw,entry,prepare=prepare,callback=base+callback))
@@ -199,7 +196,7 @@ def compose(pins,actual,key_evidence,value_component,*,key_dispatch=None,value_d
         pooled_capability=None,value_binder=None):
     """Join independently proved sources; source alone never grants a child."""
     base=replay_source(actual,pins);key=key_capability(key_evidence,actual,pins)
-    if actual['keyType']=='string':need('direct-string-slot5-source',key_dispatch is None)
+    if actual['keyType']=='string'and'keyDispatch'not in actual['proof']['symbolRvas']:need('direct-string-slot5-source',key_dispatch is None)
     else:need('same-complete-own-key-dispatch',key_dispatch==dispatch_program(actual,'keyDispatch',key['callbackTargetRva'],base))
     if actual['valueType']=='string':
         need('independent-current-pooled-string-value',value_component==key_evidence and isinstance(pooled_capability,dict)
@@ -217,9 +214,9 @@ def compose(pins,actual,key_evidence,value_component,*,key_dispatch=None,value_d
             and(not byte_value or child.get('ordinaryOriginalCallbackAdmitted')is True)
             and child.get('originalTypeDefinition')==actual['context']['arguments'][1]['typeDefinition'])
         callback=child['canonicalAdapterTargetRva'];required=selected['requiredExternalCapabilities']
-    if actual['profile']=='string-reference':need('direct-value-slot5-source',value_dispatch is None)
+    if actual['profile']=='string-reference'and'valueDispatch'not in actual['proof']['symbolRvas']:need('direct-value-slot5-source',value_dispatch is None)
     else:need('same-complete-own-value-dispatch',value_dispatch==dispatch_program(actual,'valueDispatch',callback,base,
-        adapter=value_component['proof']['source']if actual['profile']=='enum1-value8'else value_component['proof']['adapter']))
+        adapter=None if actual['valueType']=='string'else value_component['proof']['source']if actual['profile']=='enum1-value8'else value_component['proof']['adapter']))
     required=sorted(set(required)|({'byte-payload'}if actual['keyType']=='string'or actual['valueType']=='string'else set()))
     cap=dict(typeName=actual['typeName'],keyType=actual['keyType'],valueType=actual['valueType'],valueStorageKind=actual['valueStorageKind'],
         staticReaderMethodDefinition=actual['readerMethodDefinition'],staticReaderTargetRva=actual['sourceTargetRva'],
@@ -278,9 +275,11 @@ def _derive_on_children(image,pins,*,requests,children,pooled_capability=None,va
         if actual['valueType']!='string':
             from scripts.game_data.memorypack.animation_extra_record_components import validate_component as record
             q=record(value,pins,value_binder=value_binder);selected=q['capabilities'][q['capability']]['canonicalAdapterTargetRva']
-        kd=None if actual['keyType']=='string'else dispatch_program(actual,'keyDispatch',key['callbackTargetRva'],base)
-        vd=None if actual['profile']=='string-reference'else dispatch_program(actual,'valueDispatch',selected,base,
-            adapter=value['proof']['source']if actual['profile']=='enum1-value8'else value['proof']['adapter'])
+        kd=(None if actual['keyType']=='string'and'keyDispatch'not in actual['proof']['symbolRvas']
+            else dispatch_program(actual,'keyDispatch',key['callbackTargetRva'],base))
+        vd=(None if actual['profile']=='string-reference'and'valueDispatch'not in actual['proof']['symbolRvas']
+            else dispatch_program(actual,'valueDispatch',key['callbackTargetRva']if actual['valueType']=='string'else selected,base,
+                adapter=None if actual['valueType']=='string'else value['proof']['source']if actual['profile']=='enum1-value8'else value['proof']['adapter']))
         joined=compose(pins,actual,evidence,value,key_dispatch=kd,value_dispatch=vd,pooled_capability=pooled_capability,value_binder=value_binder)
         component=dict(schema=SCHEMA,status='validated-conditional-animation-extra-dictionary-components',nativeInputs=pins,
             typeName=typename,**joined,proof=dict(source=actual,keyEvidence=evidence,valueComponent=value,

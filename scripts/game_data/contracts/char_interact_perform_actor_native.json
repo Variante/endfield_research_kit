@@ -2,22 +2,22 @@
   "schema": "endfield.char-interact-perform-actor-source.v1",
   "status": "validated",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "typeName": "Beyond.Gameplay.Core.CharInteractPerform.CharInteractPerformActor",
   "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_Core_CharInteractPerform_CharInteractPerformActorForMemoryPack",
   "memberCount": 13,
   "readerMethod": [
-    245128,
+    172018,
     "Beyond.MemoryPack.Beyond_Gameplay_Core_CharInteractPerform_CharInteractPerformActorForMemoryPack",
     "Deserialize",
-    98866256
+    88987184
   ],
   "memberCountInstruction": [
-    98870427,
-    "4180FE0D"
+    88987259,
+    "4080FE0D"
   ],
   "fields": [
     {
@@ -27,34 +27,34 @@
       "wireBytes": 4,
       "fieldOffset": 16,
       "sourceCall": [
-        98870450,
-        "E8995119FF"
+        88987282,
+        "E849C9F0FE"
       ],
-      "sourceTargetRva": 83752528,
+      "sourceTargetRva": 71213024,
       "returnTransfer": [
         [
-          98870455,
-          "4885DB"
+          88987287,
+          "4885F6"
         ],
         [
-          98870458,
-          "0F845F030000"
+          88987290,
+          "0F84B1010000"
         ],
         [
-          98870464,
-          "488B4B10"
+          88987296,
+          "4533C0"
         ],
         [
-          98870468,
-          "4885C9"
+          88987299,
+          "8BD0"
         ],
         [
-          98870471,
-          "0F8452030000"
+          88987301,
+          "488BCE"
         ],
         [
-          98870477,
-          "894110"
+          88987304,
+          "E84BDD2801"
         ]
       ]
     },
@@ -65,34 +65,34 @@
       "wireBytes": 4,
       "fieldOffset": 20,
       "sourceCall": [
-        98870493,
-        "E86E5119FF"
+        88987322,
+        "E821C9F0FE"
       ],
-      "sourceTargetRva": 83752528,
+      "sourceTargetRva": 71213024,
       "returnTransfer": [
         [
-          98870498,
-          "4885DB"
+          88987327,
+          "4885F6"
         ],
         [
-          98870501,
-          "0F8434030000"
+          88987330,
+          "0F8489010000"
         ],
         [
-          98870507,
-          "488B4B10"
+          88987336,
+          "4533C0"
         ],
         [
-          98870511,
-          "4885C9"
+          88987339,
+          "8BD0"
         ],
         [
-          98870514,
-          "0F8427030000"
+          88987341,
+          "488BCE"
         ],
         [
-          98870520,
-          "894114"
+          88987344,
+          "E8D3F52801"
         ]
       ]
     },
@@ -103,34 +103,34 @@
       "wireBytes": 8,
       "fieldOffset": 72,
       "sourceCall": [
-        98870529,
-        "E8DA803AFF"
+        88987355,
+        "E830B6F0FE"
       ],
-      "sourceTargetRva": 85927392,
+      "sourceTargetRva": 71208208,
       "returnTransfer": [
         [
-          98870534,
-          "4885DB"
+          88987360,
+          "4885F6"
         ],
         [
-          98870537,
-          "0F8410030000"
+          88987363,
+          "0F8468010000"
         ],
         [
-          98870543,
-          "488B4B10"
+          88987369,
+          "4533C0"
         ],
         [
-          98870547,
-          "4885C9"
+          88987372,
+          "488BD0"
         ],
         [
-          98870550,
-          "0F8403030000"
+          88987375,
+          "488BCE"
         ],
         [
-          98870556,
-          "48894148"
+          88987378,
+          "E899002901"
         ]
       ]
     },
@@ -141,38 +141,34 @@
       "wireBytes": 4,
       "fieldOffset": 56,
       "sourceCall": [
-        98870566,
-        "E895883AFF"
+        88987389,
+        "E86E9FF0FE"
       ],
-      "sourceTargetRva": 85929408,
+      "sourceTargetRva": 71202416,
       "returnTransfer": [
         [
-          98870571,
-          "4885DB"
+          88987394,
+          "4885F6"
         ],
         [
-          98870574,
-          "0F84EB020000"
+          88987397,
+          "0F8446010000"
         ],
         [
-          98870580,
-          "4C8B4310"
+          88987403,
+          "4533C0"
         ],
         [
-          98870584,
-          "4D85C0"
+          88987406,
+          "488BD0"
         ],
         [
-          98870587,
-          "0F84DE020000"
+          88987409,
+          "488BCE"
         ],
         [
-          98870593,
-          "833DE83E8D0B00"
-        ],
-        [
-          98870600,
-          "49894038"
+          88987412,
+          "E827B631FF"
         ]
       ]
     },
@@ -183,38 +179,34 @@
       "wireBytes": 4,
       "fieldOffset": 32,
       "sourceCall": [
-        98870674,
-        "E829883AFF"
+        88987423,
+        "E84C9FF0FE"
       ],
-      "sourceTargetRva": 85929408,
+      "sourceTargetRva": 71202416,
       "returnTransfer": [
         [
-          98870679,
-          "4885DB"
+          88987428,
+          "4885F6"
         ],
         [
-          98870682,
-          "0F847F020000"
+          88987431,
+          "0F8424010000"
         ],
         [
-          98870688,
-          "4C8B4310"
+          88987437,
+          "4533C0"
         ],
         [
-          98870692,
-          "4D85C0"
+          88987440,
+          "488BD0"
         ],
         [
-          98870695,
-          "0F8472020000"
+          88987443,
+          "488BCE"
         ],
         [
-          98870701,
-          "833D7C3E8D0B00"
-        ],
-        [
-          98870708,
-          "49894020"
+          88987446,
+          "E805FE31FF"
         ]
       ]
     },
@@ -225,34 +217,34 @@
       "wireBytes": 4,
       "fieldOffset": 24,
       "sourceCall": [
-        98870792,
-        "E8435019FF"
+        88987464,
+        "E893C8F0FE"
       ],
-      "sourceTargetRva": 83752528,
+      "sourceTargetRva": 71213024,
       "returnTransfer": [
         [
-          98870797,
-          "4885DB"
+          88987469,
+          "4885F6"
         ],
         [
-          98870800,
-          "0F8409020000"
+          88987472,
+          "0F84FB000000"
         ],
         [
-          98870806,
-          "488B4B10"
+          88987478,
+          "4533C0"
         ],
         [
-          98870810,
-          "4885C9"
+          88987481,
+          "8BD0"
         ],
         [
-          98870813,
-          "0F84FC010000"
+          88987483,
+          "488BCE"
         ],
         [
-          98870819,
-          "894118"
+          88987486,
+          "E89DF52801"
         ]
       ]
     },
@@ -263,38 +255,34 @@
       "wireBytes": 4,
       "fieldOffset": 64,
       "sourceCall": [
-        98870828,
-        "E88F873AFF"
+        88987497,
+        "E8029FF0FE"
       ],
-      "sourceTargetRva": 85929408,
+      "sourceTargetRva": 71202416,
       "returnTransfer": [
         [
-          98870833,
-          "4885DB"
+          88987502,
+          "4885F6"
         ],
         [
-          98870836,
-          "0F84E5010000"
+          88987505,
+          "0F84DA000000"
         ],
         [
-          98870842,
-          "4C8B4310"
+          88987511,
+          "4533C0"
         ],
         [
-          98870846,
-          "4D85C0"
+          88987514,
+          "488BD0"
         ],
         [
-          98870849,
-          "0F84D8010000"
+          88987517,
+          "488BCE"
         ],
         [
-          98870855,
-          "833DE23D8D0B00"
-        ],
-        [
-          98870862,
-          "49894040"
+          88987520,
+          "E8EBB531FF"
         ]
       ]
     },
@@ -305,34 +293,34 @@
       "wireBytes": 1,
       "fieldOffset": 80,
       "sourceCall": [
-        98870945,
-        "E82A5719FF"
+        88987531,
+        "E8D0CFF0FE"
       ],
-      "sourceTargetRva": 83754448,
+      "sourceTargetRva": 71214944,
       "returnTransfer": [
         [
-          98870950,
-          "4885DB"
+          88987536,
+          "4885F6"
         ],
         [
-          98870953,
-          "0F8470010000"
+          88987539,
+          "0F84B8000000"
         ],
         [
-          98870959,
-          "488B4B10"
+          88987545,
+          "4533C0"
         ],
         [
-          98870963,
-          "4885C9"
+          88987548,
+          "0FB6D0"
         ],
         [
-          98870966,
-          "0F8463010000"
+          88987551,
+          "488BCE"
         ],
         [
-          98870972,
-          "884150"
+          88987554,
+          "E8FDDB2801"
         ]
       ]
     },
@@ -343,34 +331,34 @@
       "wireBytes": 1,
       "fieldOffset": 81,
       "sourceCall": [
-        98870981,
-        "E8065719FF"
+        88987565,
+        "E8AECFF0FE"
       ],
-      "sourceTargetRva": 83754448,
+      "sourceTargetRva": 71214944,
       "returnTransfer": [
         [
-          98870986,
-          "4885DB"
+          88987570,
+          "4885F6"
         ],
         [
-          98870989,
-          "0F844C010000"
+          88987573,
+          "0F8496000000"
         ],
         [
-          98870995,
-          "488B4B10"
+          88987579,
+          "4533C0"
         ],
         [
-          98870999,
-          "4885C9"
+          88987582,
+          "0FB6D0"
         ],
         [
-          98871002,
-          "0F843F010000"
+          88987585,
+          "488BCE"
         ],
         [
-          98871008,
-          "884151"
+          88987588,
+          "E843242901"
         ]
       ]
     },
@@ -381,42 +369,34 @@
       "wireBytes": 4,
       "fieldOffset": 84,
       "sourceCall": [
-        98871017,
-        "E8C25419FF"
+        88987599,
+        "E86CCDF0FE"
       ],
-      "sourceTargetRva": 83753904,
+      "sourceTargetRva": 71214400,
       "returnTransfer": [
         [
-          98871022,
-          "4885DB"
+          88987604,
+          "4885F6"
         ],
         [
-          98871025,
-          "0F8428010000"
+          88987607,
+          "7478"
         ],
         [
-          98871031,
-          "488B4310"
+          88987609,
+          "4533C0"
         ],
         [
-          98871035,
-          "4885C0"
+          88987612,
+          "0F28C8"
         ],
         [
-          98871038,
-          "0F841B010000"
+          88987615,
+          "488BCE"
         ],
         [
-          98871044,
-          "488B1E"
-        ],
-        [
-          98871047,
-          "488BCD"
-        ],
-        [
-          98871050,
-          "F30F114054"
+          88987618,
+          "E8DDF42801"
         ]
       ]
     },
@@ -427,38 +407,34 @@
       "wireBytes": 4,
       "fieldOffset": 40,
       "sourceCall": [
-        98871055,
-        "E8AC863AFF"
+        88987629,
+        "E87E9EF0FE"
       ],
-      "sourceTargetRva": 85929408,
+      "sourceTargetRva": 71202416,
       "returnTransfer": [
         [
-          98871060,
-          "4885DB"
+          88987634,
+          "4885F6"
         ],
         [
-          98871063,
-          "0F8402010000"
+          88987637,
+          "745A"
         ],
         [
-          98871069,
-          "4C8B4310"
+          88987639,
+          "4533C0"
         ],
         [
-          98871073,
-          "4D85C0"
+          88987642,
+          "488BD0"
         ],
         [
-          98871076,
-          "0F84F5000000"
+          88987645,
+          "488BCE"
         ],
         [
-          98871082,
-          "833DFF3C8D0B00"
-        ],
-        [
-          98871089,
-          "49894028"
+          88987648,
+          "E80BFD31FF"
         ]
       ]
     },
@@ -469,34 +445,34 @@
       "wireBytes": 8,
       "fieldOffset": 48,
       "sourceCall": [
-        98871169,
-        "E85A7E3AFF"
+        88987659,
+        "E800B5F0FE"
       ],
-      "sourceTargetRva": 85927392,
+      "sourceTargetRva": 71208208,
       "returnTransfer": [
         [
-          98871174,
-          "4885DB"
+          88987664,
+          "4885F6"
         ],
         [
-          98871177,
-          "0F8490000000"
+          88987667,
+          "743C"
         ],
         [
-          98871183,
-          "488B4B10"
+          88987669,
+          "4533C0"
         ],
         [
-          98871187,
-          "4885C9"
+          88987672,
+          "488BD0"
         ],
         [
-          98871190,
-          "0F8483000000"
+          88987675,
+          "488BCE"
         ],
         [
-          98871196,
-          "48894130"
+          88987678,
+          "E851FF2801"
         ]
       ]
     },
@@ -507,172 +483,76 @@
       "wireBytes": 1,
       "fieldOffset": 88,
       "sourceCall": [
-        98871206,
-        "E8255619FF"
+        88987689,
+        "E832CFF0FE"
       ],
-      "sourceTargetRva": 83754448,
+      "sourceTargetRva": 71214944,
       "returnTransfer": [
         [
-          98871211,
+          88987694,
           "4885DB"
         ],
         [
-          98871214,
-          "746F"
+          88987697,
+          "741E"
         ],
         [
-          98871216,
-          "488B4B10"
+          88987699,
+          "4533C0"
         ],
         [
-          98871220,
-          "4885C9"
+          88987702,
+          "0FB6D0"
         ],
         [
-          98871223,
-          "7466"
+          88987705,
+          "488BCB"
         ],
         [
-          98871225,
-          "884158"
+          88987708,
+          "E8A3F42801"
         ]
       ]
     }
   ],
   "codeWindows": [
     {
-      "startRva": 98866256,
-      "endRva": 98866298,
-      "sha256": "1831FC094B171AE8A7DDC7155C32AC68BBE7E6E9A1A395D50A8CAC604DCD2A65"
+      "startRva": 88987184,
+      "endRva": 88987239,
+      "sha256": "DD49F9604269BF1FB0111E0014CC59CD5B932FFF2F70A0B88B16FD858383E6AD"
     },
     {
-      "startRva": 98866298,
-      "endRva": 98869343,
-      "sha256": "F328070E07259C6A4D5D754AA8A6675F23BDAB62B18D1079A5D7A964C6E4971A"
+      "startRva": 88987239,
+      "endRva": 88987718,
+      "sha256": "BC7A7E0DF35892E9C35E63A93C005383F6414A6CC27E1EC9140C99A5E42BDD18"
     },
     {
-      "startRva": 98869343,
-      "endRva": 98869529,
-      "sha256": "7D75D742FC0FA7B401D71474DBEFE29FF83BEE969D4C7EEF8BB14C78A5401592"
+      "startRva": 88987718,
+      "endRva": 88987729,
+      "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F"
     },
     {
-      "startRva": 98869529,
-      "endRva": 98869959,
-      "sha256": "4F7A066A3397C434CFDD4E303D65E46E0E6B7CB230B18C0EF39387B51B6A0100"
+      "startRva": 88987729,
+      "endRva": 88987735,
+      "sha256": "E126A4869B269C99BF137938A388650C38AC27031D536CE23A31F335D7F98B92"
     },
     {
-      "startRva": 98869959,
-      "endRva": 98871576,
-      "sha256": "5E67F1C776BD4648CA68D10080009C893ED4FA55C6F60105128CDBBDD69ED471"
+      "startRva": 88987735,
+      "endRva": 88987819,
+      "sha256": "82D0017C13C81482F20CB0EE15831C0B6F7AD1175A44F5266AF76C46A7D5BFE8"
+    },
+    {
+      "startRva": 106960084,
+      "endRva": 106960191,
+      "sha256": "5268EC0F4FD2DF46F3BF2D3B0B2CE1167529706F6ECE7A37B75D7B34E06989D5"
+    },
+    {
+      "startRva": 106960191,
+      "endRva": 106960212,
+      "sha256": "B4BC683C26A79DF861751E283612D25646850B6120579D1ED95FD720268B1AF7"
     }
   ],
-  "embeddedTables": [
-    {
-      "startRva": 98871380,
-      "endRva": 98871408,
-      "sha256": "60546F87B7AE86A25644CDE32490373BE01C9132420CA3AE2C6CAC612D85BCA1",
-      "dispatchRva": 98866369,
-      "targets": [
-        98866371,
-        98866385,
-        98866397,
-        98866410,
-        98866422,
-        98866397,
-        98866608
-      ]
-    },
-    {
-      "startRva": 98871408,
-      "endRva": 98871436,
-      "sha256": "F03146DE062DCB1CE3C070273DEE9DA300B39290BFA5C33F39C16AEF454D23A5",
-      "dispatchRva": 98866729,
-      "targets": [
-        98866731,
-        98866748,
-        98866763,
-        98866858,
-        98866873,
-        98866763,
-        98867060
-      ]
-    },
-    {
-      "startRva": 98871436,
-      "endRva": 98871464,
-      "sha256": "99D53B113787DEF9F820AB59A75ED45729D256F478337B0D9E3E8CC044FF02B9",
-      "dispatchRva": 98867350,
-      "targets": [
-        98867352,
-        98867369,
-        98867384,
-        98867479,
-        98867494,
-        98867384,
-        98867683
-      ]
-    },
-    {
-      "startRva": 98871464,
-      "endRva": 98871492,
-      "sha256": "AA2E549B53D5E06AE5F60A116AB52137B68E812F00DD293742FFC266C2C9C371",
-      "dispatchRva": 98867973,
-      "targets": [
-        98867975,
-        98867992,
-        98868007,
-        98868102,
-        98868117,
-        98868007,
-        98868307
-      ]
-    },
-    {
-      "startRva": 98871492,
-      "endRva": 98871520,
-      "sha256": "66A13C318CAB514A1825B102826E7803FFF9287BCB6459CAA142C32AE7B5777D",
-      "dispatchRva": 98868597,
-      "targets": [
-        98868599,
-        98868616,
-        98868631,
-        98868726,
-        98868741,
-        98868631,
-        98868931
-      ]
-    },
-    {
-      "startRva": 98871520,
-      "endRva": 98871548,
-      "sha256": "59EE366C286B32AB8DF9E8FED55504937518603CDF86F8D51FBCA2AC138D7AC6",
-      "dispatchRva": 98869217,
-      "targets": [
-        98869219,
-        98869233,
-        98869245,
-        98869529,
-        98869544,
-        98869245,
-        98869731
-      ]
-    },
-    {
-      "startRva": 98871548,
-      "endRva": 98871576,
-      "sha256": "D6C503407D8FE1CB285FBB24BF2FFF9F3BBA368F3A1E596061F9EB15C0236898",
-      "dispatchRva": 98869527,
-      "targets": [
-        98869959,
-        98869973,
-        98869985,
-        98869997,
-        98870009,
-        98869985,
-        98870192
-      ]
-    }
-  ],
+  "embeddedTables": [],
   "evidenceBoundary": {
     "direct": "Current ordered actor pooled/scalar sources, unchanged typed destination stores and complete owned code/table/source-origin checks.",
     "conditional": "Selected initialized reader/contexts, sufficient contiguous input, valid nonnull typed holders, stable disjoint storage and ordinary ABI-preserving normal helper returns. Pooled indices use the selected export StringPool.",

@@ -89,7 +89,7 @@ def derive(image,pins,*,typed_request,call_target,key_type,value_type,count_limi
     need('provider-owned-return-T',provider_context['definition'],ps[1]['type']['classArguments'][0]['parameterOwner']['methodIndex'])
     provider_symbols={k:base+v for k,v in generic['referenceProviderSymbols'].items()}
     provider=owned(image,symbols['provider'])
-    provider_program=lang_key_list_sources.wrapper_provider_program(provider['regions'],provider['pointer'],provider_symbols)
+    provider_program=lang_key_list_sources.wrapper_provider_any(image,provider['regions'],provider['pointer'],provider_symbols)
     factory=lang_key_list_sources.generic_provider_factory(image,pins,provider_symbols,need)
     mapping=npc_collection_sources._factory(image,ctx,entries,core['collections'],need)
     return json.loads(json.dumps(dict(nativeInputs=pins,typeName=type_name,typedRequest=typed_request,

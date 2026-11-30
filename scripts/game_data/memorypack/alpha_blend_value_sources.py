@@ -39,6 +39,93 @@ def getter_program(regions, entry):
 
 
 def reader_program(regions, entry, offsets, symbols, *, new, ff):
+    if 'header' in symbols:
+        try:
+            return _reader_program_legacy(regions, entry, offsets, {k: v for k, v in symbols.items() if k != 'header'}, new=new, ff=ff)
+        except ValueError as error:
+            try:
+                return _reader_program_current(regions, entry, offsets, symbols, new=new, ff=ff)
+            except ValueError as current_error:
+                raise ValueError(f'{error}; current: {current_error}') from current_error
+    return _reader_program_legacy(regions, entry, offsets, symbols, new=new, ff=ff)
+
+
+def _reader_program_current(regions, entry, offsets, symbols, *, new, ff):
+    from scripts.game_data.memorypack.generated_inline_constructor_sources import _nonnull
+
+    need('literal-entry-modes', type(new) is bool and type(ff) is bool)
+    need('complete-child-symbols', set(symbols) == {'header', 'enum', 'single', 'curve', 'allocate', 'barrier'}
+         and all(type(v) is int and v > 0 for v in symbols.values()))
+    need('owned-reader-counter-offsets', set(offsets) >= {'currentPtr', 'bufferLength', 'advancedCount', 'consumed'}
+         and all(type(offsets[k]) is int and 0 <= offsets[k] < 128
+                 for k in ('currentPtr', 'bufferLength', 'advancedCount', 'consumed')))
+    g = BytesPath(regions, entry)
+    g.take('48895c2418', '57', '4883ec30')
+    initialized_flag = g.relative('803d') + 1
+    g.take('00', '488bda', '488bf9')
+    g.branch('0f84', False)
+    g.take('488d542440', 'c644244000', '488bcf')
+    g.call(symbols['header'])
+    g.take('84c0')
+    g.branch('0f84', ff)
+    allocation = None
+    requests = []
+    null_exits = []
+    if ff:
+        g.take('488bcb', '48c70300000000')
+        g.call(symbols['barrier'])
+        g.take('90')
+        g.jump('e9')
+    else:
+        g.take('4889742448', '48833b00')
+        g.branch('0f84', new)
+        if new:
+            allocation = dict(instructionVa=g.at, classCell=g.relative('488b0d'))
+            g.call(symbols['allocate'])
+            g.take('4885c0')
+            null_exits.append(_nonnull(g))
+            g.take('0f57c0', '33c9', '0f114010', '0f114020', '0f114030', '48894840',
+                   '488bcb', '488903')
+            g.call(symbols['barrier'])
+            g.take('90')
+            g.jump('e9')
+        g.take('0fb6742440', '4080fe03')
+        g.branch('0f85', False)
+        requests.append(dict(role='enum', instructionVa=g.at, cell=g.relative('488b15')))
+        g.take('488bcf', '488b33')
+        g.call(symbols['enum'])
+        g.take('4885f6')
+        null_exits.append(_nonnull(g))
+        g.take('894614', '488bcf', '488b33')
+        g.call(symbols['single'])
+        g.take('4885f6')
+        null_exits.append(_nonnull(g))
+        g.take('f30f114610', '488d4c2420')
+        requests.append(dict(role='curve', instructionVa=g.at, cell=g.relative('4c8b05')))
+        g.take('488bd7', '488b1b')
+        g.call(symbols['curve'])
+        g.take('4885db')
+        null_exits.append(_nonnull(g))
+        g.take('0f10442420', '488d4b18', '0f114318')
+        g.call(symbols['barrier'])
+        g.take('488b742448')
+    g.take('488b5c2450', '4883c430', '5f', 'c3')
+    return dict(selectedBytes=g.seen, initializedFlag=initialized_flag, newWrapper=new and not ff,
+                nullMarkerSelected=ff, headerBytes=1, memberCount=3,
+                allFourHeaderReaderUpdatesProved=True, allocation=allocation,
+                actualTypedRequests=requests, ownedNullExits=null_exits,
+                freshDefaultPayloadBytes=56 if new and not ff else None,
+                existingUnserializedStatePreserved=not new and not ff,
+                outputClearedBytes=8 if ff else None,
+                serializedManagedSlices=[] if ff else [[4, 4], [0, 4], [8, 16]],
+                curveHiddenLocal=dict(displacement=32, bytes=16) if not ff else None,
+                referenceBarrierPayloadOffset=8 if not ff else None,
+                normalFrameAndNonvolatilesRestored=True,
+                childGrammarAdmitted=False, nominalLayoutAdmitted=False,
+                condition='Initialized metadata, valid disjoint Reader/output/frame, one buffered header byte via proved object-header helper and normal ABI-preserving child helpers. The exact Beyond curve16 source/layout/wire is separate. Fresh wrappers zero56; existing wrappers retain all unserialized state. FF clears only the whole wrapper output reference; value56 adapter/default transfer remains separate.')
+
+
+def _reader_program_legacy(regions, entry, offsets, symbols, *, new, ff):
     from scripts.game_data.memorypack.generated_inline_constructor_sources import _nonnull
 
     need('literal-entry-modes', type(new) is bool and type(ff) is bool)
@@ -188,11 +275,25 @@ def derive_wrapper(image, pins, *, count_limit=10000):
         return members.control_transfer(chosen)['target']
     allocate, = [members.control_transfer(r)['target'] for i, r in enumerate(rows[:-1])
                  if members.control_transfer(r)['kind'] == 'call' and rows[i + 1]['text'] == 'test rax, rax']
-    barrier, = [members.control_transfer(r)['target'] for i, r in enumerate(rows)
-                if members.control_transfer(r)['kind'] == 'jump' and rows[i - 1]['text'] == 'pop rdi']
-    symbols = dict(enum=before('mov [rsi+0x14], eax'), single=before('movss [rsi+0x10], xmm0'),
-                   curve=before('movups [rdi+0x18], xmm0'), allocate=allocate, barrier=barrier)
+    tail_barriers = [members.control_transfer(r)['target'] for i, r in enumerate(rows)
+                     if members.control_transfer(r)['kind'] == 'jump' and rows[i - 1]['text'] == 'pop rdi']
+    headers = [members.control_transfer(r)['target'] for i, r in enumerate(rows[:-1])
+               if members.control_transfer(r)['kind'] == 'call' and rows[i + 1]['text'] == 'test al, al']
     offsets = scalar.reader_offsets(image, LABEL)
+    if tail_barriers:
+        barrier, = tail_barriers
+        symbols = dict(enum=before('mov [rsi+0x14], eax'), single=before('movss [rsi+0x10], xmm0'),
+                       curve=before('movups [rdi+0x18], xmm0'), allocate=allocate, barrier=barrier)
+    else:
+        from scripts.game_data.memorypack.vector_layout import vector_recorder
+        need('one-called-alpha-header-helper', len(headers) == 1)
+        header_target = headers[0]
+        primitive_param.object_header_source(image, vector_recorder(image)(header_target - base, fragments=True), offsets)
+        curve_store_idx, = [i for i, r in enumerate(rows) if r['text'] == 'movups [rbx+0x18], xmm0']
+        barrier = members.control_transfer(rows[curve_store_idx + 1])['target']
+        symbols = dict(header=header_target, enum=before('mov [rsi+0x14], eax'),
+                       single=before('movss [rsi+0x10], xmm0'),
+                       curve=before('movups [rbx+0x18], xmm0'), allocate=allocate, barrier=barrier)
     programs = [reader_program(body['regions'], body['pointer'], offsets, symbols, new=new, ff=ff)
                 for new in (False, True) for ff in (False, True)]
     contexts, skipped = actions._contexts(image, rows)

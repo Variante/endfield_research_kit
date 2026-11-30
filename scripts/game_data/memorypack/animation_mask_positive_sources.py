@@ -92,17 +92,27 @@ def verify_source(component,pins):
     need('exact-all-witnesses-and-induction',normalized(replay)==proof['programs']
         and normalized(induction(replay[1:],count_limit=component['countLimit']))==proof['induction'])
     usage=proof['typedRequest'];reference=proof['reference']
-    from scripts.game_data.memorypack.modelview_packable_sources import read_packable
+    from scripts.game_data.memorypack.modelview_packable_sources import read_packable,read_packable_events_from_rows
     frontend=proof['referenceSource']
     front_regions=_owned_regions(frontend['regions'],frontend['windows'],base=base,label='positive-mask-ReadPackable')
     front_symbols={k:base+v for k,v in proof['referenceSymbolRvas'].items()}
-    need('whole-owned-zero-local-frontend-replay',frontend['entryRva']==proof['sourceTargetRva']
-        and normalized(read_packable(front_regions,base+frontend['entryRva'],front_symbols))==reference.get('source'))
-    need('exact-closed-ReadPackable-zero-reference-local',tuple(usage.get(k)for k in('tag','typeName','methodName','classArguments','methodArguments'))==
-        (6,'MemoryPack.MemoryPackReader','ReadPackable',[],[TYPE])
-        and component.get('initiallyNullOutputProved')is True and reference.get('source',{}).get('zeroLocalBits')==64
-        and reference['source'].get('formatterSlot')==5 and reference['source'].get('returnValue')=='complete same local8 to RAX'
-        and reference['source'].get('callbackArguments',{}).get('output')=='same zero-initialized local8')
+    if 'decodedRows'in frontend:
+        need('whole-owned-inlined-frontend-replay',frontend['entryRva']==proof['sourceTargetRva']
+            and normalized(read_packable_events_from_rows(frontend['decodedRows'],base+frontend['entryRva'],front_symbols))==reference.get('source'))
+        need('exact-closed-ReadPackable-inlined-zero-local',tuple(usage.get(k)for k in('tag','typeName','methodName','classArguments','methodArguments'))==
+            (6,'MemoryPack.MemoryPackReader','ReadPackable',[],[TYPE])
+            and component.get('initiallyNullOutputProved')is True
+            and len(reference.get('source',{}).get('zeroLocalStores',[]))==1
+            and reference.get('source',{}).get('formatterSlot')==5
+            and reference['source'].get('returnValue')=='complete dispatch local8 to RAX')
+    else:
+        need('whole-owned-zero-local-frontend-replay',frontend['entryRva']==proof['sourceTargetRva']
+            and normalized(read_packable(front_regions,base+frontend['entryRva'],front_symbols))==reference.get('source'))
+        need('exact-closed-ReadPackable-zero-reference-local',tuple(usage.get(k)for k in('tag','typeName','methodName','classArguments','methodArguments'))==
+            (6,'MemoryPack.MemoryPackReader','ReadPackable',[],[TYPE])
+            and component.get('initiallyNullOutputProved')is True and reference.get('source',{}).get('zeroLocalBits')==64
+            and reference['source'].get('formatterSlot')==5 and reference['source'].get('returnValue')=='complete same local8 to RAX'
+            and reference['source'].get('callbackArguments',{}).get('output')=='same zero-initialized local8')
     return base
 
 
@@ -131,7 +141,16 @@ def derive(image,pins,*,typed_request,call_target,count_limit=4096):
     need('same-owned-ReadPackable-target',call_target==base+core['readPackable']['entryRva']==base+fact['profile']['rootReads'][3])
     routes=copy.deepcopy(generic['declarations']['adapters']['referenceRoutes']);routes['wrappers']=[]
     reference=modelview_packable_sources.validate_components(image,pins,core['readPackable'],routes)
-    frontend=core['readPackable'];front_symbols=dict(routes['symbolRvas'],backend=frontend['backendForwarder']['entryRva'])
+    frontend=core['readPackable']
+    ref_source=dict(entryRva=frontend['entryRva'],windows=frontend['ownedWindows'],regions=[
+        [base+w['startRva'],image.pe.bytes_at_va(base+w['startRva'],w['endRva']-w['startRva']).hex().upper()]
+        for w in frontend['ownedWindows']])
+    if 'backendForwarder'in frontend:
+        front_symbols=dict(routes['symbolRvas'],backend=frontend['backendForwarder']['entryRva'])
+    else:
+        from scripts.game_data.il2cpp.field_events import family_rows
+        front_symbols=dict(routes['symbolRvas'])
+        ref_source['decodedRows']=family_rows(image,frontend['entryRva'])
     result=json.loads(json.dumps(dict(schema=SCHEMA,status='validated-conditional-positive-mask-source',nativeInputs=pins,
         typeName=TYPE,countLimit=count_limit,initiallyNullOutputProved=True,newConstructorCapacityEqualsCountProved=True,
         growthAdmitted=False,elementGrammarAdmitted=False,parentFieldAdmitted=False,wholeOwnerAdmitted=False,
@@ -139,7 +158,5 @@ def derive(image,pins,*,typed_request,call_target,count_limit=4096):
             legacySourceValidation=existing,source=dict(entryRva=source['entryRva'],windows=source['windows'],
                 regions=[[a,h.hex().upper()]for a,h in regions]),symbolRvas=fact['profile']['symbols'],
             programs=programs,induction=certificate,reference=reference,referenceSymbolRvas=front_symbols,
-            referenceSource=dict(entryRva=frontend['entryRva'],windows=frontend['ownedWindows'],regions=[
-                [base+w['startRva'],image.pe.bytes_at_va(base+w['startRva'],w['endRva']-w['startRva']).hex().upper()]
-                for w in frontend['ownedWindows']])))))
+            referenceSource=ref_source))))
     verify_source(result,pins);_publication_gate(image,pins);return result

@@ -48,10 +48,9 @@ def regenerate(contract):
     from scripts.game_data.buff_frontiers_regenerate import _method_row,_type_definition
     from scripts.game_data.il2cpp import protocol
     from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext
-    from scripts.game_data.il2cpp.type_data_initialization_instructions import decode_type_data_initialization_instructions
     from scripts.game_data.levelscript_family_regenerate import Build,open_selected_build
     from scripts.game_data.levelscript_two_routes_native import _window
-    from scripts.game_data.memorypack.record_sources import ordered_record,return_field_source,typed_source_context
+    from scripts.game_data.memorypack.record_sources import contiguous_body_rows,ordered_record,return_field_source,typed_source_context
     from scripts.game_data.skill_custom_root_motion_regenerate import prove_primitive
     image,pins = open_selected_build()
     build = Build(image,pins)
@@ -71,8 +70,7 @@ def regenerate(contract):
     offsets = protocol.runtime_type_field_offsets(image.metadata,image.pe,image.registration,_type_definition(image,wrapper.wrapped_type))
     holder = protocol.runtime_type_field_offsets(image.metadata,image.pe,image.registration,wrapper.type_definition)
     if holder.get("__instance") != 16:raise ValueError(f"functionArea.wrapperHolder:expected=16:actual={holder.get('__instance')}")
-    body = image.body_index.body(wrapper.name,"Deserialize")
-    rows = decode_type_data_initialization_instructions(image.mapper,image.pe.bytes_at_va(body.pointer,body.size),body.pointer)
+    body,spans,rows = contiguous_body_rows(image,wrapper.name)
     headers = [row for row in rows if row["text"].startswith("cmp ") and row["text"].endswith(f", {len(fields):#x}") and len(bytes.fromhex(row["bytes"])) in (4,5)]
     if len(headers) != 1:raise ValueError(f"functionArea.memberCount:expected=1:actual={len(headers)}")
     sources = []
@@ -85,11 +83,10 @@ def regenerate(contract):
             source["typedContext"] = typed_source_context(image,rows[max(0,call-4):call],field=field,method="ReadValue",argument=description["typeName"])
             build.prove_named_target(target,"MemoryPack.MemoryPackReader","ReadValue")
         sources.append(source)
-    spans = {(body.pointer,body.pointer+body.size)}|{(p,p+s) for p,s in image.body_index.chained_fragments.get(body.pointer,())}
     base = {"typeName":reviewed["typeName"],"wrapperName":wrapper.name,"fields":reviewed["fields"],
             "method":_method_row(image,[0,wrapper.name,"Deserialize",0]),
             "memberCountInstruction":[int(headers[0]["va"],16)-image.pe.image_base,headers[0]["bytes"]],
-            "fieldSources":sources,"codeWindows":[_window(image,a,b,"complete owned reader coverage") for a,b in sorted(spans)]}
+            "fieldSources":sources,"codeWindows":[_window(image,a,b,"complete owned reader coverage") for a,b in spans]}
     gate = check_installed_native_inputs(pins["GameAssembly.dll"],pins["global-metadata.dat"],gameassembly=image.gameassembly,metadata=image.metadata_path)
     if gate.status != "validated" or sha256_file_upper(image.gameassembly.parent/"UnityPlayer.dll") != pins["UnityPlayer.dll"]:
         raise ValueError(f"functionArea.inputsChanged:{gate.status}:{gate.detail}")

@@ -17,6 +17,13 @@ from scripts.game_data.memorypack.pointer_param import owned
 
 
 def derive(image,pins,owner_proof):
+    # Current codegen reaches some helpers through one-instruction jump thunks;
+    # resolve them for every byte program below, as the interactive validator does.
+    from scripts.game_data.il2cpp.formatter_value_paths import jump_thunks
+    with jump_thunks(image):return _derive(image,pins,owner_proof)
+
+
+def _derive(image,pins,owner_proof):
     from scripts.game_data import levelscript_interactive_native,levelscript_int_list_native
     from scripts.game_data.memorypack.skill_cost_data_list_sources import derive_reference_list_component
     base=image.pe.image_base;dependencies={}

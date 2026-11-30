@@ -204,6 +204,20 @@ def _class_type_definition(image: Any, type_index: int, label: str) -> int:
     return definition
 
 
+def _visibility_codegen_shape(selected: dict[str, Any], register_entity: bytes) -> str:
+    first_read = int(selected["registerEntityAreaFieldReadOffset"])
+    first_grid = int(selected["registerEntityAreaGridPassOffset"])
+    rd = register_entity[first_read:first_read + 3]
+    gr = register_entity[first_grid:first_grid + 3]
+    if rd == b"\x48\x8b\x8f" and gr == b"\x4d\x8b\xce":
+        return "original"
+    if rd == b"\x48\x8b\x8e" and gr == b"\x4c\x8b\xcd":
+        return "inlined"
+    if rd == b"\x48\x8b\x8f" and gr == b"\x4c\x8b\xcd":
+        return "inlined_register"
+    raise DynamicRootCompError("RegisterEntity visibility codegen shape differs")
+
+
 def _validate_visibility_code(
     selected: dict[str, Any], *, register_entity: bytes, register_entity_rva: int,
     controller_register: bytes, controller_register_rva: int,
@@ -213,17 +227,19 @@ def _validate_visibility_code(
 ) -> None:
     """Check the selected path from RootComp.VisibleDesc to primitive integers.
 
-    Two codegen shapes are accepted, each requiring all of its own literals:
+    Three codegen shapes are accepted, each requiring all of its own literals:
     the original one (controller owner in rdi, grid in r14, Register argument
-    ``lea edx,[rsi+r13]``, helper ``lea edi,[rbx+rdi*4]`` then ``mov ebx,[rsi]``)
-    and the later one (owner in rsi, grid reloaded into rbp, Index saved in
+    ``lea edx,[rsi+r13]``, helper ``lea edi,[rbx+rdi*4]`` then ``mov ebx,[rsi]``),
+    the second one (owner in rsi, grid reloaded into rbp, Index saved in
     r14d and added as ``lea edx,[r12+r14]``, and the helper's inlined span read,
-    whose bounds and element-read displacements must agree).
+    whose bounds and element-read displacements must agree), and the third one
+    (owner in rdi, grid reloaded into rbp, PrimitiveIntList vector lookup and
+    four-byte stride inlined into ``Register`` before calling ``Table.__int``).
     """
-    first_read = int(selected["registerEntityAreaFieldReadOffset"])
-    inlined = register_entity[first_read:first_read + 3] == b"\x48\x8b\x8e"
-    owner_read = b"\x48\x8b\x8e" if inlined else b"\x48\x8b\x8f"
-    grid_argument = b"\x4c\x8b\xcd" if inlined else b"\x4d\x8b\xce"
+    vis_shape = _visibility_codegen_shape(selected, register_entity)
+    inlined = vis_shape != "original"
+    owner_read = b"\x48\x8b\x8e" if vis_shape == "inlined" else b"\x48\x8b\x8f"
+    grid_argument = b"\x4d\x8b\xce" if vis_shape == "original" else b"\x4c\x8b\xcd"
     for name, field in (("Area", "area"), ("State", "state")):
         offset = int(selected[f"registerEntity{name}FieldReadOffset"])
         field_offset = int(selected[f"{field}ControllerFieldOffset"])
@@ -261,7 +277,8 @@ def _validate_visibility_code(
     if (controller_register[vcall_load:vcall_load + 7] != b"\x4c\x8b\x90\x90\x01\x00\x00"
             or controller_register[vcall:vcall + 3] != b"\x41\xff\xd2"):
         raise DynamicRootCompError("visibility Register virtual group lookup differs")
-    if _call_target(controller_register, int(selected["registerNumCallOffset"]),
+    num_call = int(selected["registerNumCallOffset"])
+    if _call_target(controller_register, num_call,
                     controller_register_rva, "visibility group Num") != group_num_rva:
         raise DynamicRootCompError("visibility Register group Num getter differs")
     positive = int(selected["registerNumPositiveTestOffset"])
@@ -271,31 +288,49 @@ def _validate_visibility_code(
     if _call_target(controller_register, index_call,
                     controller_register_rva, "visibility DataIndex.Index") != index_getter_rva:
         raise DynamicRootCompError("visibility Register DataIndex.Index getter differs")
-    if inlined and controller_register[index_call + 5:index_call + 8] != b"\x44\x8b\xf0":
-        raise DynamicRootCompError("visibility Register DataIndex.Index save differs")
-    if controller_register[int(selected["registerPrimitiveReadArgumentOffset"]):
-                           int(selected["registerPrimitiveReadArgumentOffset"]) + 4] != (
+    if vis_shape == "inlined":
+        if controller_register[index_call + 5:index_call + 8] != b"\x44\x8b\xf0":
+            raise DynamicRootCompError("visibility Register DataIndex.Index save differs")
+    elif vis_shape == "inlined_register":
+        if controller_register[index_call + 5:num_call] != b"\x45\x33\xff\x48\x8d\x4d\xdf\x33\xd2\x44\x89\x7d\x97\x44\x8b\xf0":
+            raise DynamicRootCompError("visibility Register DataIndex.Index save differs")
+    prim_arg = int(selected["registerPrimitiveReadArgumentOffset"])
+    if controller_register[prim_arg:prim_arg + 4] != (
             b"\x43\x8d\x14\x34" if inlined else b"\x42\x8d\x14\x2e"):
         raise DynamicRootCompError("visibility Register Index plus loop position differs")
-    if _call_target(controller_register, int(selected["registerPrimitiveReadCallOffset"]),
+    prim_call = int(selected["registerPrimitiveReadCallOffset"])
+    if _call_target(controller_register, prim_call,
                     controller_register_rva, "visibility PrimitiveIntList reader") != int(selected["primitiveHelperRva"]):
         raise DynamicRootCompError("visibility Register PrimitiveIntList reader differs")
     stride = int(selected["primitiveHelperStrideOffset"])
     value_read = int(selected["primitiveHelperValueReadOffset"])
-    if _mov_edx_imm32(primitive_helper, int(selected["primitiveHelperSlotOffset"]),
-                      "visibility primitive vector slot") != primitive_slot:
-        raise DynamicRootCompError("visibility primitive vector slot/stride/read differs")
-    if inlined:
-        # lea edi,[rbx+r14*4]; lea ebp,[rdi+disp]; ...; mov ebx,[rdi+rbx+disp]
-        if (primitive_helper[stride:stride + 4] != b"\x42\x8d\x3c\xb3"
-                or primitive_helper[stride + 4:stride + 6] != b"\x8d\x6f"
-                or primitive_helper[value_read:value_read + 3] != b"\x8b\x5c\x1f"
-                or primitive_helper.count(b"\x8b\x5c\x1f") != 1
-                or primitive_helper[stride + 6] != primitive_helper[value_read + 3]):
+    if vis_shape == "inlined_register":
+        slot_offset = int(selected["primitiveHelperSlotOffset"])
+        if (not (positive < slot_offset < prim_arg)
+                or _mov_edx_imm32(controller_register, slot_offset, "visibility primitive vector slot") != primitive_slot
+                or controller_register[positive + 8:positive + 16] != b"\x46\x8d\x24\xb5\x00\x00\x00\x00"
+                or controller_register[prim_arg - 16:prim_arg - 13] != b"\x44\x8b\xf0"
+                or b"\x41\x83\xc4\x04" not in controller_register[prim_call:]
+                or primitive_helper[stride:stride + 4] != b"\x48\x8d\x1c\x2f"
+                or b"\x83\xfe\x04\x0f\x8c" not in primitive_helper[stride:value_read]
+                or primitive_helper[value_read:value_read + 2] != b"\x8b\x1b"
+                or primitive_helper.count(b"\x8b\x1b") != 1):
             raise DynamicRootCompError("visibility primitive vector slot/stride/read differs")
-    elif (primitive_helper[stride:stride + 3] != b"\x8d\x3c\xbb"
-            or primitive_helper[value_read:value_read + 2] != b"\x8b\x1e"):
-        raise DynamicRootCompError("visibility primitive vector slot/stride/read differs")
+    else:
+        if _mov_edx_imm32(primitive_helper, int(selected["primitiveHelperSlotOffset"]),
+                          "visibility primitive vector slot") != primitive_slot:
+            raise DynamicRootCompError("visibility primitive vector slot/stride/read differs")
+        if vis_shape == "inlined":
+            # lea edi,[rbx+r14*4]; lea ebp,[rdi+disp]; ...; mov ebx,[rdi+rbx+disp]
+            if (primitive_helper[stride:stride + 4] != b"\x42\x8d\x3c\xb3"
+                    or primitive_helper[stride + 4:stride + 6] != b"\x8d\x6f"
+                    or primitive_helper[value_read:value_read + 3] != b"\x8b\x5c\x1f"
+                    or primitive_helper.count(b"\x8b\x5c\x1f") != 1
+                    or primitive_helper[stride + 6] != primitive_helper[value_read + 3]):
+                raise DynamicRootCompError("visibility primitive vector slot/stride/read differs")
+        elif (primitive_helper[stride:stride + 3] != b"\x8d\x3c\xbb"
+                or primitive_helper[value_read:value_read + 2] != b"\x8b\x1e"):
+            raise DynamicRootCompError("visibility primitive vector slot/stride/read differs")
 
 
 def _generic_field(image: Any, type_index: int, field_name: str, field_type_index: int,
@@ -396,16 +431,29 @@ def _template_path_literal(image: Any, raw: bytes, method_rva: int,
     return literal
 
 
-def _parse_load_inlined(raw: bytes, layout: dict[str, Any]) -> bool:
+def _parse_load_shape(raw: bytes, layout: dict[str, Any]) -> str:
     """Select the _ParseLoad codegen shape by its RootComp.Type read.
 
-    The original shape reloads RootComp.Type from the stack
-    (``mov edx,[rsp+0x78]``); the later shape keeps it in xmm6
-    (``movd edx,xmm6``), inlines SafeCount and renames registers. Every check
-    then requires all literals of the selected shape.
+    The original shape reloads RootComp.Type from ``[rsp+0x78]``; the second
+    shape keeps it in ``xmm6`` (``movd edx,xmm6``) and inlines ``SafeCount``;
+    the third shape reloads it from ``[rsp+0x48]`` under an ``rbp-0xd0`` frame,
+    calls shared ``SafeCount`` directly, and strength-reduces the DataIndex
+    inner loop stride into ``r13d``. Every check then requires all literals of
+    the selected shape.
     """
     offset = int(layout["consumer"]["rootCompTypeFieldReadOffset"])
-    return raw[offset:offset + 4] == b"\x66\x0f\x7e\xf2"
+    ins = raw[offset:offset + 4]
+    if ins == b"\x66\x0f\x7e\xf2":
+        return "inlined"
+    if ins == b"\x8b\x54\x24\x48":
+        return "rbp_frame"
+    if ins == b"\x8b\x54\x24\x78":
+        return "original"
+    raise DynamicRootCompError("_ParseLoad RootComp.Type field read differs")
+
+
+def _parse_load_inlined(raw: bytes, layout: dict[str, Any]) -> bool:
+    return _parse_load_shape(raw, layout) == "inlined"
 
 
 def _validate_id_comp_control_flow(raw: bytes, selected: dict[str, Any], inlined: bool = False) -> None:
@@ -502,15 +550,32 @@ def _validate_template_lookup(image: Any, layout: dict[str, Any], methods: dict[
     parse = methods[int(layout["parseLoadMethodIndex"])]
     raw = raw_methods[parse["index"]]
     map_offset = int(selected["mapFieldOffset"])
-    inlined = _parse_load_inlined(raw, layout)
-    # original: owner r15, out slot [rbp-0x28], value into rcx, SafeCount call;
-    # later: owner r13, out slot [rbp-0x38], value into rdi, SafeCount inlined.
-    owner_reg, out_slot = (0x4D, 0xC8) if inlined else (0x4F, 0xD8)
-    value_read = bytes((0x48, 0x8B, 0x7D, out_slot)) if inlined else bytes((0x48, 0x8B, 0x4D, out_slot))
-    comps_read = (0x48, 0x8B, 0x7F) if inlined else (0x48, 0x8B, 0x49)
+    shape = _parse_load_shape(raw, layout)
+    inlined = shape == "inlined"
+    # original: owner r15, out slot [rbp-0x28], key from sil, value into rcx, SafeCount call;
+    # inlined: owner r13, out slot [rbp-0x38], key from sil, value into rdi, SafeCount inlined;
+    # rbp_frame: owner r15, out slot [rbp-0x68], key from dil, value into rcx, SafeCount call.
+    if shape == "inlined":
+        owner_reg, out_slot = 0x4D, 0xC8
+        key_read = b"\x40\x0f\xb6\xd6"
+        value_read = bytes((0x48, 0x8B, 0x7D, out_slot))
+        comps_read = (0x48, 0x8B, 0x7F)
+    elif shape == "rbp_frame":
+        owner_reg, out_slot = 0x4F, 0x98
+        key_read = b"\x40\x0f\xb6\xd7"
+        value_read = bytes((0x48, 0x8B, 0x4D, out_slot))
+        comps_read = (0x48, 0x8B, 0x49)
+        type_call_end = int(layout["consumer"]["rootCompTypeAccessorCallOffset"]) + 5
+        if raw[type_call_end:type_call_end + 6] != bytes((0x49, 0x8B, 0x4F, map_offset, 0x8B, 0xF8)):
+            raise DynamicRootCompError("_ParseLoad RootComp.Type save to edi differs")
+    else:
+        owner_reg, out_slot = 0x4F, 0xD8
+        key_read = b"\x40\x0f\xb6\xd6"
+        value_read = bytes((0x48, 0x8B, 0x4D, out_slot))
+        comps_read = (0x48, 0x8B, 0x49)
     if raw[int(selected["parseMapReadOffset"]):int(selected["parseMapReadOffset"]) + 4] != bytes((0x49, 0x8B, owner_reg, map_offset)):
         raise DynamicRootCompError("_ParseLoad template map field read differs")
-    if raw[int(selected["parseKeyReadOffset"]):int(selected["parseKeyReadOffset"]) + 4] != b"\x40\x0f\xb6\xd6":
+    if raw[int(selected["parseKeyReadOffset"]):int(selected["parseKeyReadOffset"]) + 4] != key_read:
         raise DynamicRootCompError("_ParseLoad RootComp.Type dictionary key differs")
     if raw[int(selected["parseLookupOutOffset"]):int(selected["parseLookupOutOffset"]) + 4] != bytes((0x4C, 0x8D, 0x45, out_slot)):
         raise DynamicRootCompError("_ParseLoad template lookup out slot differs")
@@ -628,8 +693,8 @@ def _validate_id_comp_path(
         raise DynamicRootCompError("IdComp.UniqueId getter identity differs")
     parse = methods[int(layout["parseLoadMethodIndex"])]
     raw = raw_methods[parse["index"]]
-    inlined = _parse_load_inlined(raw, layout)
-    _validate_id_comp_control_flow(raw, selected, inlined)
+    shape = _parse_load_shape(raw, layout)
+    _validate_id_comp_control_flow(raw, selected, shape == "inlined")
     fields = {row["name"]: row for row in index_layout["fields"]}
     index_getter = image.metadata.methods[int(fields["Index"]["getterMethodIndex"])]
     if _call_target(raw, int(selected["indexGetterCallOffset"]), int(parse["rva"]), "IdComp DataIndex.get_Index") != image.method_pointer_va(index_getter) - image.pe.image_base:
@@ -637,7 +702,7 @@ def _validate_id_comp_path(
     if raw[int(selected["indexPassOffset"]):int(selected["indexPassOffset"]) + 3] != b"\x44\x8b\xc0":
         raise DynamicRootCompError("IdComp vector index argument differs")
     if raw[int(selected["gridPassOffset"]):int(selected["gridPassOffset"]) + 3] != (
-            b"\x49\x8b\xd4" if inlined else b"\x49\x8b\xd5"):
+            b"\x49\x8b\xd5" if shape == "original" else b"\x49\x8b\xd4"):
         raise DynamicRootCompError("IdComp containing grid argument differs")
     helper_rva = int(selected["helperRva"])
     if _call_target(raw, int(selected["helperCallOffset"]), int(parse["rva"]), "IdComp vector helper") != helper_rva:
@@ -994,10 +1059,7 @@ def validate_native_layout(
         raise DynamicRootCompError("_ParseLoad RootComp slot differs")
     if _instruction(parse_raw, int(consumer["rootCompStrideOffset"]), b"\x6b\xd3", "_ParseLoad RootComp stride") != int(layout["rootCompWidth"]):
         raise DynamicRootCompError("_ParseLoad RootComp stride differs")
-    type_read = int(consumer["rootCompTypeFieldReadOffset"])
-    inlined = _parse_load_inlined(parse_raw, layout)
-    if not inlined and parse_raw[type_read:type_read + 4] != b"\x8b\x54\x24\x78":
-        raise DynamicRootCompError("_ParseLoad RootComp.Type field read differs")
+    shape = _parse_load_shape(parse_raw, layout)
     getter_row = methods[int(layout["rootCompTypeGetterMethodIndex"])]
     getter_reader = _call_target(
         root_type_getter, int(consumer["rootCompTypeGetterCallOffset"]),
@@ -1008,21 +1070,32 @@ def validate_native_layout(
         "_ParseLoad RootComp.Type scalar reader",
     ) != getter_reader:
         raise DynamicRootCompError("_ParseLoad RootComp.Type reader differs from generated getter")
-    if _instruction(parse_raw, int(consumer["compsOffsetCodeOffset"]), b"\x83\xc2" if inlined else b"\x41\x8d\x56",
+    if _instruction(parse_raw, int(consumer["compsOffsetCodeOffset"]),
+                    b"\x41\x8d\x56" if shape == "original" else b"\x83\xc2",
                     "_ParseLoad Comps offset") != int(layout["compsOffset"]):
         raise DynamicRootCompError("_ParseLoad Comps offset differs")
     if _mov_edx_imm32(parse_raw, int(consumer["dataIndexSlotOffset"]), "_ParseLoad DataIndex slot") != int(directory_vector["vtableSlot"]):
         raise DynamicRootCompError("_ParseLoad DataIndex slot differs")
     add = int(consumer["dataIndexAddOffset"])
     stride = int(consumer["dataIndexStrideOffset"])
-    if inlined:
+    if shape == "inlined":
         # add edx,ebx (group start plus loop index); shl edx,4; add edx,eax
         if parse_raw[add:add + 2] != b"\x03\xd3" or parse_raw[stride + 3:stride + 5] != b"\x03\xd0":
             raise DynamicRootCompError("_ParseLoad DataGroup start plus loop offset differs")
-    elif parse_raw[add:add + 3] != b"\x8d\x14\x1e":
-        raise DynamicRootCompError("_ParseLoad DataGroup start plus loop offset differs")
-    if _instruction(parse_raw, int(consumer["dataIndexStrideOffset"]), b"\xc1\xe2", "_ParseLoad DataIndex stride") != 4:
-        raise DynamicRootCompError("_ParseLoad DataIndex stride differs")
+        if _instruction(parse_raw, stride, b"\xc1\xe2", "_ParseLoad DataIndex stride") != 4:
+            raise DynamicRootCompError("_ParseLoad DataIndex stride differs")
+    elif shape == "rbp_frame":
+        # mov r13d,eax; shl r13d,4 before loop head; lea rdx,[rax+r13] inside loop; inc r14d; add r13d,0x10 at latch
+        group_call = int(consumer["groupIndexGetterCallOffset"])
+        if parse_raw[group_call + 28:group_call + 31] != b"\x44\x8b\xe8" or parse_raw[add:add + 4] != b"\x42\x8d\x14\x28":
+            raise DynamicRootCompError("_ParseLoad DataGroup start plus loop offset differs")
+        if _instruction(parse_raw, stride, b"\x41\xc1\xe5", "_ParseLoad DataIndex stride") != 4:
+            raise DynamicRootCompError("_ParseLoad DataIndex stride differs")
+    else:
+        if parse_raw[add:add + 3] != b"\x8d\x14\x1e":
+            raise DynamicRootCompError("_ParseLoad DataGroup start plus loop offset differs")
+        if _instruction(parse_raw, stride, b"\xc1\xe2", "_ParseLoad DataIndex stride") != 4:
+            raise DynamicRootCompError("_ParseLoad DataIndex stride differs")
     if 1 << 4 != int(layout["dataIndexWidth"]):
         raise DynamicRootCompError("_ParseLoad DataIndex stride does not match selected width")
     index_methods = {row["name"]: row for row in index_layout["fields"]}
@@ -1031,11 +1104,16 @@ def validate_native_layout(
         ("dataIndexTypeGetterCallOffset", image.method_pointer_va(image.metadata.methods[int(index_methods["Type"]["getterMethodIndex"])]) - image.pe.image_base, "DataIndex.get_Type"),
         ("routeCallOffset", int(route_contract["layout"]["calledRoute"]["rva"]), "selected system route"),
     )
+    mid_steps = (
+        ("dataIndexStrideOffset", "dataIndexSlotOffset", "dataIndexAddOffset")
+        if shape == "rbp_frame"
+        else ("dataIndexSlotOffset", "dataIndexAddOffset", "dataIndexStrideOffset")
+    )
     steps = (
         "rootCompSlotOffset", "rootCompStrideOffset", "rootCompTypeFieldReadOffset",
         "rootCompTypeAccessorCallOffset", "compsOffsetCodeOffset",
-        "groupIndexGetterCallOffset", "dataIndexSlotOffset", "dataIndexAddOffset",
-        "dataIndexStrideOffset", "dataIndexTypeGetterCallOffset", "routeCallOffset",
+        "groupIndexGetterCallOffset", *mid_steps,
+        "dataIndexTypeGetterCallOffset", "routeCallOffset",
     )
     offsets = [int(consumer[key]) for key in steps]
     if offsets != sorted(set(offsets)):
@@ -1048,14 +1126,20 @@ def validate_native_layout(
         "_ParseLoad inner loop count",
     )
     count_store = int(consumer["innerCountStoreOffset"])
-    # The bound is stored to one stack slot and the loop counter (esi
-    # originally, ebx later) is compared against that same slot.
-    count_slot, compare = (b"\x89\x44\x24\x44", b"\x3b\x5c\x24\x44") if inlined else (
-        b"\x89\x44\x24\x70", b"\x3b\x74\x24\x70")
-    if parse_raw[count_store:count_store + 4] != count_slot:
-        raise DynamicRootCompError("_ParseLoad inner loop count storage differs")
     inner_comparison = int(consumer["innerLoopCompareOffset"])
-    if parse_raw[inner_comparison:inner_comparison + 4] != compare:
+    # The bound is stored to one stack slot and the loop counter (esi
+    # originally, ebx in inlined, r14d in rbp_frame) is compared against it.
+    if shape == "inlined":
+        count_slot, compare = b"\x89\x44\x24\x44", b"\x3b\x5c\x24\x44"
+    elif shape == "rbp_frame":
+        count_slot, compare = b"\x89\x45\x94", b"\x44\x3b\x75\x94"
+        if parse_raw[inner_comparison - 7:inner_comparison] != b"\x41\xff\xc6\x41\x83\xc5" + bytes((int(layout["dataIndexWidth"]),)):
+            raise DynamicRootCompError("_ParseLoad strength-reduced loop latch differs")
+    else:
+        count_slot, compare = b"\x89\x44\x24\x70", b"\x3b\x74\x24\x70"
+    if parse_raw[count_store:count_store + len(count_slot)] != count_slot:
+        raise DynamicRootCompError("_ParseLoad inner loop count storage differs")
+    if parse_raw[inner_comparison:inner_comparison + len(compare)] != compare:
         raise DynamicRootCompError("_ParseLoad inner loop count comparison differs")
     inner_branch = int(consumer["innerLoopBranchOffset"])
     if parse_raw[inner_branch:inner_branch + 2] != b"\x0f\x8c":

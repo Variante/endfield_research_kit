@@ -15,9 +15,9 @@ from typing import Any, Iterator, Mapping
 from scripts.game_data.inverted_lz4 import decompress_inverted_lz4
 
 
-OBSERVED_CHUNK_VERSION = 99
+OBSERVED_CHUNK_VERSION = 100
 OBSERVED_STREAMING_VERSION = 49
-SINGLE_GRID_FIELD_COUNT = 61
+SINGLE_GRID_FIELD_COUNT = 63
 COMPRESSED_DYNAMIC_KINDS = frozenset(("init", "streaming"))
 RAW_DYNAMIC_KINDS = frozenset(("main", "stream_area", "version"))
 # These are deliberately layout contracts, not schema guesses.  The selected
@@ -287,7 +287,7 @@ def parse_dynamic_chunk_framing(
         set(vector_widths) != set(range(1, SINGLE_GRID_FIELD_COUNT - 1))
         or any(type(width) is not int or width <= 0 for width in vector_widths.values())
     ):
-        raise ValueError("main grid vector widths must cover fields 1..59 with positive integers")
+        raise ValueError("main grid vector widths must cover fields 1..61 with positive integers")
 
     root = _root_layout(data)
     if root["fieldCount"] != 5 or root["presentFields"] != [0, 1, 2, 3, 4]:
@@ -364,9 +364,10 @@ def parse_dynamic_chunk_framing(
                 present_fields.append(field_index)
                 if count:
                     nonempty_fields.append(field_index)
-        data_mask_address = _field_span(data, layout, SINGLE_GRID_FIELD_COUNT - 1, 8)
+        data_mask_address = _field_span(data, layout, SINGLE_GRID_FIELD_COUNT - 1, 16)
         if vector_widths is not None and data_mask_address is not None:
-            data_mask = struct.unpack_from("<Q", data, data_mask_address)[0]
+            m0, m1 = struct.unpack_from("<QQ", data, data_mask_address)
+            data_mask = m0 | (m1 << 64)
             data_mask_checked += 1
             for base in range(1, 6):
                 nonempty_candidate = sum(1 << (field - base) for field in nonempty_fields if field >= base)

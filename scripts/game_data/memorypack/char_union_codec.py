@@ -12,7 +12,7 @@ def require_capability(capability,cap):
     need('finite-whole-own-union',name in(TYPE,)+NESTED and capability==key(name)
         and cap.get('wholeGrammarAdmitted')is True and cap.get('directWrapperGrammarAdmitted')is True
         and cap.get('allDeclaredTagsCovered')is True and type(cap.get('declaredUnionEntries'))is int
-        and 1<=cap['declaredUnionEntries']<=48 and len(rows)==cap['declaredUnionEntries']
+        and 1<=cap['declaredUnionEntries']<=49 and len(rows)==cap['declaredUnionEntries']
         and[r.get('tag')for r in rows]==list(range(len(rows)))and len({r.get('typeName')for r in rows})==len(rows)
         and cap.get('nullable')is True and cap.get('nullMarker')==255 and cap.get('tagEncoding')=='short-byte'
         and cap.get('wideTagsAdmitted')is False and cap.get('compatibleExistingWrapperAdmitted')is False

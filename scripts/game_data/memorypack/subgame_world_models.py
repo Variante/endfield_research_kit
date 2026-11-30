@@ -2,20 +2,31 @@
 from scripts.game_data.il2cpp.formatter_value_paths import BytesPath
 
 def world(regions,entry,s,plan,*,existing=False,null=False):
- if len(plan)!=36:raise ValueError('subgame.world-member-domain')
- g=BytesPath(regions,entry);g.take('48895c2408','55','56','57','488bec','4883ec30');g.relative('803d');g.take('00','488bda','488bf9');g.branch('0f85',True);g.take('488b0b','c6452800','4885c9');g.branch('74',not existing,1)
+ if len(plan)not in(35,36):raise ValueError('subgame.world-member-domain')
+ g=BytesPath(regions,entry);shadow=g.bytes.get(entry+5)==0x48
+ if shadow:g.take('48895c2408','4889742418','48897c2420','55','488bec','4883ec30')
+ else:g.take('48895c2408','55','56','57','488bec','4883ec30')
+ g.relative('803d');g.take('00','488bda','488bf9');g.branch('0f85',True)
+ g.take('488b0b','c6451800'if shadow else'c6452800','4885c9');g.branch('74',not existing,1)
  if existing:g.take('33d2');g.call(s['prehook'])
- g.take('488d5528','488bcf');g.call(s['header']);g.take('84c0');g.branch('0f84',null);usages=[];allocation=None;collector=None
+ g.take('488d5518'if shadow else'488d5528','488bcf');g.call(s['header']);g.take('84c0');g.branch('0f84',null);usages=[];allocation=None;collector=None
  if null:
-  collector=g.relative('833d');g.take('00','48c70300000000');g.branch('74',True,1)
+  if shadow:g.take('488bcb','48c70300000000');g.call(s['barrier'])
+  else:collector=g.relative('833d');g.take('00','48c70300000000');g.branch('74',True,1)
  else:
   g.take('48833b00');g.branch('75',existing,1)
   if not existing:
-   site=g.at;cell=g.relative('488b0d');allocation=dict(site=site,cell=cell);g.call(s['allocate']);g.take('488bf0','4885c0');g.branch('0f84',False);g.take('33d2','488bc8');g.call(s['ctor']);collector=g.relative('833d');g.take('00','488933');g.branch('74',True,1)
-  g.take('807d2824');g.branch('0f85',False)
+   site=g.at;cell=g.relative('488b0d');allocation=dict(site=site,cell=cell);g.call(s['allocate']);g.take('488bf0','4885c0');g.branch('0f84',False);g.take('33d2','488bc8');g.call(s['ctor'])
+   if shadow:g.take('488bcb','488933');g.call(s['barrier'])
+   else:collector=g.relative('833d');g.take('00','488933');g.branch('74',True,1)
+  g.take(('807d18'if shadow else'807d28')+bytes((len(plan),)).hex());g.branch('0f85',False)
   for i,kind in enumerate(plan):
-   last=i==35
+   last=i==len(plan)-1
    if kind=='lang':
+    if 'langThunk' in s:
+     g.take('488b33','488d4df0','488bd7');g.call(s['reads'][i]);gt=BytesPath(regions,s['reads'][i]);gt.take('4053','4883ec20');site=gt.at;cell=gt.relative('4c8b05');gt.take('488bd9');gt.call(s['langThunk']);gt.take('488bc3','4883c420','5b','c3')
+     usages.append(dict(member=i,site=site,cell=cell,thunkBytes=gt.seen,readerRegister='rdx',output='rbp-16',outputBytes=16))
+     g.take('4885f6');g.branch('0f84',False,4);g.take('0f1000','4533c0','488d55f0','488bce','f30f7f45f0');g.call(s['setters'][i]);continue
     site=g.at;cell=g.relative('4c8b05');usages.append(dict(member=i,site=site,cell=cell,readerRegister='rdx',output='rbp-16',outputBytes=16));g.take('488d4df0','488b33','488bd7')
    elif kind in('enum','list','area'):
     site=g.at;cell=g.relative('488b15');usages.append(dict(member=i,site=site,cell=cell,readerRegister='rcx'));g.take('488bcf','488b1b'if last else'488b33')
@@ -25,12 +36,13 @@ def world(regions,entry,s,plan,*,existing=False,null=False):
    else:g.take('4533c0','8ad0'if kind=='bool'else'8bd0'if kind in('int','enum')else'488bd0','488bcb'if last else'488bce')
    g.call(s['setters'][i])
   g.jump('eb',1)
- g.take('488b5c2450','4883c430','5f','5e','5d','c3')
- return dict(selectedBytes=g.seen,existing=existing,null=null,typedUsages=usages,allocation=allocation,collectorDisabledCell=collector,memberCount=36,hiddenResultStack='same disjoint RBP-16 sixteen-byte slot forwarded unchanged to three LangKey setters',sameReader=True,entryRspRestored=True,condition='Initialized metadata, matching generated route/closed typed contexts, normal source/callback/helper ABI, disjoint stable storage, sufficient buffer and collector disabled; runtime provider/default and gameplay behavior separate.')
+ if shadow:g.take('488b5c2440','488b742450','488b7c2458','4883c430','5d','c3')
+ else:g.take('488b5c2450','4883c430','5f','5e','5d','c3')
+ return dict(selectedBytes=g.seen,existing=existing,null=null,typedUsages=usages,allocation=allocation,collectorDisabledCell=collector,memberCount=len(plan),hiddenResultStack='same disjoint RBP-16 sixteen-byte slot forwarded unchanged to three LangKey setters',sameReader=True,entryRspRestored=True,condition='Initialized metadata, matching generated route/closed typed contexts, normal source/callback/helper ABI, disjoint stable storage, sufficient buffer and collector disabled; runtime provider/default and gameplay behavior separate.')
 
 def owned_scalar(regions,entry,getter,*,slot,width):
  if width not in(1,8)or not 0<=slot<2**31:raise ValueError('subgame.owned-scalar-domain')
- g=BytesPath(regions,entry);g.take('4053','4883ec20','0fb6da'if width==1 else'488bda','33d2');g.call(getter);g.take('4885c0');g.branch('75'if width==1 else'74',width==1,1);g.take(('8898'if width==1 else'488998')+slot.to_bytes(4,'little').hex(),'4883c420','5b','c3')
+ g=BytesPath(regions,entry);g.take('4053','4883ec20','0fb6da'if width==1 else'488bda','33d2');g.call(getter);g.take('4885c0');jne=g.bytes.get(g.at)==0x75;g.branch('75'if jne else'74',jne,1);g.take(('8898'if width==1 else'488998')+slot.to_bytes(4,'little').hex(),'4883c420','5b','c3')
  return dict(selectedBytes=g.seen,slot=slot,width=width,unchangedIncomingValue=True)
 
 def factory(regions,entry,s,*,ctor=False):

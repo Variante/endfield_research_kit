@@ -42,6 +42,7 @@ def _validate_native(image,fact):
   kind=row['typeName'];code='f' if kind=='float' else 'B' if kind=='bool' or ctx.is_enum(kind) and ctx.field(kind+'::value__')[1]=='byte' else None
   if row['format']!=code:raise ValueError(LABEL+'.positive:audio-representation')
  if ctx.field('Beyond.Gameplay.CommonMaskType::value__')[1]!='int':raise ValueError(LABEL+'.positive:mask-enum-backing')
+ if any(f['name']=='customMaskType' for f in positive['fields']) and ctx.field('Beyond.Gameplay.CommonMaskCustomType::value__')[1]!='int':raise ValueError(LABEL+'.positive:custom-mask-enum-backing')
  for role,program in positive['programs'].items():
   entry=program['entryRva'];windows=program['windows'];owned=sorted(tuple(p['runtimeTriple'][:2]) for p in image.unwind_index.family(entry)['ranges'])
   if owned!=sorted((w['startRva'],w['endRva']) for w in windows):raise ValueError(LABEL+'.positive:complete-owned-program:'+role)
@@ -60,7 +61,8 @@ def _validate_native(image,fact):
  if method.flags&16 or method.slot!=5 or len(parameters)!=2 or ctx.type_name(method.return_type)!='void':raise ValueError(LABEL+'.positive:curve-formatter-abi')
  for parameter,name,kind in zip(parameters,('MemoryPack.MemoryPackReader','UnityEngine.AnimationCurve'),(0x11,0x12),strict=True):
   if ctx.type_name(parameter.type_index)!=name or image.pe.bytes_at_va(ctx.type_pointer(parameter.type_index),16)[10:12]!=bytes((kind,0x20)):raise ValueError(LABEL+'.positive:curve-formatter-byref')
- if fact['layout']!=dict(audioFields=positive['audioFields'],audioRawBytes=16,positiveConstantWireBytes=31,curveNullOnly=True):raise ValueError(LABEL+'.contract:positive-layout')
+ expected_wire_bytes=35 if len(positive['fields'])==7 else 31
+ if fact['layout']!=dict(audioFields=positive['audioFields'],audioRawBytes=16,positiveConstantWireBytes=expected_wire_bytes,curveNullOnly=True):raise ValueError(LABEL+'.contract:positive-layout')
  return fact['layout']
 
 

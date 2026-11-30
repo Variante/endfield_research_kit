@@ -29,13 +29,15 @@ SPECS = {
     'System.Collections.Generic.List`1<Beyond.Gameplay.Core.BuffPtr>': dict(kind='null-buff-list', collectionCounts=[-1], positiveElementsAdmitted=False),
     'Beyond.Gameplay.AI.Config.NpcBehaviorTag': dict(kind='npc-behavior-tag-raw4', constantWireBytes=4),
     'Beyond.Gameplay.ForbidSettings+ForbidPhaseItem': dict(kind='forbid-phase-record'),
+    'Beyond.Gameplay.Actions.PhaseRedirectActionConfig': dict(kind='phase-redirect-record'),
+    'Beyond.Gameplay.Actions.PhaseForbiddenOverrideActionConfig': dict(kind='phase-forbidden-override-record'),
     'Beyond.Gameplay.Core.EventArgsPtr': dict(contract='levelscript_event_args_param_native.json', kind='event-args-key-mc1', constantMemberCount=1, keyField='key', constantNullAdmitted=False),
     'Beyond.CameraBlendCurveKey': dict(contract='levelscript_curve_key_param_native.json', kind='curve-key-mc1', constantMemberCount=1, keyField='key', constantNullAdmitted=True),
     'Beyond.Gameplay.CameraShakeConfigPtr': dict(contract='levelscript_camera_shake_param_native.json', kind='camera-shake-key-mc1', constantMemberCount=1, keyField='key', constantNullAdmitted=True),
     'Beyond.Gameplay.Core.GameplayTag': dict(contract='levelscript_gameplay_tag_param_native.json', kind='gameplay-tag-raw4', constantWireBytes=4),
     'Beyond.Gameplay.Core.GlobalBuffId': dict(contract='levelscript_global_buff_id_param_native.json', kind='global-buff-id-mc1', constantMemberCount=1, keyField='id', constantNullAdmitted=True),
     'Beyond.Gameplay.View.CameraControllerBase': dict(contract='levelscript_camera_controller_param_native.json', kind='reference-null-only', constantMarker=255, positiveConstantAdmitted=False),
-    'Beyond.Gameplay.CommonMaskBlendData': dict(contract='levelscript_mask_param_native.json', kind='own-mask-and-curve', constantMemberCount=6),
+    'Beyond.Gameplay.CommonMaskBlendData': dict(contract='levelscript_mask_param_native.json', kind='own-mask-and-curve', constantMemberCount=7),
     'System.Collections.Generic.List`1<int>': dict(contract='levelscript_numeric_list_param_native.json', kind='owned-int32-list', elementWireBytes=4, countLimit=4096),
     'System.Collections.Generic.List`1<float>': dict(kind='owned-float32-list', elementWireBytes=4, countLimit=4096),
     'System.Collections.Generic.List`1<UnityEngine.Vector3>': dict(kind='owned-vector3-list', elementWireBytes=12, countLimit=4096),
@@ -203,7 +205,7 @@ def capability(value, wire, reference, reader):
     if value=='Beyond.Gameplay.CommonMaskBlendData':
         from scripts.game_data.memorypack.levelscript_mask_curve_sources import CAPABILITY
         cap['constantCapability']=wire['actualSource']['capabilities'][CAPABILITY]
-    elif value in ('UnityEngine.Quaternion','System.Collections.Generic.List`1<Beyond.PosRot>','Beyond.Gameplay.AI.Config.NpcBehaviorTag','Beyond.Gameplay.ForbidSettings+ForbidPhaseItem'):
+    elif value in ('UnityEngine.Quaternion','System.Collections.Generic.List`1<Beyond.PosRot>','Beyond.Gameplay.AI.Config.NpcBehaviorTag','Beyond.Gameplay.ForbidSettings+ForbidPhaseItem','Beyond.Gameplay.Actions.PhaseRedirectActionConfig','Beyond.Gameplay.Actions.PhaseForbiddenOverrideActionConfig'):
         cap['constantCapability']=wire['constantCapability']
     elif value in ('System.Collections.Generic.List`1<float>','System.Collections.Generic.List`1<UnityEngine.Vector3>'):
         cap['constantCapability']=wire['constantCapability']

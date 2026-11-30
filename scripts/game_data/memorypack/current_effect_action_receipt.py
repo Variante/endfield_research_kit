@@ -26,8 +26,8 @@ def current_program(operation):
         raise ValueError("currentEffectAction: unique source-owned wrapper route required")
     row = selected.route("AbilityActionData", rows[0]["tag"])
     validate_program(row)
-    if row["wrappedType"] != TYPE or row["memberCount"] != 20:
-        raise ValueError("currentEffectAction: current twenty-member source program required")
+    if row["wrappedType"] != TYPE or row["memberCount"] not in (20, 21):
+        raise ValueError("currentEffectAction: current twenty/twenty-one-member source program required")
     return selected, row
 
 

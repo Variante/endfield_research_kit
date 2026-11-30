@@ -24,12 +24,27 @@ def _validate(image,contract):
     require(actual==sorted((w['startRva'],w['endRva']) for w in windows),'owned-windows');image.check_windows(windows)
     instructions=[contract['memberCountInstruction']];previous=instructions[0][0]
     widths=dict(enum32=4,uint32=4,int32=4,uint64=8,int64=8,pooledStringIndex=4,boolByte=1,float32=4)
+    wrapper_methods={metadata.string(m.name_index):m for m in metadata.methods_for(wrapper)}
     for field in fields:
         require(declared[field['name']][1:]==(field['type'],field['fieldOffset']),'typed-field:'+field['name'])
         require(widths.get(field['wire'])==field['wireBytes'],'wire-width:'+field['name'])
         call,raw=field['sourceCall'];encoded=bytes.fromhex(raw)
         require(len(encoded)==5 and encoded[0]==0xe8 and call+5+int.from_bytes(encoded[1:],'little',signed=True)==field['sourceTargetRva'],'source-target:'+field['name'])
         require(previous<call<field['returnTransfer'][-1][0],'field-order:'+field['name']);previous=field['returnTransfer'][-1][0]
+        last_rva,last_hex=field['returnTransfer'][-1];last_bytes=bytes.fromhex(last_hex)
+        if len(last_bytes)==5 and last_bytes[0]==0xe8:
+            setter_m=wrapper_methods.get('set___'+field['name']+'__')
+            require(setter_m is not None,'owned-setter-method:'+field['name'])
+            setter_va=image.method_pointer_va(setter_m)
+            require(base+last_rva+5+int.from_bytes(last_bytes[1:],'little',signed=True)==setter_va,'owned-setter-target:'+field['name'])
+            slot_b=bytes((field['fieldOffset'],))
+            if field['wire']=='pooledStringIndex':
+                sraw=image.pe.bytes_at_va(setter_va,29)
+                require(sraw[:12]==bytes.fromhex('4883ec28488b49104885c974')and sraw[13:25]==b'\x48\x89\x51'+slot_b+b'\x48\x83\xc1'+slot_b+b'\x48\x83\xc4\x28'and sraw[25]==0xe9,'owned-string-setter:'+field['name'])
+            else:
+                store=(b'\x88\x50'if field['wire']=='boolByte'else b'\xf3\x0f\x11\x48'if field['wire']=='float32'else b'\x48\x89\x50'if field['wire']in('int64','uint64')else b'\x89\x50')+slot_b+b'\x48\x83\xc4\x28\xc3'
+                sraw=image.pe.bytes_at_va(setter_va,19+len(store))
+                require(sraw[:13]==bytes.fromhex('4883ec28488b41104885c07506')and sraw[13]==0xe8 and sraw[18]==0xcc and sraw[19:]==store,'owned-scalar-setter:'+field['name'])
         instructions.extend([field['sourceCall'],*field['returnTransfer']])
     image.check_instruction_windows(instructions)
     for table in contract['embeddedTables']:

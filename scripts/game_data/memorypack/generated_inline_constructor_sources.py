@@ -99,19 +99,38 @@ def derive_fragment(image,pins,*,wrapper,lifecycle,rows,entry,wrapper_register,o
      and lifecycle.get('typeDefinition')==wrapper.type_definition and not wrapper.wrapped_is_value_type)
  ctor=pointer.methods(image,wrapper)['.ctor'];selected=[f for f in lifecycle['factories']if f['method']==lives._method_row(image,ctor)]
  need('one-current-owned-wrapper-constructor',len(selected)==1);factory=selected[0];fp=factory['program']
- constant_inline=fp.get('originalConstructorCalled')is False and wrapper.wrapped_type in(
+ from scripts.game_data.memorypack import generated_called_original_inline_constructor_sources as called_original
+ if called_original.matches(fp):
+  return called_original.derive_fragment(image,pins,wrapper=wrapper,lifecycle=lifecycle,factory=factory,rows=rows,entry=entry,
+      wrapper_register=wrapper_register,output_register=output_register,barrier=barrier,owned_partition=owned_partition)
+ from scripts.game_data.memorypack import generated_inline_elided_constructor_sources as elided
+ if elided.matches(fp)and owned_partition is None:
+  return elided.derive_fragment(image,pins,wrapper=wrapper,lifecycle=lifecycle,factory=factory,rows=rows,entry=entry,
+      wrapper_register=wrapper_register,output_register=output_register,barrier=barrier)
+ empty_inline=fp.get('originalConstructorCalled')is False and fp.get('inlinedOriginalInitializers')==[]and wrapper.wrapped_type=='Beyond.Gameplay.Core.Selector+AllEnemyFinder+Data'
+ constant_inline=empty_inline or fp.get('originalConstructorCalled')is False and wrapper.wrapped_type in(
      'Beyond.Gameplay.Core.PullAction+Data','Beyond.Gameplay.Core.DisableNormalSkillWithUI+Data')
  need('independent-called-or-exact-inline-Original-defaults',fp.get('constructor')is True and(fp.get('originalConstructorCalled')is True or constant_inline)
-     and isinstance(factory.get('originalConstructor'),dict)and fp.get('strictCast')is not None)
- original=factory['originalConstructor']['method'];om=md.methods[original[0]]
+     and(empty_inline or isinstance(factory.get('originalConstructor'),dict))and fp.get('strictCast')is not None)
+ if empty_inline:
+  td=image.named_type_definitions.get(wrapper.wrapped_type,());need('one-Original-definition',len(td)==1)
+  ctors=[m for m in md.methods_for(td[0])if md.string(m.name_index)=='.ctor'and m.parameter_count==0]
+  need('one-own-noarg-Original-constructor',len(ctors)==1 and ctors[0].generic_container_index<0)
+  om=ctors[0];original_constructor_proof=lives._original_constructor(image,ctx,om,wrapper.wrapped_type,pins=pins)
+  original=original_constructor_proof['method']
+  need('empty-inline-no-delegated-constructor','tailTargetVa'not in(original_constructor_proof.get('reachableLeaf')or{})
+      and 'delegatedConstructor'not in original_constructor_proof and 'ownedAncestorTail'not in original_constructor_proof)
+ else:
+  original_constructor_proof=factory['originalConstructor']
+  original=original_constructor_proof['method'];om=md.methods[original[0]]
  need('own-current-noarg-original-constructor',original==lives._method_row(image,om)and original[1:3]==[wrapper.wrapped_type,'.ctor']
      and(constant_inline or original[3]+base==fp['originalConstructorTarget'])and om.generic_container_index<0)
  if constant_inline:
-  defaults=factory['originalConstructor'];leaf=defaults.get('reachableLeaf',{})
+  defaults=original_constructor_proof;leaf=defaults.get('reachableLeaf',{})
   need('independently-complete-call-free-default-source',defaults.get('completeReachableEntryProgramProved')is True
       and leaf.get('normalReturn')is True and leaf.get('callFree')is True and leaf.get('stackUnchanged')is True
       and leaf.get('allNonvolatileRegistersUnchanged')is True and len(defaults.get('constantFieldStores',[]))==
-      (3 if wrapper.wrapped_type=='Beyond.Gameplay.Core.PullAction+Data'else 2))
+      (3 if wrapper.wrapped_type=='Beyond.Gameplay.Core.PullAction+Data'else 0 if empty_inline else 2))
  scalar.owned_method_abi(image,ctx,om.index,om.declaring_type,('void',1,False),[],LABEL+'.OriginalCtor')
  cast=members._body(image,fp['strictCast']);predicates=[]
  for i,row in enumerate(cast['rows']):
@@ -125,7 +144,7 @@ def derive_fragment(image,pins,*,wrapper,lifecycle,rows,entry,wrapper_register,o
   from scripts.game_data.memorypack.generated_inline_constant_constructor_sources import program as constant_program
   parsed=constant_program([(members.ec.va(r),members.ec.raw(r))for r in rows],entry,initialized_flag=fp['initializedFlag'],
       base_slot=lifecycle['baseHolder'][2],cache_slot=lifecycle['typedCache'][2],allocator=fp['allocationTarget'],
-      predicate=predicates[0],disabled=disabled,constant_stores=factory['originalConstructor']['constantFieldStores'],
+      predicate=predicates[0],disabled=disabled,constant_stores=original_constructor_proof['constantFieldStores'],
       wrapper=wrapper_register,output=output_register,original_type=wrapper.wrapped_type)
  elif(wrapper_register,output_register)in(('r15','rsi'),('r15','r14')):
   from scripts.game_data.memorypack.generated_header_sources import _owned_zero_source
@@ -163,6 +182,6 @@ def derive_fragment(image,pins,*,wrapper,lifecycle,rows,entry,wrapper_register,o
  return dict(schema='endfield.generated-inline-constructor-fragment.v1',nativeInputs=dict(pins),wrapperName=wrapper.name,wrappedType=wrapper.wrapped_type,
      wrapperConstructorMethod=factory['method'],
      program=parsed,originalAllocation=usage,castClasses=classes,ancestorClass=ancestor,ownedHolderFields=fields,
-     originalConstructor=factory['originalConstructor'],strictCast=dict(family=cast['family'],codeWindows=cast['windows'],program=cast_program),collector=collector,
+     originalConstructor=original_constructor_proof,strictCast=dict(family=cast['family'],codeWindows=cast['windows'],program=cast_program),collector=collector,
      selectedProgram=[members.ec.site(r,base)for r in selected],sameFreshWrapperInOutput=True,
      completeSelectedConstructionFragment=True,callerFrameProved=False,childGrammarAdmitted=False,wholeOwnerAdmitted=False)

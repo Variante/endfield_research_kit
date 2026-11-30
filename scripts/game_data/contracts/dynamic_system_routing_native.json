@@ -2,62 +2,62 @@
   "schema": "endfield.dynamic-system-routing-native-contract.v1",
   "status": "validated",
   "nativeInputs": {
-    "gameAssemblySha256": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "metadataSha256": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "unityPlayerSha256": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "gameAssemblySha256": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "metadataSha256": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "unityPlayerSha256": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "layout": {
     "sceneType": "Beyond.Gameplay.Core.DynamicScene.DynamicStreamingScene",
     "dataEnumType": "Beyond.Gameplay.Core.DynamicScene.EDynamicSceneData",
     "systemEnumType": "Beyond.Gameplay.Core.DynamicScene.EDynamicSystem",
-    "systemTypeMethodIndex": 94125,
-    "systemLookupMethodIndex": 94126,
-    "getSystemMethodIndex": 94127,
+    "systemTypeMethodIndex": 98823,
+    "systemLookupMethodIndex": 98824,
+    "getSystemMethodIndex": 98825,
     "calledRoute": {
-      "rva": 88048496,
+      "rva": 70069104,
       "codeExtent": 37,
-      "codeSha256": "AE0339268F09BB432CF6D404A118D52AEEA5A3A81271569404658DFCE2EB0B5D",
-      "tableRva": 88048612,
-      "tableCount": 58,
-      "tableSha256": "B8B9838A0856874FA8D5841712A26F46ED77E4B87E98A7493BF2A16819F37DC6"
+      "codeSha256": "AAE958CBA48902B1883B83896900D6363CB6C921C53B1D5CDCBDC3AAEE9901B7",
+      "tableRva": 70069224,
+      "tableCount": 60,
+      "tableSha256": "B5E48D178A7DD7E9399D7F8E8D8400A317C216C0704E131633FC7F76ED203BD2"
     }
   },
   "methods": [
     {
-      "index": 94125,
+      "index": 98823,
       "type": "Beyond.Gameplay.Core.DynamicScene.DynamicStreamingScene",
       "method": "GetSystemTypeByDataType",
       "parameters": [
         "Beyond.Gameplay.Core.DynamicScene.EDynamicSceneData"
       ],
       "returnType": "Beyond.Gameplay.Core.DynamicScene.EDynamicSystem",
-      "rva": 154202792,
-      "bodyExtent": 640,
-      "bodySha256": "9B129C379EB14CBEC40AB53C201CB841DC94981D71FA83FA6B674F892FBC38DA"
+      "rva": 135098344,
+      "bodyExtent": 656,
+      "bodySha256": "EB26D34FD455DE7A6B78BAAEFE4697E9A515AC3CEB6EAAC667C051A10B5B5376"
     },
     {
-      "index": 94126,
+      "index": 98824,
       "type": "Beyond.Gameplay.Core.DynamicScene.DynamicStreamingScene",
       "method": "GetSystemByDataType",
       "parameters": [
         "Beyond.Gameplay.Core.DynamicScene.EDynamicSceneData"
       ],
       "returnType": "Beyond.Gameplay.Core.DynamicScene.DynamicSceneSystemBase",
-      "rva": 154202652,
+      "rva": 135098204,
       "bodyExtent": 139,
-      "bodySha256": "9DBAC61F5937EEB029A97EA2806BD7DF7B87D8925025A779453BD6644DE79387"
+      "bodySha256": "F98E6CF60DF28A2BF4F99FB07AEDA58821C54B933238EA7EA74B444F65A3054B"
     },
     {
-      "index": 94127,
+      "index": 98825,
       "type": "Beyond.Gameplay.Core.DynamicScene.DynamicStreamingScene",
       "method": "GetSystem",
       "parameters": [
         "Beyond.Gameplay.Core.DynamicScene.EDynamicSystem"
       ],
       "returnType": "Beyond.Gameplay.Core.DynamicScene.DynamicSceneSystemBase",
-      "rva": 88048416,
+      "rva": 70069024,
       "bodyExtent": 69,
-      "bodySha256": "FBA95F88E3B0DA168B59B9492A81C50642D79C086E2E11A8B89C99C90B4C86D0"
+      "bodySha256": "9A84BA747714BD7185B8A70A2E910C6BAAD71E54870331635AF6311931296A4C"
     }
   ],
   "evidenceBoundary": {

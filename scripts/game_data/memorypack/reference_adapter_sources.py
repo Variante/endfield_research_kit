@@ -58,13 +58,6 @@ def notnull_end(g,s,kind,wrapper_null):
 def finish(g,kind):
  g.take('488b9c24'+('c8000000' if kind=='nonnull' else 'b0000000' if kind=='dispatch' else 'd0000000'),'4881c480000000' if kind=='nonnull' else '4883c470' if kind=='dispatch' else '4881c490000000','415f','415e','415d','415c','5f','5e','5d','c3')
 
-def nonnull(regions,entry,s,*,wrapper_null=False):
- g=BytesPath(regions,entry);g.take('48895c2410','4c894c2420','4c89442418','48894c2408','55','56','57','4154','4155','4156','4157','4881ec80000000','4d8bf1','4c8be2','4c8bf9');flag(g);g.branch('75',True,1)
- g.relative('488b0d');g.take('83b9e000000000');g.branch('75',True,1);g.take('498b4e20');g.call(s['context']);g.take('488b88c0000000','488b6920','48896c2430','48837d3800');g.branch('75',True,1)
- g.take('488b5d38','488b1b');g.relative('488b0d');g.take('83b9e000000000');g.branch('75',True,1);g.take('4885db');g.branch('0f84',False);g.take('83b9e000000000');g.branch('75',True,1)
- cp=cache(g,s,'nonnull');provider_tail(g,s,'nonnull');notnull_end(g,s,'nonnull',wrapper_null);finish(g,'nonnull')
- return dict(selectedBytes=g.seen,cache=cp,outputBytes=8,wrapperNull=wrapper_null,reader='incoming RCX preserved in R15',originalOutput='incoming RDX preserved in R12',wrapperTemporary='incoming R8 saved to entry RSP+24',typedContextSlots=dict(wrapperProvider=4,conversionInterface=8),normalReturn=True)
-
 def main(regions,entry,s,*,null=False,create=True,wrapper_null=False):
  g=BytesPath(regions,entry);g.take('48895c2408','4c894c2420','4c89442418','4889542410','55','56','57','4154','4155','4156','4157','4881ec90000000','498bd9','498bf0','488bfa');flag(g);g.branch('75',True,1)
  g.take('837f3001');g.branch('7d',True,1);g.take('488b4750','8038ff');g.branch('75',not null,1)
@@ -92,21 +85,44 @@ def dispatch(regions,entry,s,*,null=False,create=True,wrapper_null=False):
   g.take('488b4320','488b88c0000000','488b7918','4c89b424b8000000');flag(g);g.branch('75',True,1);g.relative('488b0d');g.take('83b9e000000000');g.branch('75',True,1);notnull_end(g,s,'dispatch',wrapper_null)
  finish(g,'dispatch');return dict(selectedBytes=g.seen,cache=cp,null=null,create=create,wrapperNull=wrapper_null,slot=5,outputBytes=8,normalReturn=True,sameIncomingReaderAndOutput=True,canonicalPointerMatched=True)
 
+# Register allocations seen for the shared interface-slot conversion body: the
+# receiver-class register (loaded from [R8]) and the preserved wrapper register
+# (copy of R8) swap between builds; every other byte of the path is identical.
+_CONVERSION_REGS=(
+ dict(name='class=RSI,wrapper=RDI',load='498b30',keep='498bf8',arg='488bce',count='440fb78630010000',slots_rdx='488b96b0000000',slots_rax='488b86b0000000',add='4803c6',receiver='488bcf'),
+ dict(name='class=RDI,wrapper=RSI',load='498b38',keep='498bf0',arg='488bcf',count='440fb78730010000',slots_rdx='488b97b0000000',slots_rax='488b87b0000000',add='4803c7',receiver='488bce'),
+)
+
 def conversion(regions,entry,prepare,getter,*,ordinal):
+ """Interface-slot conversion path for one selected ordinal (evidence tier: exact bytes per allocation).
+
+ Accepts either of the two register allocations in ``_CONVERSION_REGS``; the
+ selected allocation is reported. Each proves the same path: prepare the
+ receiver class, walk the interface-offset table to ``ordinal``, load the slot
+ method pointer and MethodInfo, exclude three inline getter shortcuts, and tail
+ call the slot with the incoming R8 wrapper as receiver.
+ """
  if type(ordinal)is not int or not 0<=ordinal<=8:raise ValueError('bbReferenceConversion.ordinal')
- g=BytesPath(regions,entry);g.take('4053','55','56','57','4155','4883ec40','498b30','498bf8','0fb7e9','488bda','488bce');g.call(prepare);g.take('440fb78630010000','4533ed','410fb7c5','66453be8');g.branch('73',False,1);g.take('488b96b0000000')
+ errors=[]
+ for regs in _CONVERSION_REGS:
+  try:return _conversion(regions,entry,prepare,getter,ordinal,regs)
+  except ValueError as error:errors.append(f"{regs['name']}:{error}")
+ raise ValueError('bbReferenceConversion.no-allocation:'+';'.join(errors))
+
+def _conversion(regions,entry,prepare,getter,ordinal,r):
+ g=BytesPath(regions,entry);g.take('4053','55','56','57','4155','4883ec40',r['load'],r['keep'],'0fb7e9','488bda',r['arg']);g.call(prepare);g.take(r['count'],'4533ed','410fb7c5','66453be8');g.branch('73',False,1);g.take(r['slots_rdx'])
  for i in range(ordinal+1):
   g.take('0fb7c8','4803c9','48391cca');g.branch('74',i==ordinal,1)
   if i<ordinal:g.take('66ffc0','66413bc0');g.branch('72',True,1)
- g.take('0fb7d0','488b86b0000000','4803d2','8b44d008','03c5','4898','4883c014','48c1e004','4803c6','4c8b00','488b5808');excluded=[]
+ g.take('0fb7d0',r['slots_rax'],'4803d2','8b44d008','03c5','4898','4883c014','48c1e004',r['add'],'4c8b00','488b5808');excluded=[]
  for i in range(3):
   target=g.relative('488d05')
   if target==getter:raise ValueError('bbReferenceConversion.unproved-inline-getter')
   excluded.append(target)
   if i==0:g.take('4c89742478','4c89bc2488000000')
   g.take('4c3bc0');g.branch('0f84' if i==2 else '74',False,4 if i==2 else 1)
- g.take('488bd3','488bcf','41ffd0','4c8bbc2488000000','4c8b742478','4883c440','415d','5f','5e','5d','5b','c3')
- return dict(selectedBytes=g.seen,interfaceOrdinal=ordinal,selector=0,getterReceiver='incoming R8 wrapper preserved in RDI',getterMethodInfo='selected interface slot MethodInfo',sameFullReferenceReturned=True,excludedInlineGetters=excluded,normalReturn=True)
+ g.take('488bd3',r['receiver'],'41ffd0','4c8bbc2488000000','4c8b742478','4883c440','415d','5f','5e','5d','5b','c3')
+ return dict(selectedBytes=g.seen,interfaceOrdinal=ordinal,selector=0,registerAllocation=r['name'],getterReceiver='incoming R8 wrapper preserved in a callee-saved register',getterMethodInfo='selected interface slot MethodInfo',sameFullReferenceReturned=True,excludedInlineGetters=excluded,normalReturn=True)
 
 def class_hash(regions,entry):
  g=BytesPath(regions,entry);g.take('4053','4883ec20','480fbe410a','8b5908','4869d0dba2fa1c','0fb6410a','48c1eb1d','83e301','4803da','3c12');g.branch('75',False,1);g.take('4869c3dba2fa1c','480301','4883c420','5b','c3')
@@ -158,7 +174,7 @@ def validate_reference_routes(image,fact,compositions):
  for create in (True,False):
   for null in (False,True):
    proofs.extend((main(regions[s['main']],s['main'],s,create=create,wrapper_null=null),dispatch(regions[s['dispatch']],s['dispatch'],s,create=create,wrapper_null=null)))
- for null in (False,True):proofs.append(nonnull(regions[canonical['DeserializeNotNull']],canonical['DeserializeNotNull'],s,wrapper_null=null))
+ proofs.append(nonnull_events(image,canonical['DeserializeNotNull'],s))
  for fn,entry in ((main,s['main']),(dispatch,s['dispatch'])):proofs.append(fn(regions[entry],entry,s,null=True))
  for null in (False,True):proofs.append(read_null(regions[canonical['ReadIsNull']],canonical['ReadIsNull'],null=null))
  proofs.append(class_hash(regions[s['hash']],s['hash']))
@@ -196,3 +212,60 @@ def validate_reference_routes(image,fact,compositions):
   prove_zero_wrapper_forwarder(forward_rows,{k:base+v for k,v in row['forwarderSymbolRvas'].items()},base+row['reader'][3])
   selected.extend((conversion(regions[s['conversion']],s['conversion'],base+fact['conversionPrepareRva'],pointer,ordinal=ordinal),deserialize_slot(regions[s['dispatch']],s['dispatch'],prepare=s['prepare'],callback=base+row['forwarder'][3])))
  return dict(typedContext=typed,selectedPrograms=len(proofs)+len(selected),runtimeInflationObserved=False,liveProviderSelectionProved=False)
+
+def nonnull_events(image,entry,s):
+ """Codegen-tolerant DeserializeNotNull proof (evidence tier: direct structural).
+
+ Proves on the primary normal-return range, in address order: the original
+ output register is the incoming RDX; the class-key cache probe hashes and
+ compares; the provider path calls backend, indexed(1) and assignable; the
+ dispatch call selects slot 5 with its out slot read back from the same stack
+ cell; a null wrapper stores zero through the original output; otherwise
+ context then indexed(8) then conversion(0, wrapper) stores RAX through the
+ original output before the single epilogue RET.  It does not prove the cache
+ layout offsets, which the byte template of earlier builds pinned, nor any
+ runtime provider selection.
+ """
+ import re
+ from scripts.game_data.il2cpp.string_source_instructions import decode_string_source_instructions
+ from scripts.game_data.il2cpp.ordered_events import normal_events
+ base=image.pe.image_base;rva=entry-base
+ events=normal_events(image,rva)
+ primary,=[r['runtimeTriple'][:2] for r in image.unwind_index.family(rva)['ranges'] if r['runtimeTriple'][0]==rva]
+ rows=decode_string_source_instructions(image.mapper,image.pe.bytes_at_va(base+primary[0],primary[1]-primary[0]),base+primary[0])
+ return nonnull_claims(events,[str(r['text']) for r in rows],s)
+
+def nonnull_claims(events,text,s):
+ """The image-free claims of :func:`nonnull_events` over ordered events and decoded row text."""
+ import re
+ def fail(key,detail):raise ValueError(f'referenceAdapter.nonnull-events.{key}:{str(detail)[:200]}')
+ need=[('call',s['hash']),('call',s['compare']),('call',s['backend']),('imm','edx',1),('call',s['indexed']),('call',s['assignable']),
+       ('imm','ecx',5),('call',s['dispatch']),('call',s['context']),('imm','edx',8),('call',s['indexed']),('call',s['conversion']),('ret',)]
+ k=0
+ for e in events:
+  if k<len(need) and e==need[k]:k+=1
+ if k!=len(need):fail('ordered-calls',('missing',need[k]))
+ out=None
+ for t in text[:24]:
+  m=re.fullmatch(r'mov (r\d+|r[a-z]{2}), rdx',t)
+  if m:out=m.group(1);break
+ if out is None:fail('original-output','incoming RDX not preserved in prologue')
+ di=[i for i,t in enumerate(text) if t==f'call {s["dispatch"]:#x}']
+ if len(di)!=1:fail('dispatch-unique',len(di))
+ i=di[0];pre=text[max(0,i-4):i]
+ slot=[re.fullmatch(r'lea r9, \[(rsp\+0x[0-9a-f]+)\]',t) for t in pre];slot=[m.group(1) for m in slot if m]
+ if len(slot)!=1 or 'mov ecx, 0x5' not in pre:fail('dispatch-arguments',pre)
+ reg=re.fullmatch(rf'mov (\w+), \[{re.escape(slot[0])}\]',text[i+1])
+ if not reg:fail('dispatch-out-slot',text[i+1])
+ w=reg.group(1)
+ if text[i+2]!=f'test {w}, {w}' or not text[i+3].startswith('jne '):fail('wrapper-null-test',text[i+2:i+4])
+ if text[i+4:i+6]!=['xor eax, eax',f'mov [{out}], rax']:fail('wrapper-null-store',text[i+4:i+6])
+ ci=[j for j,t in enumerate(text) if t==f'call {s["conversion"]:#x}' and j>i]
+ if len(ci)!=1:fail('conversion-unique',len(ci))
+ j=ci[0];args=text[j-3:j]
+ if 'xor ecx, ecx' not in args or f'mov r8, {w}' not in args or 'mov rdx, rax' not in args:fail('conversion-arguments',args)
+ if text[j+1]!=f'mov [{out}], rax':fail('conversion-store',text[j+1])
+ rets=[t for t in text if t=='ret']
+ if len(rets)!=1:fail('single-return',len(rets))
+ return dict(proof='orderedEvents',outputBytes=8,originalOutput=f'incoming RDX preserved in {out.upper()}',dispatchSlot=5,dispatchOutSlot=slot[0],
+             wrapperRegister=w,typedContextSlots=dict(wrapperProvider=4,conversionInterface=8),normalReturn=True)

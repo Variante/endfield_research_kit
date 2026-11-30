@@ -60,7 +60,7 @@ def _derive_closed_source(image,pins,*,typed_request,call_target,count_limit,val
     from scripts.game_data.memorypack.buff_ptr_sources import _call
     from scripts.game_data.memorypack.levelscript_condition_param_sources import _reader
     from scripts.game_data.memorypack.skill_cost_data_list_sources import _load
-    from scripts.game_data.memorypack.skill_passive_map_sources import _barrier
+    from scripts.game_data.memorypack.skill_passive_map_sources import _barrier,sequence_array_current_symbols
     from scripts.game_data.memorypack.skill_reference_array_sources import array_program,provider_program,induction
     from scripts.game_data.memorypack.skill_root_prefix_sources import bind_typed_read
     need('exact-count-domain',type(count_limit)is int and count_limit==4096 and value_type in(VALUE,'bool'))
@@ -73,9 +73,12 @@ def _derive_closed_source(image,pins,*,typed_request,call_target,count_limit,val
     need('own-Param-definition',carrier['definitionTypeIndex']==ctx.index.types['Beyond.Gameplay.Actions.Param`1'].index)
     array=pointer.owned(image,call_target)
     helpers={name:_call(array,offset)for name,offset in dict(arrayAllocate=247,provider=373,prepare=435).items()}
+    collector=_load('model_view_state_controller_native.json',pins)
+    barrier=_barrier(image,base+collector['collector']['entryRva'])
+    ps_array=sequence_array_current_symbols(image,array,helpers,barrier['result'])
     offsets=scalar.reader_offsets(image,'vectorParamArray')
     offsets['totalLength']=ctx.field('MemoryPack.MemoryPackReader::totalLength')[2]-16
-    programs=[array_program(array['regions'],call_target,offsets,helpers,count=n,count_limit=3)for n in(-1,0,1,2,3)]
+    programs=[array_program(array['regions'],call_target,offsets,ps_array,count=n,count_limit=3)for n in(-1,0,1,2,3)]
     loop=induction(programs,count_limit=count_limit)
     reader=_reader(image,pins)
     contexts=ContextSymbols(image);first=contexts.context(typed_request['methodSpec'][0],is_method=True)
@@ -97,8 +100,7 @@ def _derive_closed_source(image,pins,*,typed_request,call_target,count_limit,val
         need('same-actual-provider-class',(usage['tag'],usage['typeName'])==(1,'MemoryPack.MemoryPackFormatterProvider')
             and usage['usageCellRva']+base==provider_proof['providerClassCell'])
         usages.append(usage)
-    collector=_load('model_view_state_controller_native.json',pins)
-    barrier=_barrier(image,base+collector['collector']['entryRva'])
+    if 'indexedType'in ps_array:need('same-indexed-type-helper',ps['indexedType']==ps_array['indexedType'])
     need('same-disabled-collector',all(p['collectorFlag']==base+barrier['result']['disabledFlagRva']for p in programs))
     _publication_gate(image,pins)
     return norm(dict(schema=SOURCE_SCHEMA if value_type==VALUE else BOOL_SOURCE_SCHEMA,
@@ -108,7 +110,7 @@ def _derive_closed_source(image,pins,*,typed_request,call_target,count_limit,val
         countLimit=count_limit,elementGrammarAdmitted=False,parentFieldAdmitted=False,wholeOwnerAdmitted=False,
         proof=dict(imageBase=base,closedCarrier=carrier,sourceWindows=array['windows'],
             sourceRegions=[(a,b.hex().upper())for a,b in array['regions']],readerOffsets=offsets,
-            helperRvas={k:v-base for k,v in helpers.items()},programs=programs,induction=loop,
+            helperRvas={k:v-base for k,v in ps_array.items()},programs=programs,induction=loop,
             contexts=[first,second],arrayContext=context,referenceReader=reader,
             providerWindows=provider['windows'],providerRegions=[(a,b.hex().upper())for a,b in provider['regions']],
             providerProgram=provider_proof,providerHelperRvas={k:v-base for k,v in ps.items()},actualProviderUsages=usages,barrier=barrier)))

@@ -4,6 +4,7 @@ from scripts.game_data.levelscript_family_regenerate import Build
 from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext
 from scripts.game_data.il2cpp.generic_entries import GenericEntries
 from scripts.game_data.il2cpp.closed_leaf_entry import decode_closed_leaf_entry
+from scripts.game_data.il2cpp import trailing_jump_tables
 from scripts.game_data.il2cpp.type_data_initialization_instructions import decode_type_data_initialization_instructions
 from scripts.game_data.il2cpp.formatter_composition import derive_typed_usage_context,validate_registered_formatter_composition
 from scripts.game_data.il2cpp.formatter_registration import validate_eager_wrap_registration
@@ -35,6 +36,7 @@ def validate_components(image,pins,fact,string_fact):
   except ValueError as error:
    if not str(error).startswith('unwind-chain.entry-missing:'):raise
    leaf=decode_closed_leaf_entry(image.mapper,image.pe.bytes_at_va(pointer,512),pointer);ranges=[(pointer-base,max(int(r['va'],16)+len(bytes.fromhex(r['bytes']))for r in leaf['rows'])-base)]
+  ranges=trailing_jump_tables.code_ranges(image,ranges,decode_type_data_initialization_instructions)
   regions=[];rows=[]
   for a,z in ranges:
    raw=image.pe.bytes_at_va(base+a,z-a);regions.append((base+a,raw));rows+=decode_type_data_initialization_instructions(image.mapper,raw,base+a)

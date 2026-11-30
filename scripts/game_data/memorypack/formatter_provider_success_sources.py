@@ -23,11 +23,12 @@ def type_from_handle(regions,entry,symbols):
 
 
 def provider(regions,entry,symbols):
- g=BytesPath(regions,entry);g.take('48895c2418','55','56','57','4154','4155','4156','4157','4883ec60','488be9','4883793800');g.branch('0f84',False);g.take('488b5d38','488b1b');type_class=g.relative('488b0d');g.take('83b9e000000000');g.branch('0f84',False);g.take('4885db');g.branch('0f84',False);g.take('83b9e000000000');g.branch('0f84',False)
+ g=BytesPath(regions,entry);home='20'if g.bytes.get(entry+4)==0x20 else'18'
+ g.take('48895c24'+home,'55','56','57','4154','4155','4156','4157','4883ec60','488be9','4883793800');g.branch('0f84',False);g.take('488b5d38','488b1b');type_class=g.relative('488b0d');g.take('83b9e000000000');g.branch('0f84',False);g.take('4885db');g.branch('0f84',False);g.take('83b9e000000000');g.branch('0f84',False)
  proof=cache_hit(g,symbols,inline=True);provider_class=g.relative('488b0d');g.take('83b9e000000000');g.branch('0f84',False);g.take('803d');flag=g.at+5+int.from_bytes(g.read(4),'little',signed=True);g.take('00');g.branch('0f84',False)
  if g.relative('488b0d')!=provider_class:raise ValueError('providerBridge.same-provider-class')
  g.take('83b9e000000000');g.branch('0f84',False);g.take('498bce');g.call(symbols['backend']);g.take('488bd8','ba01000000','488b4d38');g.call(symbols['indexedType']);g.take('4885db');g.branch('74',False,1);g.take('488bd0','488b0b');g.call(symbols['assignable']);g.take('84c0');g.branch('74',False,1)
- g.take('488bc3','488b9c24b0000000','4883c460','415f','415e','415d','415c','5f','5e','5d','c3')
+ g.take('488bc3','488b9c24'+('b8000000'if home=='20'else'b0000000'),'4883c460','415f','415e','415d','415c','5f','5e','5d','c3')
  return dict(selectedBytes=g.seen,typeClassCell=type_class,providerClassCell=provider_class,providerInitFlag=flag,cache=proof,typeInput='incoming GetFormatter MethodInfo context slot zero',expectedResultType='same method context slot one',result='unchanged nonnull backend result after compatible-class check',normalReturn=True)
 
 
