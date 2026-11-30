@@ -20,6 +20,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from scripts.common import native_evidence_required
 from scripts.game_data import cooked_collision_corpus as collision
 from scripts.game_data import jsondata_source_inventory as inventory
 from scripts.game_data import unity_scene_corpus as scenes
@@ -367,10 +368,29 @@ def main(argv=None):
             return 0
         if not cli.is_file():
             raise ValueError(f"selected AnimeStudio CLI is missing: {cli}")
+        unavailable_gates = None
         if "jsondata-classified" in families:
-            from scripts.game_data.extraction.jsondata_evidence import require_current_family_native
-            require_current_family_native(game_root)
+            from scripts.game_data.extraction.jsondata_evidence import family_native_gates, require_current_family_native
+            from scripts.game_data.memorypack.core import WITHDRAWN_DECODERS
+            for name, reason in sorted(WITHDRAWN_DECODERS.items()):
+                print(f"[build-evidence] withdrawn decoder {name}: {reason}", flush=True)
+            try:
+                require_current_family_native(game_root)
+            except ValueError as error:
+                # Classified receipts carry native facts of one client build.
+                # A different build skips only this family: its old receipts
+                # stay on disk, and the build status records the skip for the
+                # current input set so the Data page skips rather than reading
+                # receipts that no longer join the current audit.
+                if native_evidence_required():
+                    raise
+                print(f"[build-evidence] skipped classified JsonData receipts: {error}", flush=True)
+                families.discard("jsondata-classified")
+                unavailable_gates = family_native_gates(game_root)
         summary = ensure_audit(layout, game_root, cli)
+        if unavailable_gates is not None and not VERIFY_ONLY["enabled"]:
+            from scripts.game_data.extraction.jsondata_evidence import record_unavailable
+            record_unavailable(layout, summary, unavailable_gates)
         if "jsondata-source" in families:
             ensure_jsondata(layout, summary)
         if "jsondata-classified" in families:

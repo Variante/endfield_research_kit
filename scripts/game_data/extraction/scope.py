@@ -109,6 +109,13 @@ UNITY_JSON_TYPES: tuple[str, ...] = (
     # (319) the body-part transform masks. Both use the generic TypeTree path.
     "PreloadData",
     "AvatarMask",
+    # Endfield HGGraphics native classes (FourCC ClassIDs GPPS/HGMT/HGSC/HGSV):
+    # GPU particle systems, materials, shaders with their compressed backend
+    # packages, and shader variant collections. Generic TypeTree path.
+    "HGGPUParticleSystem",
+    "HGMaterial",
+    "HGShader",
+    "HGShaderVariantCollection",
 )
 #: Every Unity class exported through Convert, in export order. Endfield's
 #: asset maps hold no GameObject, AudioClip, VideoClip, MovieTexture or

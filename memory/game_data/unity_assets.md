@@ -11,6 +11,13 @@ Extraction correctness belongs to
 [`../webui/assets.md`](../webui/assets.md). This file owns the identity rules and
 the binding evidence order that several pages and the source graph reuse.
 
+For world-space Unity UI, recover the canvas anchor from the serialized
+`RectTransform.m_AnchoredPosition` and its local depth from `m_LocalPosition.z`.
+A reduced Transform export can omit the anchor. Preserve the source parent
+changes, including `SetParent(..., true)`, before converting the animated card
+into canvas space. Rounding at the scene origin survives batching and is
+measurable in the submitted vertices.
+
 ## Current status
 
 Native callback counters and GPU draw counters require independent clock and

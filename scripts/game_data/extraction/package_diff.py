@@ -29,6 +29,10 @@ Evidence tiers of the prediction:
   ``*Source*`` fields of resolved references), so the CABs of a relocated
   bundle, and the CABs that depend on them, are predicted to change in those
   location fields only. Verification holds them to exactly that.
+- ``staleCopy``: the old export read every UnityFS signature in a chunk,
+  including stale bundle copies no VFS file covers, and may have converted a
+  relocated CAB from such a copy. Those relocated CABs may change in content
+  too; verification does not hold them to location-only.
 - ``container``: audio packages decode to many files; the package is named and
   the decoded files are settled after extraction.
 
@@ -247,15 +251,23 @@ def exact_output(block: str, virtual_path: str) -> tuple[str, str] | None:
 class BundleOutputs:
     """Old Unity outputs of bundle spans, joined through the old CAB and asset maps.
 
-    Each CAB occupies its chunk from its offset up to the next CAB's offset, and
-    an asset map row belongs to the CAB whose range holds its offset. A CAB that
-    lists a changed CAB among its (transitive) dependencies is reported apart:
-    its bytes did not change, but its converted outputs may.
+    A bundle slot is ``(chunk, offset)``; the CAB map and the asset map both
+    key their rows by the slot of the bundle they read. A CAB that lists a
+    changed CAB among its (transitive) dependencies is reported apart: its
+    bytes did not change, but its converted outputs may.
+
+    The CAB map keeps one slot per CAB, and the export read every UnityFS
+    signature in a chunk, including stale copies in bytes no VFS file covers
+    and StreamingAssets slots Persistent supersedes. When the CAB map recorded
+    such a slot, the live slot of the same bundle has asset map rows but no
+    CAB; it is resolved through the CABs its objects belong to elsewhere.
+    ``stale_copy`` names CABs with any slot no ledger file covers: their old
+    outputs may have been converted from a different copy than the live one.
     """
 
-    def __init__(self, layout: ExportLayout) -> None:
+    def __init__(self, layout: ExportLayout, ledger: Iterable[dict[str, Any]] | None = None) -> None:
         self.layout = layout
-        starts: dict[str, list[tuple[int, str]]] = defaultdict(list)
+        slot_cabs: dict[tuple[str, int], set[str]] = defaultdict(set)
         self.dependencies: dict[str, tuple[str, ...]] = {}
         for _layer, name in LAYERS:
             path = layout.cab_map_dir / f"endfield_{name}_assets.bin"
@@ -263,32 +275,50 @@ class BundleOutputs:
                 raise PackageDiffError(f"missing old CAB map: {path}")
             base, entries = parse_cabmap(path.read_bytes())
             for entry in entries:
-                starts[_norm(Path(base) / entry.path)].append((entry.offset, entry.cab))
+                slot_cabs[(_norm(Path(base) / entry.path), entry.offset)].add(entry.cab)
                 self.dependencies[entry.cab] = tuple(entry.dependencies)
-        self.starts = {chunk: sorted(rows) for chunk, rows in starts.items()}
-        self.assets: dict[str, set[tuple[str, str]]] = defaultdict(set)
+        slot_objects: dict[tuple[str, int], set[tuple[str, str]]] = defaultdict(set)
         for layer, name in LAYERS:
             path = layout.asset_map_dir(layer) / f"endfield_{name}_assets.json"
             if not path.is_file():
                 raise PackageDiffError(f"missing old asset map: {path}")
             for entry in json.loads(path.read_text(encoding="utf-8"))["AssetEntries"]:
-                cab = self._cab_at(_norm(entry["Source"]), int(entry.get("Offset") or 0))
-                if cab is not None:
-                    path_id = f"{int(entry['PathID']) & ((1 << 64) - 1):016X}"
-                    self.assets[cab].add((entry["Type"], path_id))
-
-    def _cab_at(self, chunk: str, offset: int) -> str | None:
-        rows = self.starts.get(chunk)
-        if not rows:
-            return None
-        low, high = 0, len(rows)
-        while low < high:
-            middle = (low + high) // 2
-            if rows[middle][0] <= offset:
-                low = middle + 1
+                path_id = f"{int(entry['PathID']) & ((1 << 64) - 1):016X}"
+                slot_objects[(_norm(entry["Source"]), int(entry.get("Offset") or 0))].add((entry["Type"], path_id))
+        self.assets: dict[str, set[tuple[str, str]]] = defaultdict(set)
+        object_cabs: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for slot, objects in slot_objects.items():
+            for cab in slot_cabs.get(slot, ()):
+                self.assets[cab].update(objects)
+                for item in objects:
+                    object_cabs[item].add(cab)
+        self.unresolved_slots = 0
+        for slot, objects in slot_objects.items():
+            if slot in slot_cabs:
+                continue
+            cabs = set().union(*(object_cabs.get(item, set()) for item in objects))
+            if cabs:
+                slot_cabs[slot] = cabs
             else:
-                high = middle
-        return rows[low - 1][1] if low else None
+                self.unresolved_slots += 1
+        starts: dict[str, list[tuple[int, str]]] = defaultdict(list)
+        cab_slots: dict[str, set[tuple[str, int]]] = defaultdict(set)
+        for (chunk, offset), cabs in slot_cabs.items():
+            for cab in cabs:
+                starts[chunk].append((offset, cab))
+                cab_slots[cab].add((chunk, offset))
+        self.starts = {chunk: sorted(rows) for chunk, rows in starts.items()}
+        self.stale_copy: set[str] = set()
+        if ledger is not None:
+            covered: dict[str, list[tuple[int, int]]] = defaultdict(list)
+            for row in ledger:
+                if row.get("chunk"):
+                    covered[_norm(row["chunk"])].append((row["offset"], row["offset"] + row["length"]))
+
+            def live(slot: tuple[str, int]) -> bool:
+                return any(start <= slot[1] < end for start, end in covered.get(slot[0], ()))
+
+            self.stale_copy = {cab for cab, slots in cab_slots.items() if not all(map(live, slots))}
 
     def owned(self, spans: Iterable[dict[str, Any]]) -> set[str]:
         cabs: set[str] = set()
@@ -372,6 +402,8 @@ def predict(layout: ExportLayout, old: dict[str, dict[str, Any]], changes: dict[
         "cabs": set(), "dependentCabs": set(),
         "relocatedBundles": set(), "relocatedCabs": set(),
         "relocatedMediaFiles": set(), "relocatedStoreRows": set(),
+        "staleCopyCabs": set(), "staleCopyMediaFiles": set(), "staleCopyStoreRows": set(),
+        "unresolvedSlots": 0,
     }
     spans: list[dict[str, Any]] = []
     for row in replaced:
@@ -392,8 +424,9 @@ def predict(layout: ExportLayout, old: dict[str, dict[str, Any]], changes: dict[
             result["exactFiles"].add(target[1])
         else:
             result["predictedButAbsent"].add(target[1])
+    ledger = [row for row in old.values() if row["block"] in BUNDLE_BLOCKS]
     if spans:
-        outputs = BundleOutputs(layout)
+        outputs = BundleOutputs(layout, ledger)
         cabs = outputs.owned(spans)
         dependents = outputs.dependents(cabs)
         for tier, tier_cabs in (("", cabs), ("dependent", dependents)):
@@ -408,7 +441,7 @@ def predict(layout: ExportLayout, old: dict[str, dict[str, Any]], changes: dict[
         result["dependentStoreRows"] -= result["unityStoreRows"]
     moved = [old[key] for key in changes.get("relocated", ()) if old[key]["block"] in BUNDLE_BLOCKS]
     if moved:
-        outputs = outputs if spans else BundleOutputs(layout)
+        outputs = outputs if spans else BundleOutputs(layout, ledger)
         result["relocatedBundles"] = {f"{row['block']}/{row['path']}" for row in moved}
         moved_cabs = outputs.owned(moved)
         # A referencing document records its target's location too.
@@ -420,16 +453,28 @@ def predict(layout: ExportLayout, old: dict[str, dict[str, Any]], changes: dict[
                                          - result["unityMediaFiles"] - result["dependentMediaFiles"])
         result["relocatedStoreRows"] = ({f"{t}/{n}" for t, n in outputs.store_rows(moved_cabs, path_ids)}
                                         - result["unityStoreRows"] - result["dependentStoreRows"])
+        # A CAB the old export also read from a stale copy may have been
+        # converted from different bytes than the live bundle: its outputs may
+        # change in content, not only in their recorded location.
+        stale = moved_cabs & outputs.stale_copy
+        stale_ids = outputs.path_ids(stale)
+        result["staleCopyCabs"] = stale
+        result["staleCopyMediaFiles"] = outputs.media_files(stale_ids) & result["relocatedMediaFiles"]
+        result["staleCopyStoreRows"] = ({f"{t}/{n}" for t, n in outputs.store_rows(stale, stale_ids)}
+                                        & result["relocatedStoreRows"])
+    if outputs is not None:
+        result["unresolvedSlots"] = outputs.unresolved_slots
     return result
 
 
 def summarize_prediction(prediction: dict[str, Any], sample_limit: int) -> dict[str, Any]:
-    return {key: {"count": len(values), "sample": sorted(values)[:sample_limit]}
+    return {key: ({"count": values} if isinstance(values, int)
+                  else {"count": len(values), "sample": sorted(values)[:sample_limit]})
             for key, values in prediction.items()}
 
 
 def prediction_payload(prediction: dict[str, Any]) -> dict[str, list[str]]:
-    return {key: sorted(values) for key, values in prediction.items()}
+    return {key: values if isinstance(values, int) else sorted(values) for key, values in prediction.items()}
 
 
 def self_check(layout: ExportLayout, old: dict[str, dict[str, Any]], sample_limit: int) -> dict[str, Any]:
@@ -518,6 +563,11 @@ def print_summary(report: dict[str, Any]) -> None:
         print(f"  {count('relocatedBundles')} unchanged bundles moved -> {count('relocatedCabs')} CABs, "
               f"{count('relocatedMediaFiles')} media files, {count('relocatedStoreRows')} rows "
               f"may change in their recorded source location only")
+        if count("staleCopyCabs"):
+            print(f"  of those, {count('staleCopyCabs')} CABs were also read from a stale copy: "
+                  f"{count('staleCopyMediaFiles')} media files, {count('staleCopyStoreRows')} rows may change in content")
+    if count("unresolvedSlots"):
+        print(f"  WARNING unresolvedSlots: {count('unresolvedSlots')} asset map slots match no CAB")
     for key in ("predictedButAbsent", "unmappedFiles"):
         if outputs[key]["count"]:
             print(f"  WARNING {key}: {outputs[key]['count']} (see report)")

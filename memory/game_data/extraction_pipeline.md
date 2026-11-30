@@ -304,8 +304,10 @@ does not prove uniqueness: the merger preserves `ambiguous_external`, removes
 the target and resolution basis, and counts the runtime conflict. Complete
 parts can still publish their other objects; malformed identities, incomplete
 parts and conflicting duplicate object bodies still block publication.
-Whole-source stat fingerprints also include unused physical chunks. Their
-removal can change freshness without changing selected payloads. Reuse requires
+Whole-source stat fingerprints leave out VFS `.chk` files
+(`counts_toward_source_fingerprint`): chunks are content-addressed and their
+`.blc` catalogs, which stay counted, decide every selected byte, so a launcher
+deleting an unused leftover chunk no longer reads as a client change. Reuse requires
 fresh complete VFS audits with authenticated, identical logical file rows and
 unchanged catalog/build inputs; file counts alone cannot establish this. Keep
 the failed run, revalidate saved parts and their selected signatures, and publish
@@ -332,11 +334,16 @@ PowerShell can separately flag ordinary stderr timing lines as
 Each default was measured; the figures are in `export_full_from_game.py`.
 Re-measure before changing one.
 
-- `--animestudio-type-job-mode auto` shards map-filtered Convert types
-  (CPU-bound, scales), runs broad Story JSON types sequentially in isolated
-  processes (bound on small-file creation, does not scale), and keeps
-  MonoBehaviour and PlayableDirector broad. `--animestudio-broad-json-jobs`
-  stays at 1; lower `--asset-jobs` first when memory is tight.
+- `--animestudio-type-job-mode grouped` (default) shards map-filtered Convert
+  types (CPU-bound, scales) and runs the broad JSON types in one shared call
+  per layer, because every call re-parses the whole layer: 16 types took
+  ~10 min shared versus ~1.9 h isolated. MonoBehaviour, PlayableDirector and
+  the map-filtered types keep their own calls. Sharing is exact only because
+  the CLI resolves PPtr target names through untyped lookups
+  (`StoredObjectName`) and indexes only MonoBehaviour/PlayableDirector, so a
+  row does not depend on which types share its call; PlayableDirector was
+  verified identical shared and alone. `--animestudio-broad-json-jobs` stays
+  at 1; lower `--asset-jobs` first when memory is tight.
 - Map filtering holds only TextAsset. Add a type only after broad and filtered
   outputs match byte for byte: a filtered load never opens skipped bundles, so
   equal counts prove nothing. MonoBehaviour was rejected (MonoScript names and
@@ -373,6 +380,28 @@ fixtures cover the high-value character, effect, deferred, shadow, and
 clearcoat cases and verify bindings, constant buffers, entry points, I/O
 semantics, compilation, and source hashes. Do not copy AGPL source; a new
 translator dependency needs license and target-framework review.
+
+Endfield also ships native HGGraphics classes whose ClassIDs are FourCCs
+absent from Unity's table: `HGGPUParticleSystem` (`GPPS`), `HGMaterial`
+(`HGMT`), `HGShader` (`HGSC`, keyword groups, properties, stages, pipeline
+metadata, compressed backend packages) and `HGShaderVariantCollection`
+(`HGSV`). They were skipped as Unknown ClassIDType until named in
+`ClassIDType.cs`; each carries a serialized TypeTree, so they export as full
+generic-TypeTree JSON in the `debug`/Data class list. HG particles, materials
+and variant collections hold cross-bundle PPtrs, so they never use a
+map-filtered load. `HGShader` stage code is decoded exactly
+(`AnimeStudio/Endfield/HGShaderCodeArchive.cs`, published as `$hgShaderCode`
+plus `<json>.stages/` sidecars): each backend package owns one code archive in
+the shader CAB's `.resS`, placed by a Unity StreamingInfo per package that
+follows the TypeTree fields uncounted (the "read N, expected N+312" warning);
+chunk offsets are archive-relative, and every chunk and the package artifact
+are Zstandard frames (compression type 6) inflating to their declared size.
+Platform 4 / program type 33 is Slang-compiled DXBC, platform 18 / type 25 is
+SPIR-V; all 7 installed shaders (one `0CE8FA57` container) decode, 67 stages.
+The inflated artifact is reflection only (package header, then descriptor-set
+binding layout); it is carried, not parsed, since RDEF/SPIR-V reflection
+covers it. `contentHash`/`serializedContentHash` match no common digest of
+either byte form and stay unverified.
 
 ## Change and verification workflow
 
@@ -520,14 +549,15 @@ local coordinates and winding and are not published as render replacements.
   and types whose RefTypes entry is absent or not unique.
 - Shader-container coverage, semantic shader fixtures, and converter
   regressions for more Unity layouts.
-- VFS block records whose flags carry `0x80` (2026-11 client on) are parsed
-  (four extra bytes, `vfsExtra`, varying per entry) but their payload has an
-  extra XOR keystream layer: a fixed period-16 pad on 12 columns plus a
-  per-row value on the state anti-diagonal (columns 3, 6, 9, 12), keyed by
-  position within the block only. The decoder runs in UnityPlayer's
-  protector section, whose call thunks are filled only at runtime, so static
-  disassembly and emulation stop at the first call. `VFSFile` rejects such an
-  entry by name and skips to its end; its objects stay missing. Needs the
-  runtime image capture in the capture backlog.
+- VFS block records whose flags carry `0x80` (2026-11 client on; only `0x85`
+  occurs) append a little-endian u32 `vfsExtra` seed and replace the type-5
+  AES layer with a per-block positional XOR keystream before LZ4Inv. Twelve
+  of 16 lanes are fixed per seed; lanes 3/6/9/12 and 2/5/8/15 are one
+  AES-style round (VFS S-box, GF multiply) of the low and high byte of the
+  16-byte block counter. Recovered offline without a runtime capture;
+  `VFSUtils.Decrypt0x80Block` holds both install-wide seeds and fails closed
+  on an unknown seed, a block over 1 MiB (2-byte counter), or non-`0x85`
+  flags. These blocks wrap only Texture2D/Sprite UI art (new characters,
+  weapons, item icons); an install-wide census found 30 such containers.
 - Lower peak memory for broad Story JSON/object-index work without unsafe
   filtering or unsupported JSON concurrency.

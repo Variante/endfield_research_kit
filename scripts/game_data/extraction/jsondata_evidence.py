@@ -49,10 +49,30 @@ def launch(module, arguments, *, layout, game_root, cli):
     run(command, env=environment, cwd=REPO_ROOT)
 
 
-def require_current_family_native(game_root):
+STATUS_NAME = "jsondata_build_status.json"
+
+
+def family_native_gates(game_root):
     summary = {"primaryAssets": str(Path(game_root) / "Persistent")}
-    gates = {name: jsondata_corpus._family_native_input_gate(name, summary)
-             for name in ("BuffData", "SkillData")}
+    return {name: jsondata_corpus._family_native_input_gate(name, summary)
+            for name in ("BuffData", "SkillData")}
+
+
+def record_unavailable(layout, summary, gates):
+    """Publish that this input set has no classified receipts.
+
+    The previous registry stays on disk untouched, but the build status now
+    names the current input set with a non-complete status, so the Data page
+    can tell "skipped for this build" from "current" without opening a stale
+    receipt whose pins no longer join the current audit.
+    """
+    root = layout.evidence_dir / "animestudio"
+    publish(root / STATUS_NAME, {"inputSetSha256": summary["inputSetSha256"], "nativeGates": gates,
+        "registry": str(root / "jsondata_current_latest.json"), "status": "native-evidence-unavailable"})
+
+
+def require_current_family_native(game_root):
+    gates = family_native_gates(game_root)
     for name, gate in gates.items():
         if gate["status"] != "validated":
             raise ValueError(f"{name}: required native evidence {gate['status']}: {gate['detail']}; "
@@ -181,6 +201,6 @@ def prepare(layout, game_root, cli, summary):
     if (sorted(CONTRACTS_DIR.glob("*.json")) != declaration_paths
             or code_fingerprints(implementation) + fingerprints(shared) != before):
         raise ValueError("JsonData evidence implementation or source set changed during generation")
-    publish(root / "jsondata_build_status.json", {"inputSetSha256": expected, "nativeGates": gates,
+    publish(root / STATUS_NAME, {"inputSetSha256": expected, "nativeGates": gates,
         "registry": str(registry), "status": "complete" if all(
             gate["status"] == "validated" for gate in gates.values()) else "native-evidence-unavailable"})

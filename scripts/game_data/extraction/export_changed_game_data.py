@@ -391,7 +391,8 @@ def validate_audit_seed_summary(
 ) -> None:
     """Bind the certified Persistent ledger to the export being refreshed.
 
-    The audit inventories every old VFS metadata/chunk file. Files outside VFS
+    The audit inventories every old VFS metadata (``.blc``) file, which with
+    the non-VFS files is what the source fingerprint counts. Files outside VFS
     are small launcher/config companions; their current count binds the audit
     to the previous source file count, while the previous byte total must still
     contain every certified VFS byte. Companion files may change independently
@@ -412,7 +413,9 @@ def validate_audit_seed_summary(
             f"audit primary root mismatch: expected={expected_primary}, actual={actual_primary}"
         )
     inventory: dict[str, int] = {}
-    for collection in (payload.get("sourceFingerprints"), payload.get("physicalChunkInventory")):
+    # Chunk files do not enter the source fingerprint (see
+    # counts_toward_source_fingerprint); the catalogs that select them do.
+    for collection in (payload.get("sourceFingerprints"),):
         if not isinstance(collection, list):
             raise ChangedExportError(f"audit summary has no complete VFS inventory: {path}")
         for row in collection:

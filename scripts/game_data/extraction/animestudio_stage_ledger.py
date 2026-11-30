@@ -22,7 +22,9 @@ What a record proves
       mtime, so a deleted, cleared or rewritten output withdraws the record.
 
     Missing signatures disable the ledger (fail closed); a rebuilt CLI, a game
-    update or a changed option therefore reruns every call. Records never
+    update or a changed option therefore reruns every call, unless the run is
+    given the earlier CLI build's provenance explicitly
+    (``--animestudio-accept-cli-signature``), when its records are re-keyed. Records never
     outlive their footprint: publication deletes JSON call stores, and the
     next run's check sees that.
 
@@ -153,6 +155,22 @@ class StageLedger:
         for name in ("stdout", "stderr"):
             if not (self.log_dir / entry.get(name, "")).is_file():
                 return None
+        return entry
+
+    def adopt(self, old_key: str, new_key: str, footprint_paths: list[Path]) -> dict[str, Any] | None:
+        """Re-key a record made under an accepted earlier identity; see ``lookup``.
+
+        Used only when the caller was told that a different CLI build's records
+        stand for the current one. The footprint and stored logs are checked
+        exactly as for an ordinary hit, and the old key is dropped.
+        """
+        entry = self.lookup(old_key, footprint_paths)
+        if entry is None:
+            return None
+        with self._lock:
+            self._entries[new_key] = entry
+            self._entries.pop(old_key, None)
+            self._save_locked()
         return entry
 
     def still_valid(self, entry: dict[str, Any], footprint_paths: list[Path]) -> bool:

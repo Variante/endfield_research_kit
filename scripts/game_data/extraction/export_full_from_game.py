@@ -357,6 +357,15 @@ ANIMESTUDIO_JSON_MAP_FILTER_TYPES = frozenset({
     "TextAsset",
 })
 
+# Broad json_by_type loads that `grouped` type-job mode keeps in their own
+# AnimeStudio call: a MonoBehaviour load retains hundreds of thousands of
+# objects, and PlayableDirector adds the GameObject/Transform object-index
+# dependencies. Every other broad JSON type shares one call.
+ANIMESTUDIO_ISOLATED_JSON_TYPES = frozenset({
+    "MonoBehaviour",
+    "PlayableDirector",
+})
+
 # Story consumers discover MonoBehaviour JSON through the Timeline carrier
 # names, authored dialog/cutscene prefixes, FMV definitions, and a small set of
 # exact generic parent names. Keep this vocabulary aligned with the globs in
@@ -380,6 +389,12 @@ ANIMESTUDIO_ASSET_MAP_FILTER_UNSAFE_TYPES = frozenset({
     # type-only AssetMap load can emit the object while withholding its target.
     "AnimatorController",
     "AnimatorOverrideController",
+    # HG particle emitters, materials and variant collections point at
+    # HGMaterial/HGShader/Mesh objects in other bundles; a map slice leaves
+    # those PPtrs as external_target_unavailable.
+    "HGGPUParticleSystem",
+    "HGMaterial",
+    "HGShaderVariantCollection",
 })
 
 FAILED_EXTRACT_RE = re.compile(r"Failed to extract (?P<file>.+?): (?P<reason>.+)")
@@ -498,6 +513,16 @@ def build_animestudio_object_index_cli_provenance(
     }
     provenance["fingerprint"] = stable_hash(provenance)
     return provenance
+
+
+def load_accepted_animestudio_cli_signature(path: Path) -> dict[str, Any]:
+    """The CLI provenance in ``path``: an extraction summary or the provenance itself."""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(payload.get("animestudio"), dict):
+        payload = payload["animestudio"].get("exe_signature")
+    if not isinstance(payload, dict) or not {"entrypoint", "implementationAssemblies", "fingerprint"} <= set(payload):
+        raise ValueError(f"{path} holds no AnimeStudio CLI provenance")
+    return payload
 
 
 def regex_exact(value: str) -> str:
@@ -756,13 +781,21 @@ def normalize_asset_map_path(path: str | Path) -> Path:
 
 def load_animestudio_asset_map_entries(map_path: Path) -> list[dict[str, Any]]:
     data = json.loads(map_path.read_text(encoding="utf-8-sig"))
+    stream_hashed = False
     if isinstance(data, dict):
         entries = data.get("AssetEntries") or []
+        stream_hashed = data.get("StreamHashSchema") == ASSET_MAP_STREAM_HASH_SCHEMA
     else:
         entries = data
     if not isinstance(entries, list):
         return []
-    return [entry for entry in entries if isinstance(entry, dict)]
+    result = [entry for entry in entries if isinstance(entry, dict)]
+    if stream_hashed:
+        # The map omits StreamHash for an object that streams nothing; make
+        # that explicit so a content key can tell it from a map without it.
+        for entry in result:
+            entry.setdefault("StreamHash", "")
+    return result
 
 
 def filter_animestudio_asset_map_entries(
@@ -944,10 +977,18 @@ def animestudio_type_specs_for_export(
     export_type: str | None,
     type_specs: tuple[str, ...],
 ) -> tuple[str, ...]:
+    # The CLI keeps the last flag it reads for a class, so a parse-only
+    # dependency must never follow the same class as an export type of the
+    # call: `Mesh:Both` then `Mesh:Parse` would stop exporting Mesh.
+    exported = {animestudio_type_name(type_spec) for type_spec in type_specs}
     expanded: list[str] = []
     for type_spec in type_specs:
         expanded.append(type_spec)
-        expanded.extend(animestudio_convert_parse_dependencies(stage, export_type, type_spec))
+        expanded.extend(
+            dependency
+            for dependency in animestudio_convert_parse_dependencies(stage, export_type, type_spec)
+            if animestudio_type_name(dependency) not in exported
+        )
     return ordered_unique(tuple(expanded))
 
 
@@ -1072,6 +1113,42 @@ def resolve_animestudio_convert_output_path(
     }
 
 
+# AssetMap header value naming a map whose rows carry StreamHash.
+ASSET_MAP_STREAM_HASH_SCHEMA = 1
+# Convert types whose output is a function of the object's own serialized
+# bytes and its streamed resource slices only: no other object is parsed for
+# them (no parse dependencies), and AnimationClip's TOS lookup finds no Avatar
+# or Animator because a clip shard parses neither. For these the cache key is
+# the object's content (Hash + StreamHash), not the whole installed layer, so a
+# client update reuses every object whose content did not change.
+# Sprite (backing texture/atlas) and Animator (hierarchy) read other objects
+# and keep the layer-bound key.
+ASSET_CACHE_CONTENT_KEY_TYPES = frozenset(
+    {"AnimationClip", "Font", "Mesh", "Shader", "TextAsset", "Texture2D"}
+)
+
+
+def asset_entry_content_keyed(entry: dict[str, Any], item: dict[str, Any]) -> bool:
+    return (
+        "StreamHash" in entry
+        and str(entry.get("StreamHash")) != "unreadable"
+        and str(entry.get("Type") or "") in ASSET_CACHE_CONTENT_KEY_TYPES
+        and not (item.get("stage_signature") or {}).get("parse_dependencies")
+    )
+
+
+def asset_entry_content_identity(entry: dict[str, Any]) -> dict[str, Any]:
+    """An object by what it is, not where the current client stores it."""
+    return {
+        "name": entry.get("Name"),
+        "container": entry.get("Container"),
+        "path_id": entry.get("PathID"),
+        "type": entry.get("Type"),
+        "hash": entry.get("Hash"),
+        "stream_hash": entry.get("StreamHash"),
+    }
+
+
 def asset_entry_identity(entry: dict[str, Any]) -> dict[str, Any]:
     return {
         "name": entry.get("Name"),
@@ -1130,6 +1207,18 @@ def asset_entry_cache_key(entry: dict[str, Any], item: dict[str, Any], plan: dic
             f"AnimeStudio asset cache key is missing its {gap}; refusing to "
             "decide reuse without it"
         )
+    if asset_entry_content_keyed(entry, item):
+        return stable_hash(
+            {
+                "content_asset": asset_entry_content_identity(entry),
+                # The VFS layer, not the chunk: an object present in both
+                # layers keeps one record per layer's output.
+                "layer": plan.get("source"),
+                "export_signature": stable_asset_export_signature(item, plan),
+                "cli_signature": plan.get("cli_signature"),
+                "dummy_dll_signature": plan.get("dummy_dll_signature"),
+            }
+        )
     return stable_hash(
         {
             "asset": asset_entry_identity(entry),
@@ -1142,6 +1231,21 @@ def asset_entry_cache_key(entry: dict[str, Any], item: dict[str, Any], plan: dic
 
 
 def asset_entry_manifest_key(entry: dict[str, Any], item: dict[str, Any], plan: dict[str, Any]) -> str:
+    if asset_entry_content_keyed(entry, item):
+        # The slot follows the output file (name + path id), so an object a
+        # client update moved to another chunk finds its earlier record.
+        return stable_hash(
+            {
+                "content_slot": {
+                    key: value for key, value in asset_entry_content_identity(entry).items()
+                    if key not in ("hash", "stream_hash")
+                },
+                "layer": plan.get("source"),
+                "stage": plan.get("stage"),
+                "type_spec": item.get("type_spec"),
+                "file_naming": "path_id_suffix_v2_script_class",
+            }
+        )
     return stable_hash(
         {
             "asset": asset_entry_identity(entry),
@@ -2341,6 +2445,7 @@ def plan_animestudio_stage(
     cli_signature: dict[str, Any] | None = None,
     dummy_dll_signature: dict[str, Any] | None = None,
     source_fingerprint: dict[str, Any] | None = None,
+    accepted_cli_signatures: tuple[dict[str, Any], ...] = (),
 ) -> dict[str, Any]:
     # Item-level planning is a plain enumeration: every selected item is queued
     # and no planning-time count_files walk happens (output counts are gathered
@@ -2368,6 +2473,7 @@ def plan_animestudio_stage(
             type_specs_to_run.append(type_spec)
 
     return {
+        "source": source,
         "stage": stage,
         "options": options,
         "items": items,
@@ -2383,6 +2489,9 @@ def plan_animestudio_stage(
             "per_asset" if options.get("asset_cache_enabled") else "no_cache"
         ),
         "cli_signature": cli_signature,
+        "accepted_cli_signatures": [
+            signature for signature in accepted_cli_signatures if signature != cli_signature
+        ],
         "dummy_dll_signature": dummy_dll_signature,
         "source_fingerprint": source_fingerprint,
     }
@@ -2594,6 +2703,21 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--animestudio-accept-cli-signature",
+        action="append",
+        type=Path,
+        default=[],
+        metavar="JSON",
+        help=(
+            "Also accept stage-ledger records and asset-cache entries made by the "
+            "AnimeStudio build in JSON (an extraction summary, whose "
+            "animestudio.exe_signature is read, or that provenance object itself), "
+            "re-keying each reused one to the current build. Only for a rebuild whose "
+            "reviewed source change cannot alter the reused calls' outputs; every "
+            "footprint, input and output check still applies. Repeatable."
+        ),
+    )
+    parser.add_argument(
         "--animestudio-no-asset-cache",
         action="store_true",
         help=(
@@ -2646,14 +2770,17 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--animestudio-type-job-mode",
-        choices=("auto", "parallel", "merged"),
-        default="auto",
+        choices=("auto", "parallel", "merged", "grouped"),
+        default="grouped",
         help=(
             "How to run non-sharded AnimeStudio type jobs. `auto` merges map-filtered "
             "json_by_type jobs but runs broad Story JSON types sequentially in isolated "
             "processes; convert_by_type stays on the pooled sharded path. `parallel` "
             "preserves the old concurrent one-process-per-type behavior. "
-            "`merged` combines every non-sharded type set."
+            "`merged` combines every non-sharded type set. `grouped` keeps "
+            + ", ".join(sorted(ANIMESTUDIO_ISOLATED_JSON_TYPES))
+            + " and the map-filtered types in their own calls and merges the rest, "
+            "run sequentially like `auto`."
         ),
     )
     parser.add_argument(
@@ -4636,6 +4763,28 @@ def split_structured_failures(
     return actual, manifest_only
 
 
+def counts_toward_source_fingerprint(relative: Path) -> bool:
+    """Whether one file under an asset root enters its source fingerprint.
+
+    VFS chunk files (``VFS/<hash>/<md5>.chk``) are left out. A chunk is named
+    by the MD5 of its contents and its ``.blc`` catalog lists the names it
+    selects, so the catalogs, which stay in the fingerprint, already decide
+    every byte an export reads: a patch that changes a selected chunk rewrites
+    its catalog. Counting the chunk files themselves made a launcher deleting
+    an unreferenced leftover chunk look like a game update. A selected chunk
+    missing on disk is not hidden by this: extraction and the VFS audit fail on
+    it.
+
+    Top-level ``pref_*.json`` files are the client's encrypted player
+    preferences. The game rewrites them whenever it runs, and no export reads
+    them, so launching the game must not look like a client update.
+    """
+    parts = relative.parts
+    if len(parts) == 1 and parts[0].lower().startswith("pref_") and parts[0].lower().endswith(".json"):
+        return False
+    return not (len(parts) >= 2 and parts[0].lower() == "vfs" and parts[-1].lower().endswith(".chk"))
+
+
 def collect_source_sizes(game_root: Path, sources: tuple[str, ...]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for source in sources:
@@ -4654,6 +4803,8 @@ def collect_source_sizes(game_root: Path, sources: tuple[str, ...]) -> dict[str,
                 except ValueError:
                     continue
                 if relative.parts and relative.parts[0] in excluded_top_level:
+                    continue
+                if not counts_toward_source_fingerprint(relative):
                     continue
                 files += 1
                 stat = path.stat()
@@ -4685,6 +4836,83 @@ class AnimeStudioStageCommand:
     footprint: tuple[Path, ...]
     object_index_jsonl: Path | None
     managed_reference_diagnostics_jsonl: Path | None
+    # A multi-type call writes its manifest here and the run splits it into
+    # one canonical per-type manifest per (type name, path) pair.
+    export_manifest_part: Path | None = None
+    export_manifest_split: tuple[tuple[str, Path], ...] = ()
+
+
+def animestudio_type_export_manifest_path(output_root: Path, source: str, stage: str, type_name: str) -> Path:
+    """The one manifest that lists a type's outputs, whichever call exported it."""
+    return animestudio_export_manifest_path(
+        output_root, source, f"{source}_animestudio_{stage}_{animestudio_log_suffix(type_name)}"
+    )
+
+
+def stale_animestudio_type_export_manifests(
+    output_root: Path, source: str, stage: str, type_name: str, keep: Path
+) -> list[Path]:
+    """Manifests an earlier call left for this type under another name.
+
+    A type's manifest is the unsharded per-type file or one shard set; a
+    different shard count or a former merged/unsharded name stays behind
+    otherwise and reads as current.
+    """
+    canonical = animestudio_type_export_manifest_path(output_root, source, stage, type_name)
+    shard = re.fullmatch(r"(?P<stem>.+)_shard\d{2}_of_(?P<count>\d{2})", keep.stem)
+    stale = []
+    if canonical.parent.is_dir():
+        pattern = re.compile(re.escape(canonical.stem) + r"_shard\d{2}_of_(\d{2})")
+        for path in canonical.parent.glob(f"{canonical.stem}_shard*_of_*.jsonl"):
+            match = pattern.fullmatch(path.stem)
+            if match and (shard is None or match.group(1) != shard.group("count")):
+                stale.append(path)
+        if shard is not None and canonical.is_file():
+            stale.append(canonical)
+    return stale
+
+
+def split_animestudio_export_manifest(part: Path, split: tuple[tuple[str, Path], ...], command_name: str) -> None:
+    """Write each type's rows of a multi-type call's manifest to its own file.
+
+    Each per-type file ends with a summary row restating the call's summary
+    with that type's output and excluded counts, so a reader never sees
+    another type's rows or a count that is not its own.
+    """
+    rows: dict[str, list[str]] = {type_name: [] for type_name, _ in split}
+    summary: dict[str, Any] | None = None
+    with part.open("r", encoding="utf-8") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if row.get("kind") == "summary":
+                summary = row
+                continue
+            type_name = row.get("type")
+            if type_name not in rows:
+                raise RuntimeError(
+                    f"{command_name}: export manifest row of type {type_name!r} is not one of "
+                    f"the call's types ({', '.join(rows)})"
+                )
+            rows[type_name].append(line.rstrip("\r\n") + "\n")
+    if summary is None:
+        raise RuntimeError(f"{command_name}: export manifest {part} has no summary row")
+    for type_name, path in split:
+        ensure_dir(path.parent)
+        kinds = [json.loads(line).get("kind") for line in rows[type_name]]
+        type_summary = {
+            **summary,
+            "outputCount": kinds.count("output"),
+            "excludedCount": kinds.count("excluded"),
+            "splitFromCall": command_name,
+        }
+        tmp = path.with_name(path.name + ".tmp")
+        with tmp.open("w", encoding="utf-8", newline="\n") as stream:
+            stream.writelines(rows[type_name])
+            stream.write(json.dumps(type_summary, ensure_ascii=False, separators=(",", ":")) + "\n")
+        tmp.replace(path)
+    part.unlink()
 
 
 def build_animestudio_stage_command(
@@ -4750,8 +4978,37 @@ def build_animestudio_stage_command(
         fallback_map = ExportLayout(output_root).cab_map_dir / f"endfield_{fallback_source.lower()}_assets.bin"
         if fallback_map.is_file():
             cmd.extend(["--fallback_cab_map", str(fallback_map)])
+    export_manifest: Path | None = None
+    export_manifest_part: Path | None = None
+    export_manifest_split: tuple[tuple[str, Path], ...] = ()
     if stage != "maps":
-        cmd.extend(["--export_manifest_jsonl", str(animestudio_export_manifest_path(output_root, source, name))])
+        type_names = ordered_unique(tuple(animestudio_type_name(spec) for spec in types))
+        if document_store_shard or not type_names:
+            export_manifest = animestudio_export_manifest_path(output_root, source, name)
+        elif len(type_names) == 1:
+            export_manifest = animestudio_type_export_manifest_path(output_root, source, stage, type_names[0])
+        else:
+            export_manifest_split = tuple(
+                (type_name, animestudio_type_export_manifest_path(output_root, source, stage, type_name))
+                for type_name in type_names
+            )
+            export_manifest_part = (
+                animestudio_work_dir(output_root) / "export_manifest_parts" / source
+                / animestudio_export_manifest_path(output_root, source, name).name
+            )
+            ensure_dir(export_manifest_part.parent)
+        published_manifests = [export_manifest] if export_manifest is not None else [
+            path for _, path in export_manifest_split
+        ]
+        stale_paths.extend(published_manifests)
+        if export_manifest_part is not None:
+            stale_paths.append(export_manifest_part)
+        for type_name in type_names:
+            for path in published_manifests:
+                stale_paths.extend(
+                    stale_animestudio_type_export_manifests(output_root, source, stage, type_name, path)
+                )
+        cmd.extend(["--export_manifest_jsonl", str(export_manifest_part or export_manifest)])
         skip_sources_file = ANIMESTUDIO_SKIP_SOURCES_FILES.get(source)
         if skip_sources_file is not None:
             cmd.extend(["--skip_sources_file", str(skip_sources_file)])
@@ -4882,7 +5139,9 @@ def build_animestudio_stage_command(
         footprint.extend(sorted(ExportLayout(output_root).cab_map_dir.glob(f"endfield_{source.lower()}_assets.*")))
     else:
         footprint.extend(stage_out / animestudio_type_name(spec) for spec in expanded_types)
-        footprint.append(animestudio_export_manifest_path(output_root, source, name))
+        if export_manifest is not None:
+            footprint.append(export_manifest)
+        footprint.extend(path for _, path in export_manifest_split)
         if secondary_export is not None:
             footprint.extend(
                 secondary_export.output_path / animestudio_type_name(spec) for spec in expanded_secondary_types
@@ -4899,6 +5158,8 @@ def build_animestudio_stage_command(
         footprint=tuple(footprint),
         object_index_jsonl=object_index_jsonl,
         managed_reference_diagnostics_jsonl=managed_reference_diagnostics_jsonl,
+        export_manifest_part=export_manifest_part,
+        export_manifest_split=export_manifest_split,
     )
 
 
@@ -4934,15 +5195,12 @@ def run_animestudio_stage(
     *args: Any,
     ledger: StageLedger | None = None,
     ledger_key: str | None = None,
-    clear_items: tuple[str, list[dict[str, Any]]] | None = None,
     **kwargs: Any,
 ) -> CommandResult:
     command = build_animestudio_stage_command(*args, **kwargs)
     name, cmd, work_dir = command.name, command.cmd, command.work_dir
     bound = inspect.signature(build_animestudio_stage_command).bind(*args, **kwargs).arguments
     reports_dir: Path = bound["reports_dir"]
-    if clear_items is not None:
-        clear_animestudio_stage_outputs(bound["output_root"], bound["source"], clear_items[0], clear_items[1])
     for stale_path in command.stale_paths:
         if stale_path.exists():
             stale_path.unlink()
@@ -4960,6 +5218,8 @@ def run_animestudio_stage(
     if result.returncode == 0 and animestudio_cli_usage_error(result):
         log(f"  animestudio command {name} printed CLI usage/validation output; treating as failed")
         result = mark_command_result_failed(result)
+    if result.returncode == 0 and command.export_manifest_part is not None:
+        split_animestudio_export_manifest(command.export_manifest_part, command.export_manifest_split, name)
     if result.returncode != 0 and object_index_jsonl is not None:
         for failed_path in (object_index_jsonl, object_index_jsonl.with_name(object_index_jsonl.name + ".tmp")):
             if failed_path.exists():
@@ -5001,9 +5261,17 @@ def run_animestudio_call_tasks(
             pool.submit_stage(**task["kwargs"]): task
             for task in tasks
         }
+        # A call that raises is reported after every other call has finished,
+        # so the stage can still record the shards that did complete.
+        first_error: BaseException | None = None
         for future in as_completed(future_to_task):
             task = future_to_task[future]
-            result = future.result()
+            try:
+                result = future.result()
+            except Exception as error:  # noqa: BLE001 - re-raised below
+                if first_error is None:
+                    first_error = error
+                continue
             task["result"] = result
             kind = task.get("kind")
             if kind == "asset_shard":
@@ -5032,6 +5300,8 @@ def run_animestudio_call_tasks(
                     f"  animestudio task {task.get('stage')} for {task.get('source')}: "
                     f"returncode={result.returncode}"
                 )
+        if first_error is not None:
+            raise first_error
 
     if call_pool is not None:
         drain(call_pool)
@@ -5192,6 +5462,7 @@ def prepare_animestudio_asset_shards(
 
     cached_entries: list[dict[str, Any]] = []
     pending_entries: list[dict[str, Any]] = []
+    adopted_cache_entries = 0
     store_stamps = animestudio_convert_store_stamps(output_root, source, type_name)
     for entry in matched_entries:
         output_path = predict_animestudio_convert_output_path(output_root, source, stage, entry)
@@ -5203,14 +5474,34 @@ def prepare_animestudio_asset_shards(
         if cache_enabled:
             manifest_key = asset_entry_manifest_key(entry, item, plan)
             cache_key = asset_entry_cache_key(entry, item, plan)
-            if asset_cache_entry_is_valid(
-                asset_cache, manifest_key, cache_key, output_path,
-                store_stamp=store_stamps.get(output_path.name.casefold()),
-                store_backed=is_store_file(output_path.name),
+            stamp_kwargs = {
+                "store_stamp": store_stamps.get(output_path.name.casefold()),
+                "store_backed": is_store_file(output_path.name),
+            }
+            if asset_cache_entry_is_valid(asset_cache, manifest_key, cache_key, output_path, **stamp_kwargs):
+                cached_entries.append(entry)
+                continue
+            if any(
+                asset_cache_entry_is_valid(
+                    asset_cache, manifest_key,
+                    asset_entry_cache_key(entry, item, {**plan, "cli_signature": accepted}),
+                    output_path, **stamp_kwargs,
+                )
+                for accepted in plan.get("accepted_cli_signatures") or ()
             ):
+                asset_cache["entries"][manifest_key]["cache_key"] = cache_key
+                adopted_cache_entries += 1
                 cached_entries.append(entry)
                 continue
         pending_entries.append(entry)
+    if adopted_cache_entries:
+        # Re-keyed entries are written now: a run that finds every entry cached
+        # dispatches no shard and would otherwise never save them.
+        save_animestudio_asset_cache(cache_path, asset_cache)
+        log(
+            f"  animestudio asset cache {stage}:{type_name} for {source}: re-keyed "
+            f"{adopted_cache_entries} entries made by an accepted earlier CLI build"
+        )
 
     requested_shards = int(options.get("asset_shards") or 0)
     if requested_shards <= 0:
@@ -5634,12 +5925,43 @@ def should_merge_animestudio_type_jobs(
         return False
     if mode == "parallel":
         return False
-    if mode == "merged":
+    if mode in ("merged", "grouped"):
         return True
     # A broad Endfield JSON load can retain hundreds of thousands of
     # MonoBehaviours while exporting later types.  Keep auto-mode Story types
     # in isolated processes; merging remains safe for map-filtered asset JSON.
     return stage == "json_by_type" and asset_map_filter
+
+
+def animestudio_type_job_groups(
+    stage: str,
+    normal_items: list[dict[str, Any]],
+    mode: str,
+    *,
+    asset_map_filter: bool = False,
+) -> list[list[dict[str, Any]]]:
+    """Split a stage's non-sharded type items into AnimeStudio calls.
+
+    Every call re-parses the whole layer, so merging saves one full load per
+    type. `grouped` keeps the types whose broad load retains a huge object
+    graph (ANIMESTUDIO_ISOLATED_JSON_TYPES) and the map-filtered types in their
+    own calls and merges the rest; the CLI resolves PPtr target names independently of which types
+    share a call, so the merged rows equal the isolated ones.
+    """
+    if not should_merge_animestudio_type_jobs(stage, normal_items, mode, asset_map_filter=asset_map_filter):
+        return [[item] for item in normal_items]
+    if mode != "grouped":
+        return [list(normal_items)]
+    # Map-filtered types stay alone too: a call takes the asset-map load only
+    # when every one of its types is map-covered, so merging one with a
+    # broad type would turn its 30 s filtered load into a full one.
+    alone = ANIMESTUDIO_ISOLATED_JSON_TYPES | ANIMESTUDIO_JSON_MAP_FILTER_TYPES
+    isolated = [[item] for item in normal_items if item["item_name"] in alone]
+    merged = [item for item in normal_items if item["item_name"] not in alone]
+    if len(merged) == 1:
+        isolated.append(merged)
+        merged = []
+    return isolated + ([merged] if merged else [])
 
 
 def animestudio_plan_runnable_items(plan: dict[str, Any]) -> list[dict[str, Any]]:
@@ -5851,7 +6173,7 @@ def run_animestudio_stage_merge_plan(
     return [result]
 
 
-LEDGER_TASK_KWARGS = ("ledger", "ledger_key", "clear_items")
+LEDGER_TASK_KWARGS = ("ledger", "ledger_key")
 
 
 def reuse_animestudio_ledger_calls(
@@ -5860,30 +6182,38 @@ def reuse_animestudio_ledger_calls(
     *,
     ledger: StageLedger | None,
     signatures: dict[str, Any],
+    accepted_cli_signatures: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
 ) -> None:
     """Answer finished calls from the ledger and drop them from ``call_tasks``.
 
-    Every remaining normal call clears its own type outputs when it starts, not
-    up front, so the outputs a reused call left behind stay in place.
+    Then every remaining normal call's type outputs are cleared here, once and
+    sequentially, before any call is dispatched: the outputs a reused call left
+    behind stay in place, and no clear runs concurrently with another clear or
+    with a running call in the same stage directory (a clear scans every staged
+    store there, so a parallel clear raced on a sibling's store).
     """
     for task in normal_tasks:
         kwargs = task["kwargs"]
-        kwargs["clear_items"] = (kwargs["stage"], task["items"])
         if ledger is None:
             continue
         command = build_animestudio_stage_command(
             **{key: value for key, value in kwargs.items() if key not in LEDGER_TASK_KWARGS}
         )
-        key = ledger.key(
-            command.cmd,
-            animestudio_stage_ledger_inputs(command, kwargs["input_root"], kwargs["output_root"], kwargs["stage"]),
-            signatures,
+        ledger_inputs = animestudio_stage_ledger_inputs(
+            command, kwargs["input_root"], kwargs["output_root"], kwargs["stage"]
         )
+        key = ledger.key(command.cmd, ledger_inputs, signatures)
         if key is None:
             continue
         kwargs["ledger"] = ledger
         kwargs["ledger_key"] = key
         entry = ledger.lookup(key, list(command.footprint))
+        for accepted in accepted_cli_signatures:
+            if entry is not None:
+                break
+            old_key = ledger.key(command.cmd, ledger_inputs, {**signatures, "cli": accepted})
+            if old_key is not None:
+                entry = ledger.adopt(old_key, key, list(command.footprint))
         if entry is None:
             continue
         reports_dir = Path(kwargs["reports_dir"])
@@ -5911,6 +6241,11 @@ def reuse_animestudio_ledger_calls(
             f"{command.name} ({', '.join(task['item_names'])}; "
             f"originally {float(entry.get('duration_seconds') or 0):.0f}s)"
         )
+    for task in normal_tasks:
+        if "result" in task:
+            continue
+        kwargs = task["kwargs"]
+        clear_animestudio_stage_outputs(kwargs["output_root"], kwargs["source"], kwargs["stage"], task["items"])
 
 
 def confirm_animestudio_ledger_reuse(normal_tasks: list[dict[str, Any]], ledger: StageLedger | None) -> None:
@@ -5995,15 +6330,9 @@ def run_animestudio_stage_plan(
 
     auto_sequential_type_jobs = (
         stage == "json_by_type"
-        and type_job_mode == "auto"
+        and type_job_mode in ("auto", "grouped")
         and not options.get("asset_map_filter")
         and len(normal_items) > 1
-    )
-    merge_normal_items = should_merge_animestudio_type_jobs(
-        stage,
-        normal_items,
-        type_job_mode,
-        asset_map_filter=bool(options.get("asset_map_filter")),
     )
     task_groups: list[list[dict[str, Any]]] = []
     normal_task_groups: list[dict[str, Any]] = []
@@ -6063,51 +6392,61 @@ def run_animestudio_stage_plan(
             ),
         }
 
-    if normal_items and (stage == "maps" or len(normal_items) <= 1 or merge_normal_items):
-        if merge_normal_items:
-            log(
-                f"  animestudio stage {stage} for {source}: merging {len(normal_items)} type jobs "
-                f"({', '.join(item['item_name'] for item in normal_items)})"
-            )
-        normal_type_specs = (
-            plan.get("type_specs_to_run", ())
-            if stage == "maps"
-            else tuple(item["type_spec"] for item in normal_items if item.get("type_spec") is not None)
+    job_groups = (
+        [normal_items]
+        if normal_items and stage == "maps"
+        else animestudio_type_job_groups(
+            stage,
+            normal_items,
+            type_job_mode,
+            asset_map_filter=bool(options.get("asset_map_filter")),
         )
-        item_names = [item["item_name"] for item in normal_items]
-        item_suffix = "merged" if len(normal_items) > 1 else item_names[0]
-        task = {
-            "kind": "merged_types" if len(normal_items) > 1 else "type",
-            "source": source,
-            "stage": stage,
-            "item_name": item_suffix,
-            "item_names": item_names,
-            "items": normal_items,
-            "kwargs": normal_task_kwargs(item_names, normal_type_specs, None),
-        }
-        normal_task_groups.append(task)
-        task_groups.append([task])
-
-    elif normal_items:
-        for item in normal_items:
-            item_name = item["item_name"]
+    )
+    for group_items in job_groups:
+        item_names = [item["item_name"] for item in group_items]
+        if stage == "maps" or len(group_items) > 1:
+            if len(group_items) > 1:
+                log(
+                    f"  animestudio stage {stage} for {source}: merging {len(group_items)} type jobs "
+                    f"({', '.join(item_names)})"
+                )
+            group_type_specs = (
+                plan.get("type_specs_to_run", ())
+                if stage == "maps"
+                else tuple(item["type_spec"] for item in group_items if item.get("type_spec") is not None)
+            )
+            task = {
+                "kind": "merged_types" if len(group_items) > 1 else "type",
+                "source": source,
+                "stage": stage,
+                "item_name": "merged" if len(group_items) > 1 else item_names[0],
+                "item_names": item_names,
+                "items": group_items,
+                "kwargs": normal_task_kwargs(item_names, group_type_specs, None),
+            }
+        else:
+            item = group_items[0]
             type_spec = item["type_spec"]
-            command_name = f"{source}_animestudio_{stage}_{animestudio_log_suffix(item_name)}"
+            command_name = (
+                None
+                if len(job_groups) == 1
+                else f"{source}_animestudio_{stage}_{animestudio_log_suffix(item['item_name'])}"
+            )
             task = {
                 "kind": "type",
                 "source": source,
                 "stage": stage,
-                "item_name": item_name,
-                "item_names": [item_name],
-                "items": [item],
+                "item_name": item["item_name"],
+                "item_names": item_names,
+                "items": group_items,
                 "kwargs": normal_task_kwargs(
-                    [item_name],
+                    item_names,
                     (type_spec,) if type_spec is not None else (),
                     command_name,
                 ),
             }
-            normal_task_groups.append(task)
-            task_groups.append([task])
+        normal_task_groups.append(task)
+        task_groups.append([task])
 
     for asset_work in pending_asset_works:
         type_spec = asset_work["type_spec"]
@@ -6188,9 +6527,10 @@ def run_animestudio_stage_plan(
             "dummy_dlls": plan.get("dummy_dll_signature"),
             "source": plan.get("source_fingerprint"),
         },
+        accepted_cli_signatures=plan.get("accepted_cli_signatures") or (),
     )
 
-    if call_tasks and auto_sequential_type_jobs:
+    def run_sequential_batches() -> None:
         # A broad Endfield JSON load can retain hundreds of thousands of
         # MonoBehaviours, so these types are isolated rather than merged. The
         # batch size bounds how many of those loads are resident at once:
@@ -6213,10 +6553,18 @@ def run_animestudio_stage_plan(
                 jobs=batch,
                 call_pool=call_pool,
             )
-    elif call_tasks:
-        run_animestudio_call_tasks(call_tasks, jobs=jobs, call_pool=call_pool)
 
-    confirm_animestudio_ledger_reuse(normal_task_groups, ledger)
+    call_error: BaseException | None = None
+    try:
+        if call_tasks and auto_sequential_type_jobs:
+            run_sequential_batches()
+        elif call_tasks:
+            run_animestudio_call_tasks(call_tasks, jobs=jobs, call_pool=call_pool)
+    except Exception as error:  # noqa: BLE001 - re-raised after recording
+        call_error = error
+
+    if call_error is None:
+        confirm_animestudio_ledger_reuse(normal_task_groups, ledger)
 
     for asset_work in pending_asset_works:
         item_results, item_succeeded, item_failed = finalize_animestudio_asset_shard_work(
@@ -6229,6 +6577,9 @@ def run_animestudio_stage_plan(
         all_results.extend(item_results)
         succeeded.extend(item_succeeded)
         failed.extend(item_failed)
+
+    if call_error is not None:
+        raise call_error
 
     for task in normal_task_groups:
         result = task.get("result")
@@ -6882,6 +7233,11 @@ def main() -> int:
         animestudio_dummy_dll_signature = compact_dummy_dll_signature(
             build_dummy_dll_signature(animestudio_dummy_dlls)
         )
+    accepted_cli_signatures = tuple(
+        load_accepted_animestudio_cli_signature(path) for path in args.animestudio_accept_cli_signature
+    )
+    for path, accepted in zip(args.animestudio_accept_cli_signature, accepted_cli_signatures):
+        log(f"  accepting records of AnimeStudio build {accepted.get('fingerprint')} from {path}")
     # Finished non-sharded calls are reused on a rerun under the same gates
     # as the asset cache (see animestudio_stage_ledger.py).
     animestudio_stage_ledger = StageLedger.open(
@@ -7194,6 +7550,7 @@ def main() -> int:
             stage=stage,
             options=options,
             cli_signature=animestudio_cli_signature,
+            accepted_cli_signatures=accepted_cli_signatures,
             dummy_dll_signature=animestudio_asset_cache_dummy_evidence,
             source_fingerprint=animestudio_cache_source_fingerprint(
                 source, cache_source_sizes, overlay_skip_signatures.get(source),
