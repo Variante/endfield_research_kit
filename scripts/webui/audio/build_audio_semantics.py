@@ -1332,6 +1332,9 @@ def build_audio_semantic_data(
         )
         shared_play_target_event_count = purpose.annotate_shared_wwise_play_targets(events)
         shared_media_leaf_event_count = purpose.annotate_shared_wwise_media_leaves(events)
+        same_bank_bus_category_event_count = (
+            purpose.annotate_same_bank_wwise_output_bus_categories(events)
+        )
         shared_media_leaf_category_event_count = sum(
             row.get("categoryEvidence") == "exactCompleteWwiseMediaLeafSetCategory"
             for row in events
@@ -1870,6 +1873,13 @@ def build_audio_semantic_data(
             "skillIdDictionaryWwiseEventAliases": len(
                 audio_index.get("skillIdDictionaryWwiseEventAliases") or []
             ),
+            "stringPoolSiblingWwiseEventAliases": len(
+                audio_index.get("stringPoolSiblingWwiseEventAliases") or []
+            ),
+            "audioFactoryWwiseEventAliases": len(
+                audio_index.get("audioFactoryWwiseEventAliases") or []
+            ),
+            "sameBankOutputBusCategoryEvents": same_bank_bus_category_event_count,
             "grammarRecoveredWwiseEventNames": len(
                 audio_index.get("grammarRecoveredWwiseEventNames") or []
             ),

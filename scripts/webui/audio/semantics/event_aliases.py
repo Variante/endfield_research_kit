@@ -7,6 +7,7 @@ name for an event, not evidence that the event plays."""
 from __future__ import annotations
 from scripts.source_paths import ExportLayout
 
+import re
 from pathlib import Path
 from typing import Any
 from scripts.webui.audio.semantics.context_utils import display_path
@@ -571,5 +572,120 @@ def collect_skill_id_dictionary_wwise_event_aliases(
         row["tableSources"] = sorted(row["tableSources"])
         row["skillDataSources"] = sorted(row["skillDataSources"])
         rows.append(row)
+    rows.sort(key=lambda row: (str(row.get("name") or "").casefold(), int(row["eventHash"])))
+    return rows
+
+
+AUDIO_FACTORY_FIELD_SUFFIXES: dict[str, tuple[str, ...]] = {
+    "audioBuild": ("build", "place", "set", "put", "create"),
+    "audioRemove": ("remove", "delete", "destroy", "dismantle"),
+    "audioWorking": ("working", "working_loop", "working_start", "work", "loop"),
+    "audioIdle": ("idle", "idle_loop"),
+    "audioClosed": ("closed", "close", "stop", "working_stop"),
+    "audioBlocked": ("blocked", "block"),
+    "audioNoPower": ("no_power", "nopower", "power_off"),
+    "audioNotInPowerNet": ("not_in_power_net", "disconnect"),
+    "audioUiOpen": ("open", "ui_open"),
+    "audioUiClose": ("close", "ui_close"),
+    "audioVatOpen": ("vat_open", "open"),
+    "audioVatClose": ("vat_close", "close"),
+    "audioVatOpenIdle": ("vat_open_idle", "working", "open_idle"),
+    "audioVatCloseIdle": ("vat_close_idle", "close_idle"),
+    "audioMoveEnd": ("move_end", "move_set", "building_move_set"),
+}
+
+AUDIO_FACTORY_PREFIXES: tuple[str, ...] = (
+    "au_int_fac_",
+    "au_ui_fac_",
+    "au_fac_",
+    "au_sfx_fac_",
+    "au_amb_fac_",
+    "au_int_fac_building_",
+    "au_ui_fac_building_",
+    "au_sfx_ui_fac_",
+)
+
+
+def collect_audio_factory_wwise_event_aliases(
+    export_root: Path,
+    wwise_event_inventory: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Recover exact Wwise Event names from row-scoped AudioFactory hash fields.
+
+    Each candidate is tested strictly against the single ``AudioFactory.json``
+    row's stored ``uint32`` field value (not swept across the unnamed Event
+    corpus) and must also exist in ``wwise_event_inventory``. Conflicting
+    spellings for one hash fail closed.
+    """
+    event_hashes = {
+        int(row.get("eventHash")) & 0xFFFFFFFF
+        for row in wwise_event_inventory
+        if isinstance(row, dict) and isinstance(row.get("eventHash"), int)
+    }
+    table_path = ExportLayout(export_root).game / "Table" / "AudioFactory.json"
+    payload = load_json_strict(table_path, {})
+    if not isinstance(payload, dict) or not event_hashes:
+        return []
+
+    source = display_path(table_path)
+    candidates: dict[int, dict[str, Any]] = {}
+    conflicts: set[int] = set()
+    for raw_building_id, raw_row in sorted(payload.items()):
+        if not isinstance(raw_row, dict):
+            continue
+        building_id = str(raw_building_id or "").strip().lower()
+        if not building_id:
+            continue
+        base = re.sub(r"_\d+$", "", building_id)
+        tier_compact = re.sub(r"_(\d+)$", r"\1", building_id)
+        stems = sorted({
+            building_id,
+            base,
+            building_id.replace("_", ""),
+            base.replace("_", ""),
+            tier_compact,
+            base.replace("_", "") + (building_id[len(base) + 1:] if building_id != base and not building_id.endswith("_1") else ""),
+        } - {""})
+        for field, suffixes in AUDIO_FACTORY_FIELD_SUFFIXES.items():
+            raw_value = raw_row.get(field)
+            if isinstance(raw_value, bool) or not isinstance(raw_value, int) or raw_value == 0:
+                continue
+            target_hash = raw_value & 0xFFFFFFFF
+            if target_hash not in event_hashes:
+                continue
+            matched_names: set[str] = set()
+            for stem in stems:
+                for prefix in AUDIO_FACTORY_PREFIXES:
+                    for suffix in suffixes:
+                        candidate = f"{prefix}{stem}_{suffix}"
+                        if audio_hash_generator_compute(candidate) == target_hash:
+                            matched_names.add(candidate)
+            if len(matched_names) != 1:
+                if len(matched_names) > 1:
+                    conflicts.add(target_hash)
+                continue
+            name = next(iter(matched_names))
+            previous = candidates.get(target_hash)
+            if previous is not None and str(previous.get("name") or "").casefold() != name.casefold():
+                conflicts.add(target_hash)
+                continue
+            row = candidates.setdefault(target_hash, {
+                "eventHash": target_hash,
+                "eventHashHex": f"0x{target_hash:08x}",
+                "name": name,
+                "table": "AudioFactory.json",
+                "usages": [],
+                "sources": [source],
+                "evidence": "audioFactoryRowFieldStemHashEqualsStoredFieldHashAndCurrentWwiseEventId",
+            })
+            usage = {"buildingId": str(raw_building_id), "field": field}
+            if usage not in row["usages"]:
+                row["usages"].append(usage)
+
+    for event_hash in conflicts:
+        candidates.pop(event_hash, None)
+    rows = list(candidates.values())
+    for row in rows:
+        row["usages"].sort(key=lambda item: (item["buildingId"], item["field"]))
     rows.sort(key=lambda row: (str(row.get("name") or "").casefold(), int(row["eventHash"])))
     return rows

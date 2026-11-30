@@ -201,7 +201,7 @@ from __future__ import annotations
 import hashlib
 import math
 import struct
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 from typing import Any
 from scripts.webui.audio.semantics.event_projection import HIRC_OBJECT_TYPE_LABELS
 
@@ -2257,6 +2257,143 @@ def hirc_object_parent_id(object_type: int, data: bytes) -> int | None:
     else:
         return None
 
+
+def _build_known_audio_bus_names() -> dict[int, str]:
+    """Exact AudioHashGenerator FNV-1 names for shipped Wwise Audio/Aux Buses."""
+    from scripts.webui.audio.semantics.identifiers import audio_hash_generator_compute
+
+    names = (
+        "Master Audio Bus",
+        "Wwise_Motion",
+        "Controller_Speaker",
+        "SFX",
+        "AMBIENCE",
+        "AMB_EMITTER",
+        "AMB_SCATTER",
+        "AMB_BED",
+        "CHARACTER",
+        "CHAR_FOLEY",
+        "CHAR_SKILL",
+        "CHAR_SKILL_HIT",
+        "CINEMATIC",
+        "ENEMY",
+        "BOSS",
+        "BOSS_FOLEY",
+        "BOSS_SKILL",
+        "MONSTER",
+        "MONSTER_FOLEY",
+        "MONSTER_SKILL",
+        "OBJECT",
+        "FACTORY",
+        "FACTORY_AMB",
+        "INTERACT",
+        "INTERACT_P1",
+        "INTERACT_P2",
+        "UI_2D",
+        "UI_3D",
+        "UI_CS",
+        "UI_HUD",
+        "UI_GENERAL",
+        "VOICE",
+        "VO_NARRATING",
+        "VO_NARRATING_2D",
+        "VO_NARRATING_3D",
+        "VO_CHARACTER",
+        "VO_CHARACTER_SYSTEM",
+        "VO_CHAR_COMBAT",
+        "VO_CHAR_SYSTEM",
+        "VO_ENEMY",
+        "VO_ENEMY_COMBAT",
+        "VO_BOSS",
+        "VO_BOSS_COMBAT",
+        "MUSIC",
+        "MUSIC_BOSS",
+        "MUSIC_COMBAT",
+        "EFFECT",
+        "REVERB",
+        "MOTION_BUS",
+        "MOTION_TEST",
+        "Recorder",
+        "Recorder_SFX",
+        "Recorder_VOICE",
+        "Recorder_MUSIC",
+        "Recorder_AMBIENCE",
+        "Recorder_CHARACTER",
+        "Recorder_CINEMATIC",
+        "Recorder_EFFECT",
+        "Recorder_ENEMY",
+        "Recorder_FACTORY",
+        "Recorder_Interact",
+        "Recorder_OBJECT",
+        "Recorder_Reverb",
+        "Recorder_UI",
+        "Meter",
+        "P1",
+        "P2",
+        "P3",
+    )
+    return {audio_hash_generator_compute(name) & 0xFFFFFFFF: name for name in names}
+
+
+HIRC_KNOWN_AUDIO_BUS_NAMES: dict[int, str] = _build_known_audio_bus_names()
+
+# Leaf-to-root bus IDs whose serialized CAkBus ancestry defines a broad output
+# category. Sub-buses under SFX (AMBIENCE, FACTORY_AMB, UI_3D) are checked
+# before parent SFX because busPathIdHexes is ordered from leaf bus to root.
+HIRC_BUS_CATEGORY_BY_HEX: dict[str, str] = {
+    "0x05174939": "ambience",  # AMBIENCE (under SFX)
+    "0x1c4611bc": "ambience",  # FACTORY_AMB (under OBJECT -> FACTORY)
+    "0xa7650453": "ui",        # UI_3D (under SFX)
+    "0xa66502c0": "ui",        # UI_2D
+    "0x7764b8d4": "ui",        # UI_CS
+    "0xc57da911": "ui",        # UI_HUD
+    "0x58b86316": "ui",        # Parent AudioBus of UI_2D and UI_CS
+    "0xbcf44151": "voice",     # VOICE
+    "0xedf036d6": "music",     # MUSIC
+    "0x44eca6cd": "control",   # Wwise_Motion
+    "0x17705d3e": "sfx",       # SFX
+    "0x80d91e9e": "sfx",       # EFFECT
+}
+
+
+def hirc_bus_path_category(bus_path_id_hexes: list[str] | tuple[str, ...]) -> str:
+    """Return the broad audio category implied by a leaf-to-root CAkBus path, or ''."""
+    for raw_hex in bus_path_id_hexes or ():
+        category = HIRC_BUS_CATEGORY_BY_HEX.get(str(raw_hex or "").strip().lower())
+        if category:
+            return category
+    return ""
+
+
+def hirc_same_bank_inherited_output_bus(
+    object_id: int,
+    objects: dict[int, dict[str, Any]],
+) -> tuple[int, int, int] | None:
+    """Resolve CAkParameterNodeBase effective OverrideBusId within the same bank.
+
+    Walks ``DirectParentID`` from ``object_id`` up ``objects`` (never crossing
+    bank boundaries) and returns ``(bus_id, owner_object_id, owner_object_type)``
+    at the nearest node with a non-zero ``overrideBusId``, or ``None``.
+    """
+    seen: set[int] = set()
+    current = int(object_id or 0)
+    while current and current not in seen:
+        seen.add(current)
+        obj = objects.get(current)
+        if not isinstance(obj, dict):
+            return None
+        object_type = int(obj.get("type") or 0)
+        data = obj.get("data") or b""
+        processing = hirc_v150_node_processing(object_type, data)
+        if processing is None:
+            return None
+        bus_id = int(processing.get("overrideBusId") or 0) & 0xFFFFFFFF
+        if bus_id:
+            return bus_id, current, object_type
+        parent_id = hirc_object_parent_id(object_type, data)
+        current = int(parent_id or 0)
+    return None
+
 def _hirc_v150_node_base_offset(
     object_type: int,
     data: bytes,
@@ -4128,9 +4265,16 @@ def hirc_bus_parent_path(
         if len(path_ids) > len(bus_catalog):
             status = "busParentPathExceededCatalog"
             break
-    return {
+    path_hexes = [f"0x{value:08x}" for value in path_ids]
+    bus_names = [
+        HIRC_KNOWN_AUDIO_BUS_NAMES[value & 0xFFFFFFFF]
+        for value in path_ids
+        if (value & 0xFFFFFFFF) in HIRC_KNOWN_AUDIO_BUS_NAMES
+    ]
+    path_category = hirc_bus_path_category(path_hexes)
+    result: dict[str, Any] = {
         "busPathIds": path_ids,
-        "busPathIdHexes": [f"0x{value:08x}" for value in path_ids],
+        "busPathIdHexes": path_hexes,
         "busPathResolutionStatus": status,
         "effectBusIds": effect_bus_ids,
         "effectBusIdHexes": [f"0x{value:08x}" for value in effect_bus_ids],
@@ -4139,6 +4283,14 @@ def hirc_bus_parent_path(
             f"0x{value:08x}" for value in unresolved_processing_ids
         ],
     }
+    recovered_name = HIRC_KNOWN_AUDIO_BUS_NAMES.get(int(bus_id) & 0xFFFFFFFF)
+    if recovered_name:
+        result["recoveredBusName"] = recovered_name
+    if bus_names:
+        result["busPathRecoveredNames"] = bus_names
+    if path_category:
+        result["busPathCategory"] = path_category
+    return result
 
 def resolve_hirc_post_process_summary(
     summary: dict[str, Any],
@@ -4222,23 +4374,26 @@ def resolve_hirc_post_process_summary(
                 parameter_schema_reference_counts[parameter_schema] += 1
 
     bus_resolution_counts: Counter[str] = Counter()
-    for output_bus in summary.get("outputBuses") or []:
-        bus_id = int(output_bus.get("busId") or 0)
-        definition = bus_catalog.get(bus_id)
-        if not definition:
-            output_bus["resolutionStatus"] = "audioBusDefinitionNotFound"
-            bus_resolution_counts["audioBusDefinitionNotFound"] += 1
-            continue
-        output_bus.update({
-            key: definition[key]
-            for key in (
-                "objectTypes", "objectTypeLabels", "definitionOccurrenceCount",
-                "resolutionStatus",
-            )
-            if definition.get(key) not in (None, "", [])
-        })
-        output_bus.update(hirc_bus_parent_path(bus_id, bus_catalog))
-        bus_resolution_counts[str(definition.get("resolutionStatus") or "unknown")] += 1
+    for output_bus_key in ("outputBuses", "inheritedOutputBuses"):
+        for output_bus in summary.get(output_bus_key) or []:
+            bus_id = int(output_bus.get("busId") or 0)
+            definition = bus_catalog.get(bus_id)
+            if not definition:
+                output_bus["resolutionStatus"] = "audioBusDefinitionNotFound"
+                if output_bus_key == "outputBuses":
+                    bus_resolution_counts["audioBusDefinitionNotFound"] += 1
+                continue
+            output_bus.update({
+                key: definition[key]
+                for key in (
+                    "objectTypes", "objectTypeLabels", "definitionOccurrenceCount",
+                    "resolutionStatus",
+                )
+                if definition.get(key) not in (None, "", [])
+            })
+            output_bus.update(hirc_bus_parent_path(bus_id, bus_catalog))
+            if output_bus_key == "outputBuses":
+                bus_resolution_counts[str(definition.get("resolutionStatus") or "unknown")] += 1
     aux_bus_resolution_counts: Counter[str] = Counter()
     for auxiliary_bus in summary.get("auxiliaryBuses") or []:
         bus_id = int(auxiliary_bus.get("busId") or 0)
@@ -5994,8 +6149,15 @@ def traverse_hirc_event(
             "reason": "unsupportedTypedNode",
         })
 
-    media_evidence = [
-        {
+    media_evidence = []
+    for media_id, row in sorted(media_evidence_by_id.items()):
+        leaf_object_ids = sorted(row["soundObjectIds"]) + sorted(row["musicTrackObjectIds"])
+        effective_bus_ids = sorted({
+            resolved[0]
+            for leaf_oid in leaf_object_ids
+            if (resolved := hirc_same_bank_inherited_output_bus(leaf_oid, objects)) is not None
+        })
+        media_evidence.append({
             "mediaId": media_id,
             "decoded": bool(row["decoded"]),
             **({
@@ -6006,6 +6168,10 @@ def traverse_hirc_event(
                 "musicTrackObjectCount": len(row["musicTrackObjectIds"]),
                 "musicTrackObjectIds": sorted(row["musicTrackObjectIds"]),
             } if row["musicTrackObjectIds"] else {}),
+            **({
+                "effectiveOutputBusIds": effective_bus_ids,
+                "effectiveOutputBusIdHexes": [f"0x{bus_id:08x}" for bus_id in effective_bus_ids],
+            } if effective_bus_ids else {}),
             "rootActionIds": sorted(row["rootActionIds"]),
             "relationTypes": sorted(row["relationTypes"]),
             "selectionPaths": [list(path) for path in sorted(row["selectionPaths"])],
@@ -6026,9 +6192,7 @@ def traverse_hirc_event(
                 for stream_type in sorted(row["streamTypes"])
             ],
             "sourceBits": sorted(row["sourceBits"]),
-        }
-        for media_id, row in sorted(media_evidence_by_id.items())
-    ]
+        })
     source_kind_counts = Counter(
         str(row.get("sourceKind") or "unknown") for row in source_object_evidence
     )
@@ -6077,6 +6241,30 @@ def traverse_hirc_event(
     post_process_summary = summarize_hirc_node_processing(
         node_processing_by_object_id
     )
+    inherited_bus_counts: Counter[int] = Counter()
+    inherited_bus_ancestors: dict[int, set[int]] = defaultdict(set)
+    for visited_oid, processing_row in sorted(node_processing_by_object_id.items()):
+        if int(processing_row.get("overrideBusId") or 0):
+            continue
+        inherited = hirc_same_bank_inherited_output_bus(visited_oid, objects)
+        if inherited is None:
+            continue
+        bus_id, ancestor_oid, _ancestor_type = inherited
+        if ancestor_oid == visited_oid:
+            continue
+        inherited_bus_counts[bus_id] += 1
+        inherited_bus_ancestors[bus_id].add(ancestor_oid)
+    post_process_summary["inheritedOutputBusNodeCount"] = sum(inherited_bus_counts.values())
+    post_process_summary["inheritedOutputBuses"] = [
+        {
+            "busId": bus_id,
+            "busIdHex": f"0x{bus_id:08x}",
+            "nodeCount": count,
+            "ancestorObjectIds": sorted(inherited_bus_ancestors[bus_id]),
+            "inheritanceScope": "sameBankDirectParentChain",
+        }
+        for bus_id, count in sorted(inherited_bus_counts.items())
+    ]
     return {
         "actionIds": root_action_ids,
         "rootPlayActionCount": action_dispatch_evidence["playbackActionCount"],

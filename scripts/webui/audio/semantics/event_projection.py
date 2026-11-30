@@ -7,11 +7,12 @@ from collections import Counter, defaultdict
 from pathlib import PurePosixPath
 from typing import Any, Iterable
 
-from scripts.webui.audio.semantics import identifiers, purpose
+from scripts.webui.audio.semantics import identifiers, managed_literals, purpose
 
 EVENT_CATEGORY_PREFIXES = (
     ("au_sfx_", "sfx"),
     ("au_chr_", "sfx"),
+    ("chr_", "sfx"),
     ("au_eny_", "sfx"),
     ("au_npc_", "sfx"),
     ("au_monster_", "sfx"),
@@ -28,14 +29,19 @@ EVENT_CATEGORY_PREFIXES = (
     ("au_ul_", "ui"),
     ("au_vo_", "voice"),
     ("au_voice_", "voice"),
+    ("vo_", "voice"),
     ("au_radio_", "voice"),
     ("au_dlg_", "voice"),
     ("au_fac_announcement_", "voice"),
     ("au_global_", "control"),
+    ("au_au_global_", "control"),
     ("au_trigger_", "control"),
     ("au_rtpc_", "control"),
     ("au_motion_", "control"),
     ("au_vibration_", "control"),
+    ("au_switch_", "control"),
+    ("au_mix_snapshot_", "control"),
+    ("au_mouse_", "control"),
     ("bark_", "voice"),
     ("radio_", "voice"),
     ("player_fol_", "sfx"),
@@ -187,19 +193,23 @@ def event_category_with_evidence(event_id: Any) -> tuple[str, str]:
             return nested_category, "authoredPlayAliasNamePattern"
     if value.startswith("eny_"):
         return "sfx", "authoredEnemyEventNamePattern"
-    if value.startswith(("a_actor_", "au_actor_")):
+    if value.startswith(("a_actor_", "au_actor_", "a_npc_", "a_monster_", "a_enemy_", "a_char_")):
         if "_ui_" in value:
             return "ui", "authoredActorUiEventNamePattern"
         return "sfx", "authoredActorEventNamePattern"
+    if value.startswith("envtalk_"):
+        return "voice", "authoredEnvTalkEventNamePattern"
     if value.startswith("levelseq_"):
         return "cue", "authoredLevelSequenceEventNamePattern"
-    if value.startswith("stop_au_global_"):
+    if value.startswith(("stop_au_global_", "stop_au_")):
         return "control", "authoredGlobalStopEventNamePattern"
     if value.startswith("au_gacha_"):
         return "ui", "authoredGachaUiEventNamePattern"
     if value.startswith((
         "au_abilityentity_", "au_buff_", "au_effect_", "au_event_",
         "au_fs_", "au_impact_", "au_reset_", "au_special_",
+        "au_dung", "au_hdg", "au_sm", "au_typhoea_", "au_no_typhoea_",
+        "au_pt_debuff_", "au_skill_", "au_g_weakness_", "au_0029_",
         "general_foley_", "int_",
     )):
         return "sfx", "authoredGameplaySfxEventNamePattern"
@@ -232,6 +242,7 @@ def compact_media(entry: dict[str, Any]) -> dict[str, Any]:
                     "rootActionIds", "soundObjectCount", "soundObjectIds", "relationTypes",
                     "musicTrackObjectCount", "selectionPaths", "selectionNodePaths", "bankId", "bank", "bankPackage",
                     "sourceKinds", "pluginIds", "pluginNames", "streamTypes", "sourceBits",
+                    "effectiveOutputBusIds", "effectiveOutputBusIdHexes",
                 )
                 if row.get(key) not in (None, "", [])
             }
@@ -1181,6 +1192,8 @@ def exact_wwise_event_aliases(audio_index: dict[str, Any]) -> list[dict[str, Any
         "typedUiTableWwiseEventAliases",
         "snsVoiceWwiseEventAliases",
         "skillIdDictionaryWwiseEventAliases",
+        "stringPoolSiblingWwiseEventAliases",
+        "audioFactoryWwiseEventAliases",
         "grammarRecoveredWwiseEventNames",
     ):
         for raw_row in audio_index.get(source_key) or []:
@@ -1967,6 +1980,11 @@ def build_event_rows(
             for value in inventory.get("mediaRelationTypes") or []
             if str(value)
         ]
+        media_bus_hexes_by_id = (
+            inventory.get("mediaEffectiveOutputBusIdHexes")
+            if isinstance(inventory.get("mediaEffectiveOutputBusIdHexes"), dict)
+            else {}
+        )
         for media_id in inventory.get("mediaIds") or []:
             try:
                 media_id = int(media_id)
@@ -1976,6 +1994,11 @@ def build_event_rows(
             if not entry:
                 continue
             compact = compact_media(entry)
+            leaf_bus_hexes = [
+                str(value).lower()
+                for value in media_bus_hexes_by_id.get(str(media_id), ())
+                if str(value)
+            ]
             compact.update({
                 "id": key,
                 "eventId": key,
@@ -1988,6 +2011,7 @@ def build_event_rows(
                     "mediaId": media_id,
                     "rootActionIds": root_action_ids,
                     "relationTypes": relation_types,
+                    **({"effectiveOutputBusIdHexes": leaf_bus_hexes} if leaf_bus_hexes else {}),
                     "bankId": inventory.get("bankId"),
                     "bank": inventory.get("bank"),
                     "bankPackage": PurePosixPath(str(inventory.get("bank") or "").replace("\\", "/")).name,
@@ -2348,6 +2372,85 @@ def build_event_rows(
         ):
             category = "control"
             category_evidence = "exactAudioDialogLifecycleEventField"
+        if category == "unknown":
+            table_categories: set[tuple[str, str]] = set()
+            for context in event_contexts:
+                if not isinstance(context, dict):
+                    continue
+                kind = str(context.get("kind") or "")
+                table = str(context.get("table") or "")
+                field_path = str(context.get("path") or "")
+                field_tail = field_path.split("[", 1)[0].rsplit(".", 1)[-1]
+                role = str(context.get("role") or context.get("triggerRole") or "")
+                if kind == "tableEventHash":
+                    if table == "AudioFactory":
+                        if field_tail in {"audioUiOpen", "audioUiClose", "audioMoveEnd"}:
+                            table_categories.add(("ui", "exactAudioFactoryFieldCategory"))
+                        elif field_tail.startswith("audio"):
+                            table_categories.add(("sfx", "exactAudioFactoryFieldCategory"))
+                    elif table == "AudioFactoryAnnouncement":
+                        table_categories.add(("voice", "exactAudioFactoryAnnouncementTable"))
+                    elif table in {"AudioBattleBuildings", "AudioCollection", "AudioDrop"}:
+                        table_categories.add(("sfx", "exactAudioConfigTableCategory"))
+                    elif table in {"AudioItemDragAndDrop", "AudioItemTypeDragAndDrop"}:
+                        table_categories.add(("ui", "exactAudioItemDragDropTableCategory"))
+                    elif table in {"SpaceshipMusicTable", "SpaceshipAlbumMusicTable"}:
+                        table_categories.add(("music", "exactSpaceshipMusicTableCategory"))
+                    elif table == "AudioLevel":
+                        if field_tail == "battleMusicTriggerEvent":
+                            table_categories.add(("music", "exactAudioLevelBattleMusicField"))
+                        elif field_tail == "outdoorRoomToneEvent":
+                            table_categories.add(("ambience", "exactAudioLevelOutdoorRoomToneField"))
+                        elif field_tail in {"levelInitEvent", "levelInitEvents", "levelExitEvents"} and playback_role in {
+                            "controlOnly",
+                            "emptyEventDefinition",
+                        }:
+                            table_categories.add(("control", "exactAudioLevelControlEventField"))
+                elif kind == "sceneGlobalAudioEvent":
+                    if role in {"audioMapOutdoorRoomTone", "outdoorRoomToneEvent"} or field_tail == "outdoorRoomToneEvent":
+                        table_categories.add(("ambience", "exactSceneGlobalOutdoorRoomToneField"))
+                    elif role == "battleMusicTriggerEvent" or field_tail == "battleMusicTriggerEvent":
+                        table_categories.add(("music", "exactSceneGlobalBattleMusicField"))
+                    elif role in {"audioMapLevelInit", "audioMapLevelExit", "levelInitEvent", "levelExitEvents"} and playback_role in {
+                        "controlOnly",
+                        "emptyEventDefinition",
+                    }:
+                        table_categories.add(("control", "exactSceneGlobalControlEventField"))
+                elif kind == "audioGlobalConfigEventHash" and playback_role in {
+                    "controlOnly",
+                    "emptyEventDefinition",
+                }:
+                    table_categories.add(("control", "exactAudioGlobalConfigControlEvent"))
+                elif kind == "monoBehaviourAudioIdField" and managed_literals.is_mono_behaviour_audio_sfx_role(
+                    role,
+                    raw_field=context.get("authoredFieldNameRaw"),
+                    serialized_field_path=context.get("serializedFieldPath"),
+                    serialized_field_path_status=context.get("serializedFieldPathStatus"),
+                ):
+                    table_categories.add(("sfx", "exactMonoBehaviourAudioIdFieldRole"))
+            unique_table_cats = {cat for cat, _ev in table_categories}
+            if len(unique_table_cats) == 1:
+                chosen_cat = next(iter(unique_table_cats))
+                chosen_ev = sorted(ev for cat, ev in table_categories if cat == chosen_cat)[0]
+                category = chosen_cat
+                category_evidence = chosen_ev
+        if category == "unknown" and event_contexts and all(
+            isinstance(context, dict)
+            and str(context.get("kind") or "") in {
+                "characterAnimation",
+                "enemyAnimation",
+                "npcAnimation",
+                "animationCallbackNpcOwner",
+                "animationCallbackOwnerUnresolved",
+                "characterSkill",
+                "enemySkill",
+                "skillPlaySoundAction",
+                "buffPlaySoundAction",
+            }
+            for context in event_contexts
+        ):
+            category = "sfx"
+            category_evidence = "authoredGameplayOrAnimationContextCategory"
         if key.startswith("hashed-event:0x"):
             event_identity_status = (
                 "authoredHashMatchedWwiseObject"
@@ -2405,6 +2508,10 @@ def build_event_rows(
             "eventNameSourceKind": (
                 "skillIdDictionary"
                 if (identity_alias or {}).get("dictionaryKind") == "skill_id"
+                else "audioFactoryTable"
+                if (identity_alias or {}).get("table") == "AudioFactory.json"
+                else "stringPoolSibling"
+                if (identity_alias or {}).get("evidence") == "stringPoolAdjacentLiteralHashEqualsCurrentWwiseEventId"
                 else "grammarHashPreimage"
                 if (identity_alias or {}).get("corroboration")
                 else "il2CppMetadataField"

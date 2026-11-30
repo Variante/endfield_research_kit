@@ -92,7 +92,7 @@ from scripts.webui.audio.semantics.decoded_payload_event_names import (
     summarize_decoded_event_name_recovery,
 )
 from scripts.webui.audio.semantics.table_contexts import InteractiveContextScan, collect_table_audio_events
-from scripts.webui.audio.semantics.event_projection import HIRC_OBJECT_TYPE_LABELS
+from scripts.webui.audio.semantics.event_projection import HIRC_OBJECT_TYPE_LABELS, event_category
 from scripts.webui.audio.semantics import rtpc_contract
 from scripts.webui.audio.semantics.context_utils import SELECTION_HIRC_TYPES, json_dump, load_json_strict, normalize_posix, iter_asset_map_objects, display_path
 from scripts.webui.audio.semantics.identifier_event_names import (
@@ -100,11 +100,11 @@ from scripts.webui.audio.semantics.identifier_event_names import (
     collect_montage_clip_event_names,
     collect_string_pool_sibling_wwise_event_aliases,
 )
-from scripts.webui.audio.semantics.event_aliases import collect_audio_dialog_wwise_event_aliases, collect_skill_id_dictionary_wwise_event_aliases, collect_sns_voice_wwise_event_aliases, collect_typed_ui_table_wwise_event_aliases, collect_voice_table_wwise_event_aliases
+from scripts.webui.audio.semantics.event_aliases import collect_audio_dialog_wwise_event_aliases, collect_audio_factory_wwise_event_aliases, collect_skill_id_dictionary_wwise_event_aliases, collect_sns_voice_wwise_event_aliases, collect_typed_ui_table_wwise_event_aliases, collect_voice_table_wwise_event_aliases
 from scripts.webui.audio.semantics.cutscene_audio import collect_fmv_cutscene_audio_events, collect_levelseq_cutscene_audio_events, collect_timeline_cutscene_audio_events, collect_video_binding_audio_containers, mono_behaviour_json_by_path_id, story_key_from_fmv_id, story_key_from_video_binding, strip_fmv_gender_prefix, timeline_audio_container_for
 from scripts.webui.audio.semantics.projectile_audio import projectile_event_key, projectile_sound_hashes, projectile_sound_references, write_projectile_audio_sidecar
 from scripts.webui.audio.semantics.gameplay_audio import animation_clip_action_kind, animation_clip_audio_events, animation_clip_context, animation_clip_path_id, animation_clip_reachability_status, animation_controller_contexts, animation_override_contexts, animation_override_reachability_status, animator_controller_state_clip_refs, animestudio_storage_root, annotate_play_sound_action_owner_links, collect_animation_controller_index, collect_animation_override_index, collect_buff_play_sound_actions, collect_gameplay_animation_audio, collect_gameplay_audio_references, collect_gameplay_profile_voices, compact_gameplay_audio_link, enemy_template_animation_tokens, enemy_template_skill_references, enemy_template_source_files, enrich_gameplay_play_sound_actions, gameplay_buff_audio, gameplay_character_token_owners, gameplay_config_records, iter_json_strings, length_prefixed_matches, link_gameplay_audio, play_sound_action_marker, profile_voice_action_kind, seed_buff_play_sound_events
-from scripts.webui.audio.semantics.hirc_v150 import add_hirc_bus_definition_candidate, add_hirc_effect_definition_candidate, collect_hirc_decoded_sound_definitions, decode_hirc_v150_effect_parameters, finalize_hirc_post_process_catalog, hirc_action_target_id, hirc_action_type, hirc_bus_parent_path, hirc_event_action_ids, hirc_object_parent_id, hirc_reciprocal_child_list, hirc_v150_bus_processing, hirc_v150_control_action, hirc_v150_effect_definition, hirc_v150_empty_music_children, hirc_v150_layer_child_candidate, hirc_v150_layer_tail, hirc_v150_music_random_sequence_structure, hirc_v150_music_segment_structure, hirc_v150_music_structure, hirc_v150_music_switch_structure, hirc_v150_music_track, hirc_v150_node_processing, hirc_v150_playback_action, hirc_v150_random_sequence_properties, hirc_v150_sound_source, hirc_v150_switch_mapping, iter_bnk_sections, parse_hirc_objects, refine_hirc_v150_music_switch_selector_ownership, resolve_hirc_post_process_summary, summarize_hirc_action_dispatch, summarize_hirc_node_processing, summarize_hirc_object_types, traverse_hirc_event
+from scripts.webui.audio.semantics.hirc_v150 import add_hirc_bus_definition_candidate, add_hirc_effect_definition_candidate, collect_hirc_decoded_sound_definitions, decode_hirc_v150_effect_parameters, finalize_hirc_post_process_catalog, hirc_action_target_id, hirc_action_type, hirc_bus_parent_path, hirc_bus_path_category, hirc_event_action_ids, hirc_object_parent_id, hirc_reciprocal_child_list, hirc_v150_bus_processing, hirc_v150_control_action, hirc_v150_effect_definition, hirc_v150_empty_music_children, hirc_v150_layer_child_candidate, hirc_v150_layer_tail, hirc_v150_music_random_sequence_structure, hirc_v150_music_segment_structure, hirc_v150_music_structure, hirc_v150_music_switch_structure, hirc_v150_music_track, hirc_v150_node_processing, hirc_v150_playback_action, hirc_v150_random_sequence_properties, hirc_v150_sound_source, hirc_v150_switch_mapping, iter_bnk_sections, parse_hirc_objects, refine_hirc_v150_music_switch_selector_ownership, resolve_hirc_post_process_summary, summarize_hirc_action_dispatch, summarize_hirc_node_processing, summarize_hirc_object_types, traverse_hirc_event
 from scripts.webui.audio.semantics.wwise_effect_native import check_effect_parameter_native_inputs, load_effect_parameter_contract
 from scripts.webui.audio.build_audio_semantics import build_audio_semantic_data, refresh_native_entry_data, refresh_package_catalog_data, refresh_runtime_source_data
 from scripts.game_data.extraction.animestudio_index_io import ObjectIndexUnavailable, iter_published_objects
@@ -176,20 +176,57 @@ EVENT_CATEGORY_PREFIXES = {
     "au_cue_": "au_cue",
     "au_amb_": "au_amb",
     "au_ui_": "au_ui",
+    "au_global_": "au_control",
+    "au_motion_": "au_control",
+    "au_vibration_": "au_control",
 }
 EVENT_PREFIXES = tuple(EVENT_CATEGORY_PREFIXES)
+SEMANTIC_TO_LEGACY_EVENT_CATEGORY = {
+    "sfx": "au_sfx",
+    "voice": "au_vo",
+    "music": "au_music",
+    "cue": "au_cue",
+    "ambience": "au_amb",
+    "ui": "au_ui",
+    "control": "au_control",
+}
 WWISE_EVENT_CATEGORY_FOLDERS = {
     "au_sfx": "sfx",
+    "sfx": "sfx",
     "au_vo": "voice_events",
+    "voice": "voice_events",
+    "voice_events": "voice_events",
     "au_music": "music",
+    "music": "music",
     "au_cue": "cues",
+    "cue": "cues",
+    "cues": "cues",
     "au_amb": "ambience",
+    "ambience": "ambience",
     "au_ui": "ui",
+    "ui": "ui",
+    "au_control": "control",
+    "control": "control",
 }
 WWISE_EVENT_CATEGORY_BY_FOLDER = {
-    folder: category
-    for category, folder in WWISE_EVENT_CATEGORY_FOLDERS.items()
+    "sfx": "au_sfx",
+    "voice_events": "au_vo",
+    "music": "au_music",
+    "cues": "au_cue",
+    "ambience": "au_amb",
+    "ui": "au_ui",
+    "control": "au_control",
 }
+CLI_SUPPORTED_WWISE_FOLDERS = frozenset({
+    "sfx",
+    "voice_events",
+    "music",
+    "cues",
+    "ambience",
+    "ui",
+    "unknown",
+})
+CROSS_LANGUAGE_VOICE_DIRS = frozenset(code.lower() for code in LANGUAGES)
 WWISE_UNKNOWN_FOLDER = "unknown"
 SHARED_AUDIO_BLOCKS = ("audio", "initial-audio", "audit-audio")
 OPTIONAL_SHARED_AUDIO_BLOCKS = ("hotfix-audio",)
@@ -221,7 +258,9 @@ EVENT_BANK_FILE_REGEX = r"(^|[\\/])(?:[^\\/]*banks|hotfix[^\\/]*)\.pck$"
 # 46 adds the gated decoded-payload member source. Older caches cannot carry it.
 # 47 keeps unmatched member candidates out of the published Event-name pool.
 # 49 adds anonymous native effect-read records to HIRC event evidence.
-EVENT_EVIDENCE_SCHEMA_VERSION = 50
+# 51 adds same-bank Actor-Mixer inherited output buses, recovered bus names,
+# and per-leaf effective output bus IDs.
+EVENT_EVIDENCE_SCHEMA_VERSION = 51
 HASHED_EVENT_KEY_RE = re.compile(r"^hashed-event:0x([0-9a-f]{8})$", re.IGNORECASE)
 
 # Wwise 2024.1 / bank version 150 HIRC action operations.  The serialized
@@ -1012,6 +1051,12 @@ def canonical_voice_rel(rel: str) -> str:
     if len(parts) == 1:
         return normalized
     section = parts[1]
+    if section in CROSS_LANGUAGE_VOICE_DIRS:
+        if len(parts) == 2:
+            return normalized
+        inner = canonical_voice_rel(normalize_posix(PurePosixPath("voice", *parts[2:])))
+        inner_parts = PurePosixPath(inner).parts
+        return normalize_posix(PurePosixPath("voice", section, *inner_parts[1:]))
     if section in {"story", "characters", "enemies", "other"}:
         return normalized
     if section == "narrating":
@@ -1057,6 +1102,8 @@ def audio_category_for_rel(rel: str, event_category: Any = None) -> tuple[str, s
     if not parts:
         return "unknown", ""
     if parts[0] == "voice":
+        if len(parts) >= 3 and parts[1] in CROSS_LANGUAGE_VOICE_DIRS:
+            parts = ("voice", *parts[2:])
         section = parts[1] if len(parts) >= 2 else "other"
         if section == "story":
             return "story_voice", parts[2] if len(parts) >= 3 else "other"
@@ -1908,13 +1955,15 @@ def audio_export_categories(
     names_by_hash: dict[int, str] = {}
     for name in sorted(event_names, key=lambda value: (value.lower(), value)):
         names_by_hash.setdefault(fnv1_32(name.lower()), name)
-    categories: dict[str, str] = {}
+    bus_types: dict[int, Counter[int]] = defaultdict(Counter)
+    bus_candidates: dict[int, dict[tuple[int, str], dict[str, Any]]] = {}
+    parsed_banks: list[tuple[int | None, dict[int, dict[str, Any]]]] = []
     for package_name, package_data in package_payloads:
         try:
             banks = iter_akpk_bank_payloads_from_bytes(package_data, package_name)
         except ValueError:
             continue
-        for _bank_id, bank_data in banks:
+        for bank_id, bank_data in banks:
             try:
                 bank_version = next((
                     unpack_from("<I", body, 0)[0]
@@ -1924,18 +1973,62 @@ def audio_export_categories(
                 objects = parse_hirc_objects(bank_data)
             except ValueError:
                 continue
-            for event_hash in sorted(objects):
-                if int(objects[event_hash].get("type") or 0) != 4:
-                    continue
-                category = event_audio_category(names_by_hash.get(event_hash))
-                if not category:
-                    continue
-                folder = wwise_folder_for_event_category(category)
-                traversal = traverse_hirc_event(event_hash, objects, bank_version=bank_version)
-                for media_id in traversal["sourceMediaIds"]:
-                    if 0 < int(media_id) <= 0xFFFFFFFF:
-                        categories.setdefault(str(media_id), folder)
-    return categories
+            for object_id, obj in objects.items():
+                object_type = int(obj.get("type") or 0)
+                if object_type in (8, 18):
+                    bus_types[int(object_id)][object_type] += 1
+                    add_hirc_bus_definition_candidate(
+                        bus_candidates,
+                        int(object_id),
+                        object_type,
+                        obj.get("data") or b"",
+                        bank_id=bank_id,
+                        bank_name=package_name,
+                    )
+            parsed_banks.append((bank_version, objects))
+    _unused_effects, bus_catalog = finalize_hirc_post_process_catalog(
+        {}, bus_types, bus_candidates,
+    )
+    for definition in bus_catalog.values():
+        definition.update(hirc_bus_parent_path(
+            int(definition.get("busId") or 0), bus_catalog
+        ))
+
+    folders_by_media: dict[str, set[str]] = defaultdict(set)
+    for bank_version, objects in parsed_banks:
+        for event_hash in sorted(objects):
+            if int(objects[event_hash].get("type") or 0) != 4:
+                continue
+            traversal = traverse_hirc_event(event_hash, objects, bank_version=bank_version)
+            category = event_audio_category(names_by_hash.get(event_hash))
+            if not category:
+                post_process = traversal.get("postProcessSummary") or {}
+                bus_cats = {
+                    cat
+                    for key in ("outputBuses", "inheritedOutputBuses")
+                    for bus in post_process.get(key) or ()
+                    if isinstance(bus, dict)
+                    for bus_id in (int(bus.get("busId") or 0),)
+                    if bus_id
+                    for cat in (
+                        str((bus_catalog.get(bus_id) or {}).get("busPathCategory") or "")
+                        or hirc_bus_path_category([f"0x{bus_id:08x}"]),
+                    )
+                    if cat
+                }
+                if len(bus_cats) == 1:
+                    category = SEMANTIC_TO_LEGACY_EVENT_CATEGORY.get(next(iter(bus_cats)), "")
+            if not category:
+                continue
+            folder = wwise_folder_for_event_category(category)
+            for media_id in traversal.get("sourceMediaIds") or ():
+                if 0 < int(media_id) <= 0xFFFFFFFF:
+                    folders_by_media[str(media_id)].add(folder)
+    return {
+        media_id: next(iter(folders))
+        for media_id, folders in folders_by_media.items()
+        if len(folders) == 1 and next(iter(folders)) in CLI_SUPPORTED_WWISE_FOLDERS
+    }
 
 def collect_event_audio_index(
     event_names: set[str],
@@ -2308,6 +2401,11 @@ def collect_event_audio_index(
                         }),
                         "sourceObjectSummary": traversal["sourceObjectSummary"],
                         "postProcessSummary": traversal["postProcessSummary"],
+                        "mediaEffectiveOutputBusIdHexes": {
+                            str(row["mediaId"]): row["effectiveOutputBusIdHexes"]
+                            for row in traversal["mediaEvidence"]
+                            if row.get("decoded") and row.get("effectiveOutputBusIdHexes")
+                        },
                         "nonMediaSourceEvidence": traversal["nonMediaSourceEvidence"],
                         "sourceMediaIds": traversal["sourceMediaIds"],
                         "mediaIds": media_ids,
@@ -2362,6 +2460,7 @@ def collect_event_audio_index(
                                 "rootActionIds", "relationTypes", "selectionPaths", "selectionNodePaths",
                                 "sourceKinds", "pluginIds", "pluginNames",
                                 "streamTypes", "sourceBits",
+                                "effectiveOutputBusIds", "effectiveOutputBusIdHexes",
                             )
                             if row.get(key) not in (None, "", [])
                         })
@@ -2648,6 +2747,7 @@ def collect_event_audio_index(
                 "serializedStateAndRtpc",
                 "emptyEffectSchemaFingerprint", "emptyEffectSchemaSiblingCount",
                 "busPathIds", "busPathIdHexes", "busPathResolutionStatus",
+                "recoveredBusName", "busPathRecoveredNames", "busPathCategory",
                 "effectBusIds", "effectBusIdHexes",
                 "unresolvedBusProcessingIds",
                 "unresolvedBusProcessingIdHexes",
@@ -3653,7 +3753,7 @@ def event_audio_category(event_id: Any) -> str:
     for prefix, category in EVENT_CATEGORY_PREFIXES.items():
         if name.startswith(prefix):
             return category
-    return ""
+    return SEMANTIC_TO_LEGACY_EVENT_CATEGORY.get(event_category(name), "")
 
 
 def flat_unmapped_files(folder: Path) -> list[Path]:
@@ -3710,7 +3810,7 @@ def canonicalize_audio_layout(
     voice_root = storage_root / "voice"
     if voice_root.is_dir():
         for child in voice_root.iterdir():
-            if child.is_dir() and child.name.lower() not in {"story", "characters", "enemies", "other"}:
+            if child.is_dir() and child.name.lower() not in {"story", "characters", "enemies", "other", *CROSS_LANGUAGE_VOICE_DIRS}:
                 legacy_roots.append(child)
             elif child.is_file() and child.suffix.lower() in AUDIO_EXTENSIONS:
                 direct_legacy_files.append(child)
@@ -3786,6 +3886,280 @@ def regroup_unmapped_by_bank(
     return dict(counts), metadata_by_rel
 
 
+def authored_table_event_categories(export_root: Path) -> dict[int, str]:
+    """Return unambiguous hash->legacy-category assignments from authored Audio tables."""
+    table_root = ExportLayout(export_root).game / "Table"
+    if not table_root.is_dir():
+        return {}
+    cats_by_hash: dict[int, set[str]] = defaultdict(set)
+
+    def add_hash(raw_value: Any, legacy_cat: str) -> None:
+        if isinstance(raw_value, bool) or not isinstance(raw_value, int) or raw_value == 0:
+            return
+        cats_by_hash[raw_value & 0xFFFFFFFF].add(legacy_cat)
+
+    def walk_ints(value: Any, legacy_cat: str) -> None:
+        if isinstance(value, dict):
+            for child in value.values():
+                walk_ints(child, legacy_cat)
+        elif isinstance(value, list):
+            for child in value:
+                walk_ints(child, legacy_cat)
+        else:
+            add_hash(value, legacy_cat)
+
+    factory_payload = load_json_strict(table_root / "AudioFactory.json", {})
+    if isinstance(factory_payload, dict):
+        for row in factory_payload.values():
+            if not isinstance(row, dict):
+                continue
+            for field, value in row.items():
+                if field in {"audioUiOpen", "audioUiClose", "audioMoveEnd"}:
+                    add_hash(value, "au_ui")
+                elif str(field).startswith("audio"):
+                    add_hash(value, "au_sfx")
+
+    level_payload = load_json_strict(table_root / "AudioLevel.json", {})
+    if isinstance(level_payload, dict):
+        for row in level_payload.values():
+            if not isinstance(row, dict):
+                continue
+            add_hash(row.get("battleMusicTriggerEvent"), "au_music")
+            add_hash(row.get("outdoorRoomToneEvent"), "au_amb")
+
+    for table_name, legacy_cat in (
+        ("AudioFactoryAnnouncement.json", "au_vo"),
+        ("AudioBattleBuildings.json", "au_sfx"),
+        ("AudioCollection.json", "au_sfx"),
+        ("AudioDrop.json", "au_sfx"),
+        ("AudioItemDragAndDrop.json", "au_ui"),
+        ("AudioItemTypeDragAndDrop.json", "au_ui"),
+        ("SpaceshipMusicTable.json", "au_music"),
+        ("SpaceshipAlbumMusicTable.json", "au_music"),
+        ("AudioDialogCustomEventTable.json", "au_control"),
+    ):
+        payload = load_json_strict(table_root / table_name, None)
+        if payload is not None:
+            walk_ints(payload, legacy_cat)
+
+    return {
+        event_hash: next(iter(cats))
+        for event_hash, cats in cats_by_hash.items()
+        if len(cats) == 1
+    }
+
+
+def promote_recovered_wwise_event_names(
+    *,
+    recovered_candidates: list[tuple[int, str]],
+    already_named_hashes: set[int],
+    wwise_event_inventory: list[dict[str, Any]],
+    event_audio_by_id: dict[str, list[dict[str, Any]]],
+    event_evidence: list[dict[str, Any]],
+    audio_by_id: dict[str, dict[str, Any]],
+) -> dict[int, str]:
+    """Promote post-HIRC exact aliases and corroborated grammar names into Event links."""
+    name_by_hash: dict[int, str] = {}
+    conflicts: set[int] = set()
+    for raw_hash, raw_name in recovered_candidates:
+        event_hash = int(raw_hash) & 0xFFFFFFFF
+        name = str(raw_name or "").strip()
+        if not event_hash or not name or event_hash in already_named_hashes:
+            continue
+        previous = name_by_hash.get(event_hash)
+        if previous is not None and previous.casefold() != name.casefold():
+            conflicts.add(event_hash)
+            continue
+        name_by_hash.setdefault(event_hash, name)
+    for event_hash in conflicts:
+        name_by_hash.pop(event_hash, None)
+    if not name_by_hash:
+        return {}
+
+    for row in wwise_event_inventory:
+        if not isinstance(row, dict) or not isinstance(row.get("eventHash"), int):
+            continue
+        event_hash = int(row["eventHash"]) & 0xFFFFFFFF
+        new_name = name_by_hash.get(event_hash)
+        if new_name and str(row.get("eventId") or "").lower().startswith("hashed-event:0x"):
+            row["eventId"] = new_name
+
+    for evidence in event_evidence:
+        if not isinstance(evidence, dict) or not isinstance(evidence.get("eventHash"), int):
+            continue
+        event_hash = int(evidence["eventHash"]) & 0xFFFFFFFF
+        new_name = name_by_hash.get(event_hash)
+        if new_name and str(evidence.get("eventId") or "").lower().startswith("hashed-event:0x"):
+            evidence["eventId"] = new_name
+
+    for old_key in list(event_audio_by_id):
+        match = HASHED_EVENT_KEY_RE.fullmatch(old_key.strip())
+        if not match:
+            continue
+        event_hash = int(match.group(1), 16) & 0xFFFFFFFF
+        new_name = name_by_hash.get(event_hash)
+        if not new_name:
+            continue
+        target_key = new_name.lower()
+        existing = event_audio_by_id.setdefault(target_key, [])
+        seen_media = {str(item.get("mediaId") or "") for item in existing}
+        for entry in event_audio_by_id.pop(old_key, []):
+            entry["id"] = new_name
+            entry["eventId"] = new_name
+            marker = str(entry.get("mediaId") or "")
+            if marker not in seen_media:
+                seen_media.add(marker)
+                existing.append(entry)
+
+    numeric_entries = numeric_audio_entries_by_media_id(audio_by_id)
+    for row in wwise_event_inventory:
+        if not isinstance(row, dict) or not isinstance(row.get("eventHash"), int):
+            continue
+        event_hash = int(row["eventHash"]) & 0xFFFFFFFF
+        new_name = name_by_hash.get(event_hash)
+        if not new_name:
+            continue
+        target_key = new_name.lower()
+        existing = event_audio_by_id.setdefault(target_key, [])
+        seen_media = {int(item.get("mediaId") or 0) for item in existing if item.get("mediaId") is not None}
+        root_action_ids = sorted({
+            int(act.get("rootActionId"))
+            for act in row.get("actionEvidence") or ()
+            if isinstance(act, dict) and isinstance(act.get("rootActionId"), int)
+        })
+        relation_types = [str(val) for val in row.get("mediaRelationTypes") or () if str(val)]
+        leaf_bus_map = row.get("mediaEffectiveOutputBusIdHexes") or {}
+        for raw_media_id in row.get("mediaIds") or ():
+            try:
+                media_id = int(raw_media_id)
+            except (TypeError, ValueError):
+                continue
+            if media_id in seen_media:
+                continue
+            audio_entry = numeric_entries.get(media_id)
+            if not audio_entry:
+                continue
+            seen_media.add(media_id)
+            leaf_bus_hexes = [
+                str(val).lower()
+                for val in leaf_bus_map.get(str(media_id), ())
+                if str(val)
+            ]
+            existing.append({
+                **audio_entry,
+                "id": new_name,
+                "eventId": new_name,
+                "eventHash": event_hash,
+                "mediaId": media_id,
+                "bankId": row.get("bankId"),
+                "bank": row.get("bank"),
+                "source": "wwiseHirc",
+                "wwiseMediaEvidence": [{
+                    "mediaId": media_id,
+                    "rootActionIds": root_action_ids,
+                    "relationTypes": relation_types,
+                    **({"effectiveOutputBusIdHexes": leaf_bus_hexes} if leaf_bus_hexes else {}),
+                    "bankId": row.get("bankId"),
+                    "bank": row.get("bank"),
+                    "bankPackage": PurePosixPath(str(row.get("bank") or "").replace("\\", "/")).name,
+                }],
+            })
+        if not existing:
+            event_audio_by_id.pop(target_key, None)
+    return name_by_hash
+
+
+def compute_unambiguous_wwise_media_categories(
+    *,
+    export_root: Path,
+    event_entries: list[dict[str, Any]],
+    wwise_event_inventory: list[dict[str, Any]],
+    hirc_summary: dict[str, Any],
+    gameplay_event_names: set[str] | None = None,
+) -> dict[str, str]:
+    """Resolve one legacy Wwise category per media ID when all evidence agrees."""
+    table_cat_by_hash = authored_table_event_categories(export_root)
+    gameplay_sfx_keys = {
+        str(name).strip().lower()
+        for name in (gameplay_event_names or set())
+        if str(name).strip()
+        and not str(name).strip().lower().startswith("hashed-event:0x")
+        and not event_audio_category(name)
+    }
+    bus_cat_by_hex: dict[str, str] = {}
+    post_process = (hirc_summary.get("postProcessSummary") or {}) if isinstance(hirc_summary, dict) else {}
+    for bdef in post_process.get("busDefinitions") or ():
+        if not isinstance(bdef, dict):
+            continue
+        bhex = str(bdef.get("busIdHex") or "").lower()
+        bcat = str(bdef.get("busPathCategory") or "") or hirc_bus_path_category(
+            bdef.get("busPathIdHexes") or ([bhex] if bhex else [])
+        )
+        legacy = SEMANTIC_TO_LEGACY_EVENT_CATEGORY.get(bcat, "")
+        if bhex and legacy:
+            bus_cat_by_hex[bhex] = legacy
+
+    cats_by_media: dict[str, set[str]] = defaultdict(set)
+    for entry in event_entries:
+        media_id = entry.get("mediaId")
+        if media_id is None:
+            continue
+        ev_id = str(entry.get("eventId") or entry.get("id") or "").strip()
+        cat = event_audio_category(ev_id)
+        if not cat and ev_id.lower() in gameplay_sfx_keys:
+            cat = "au_sfx"
+        if cat:
+            cats_by_media[str(media_id)].add(cat)
+
+    for inv in wwise_event_inventory:
+        if not isinstance(inv, dict):
+            continue
+        ev_id = str(inv.get("eventId") or "").strip()
+        try:
+            event_hash = int(inv.get("eventHash")) & 0xFFFFFFFF
+        except (TypeError, ValueError):
+            event_hash = 0
+        cat = event_audio_category(ev_id)
+        if not cat and ev_id.lower() in gameplay_sfx_keys:
+            cat = "au_sfx"
+        if not cat and event_hash in table_cat_by_hash:
+            cat = table_cat_by_hash[event_hash]
+        if not cat:
+            inv_pp = inv.get("postProcessSummary") or {}
+            ev_bus_cats: set[str] = set()
+            for bus_key in ("outputBuses", "inheritedOutputBuses"):
+                for bus in inv_pp.get(bus_key) or ():
+                    if not isinstance(bus, dict):
+                        continue
+                    bcat = str(bus.get("busPathCategory") or "") or hirc_bus_path_category(
+                        bus.get("busPathIdHexes") or ([bus.get("busIdHex")] if bus.get("busIdHex") else [])
+                    )
+                    legacy = SEMANTIC_TO_LEGACY_EVENT_CATEGORY.get(bcat, "")
+                    if legacy:
+                        ev_bus_cats.add(legacy)
+            if len(ev_bus_cats) == 1:
+                cat = next(iter(ev_bus_cats))
+        leaf_bus_map = inv.get("mediaEffectiveOutputBusIdHexes") or {}
+        for raw_media_id in inv.get("mediaIds") or ():
+            mid_key = str(raw_media_id)
+            if cat:
+                cats_by_media[mid_key].add(cat)
+            elif isinstance(leaf_bus_map, dict):
+                for raw_bhex in leaf_bus_map.get(mid_key, ()):
+                    bhex = str(raw_bhex or "").lower()
+                    legacy = bus_cat_by_hex.get(bhex) or SEMANTIC_TO_LEGACY_EVENT_CATEGORY.get(
+                        hirc_bus_path_category([bhex]), ""
+                    )
+                    if legacy:
+                        cats_by_media[mid_key].add(legacy)
+
+    return {
+        mid_key: next(iter(cats))
+        for mid_key, cats in cats_by_media.items()
+        if len(cats) == 1
+    }
+
+
 def regroup_unmapped_by_category(
     audio_root: Path,
     webui_root: Path,
@@ -3793,72 +4167,243 @@ def regroup_unmapped_by_category(
     event_entries: list[dict[str, Any]],
     language: str,
     fresh_outputs: set[tuple[str, str]] | None = None,
-    *, export_root: Path | None = None,
+    *,
+    export_root: Path | None = None,
+    precomputed_media_categories: dict[str, str] | None = None,
 ) -> int:
     """Move event-resolved Wwise media into wwise/<category>/<id> and tag entries."""
     fresh_outputs = fresh_outputs or set()
-    media_category: dict[str, str] = {}
-    entries_by_media: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    entries_by_media_storage: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    unscoped_events_by_media: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    cats_by_media: dict[str, set[str]] = defaultdict(set)
     for entry in event_entries:
         media_id = entry.get("mediaId")
         if media_id is None:
             continue
         key = str(media_id)
-        entries_by_media[key].append(entry)
-        category = event_audio_category(entry.get("eventId") or entry.get("id"))
-        if category:
-            media_category.setdefault(key, category)
+        if str(entry.get("storageRoot") or "").strip() or str(entry.get("audioScope") or "").strip():
+            storage = entry_storage_root(entry, language)
+            entries_by_media_storage[(key, storage)].append(entry)
+        else:
+            unscoped_events_by_media[key].append(entry)
+        if precomputed_media_categories is None:
+            category = event_audio_category(entry.get("eventId") or entry.get("id"))
+            if category:
+                cats_by_media[key].add(category)
+
+    media_category = (
+        dict(precomputed_media_categories)
+        if precomputed_media_categories is not None
+        else {
+            key: next(iter(cats))
+            for key, cats in cats_by_media.items()
+            if len(cats) == 1
+        }
+    )
     if not media_category:
         return 0
 
+    generic_by_media_storage: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    storages_by_media: dict[str, set[str]] = defaultdict(set)
+    for entry in audio_by_id.values():
+        if not isinstance(entry, dict) or entry.get("eventId"):
+            continue
+        raw_id = str(entry.get("id") or "").strip()
+        if raw_id not in media_category:
+            continue
+        storage = entry_storage_root(entry, language)
+        generic_by_media_storage[(raw_id, storage)].append(entry)
+        storages_by_media[raw_id].add(storage)
+    for media_id, unscoped_rows in unscoped_events_by_media.items():
+        if media_id not in media_category:
+            continue
+        known_storages = storages_by_media.get(media_id)
+        target_storage = next(iter(known_storages)) if known_storages and len(known_storages) == 1 else language
+        for row in unscoped_rows:
+            row.setdefault("storageRoot", target_storage)
+            entries_by_media_storage[(media_id, target_storage)].append(row)
+        storages_by_media[media_id].add(target_storage)
+    for media_id, storage in entries_by_media_storage:
+        if media_id in media_category:
+            storages_by_media[media_id].add(storage)
+
     moved = 0
     for media_id, category in media_category.items():
-        targets = list(entries_by_media.get(media_id) or [])
-        canonical = audio_by_id.get(media_id)
-        if canonical is not None and canonical not in targets:
-            targets.append(canonical)
-        ref = canonical or (targets[0] if targets else None)
-        if ref is None:
+        for storage in sorted(storages_by_media.get(media_id, ())):
+            generic_targets = generic_by_media_storage.get((media_id, storage), [])
+            event_targets = entries_by_media_storage.get((media_id, storage), [])
+            targets: list[dict[str, Any]] = []
+            for item in (*generic_targets, *event_targets):
+                if item not in targets:
+                    targets.append(item)
+            ref = generic_targets[0] if generic_targets else (targets[0] if targets else None)
+            if ref is None:
+                continue
+            rel = normalize_posix(str(ref.get("rel") or ""))
+            parts = PurePosixPath(rel).parts
+            if not parts:
+                continue
+
+            bank = str(ref.get("sourceBank") or "")
+            if parts[0] == "wwise" and len(parts) >= 3:
+                if parts[1].lower() != WWISE_UNKNOWN_FOLDER:
+                    continue
+                new_rel = canonical_audio_rel(rel, category)
+                needs_move = new_rel != rel
+            elif parts[0] == "unmapped" and len(parts) >= 3:
+                bank = bank or parts[1]
+                file_name = parts[-1]
+                new_rel = normalize_posix(PurePosixPath("wwise", wwise_folder_for_event_category(category), file_name))
+                needs_move = True
+            else:
+                continue
+
+            if needs_move:
+                src_path = audio_file_path(audio_root, storage, rel)
+                dst_path = audio_file_path(audio_root, storage, new_rel)
+                if not src_path.exists() and not dst_path.exists():
+                    continue
+                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                if src_path.exists() and not same_resolved_path(src_path, dst_path):
+                    if (storage, new_rel) in fresh_outputs and dst_path.is_file():
+                        src_path.unlink()
+                    else:
+                        src_path.replace(dst_path)
+                        moved += 1
+            new_src = served_audio_href(audio_root, webui_root, storage, new_rel, export_root=export_root)
+            for entry in targets:
+                entry["rel"] = new_rel
+                entry["src"] = new_src
+                entry["eventCategory"] = category
+                if bank:
+                    entry["sourceBank"] = bank
+                apply_audio_category(entry)
+    if moved:
+        for storage in (SHARED_AUDIO_STORAGE, language):
+            prune_empty_audio_dirs(audio_root / storage)
+    return moved
+
+
+def relocate_cross_language_dialog_audio(
+    audio_dialog_paths: list[Path],
+    audio_root: Path,
+    webui_root: Path,
+    generic_audio: dict[str, dict[str, Any]],
+    dialog_audio: dict[str, dict[str, Any]],
+    language: str,
+    fresh_outputs: set[tuple[str, str]] | None = None,
+    *,
+    export_root: Path | None = None,
+) -> dict[str, int]:
+    """Relocate and annotate shared cross-language AudioDialog External Source files."""
+    fresh_outputs = fresh_outputs or set()
+    by_external_id: dict[int, list[tuple[str, str, dict[str, Any], str]]] = defaultdict(list)
+    by_lang_and_stem: dict[tuple[str, str], list[tuple[str, dict[str, Any], str]]] = defaultdict(list)
+    for table_path in audio_dialog_paths:
+        rows = load_json_strict(table_path, {})
+        if not isinstance(rows, dict):
             continue
-        rel = normalize_posix(str(ref.get("rel") or ""))
+        source_path = display_path(table_path)
+        for row_key, row in rows.items():
+            if not isinstance(row, dict):
+                continue
+            dialog_path = str(row.get("path") or "").strip()
+            if not dialog_path:
+                continue
+            stem = audio_id_from_path(dialog_path).lower()
+            for lang_code, lang_cfg in LANGUAGES.items():
+                ext_id = audio_dialog_external_media_id(dialog_path, lang_cfg["dumper"])
+                by_external_id[ext_id].append((lang_code, str(row_key), row, source_path))
+                by_lang_and_stem[(lang_code, stem)].append((str(row_key), row, source_path))
+
+    moved = 0
+    matched = 0
+    for key, entry in list(generic_audio.items()):
+        storage = entry_storage_root(entry, language)
+        if storage != SHARED_AUDIO_STORAGE:
+            continue
+        rel = normalize_posix(str(entry.get("rel") or ""))
         parts = PurePosixPath(rel).parts
-        if not parts:
-            continue
+        raw_id = str(entry.get("id") or "").strip()
 
-        bank = str(ref.get("sourceBank") or "")
-        if parts[0] == "wwise" and len(parts) >= 3:
-            new_rel = canonical_audio_rel(rel, category)
-            needs_move = new_rel != rel
-        elif parts[0] == "unmapped" and len(parts) >= 3:
-            bank = bank or parts[1]
-            file_name = parts[-1]
-            new_rel = normalize_posix(PurePosixPath("wwise", wwise_folder_for_event_category(category), file_name))
-            needs_move = True
-        else:
-            continue
+        resolved_match: tuple[str, str, dict[str, Any], str, int] | None = None
+        needs_move = False
+        new_rel = rel
+        if raw_id.isdigit() and int(raw_id) > 0xFFFFFFFF:
+            ext_id = int(raw_id)
+            candidates = by_external_id.get(ext_id) or []
+            unique_langs = {(lang_code, str(row.get("path") or "")) for lang_code, _rk, row, _sp in candidates}
+            if len(unique_langs) == 1:
+                target_lang, row_key, row, source_path = candidates[0]
+                dialog_path = str(row.get("path") or "")
+                ext = "." + str(entry.get("format") or AUDIO_OUTPUT_FORMAT).lstrip(".")
+                inner_rel = audio_rel_for_dialog_path(dialog_path, ext)
+                inner_parts = PurePosixPath(inner_rel).parts
+                new_rel = normalize_posix(PurePosixPath("voice", target_lang.lower(), *inner_parts[1:]))
+                needs_move = new_rel.lower() != rel.lower()
+                resolved_match = (target_lang, row_key, row, source_path, ext_id)
+        elif len(parts) >= 3 and parts[0].lower() == "voice" and parts[1].lower() in CROSS_LANGUAGE_VOICE_DIRS:
+            target_lang = parts[1].upper()
+            stem = PurePosixPath(parts[-1]).stem.lower()
+            candidates = by_lang_and_stem.get((target_lang, stem)) or []
+            unique_paths = {str(row.get("path") or "") for _rk, row, _sp in candidates}
+            if len(unique_paths) == 1:
+                row_key, row, source_path = candidates[0]
+                dialog_path = str(row.get("path") or "")
+                ext_id = audio_dialog_external_media_id(dialog_path, LANGUAGES[target_lang]["dumper"])
+                resolved_match = (target_lang, row_key, row, source_path, ext_id)
 
-        storage = entry_storage_root(ref, language)
+        if resolved_match is None:
+            continue
+        target_lang, row_key, row, source_path, ext_id = resolved_match
+        dialog_path = str(row.get("path") or "")
+        audio_id = audio_id_from_path(dialog_path)
         if needs_move:
             src_path = audio_file_path(audio_root, storage, rel)
             dst_path = audio_file_path(audio_root, storage, new_rel)
-            if not src_path.exists():
+            if not src_path.exists() and not dst_path.exists():
                 continue
             dst_path.parent.mkdir(parents=True, exist_ok=True)
-            if not same_resolved_path(src_path, dst_path):
+            if src_path.exists() and not same_resolved_path(src_path, dst_path):
                 if (storage, new_rel) in fresh_outputs and dst_path.is_file():
                     src_path.unlink()
                 else:
                     src_path.replace(dst_path)
                     moved += 1
-        new_src = served_audio_href(audio_root, webui_root, storage, new_rel, export_root=export_root)
-        for entry in targets:
-            entry["rel"] = new_rel
-            entry["src"] = new_src
-            entry["eventCategory"] = category
-            if bank:
-                entry["sourceBank"] = bank
-            apply_audio_category(entry)
-    return moved
+        duration_field = LANGUAGES[target_lang]["durationField"]
+        authored_duration = row.get(duration_field)
+        entry.update({
+            "id": audio_id,
+            "rel": new_rel,
+            "src": served_audio_href(audio_root, webui_root, storage, new_rel, export_root=export_root),
+            "audioDialogKey": int(row_key) if str(row_key).lstrip("-").isdigit() else row_key,
+            "audioDialogPath": dialog_path,
+            "audioDialogSource": source_path,
+            "speakerChannel": str(row.get("speakerChannel") or ""),
+            "voType": row.get("voType"),
+            "sourceLanguage": target_lang,
+            "externalMediaId": ext_id,
+            "externalMediaIdentityStatus": "exactCrossLanguageAudioDialogPathHash",
+        })
+        if isinstance(authored_duration, (int, float)) and authored_duration > 0:
+            entry["duration"] = authored_duration
+            size = int(entry.get("bytes") or 0)
+            if size > 0:
+                entry["bitrate"] = round(size * 8 / authored_duration)
+        apply_audio_category(entry)
+        generic_audio.pop(key, None)
+        target_key = audio_id
+        if target_key in dialog_audio or target_key in generic_audio:
+            entry["duplicateAudioId"] = audio_id
+            target_key = f"{audio_id}@{storage}:{new_rel.lower()}"
+        generic_audio[target_key] = entry
+        matched += 1
+    if moved:
+        prune_empty_audio_dirs(audio_root / SHARED_AUDIO_STORAGE)
+    return {
+        "crossLanguageAudioDialogMatched": matched,
+        "crossLanguageAudioDialogMoved": moved,
+    }
 
 
 def suppress_redundant_unknown_audio_occurrences(
@@ -4268,6 +4813,22 @@ def build_audio(args: argparse.Namespace) -> int:
             f"{duplicate_suppression_stats['audioDialogExternalCopiesSuppressed']:,} "
             "exact AudioDialog external-id path copies"
         )
+    cross_language_dialog_stats = relocate_cross_language_dialog_audio(
+        audio_dialog_paths,
+        args.audio_root,
+        args.webui_root,
+        generic_audio,
+        dialog_audio,
+        language,
+        fresh_outputs,
+        export_root=args.export_root,
+    )
+    if cross_language_dialog_stats["crossLanguageAudioDialogMoved"]:
+        print(
+            "Audio layout: relocated "
+            f"{cross_language_dialog_stats['crossLanguageAudioDialogMoved']:,} "
+            "shared cross-language AudioDialog voice files"
+        )
     stage.mark("suppressRedundantOccurrences")
     audio_by_id = {**generic_audio, **dialog_audio}
     media_inventory_fingerprint = event_media_inventory_fingerprint(audio_by_id)
@@ -4371,6 +4932,10 @@ def build_audio(args: argparse.Namespace) -> int:
         args.export_root,
         wwise_event_inventory,
     )
+    audio_factory_wwise_event_aliases = collect_audio_factory_wwise_event_aliases(
+        args.export_root,
+        wwise_event_inventory,
+    )
     recovered_alias_rows = [
         *audio_dialog_wwise_event_aliases,
         *voice_table_wwise_event_aliases,
@@ -4378,6 +4943,7 @@ def build_audio(args: argparse.Namespace) -> int:
         *sns_voice_wwise_event_aliases,
         *skill_id_dictionary_wwise_event_aliases,
         *string_pool_sibling_wwise_event_aliases,
+        *audio_factory_wwise_event_aliases,
     ]
     audio_dialog_alias_hashes = {
         int(row["eventHash"]) for row in audio_dialog_wwise_event_aliases
@@ -4402,6 +4968,10 @@ def build_audio(args: argparse.Namespace) -> int:
         int(row["eventHash"]) for row in string_pool_sibling_wwise_event_aliases
     }
     recovered_alias_hashes.update(string_pool_sibling_alias_hashes)
+    audio_factory_alias_hashes = {
+        int(row["eventHash"]) for row in audio_factory_wwise_event_aliases
+    }
+    recovered_alias_hashes.update(audio_factory_alias_hashes)
     event_names.update(
         str(row["name"]) for row in recovered_alias_rows
     )
@@ -4430,6 +5000,8 @@ def build_audio(args: argparse.Namespace) -> int:
                 if event_hash in skill_id_dictionary_alias_hashes
                 else "stringPoolSiblingEventNameRecovered"
                 if event_hash in string_pool_sibling_alias_hashes
+                else "audioFactoryEventNameRecovered"
+                if event_hash in audio_factory_alias_hashes
                 else "typedVoiceTableEventNameRecovered"
             )
     # Remaining hash-only Events are candidates for grammar recovery.
@@ -4488,6 +5060,26 @@ def build_audio(args: argparse.Namespace) -> int:
         fnv1_32=fnv1_32,
     )
     stage.mark("authoredPayloadEventNameRecovery")
+    pre_hirc_named_hashes = {
+        fnv1_32(str(name).strip().lower())
+        for name in other_event_names
+        if str(name).strip() and not str(name).strip().lower().startswith("hashed-event:0x")
+    }
+    post_hirc_candidates: list[tuple[int, str]] = [
+        *((fnv1_32(str(name).strip().lower()), str(name).strip()) for name in decoded_payload_event_name_recovery["promotedNames"]),
+        *((fnv1_32(str(name).strip().lower()), str(name).strip()) for name in montage_clip_event_name_recovery["promotedNames"]),
+        *((fnv1_32(str(name).strip().lower()), str(name).strip()) for name in env_talk_id_event_name_recovery["promotedNames"]),
+        *((int(row["eventHash"]), str(row["name"])) for row in recovered_alias_rows),
+        *((int(row["eventHash"]), str(row["name"])) for row in grammar_recovered_wwise_event_names),
+    ]
+    promote_recovered_wwise_event_names(
+        recovered_candidates=post_hirc_candidates,
+        already_named_hashes=pre_hirc_named_hashes,
+        wwise_event_inventory=wwise_event_inventory,
+        event_audio_by_id=event_audio_by_id,
+        event_evidence=event_evidence,
+        audio_by_id=audio_by_id,
+    )
     event_entries = [
         entry
         for entries in event_audio_by_id.values()
@@ -4505,9 +5097,17 @@ def build_audio(args: argparse.Namespace) -> int:
         if entry.get("eventId") or entry.get("id")
     })
     stage.mark("backfillEventSourceMetadata")
+    unambiguous_media_categories = compute_unambiguous_wwise_media_categories(
+        export_root=args.export_root,
+        event_entries=event_entries,
+        wwise_event_inventory=wwise_event_inventory,
+        hirc_summary=hirc_summary,
+        gameplay_event_names=gameplay_event_names,
+    )
     category_moved = regroup_unmapped_by_category(
         args.audio_root, args.webui_root, audio_by_id, event_entries, language, fresh_outputs,
         export_root=args.export_root,
+        precomputed_media_categories=unambiguous_media_categories,
     )
     if category_moved:
         print(f"Audio layout: {category_moved:,} Wwise files filed under event-category folders")
@@ -4593,6 +5193,7 @@ def build_audio(args: argparse.Namespace) -> int:
             "snsVoiceWwiseEventAliases": len(sns_voice_wwise_event_aliases),
             "skillIdDictionaryWwiseEventAliases": len(skill_id_dictionary_wwise_event_aliases),
             "stringPoolSiblingWwiseEventAliases": len(string_pool_sibling_wwise_event_aliases),
+            "audioFactoryWwiseEventAliases": len(audio_factory_wwise_event_aliases),
             "grammarRecoveredWwiseEventNames": len(grammar_recovered_wwise_event_names),
             "grammarRecoveredWwiseEventNameCandidates": int(
                 grammar_event_name_recovery.get("candidateCount") or 0
@@ -4634,6 +5235,7 @@ def build_audio(args: argparse.Namespace) -> int:
                 ) or 0.0
             ),
             **duplicate_suppression_stats,
+            **cross_language_dialog_stats,
             "luaPostEventNames": len(lua_post_event_names),
             "luaPostEventContexts": sum(
                 row.get("kind") == "luaPostEvent" for row in lua_audio_references
@@ -4663,6 +5265,7 @@ def build_audio(args: argparse.Namespace) -> int:
         "snsVoiceWwiseEventAliases": sns_voice_wwise_event_aliases,
         "skillIdDictionaryWwiseEventAliases": skill_id_dictionary_wwise_event_aliases,
         "stringPoolSiblingWwiseEventAliases": string_pool_sibling_wwise_event_aliases,
+        "audioFactoryWwiseEventAliases": audio_factory_wwise_event_aliases,
         "grammarRecoveredWwiseEventNames": grammar_recovered_wwise_event_names,
         # ``entries`` are published separately above as the alias list; keep the
         # summary, the statistics, and the uncorroborated preimages that are

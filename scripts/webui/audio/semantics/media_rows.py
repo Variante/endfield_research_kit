@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import json
 from scripts.webui.audio.semantics import event_projection
+from scripts.webui.audio.semantics import hirc_v150
 from scripts.webui.audio.semantics import managed_literals
 from scripts.webui.search import linked_file_search_text
 from collections import defaultdict
@@ -144,6 +145,8 @@ def _media_post_process_routes(
                 "routeKeys": set(),
                 "busPaths": set(),
                 "outputBusIds": set(),
+                "inheritedBusPaths": set(),
+                "inheritedOutputBusIds": set(),
                 "effectBusIds": set(),
                 "unresolvedBusIds": set(),
                 "selectionStatuses": set(),
@@ -543,10 +546,28 @@ def _media_post_process_routes(
                         for value in bus.get("unresolvedBusProcessingIdHexes") or ()
                         if str(value)
                     )
+                for bus in post_process.get("inheritedOutputBuses") or ():
+                    if not isinstance(bus, dict):
+                        continue
+                    path = tuple(
+                        str(value).lower()
+                        for value in (
+                            bus.get("busPathIdHexes")
+                            or ([bus.get("busIdHex")] if bus.get("busIdHex") else [])
+                        )
+                        if str(value)
+                    )
+                    if not path:
+                        continue
+                    target["inheritedBusPaths"].add(path)
+                    inherited_bus = str(bus.get("busIdHex") or "").lower()
+                    if inherited_bus:
+                        target["inheritedOutputBusIds"].add(inherited_bus)
 
     output: dict[str, dict[str, Any]] = {}
     for marker, row in by_marker.items():
         paths = sorted(row["busPaths"])
+        inherited_paths = sorted(row["inheritedBusPaths"])
         direct_effects = sorted(
             row["directEffects"].values(),
             key=lambda value: (
@@ -658,6 +679,10 @@ def _media_post_process_routes(
             "postProcessBusPaths": [list(path) for path in paths[:32]],
             "postProcessBusPathsTruncated": len(paths) > 32,
             "postProcessOutputBusIds": sorted(row["outputBusIds"]),
+            "postProcessInheritedBusPathCount": len(inherited_paths),
+            "postProcessInheritedBusPaths": [list(path) for path in inherited_paths[:32]],
+            "postProcessInheritedBusPathsTruncated": len(inherited_paths) > 32,
+            "postProcessInheritedOutputBusIds": sorted(row["inheritedOutputBusIds"]),
             "postProcessEffectBusIds": sorted(row["effectBusIds"]),
             "postProcessUnresolvedBusProcessingIds": sorted(row["unresolvedBusIds"]),
             "postProcessSelectionStatuses": sorted(row["selectionStatuses"]),
@@ -801,7 +826,12 @@ def annotate_media_post_process_effect_chains(
 
         # The path list is already deterministic and serialized leaf-to-root;
         # preserve that order and the slot order inside each Bus definition.
-        for path_index, raw_path in enumerate(media.get("postProcessBusPaths") or ()):
+        effective_bus_paths = (
+            media.get("postProcessBusPaths")
+            or media.get("postProcessInheritedBusPaths")
+            or ()
+        )
+        for path_index, raw_path in enumerate(effective_bus_paths):
             if not isinstance(raw_path, (list, tuple)):
                 continue
             for path_depth, raw_bus_id in enumerate(raw_path):
@@ -1426,6 +1456,24 @@ def build_media_rows(
         route = post_process_routes.get(reverse_key)
         if route:
             compact.update(route)
+            if (
+                str(compact.get("audioCategory") or "unknown") == "unknown"
+                and not compact.get("semanticCategory")
+            ):
+                bus_categories = {
+                    cat
+                    for path in (
+                        (route.get("postProcessBusPaths") or [])
+                        + (route.get("postProcessInheritedBusPaths") or [])
+                    )
+                    for cat in (hirc_v150.hirc_bus_path_category(path),)
+                    if cat
+                }
+                if len(bus_categories) == 1:
+                    compact["semanticCategory"] = next(iter(bus_categories))
+                    compact["semanticCategoryEvidence"] = (
+                        "exactSameBankWwiseOutputBusAncestry"
+                    )
         try:
             media_id = int(compact.get("mediaId") or compact.get("id"))
         except (TypeError, ValueError):

@@ -218,6 +218,48 @@ def annotate_shared_wwise_media_leaves(events: list[dict[str, Any]]) -> int:
     return annotated
 
 
+def annotate_same_bank_wwise_output_bus_categories(events: list[dict[str, Any]]) -> int:
+    """Assign broad output categories from unambiguous same-bank Wwise bus ancestry.
+
+    Every shipped Sound/Container object routes through either an explicit
+    ``overrideBusId`` or its same-bank ``DirectParentID`` Actor-Mixer ancestor's
+    ``overrideBusId``. When all resolved output/inherited bus paths on an
+    unclassified Event agree on one non-unknown ``CAkBus`` category, the broad
+    output category is established without claiming caller, trigger, or runtime
+    placement knowledge.
+    """
+    from scripts.webui.audio.semantics import hirc_v150
+
+    annotated = 0
+    for event in events:
+        if not isinstance(event, dict) or event.get("category") != "unknown":
+            continue
+        bus_categories: set[str] = set()
+        for evidence in event.get("evidence") or ():
+            if not isinstance(evidence, dict):
+                continue
+            post_process = evidence.get("postProcessSummary") or {}
+            if not isinstance(post_process, dict):
+                continue
+            for key in ("outputBuses", "inheritedOutputBuses"):
+                for bus in post_process.get(key) or ():
+                    if not isinstance(bus, dict):
+                        continue
+                    bus_cat = str(bus.get("busPathCategory") or "").strip()
+                    if not bus_cat:
+                        path_hexes = bus.get("busPathIdHexes") or (
+                            [bus.get("busIdHex")] if bus.get("busIdHex") else []
+                        )
+                        bus_cat = hirc_v150.hirc_bus_path_category(path_hexes)
+                    if bus_cat:
+                        bus_categories.add(bus_cat)
+        if len(bus_categories) == 1:
+            event["category"] = next(iter(bus_categories))
+            event["categoryEvidence"] = "exactSameBankWwiseOutputBusAncestry"
+            annotated += 1
+    return annotated
+
+
 def annotate_media_playback_locations(
     media: list[dict[str, Any]],
     events: list[dict[str, Any]],

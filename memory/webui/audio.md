@@ -25,9 +25,14 @@ to CPU-count decode workers or a separate header thread pool.
    overlay/fallback and decodes lossless FLAC directly.
 2. `scripts.webui.audio.build_audio` owns decode, Wwise bank indexing,
    Event-to-media traversal, Story relinking and Gameplay sound sidecars. Known
-   HIRC Event categories are resolved before decode, so media land in their
-   final category folders; its module docstring holds the layout and cache
-   rules.
+   HIRC Event categories are resolved before decode, and post-HIRC indexing
+   promotes exact recovered Event aliases, resolves unambiguous Wwise media
+   categories (including `wwise/control/` and unanimous same-bank Actor-Mixer
+   `DirectParentID` -> `overrideBusId` -> `CAkBus` ancestry while keeping
+   mixed-category shared leaves in `wwise/unknown/`), and relocates exact
+   cross-language `AudioDialog` External Source files out of
+   `shared/wwise/unknown/` into `shared/voice/<lang>/...` under occurrence keys;
+   its module docstring holds the layout and cache rules.
 3. The same command runs the internal semantic orchestrator
    (`build_audio_semantics.py`), whose reusable evidence owners live under
    `scripts/webui/audio/semantics/`.
@@ -281,6 +286,7 @@ The frontend renders these tokens verbatim (listed in the header comment of
 | grammar-hash-preimage name | caller, trigger, execution, branch or audibility; only the owner and category its spelling encodes |
 | authored-payload-literal name | a consumer, trigger or playback location: the spelling is exact, the holding field is unidentified |
 | `noExplicitOutputBusSerialized` | default or parent routing, silence, or an effect-free path |
+| `exactSameBankWwiseOutputBusAncestry` / `postProcessInheritedBusPaths` | caller, trigger, Event name, cross-bank parent override or runtime bus selection; proves only same-bank `DirectParentID` -> `overrideBusId` -> `CAkBus` routing category |
 | `ownerKind=npc` | a single owner for a mixed Event (the NPC stays on occurrence/Clip evidence) |
 | namespace and native-response groups | speaker choice, Wwise selection or playback location; shared media list every owner |
 | AudioCue AST | condition truth, variable value, handler dispatch, cue execution, branch selection |

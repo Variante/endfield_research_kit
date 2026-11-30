@@ -79,6 +79,55 @@ def _current_audio_maps(fields: dict[str, Any]) -> tuple[dict[str, Any] | None, 
     return _current_action_map_audio(root) if root is not None else None, embedded
 
 
+_NATIVE_SKIPS: dict[str, dict[str, Any]] = {}
+
+
+def _selected_native_skip(*, gameassembly: Path, metadata: Path) -> dict[str, Any] | None:
+    """Return the recorded skip when the reviewed owner pins another build."""
+    import os
+    import sys
+    from scripts.common import REQUIRE_NATIVE_EVIDENCE_ENV
+    from scripts.game_data.memorypack.levelscript_current_source import (
+        CurrentLevelScriptSourceError,
+        _reviewed_native_identity,
+    )
+
+    key = f"{Path(gameassembly).resolve()}|{Path(metadata).resolve()}"
+    if key in _NATIVE_SKIPS:
+        return _NATIVE_SKIPS[key]
+    try:
+        _reviewed_native_identity(gameassembly=gameassembly, metadata=metadata)
+    except CurrentLevelScriptSourceError as error:
+        diagnostic = getattr(error, "diagnostic", {}) or {}
+        actual = diagnostic.get("actual") if isinstance(diagnostic.get("actual"), dict) else {}
+        status = actual.get("status")
+        if (
+            diagnostic.get("gate") != "selected-native-preflight"
+            or status not in ("mismatched", "missing")
+            or os.environ.get(REQUIRE_NATIVE_EVIDENCE_ENV)
+        ):
+            raise
+        skip = dict(
+            status="skipped_native_build",
+            validator="levelscriptCurrentOwnerSource",
+            gate="selected-native-preflight",
+            nativeStatus=status,
+            detail=str(actual.get("detail") or "")[:600],
+            gameAssembly=str(Path(gameassembly).resolve()),
+            metadata=str(Path(metadata).resolve()),
+        )
+        _NATIVE_SKIPS[key] = skip
+        print(
+            f"[audio:interactive] skipped LevelScript-derived interactive projections: "
+            f"reviewed owner contract does not match the selected build ({status}); "
+            f"set {REQUIRE_NATIVE_EVIDENCE_ENV}=1 to fail instead",
+            file=sys.stderr,
+            flush=True,
+        )
+        return skip
+    return None
+
+
 def collect_interactive_component_contexts(
     export_root: Path,
     *,
@@ -99,7 +148,18 @@ def collect_interactive_component_contexts(
     """
 
     if decoder is None and _current_reader is None and ExportLayout(export_root).layout_file.is_file():
+        from scripts.common import resolve_installed_native_inputs
         from scripts.game_data.memorypack.interactive_current_source import complete_interactive_reader
+
+        layout = ExportLayout(export_root)
+        if game_root is None:
+            gameassembly, metadata = resolve_installed_native_inputs(
+                export_summary_path=layout.root / "meta/extraction/summary.json")
+        else:
+            gameassembly = Path(game_root).resolve().parent / "GameAssembly.dll"
+            metadata = Path(game_root).resolve() / "il2cpp_data/Metadata/global-metadata.dat"
+        if _selected_native_skip(gameassembly=gameassembly, metadata=metadata) is not None:
+            return {}
 
         def build() -> dict[str, list[dict[str, Any]]]:
             with complete_interactive_reader(export_root, game_root=game_root) as current_reader:
@@ -112,16 +172,8 @@ def collect_interactive_component_contexts(
             return build()
         # The reader raises on any refused owner, so every returned value is a
         # complete scan and may be stored.
-        from scripts.common import resolve_installed_native_inputs
         from scripts.webui.story import owner_projection_store
 
-        layout = ExportLayout(export_root)
-        if game_root is None:
-            gameassembly, metadata = resolve_installed_native_inputs(
-                export_summary_path=layout.root / "meta/extraction/summary.json")
-        else:
-            gameassembly = Path(game_root).resolve().parent / "GameAssembly.dll"
-            metadata = Path(game_root).resolve() / "il2cpp_data/Metadata/global-metadata.dat"
         evidence = layout.evidence_dir / "animestudio"
         return owner_projection_store.reuse_or_build(
             "audio-interactive-components", json_root=layout.json_dir,
