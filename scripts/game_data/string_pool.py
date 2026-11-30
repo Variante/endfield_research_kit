@@ -187,3 +187,50 @@ def export_string_pool(json_dir: Path) -> StringPool | None:
     """
     root = Path(json_dir) / "StringPool"
     return StringPool(root) if root.is_dir() else None
+
+
+def differs_only_by_pool_renumbering(
+    old: bytes, new: bytes, old_pool: StringPool | None, new_pool: StringPool | None
+) -> bool:
+    """True when two payloads differ only in pool indices that name the same string.
+
+    A client build that rebuilds ``StringPool`` reassigns indices, so a pooled
+    payload whose content is unchanged still changes bytes wherever it stores a
+    renumbered index. This holds exactly when both payloads have the same
+    length and every differing byte lies inside one 4-byte little-endian
+    window whose old value resolves in ``old_pool`` and new value resolves in
+    ``new_pool`` to the same string. Windows never overlap. It is a byte-level
+    test, not a reader claim: it does not prove which fields are pooled, only
+    that no changed byte carries anything except an equal pooled string.
+    Identical payloads, a missing pool, or any other change return ``False``.
+    """
+
+    if old_pool is None or new_pool is None or len(old) != len(new) or old == new:
+        return False
+    old_count, new_count = len(old_pool), len(new_pool)
+    size = len(old)
+    covered = 0  # first byte not yet inside an accepted window
+    index = 0
+    while index < size:
+        if index < covered or old[index] == new[index]:
+            # Skip equal regions a block at a time; a byte loop is slow on
+            # multi-megabyte payloads.
+            index += 1
+            while index + 4096 <= size and old[index:index + 4096] == new[index:index + 4096]:
+                index += 4096
+            continue
+        # The first differing byte of a window is one of its four bytes.
+        for start in range(max(covered, index - 3), index + 1):
+            if start + 4 > size:
+                return False  # a changed byte with no room for an index
+            (old_value,) = struct.unpack_from("<I", old, start)
+            (new_value,) = struct.unpack_from("<I", new, start)
+            if old_value >= old_count or new_value >= new_count:
+                continue
+            if old_pool.resolve(old_value) == new_pool.resolve(new_value):
+                covered = start + 4
+                break
+        else:
+            return False
+        index = covered
+    return True

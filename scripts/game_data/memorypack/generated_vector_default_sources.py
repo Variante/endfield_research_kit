@@ -53,6 +53,78 @@ def value_program(data, entry):
                 allNonvolatileRegistersUnchanged=True, physicalFunctionExtentProved=False)
 
 
+def constructor_program_current(regions, entry, barrier, *, base_slot, cache_slot, base_ctor):
+    """Current codegen: RBX wrapper receiver, inline broadcast-Single Vector3
+    default, two barriered holder stores (RAX and R9) and two inline same-class
+    assignability predicates."""
+    from scripts.game_data.memorypack import generated_lifecycle_sources as lifecycle
+    need('independent-base-constructor-and-holder-domain', type(base_ctor) is int and base_ctor > 0
+         and 16 <= base_slot < cache_slot < 128)
+    b, c = bytes((base_slot,)).hex(), bytes((cache_slot,)).hex()
+    g = BytesPath(regions, entry)
+    g.take('4053', '4883ec20')
+    flag = lifecycle._direct_flag(g, '803d')
+    g.take('488bd9')
+    lifecycle._initialized(g)
+    site = g.at
+    ancestor = dict(site=site, cell=g.relative('488b0d'))
+    g.take('83b9e000000000')
+    lifecycle._initialized(g)
+    g.take('33d2', '488bcb')
+    g.call(base_ctor)
+    site = g.at
+    allocation = dict(site=site, cell=g.relative('488b0d'))
+    allocator = g.relative('e8')
+    g.take('4c8bc8', '4885c0')
+    lifecycle._nonnull(g)
+    constant = g.relative('f30f1015')
+    g.take('4889742430', '48897c2438', '0f28c2', '488d4b'+c, '0f14c2', 'f20f1140')
+    field = int.from_bytes(g.read(1), 'little', signed=True)
+    g.take('f30f1150')
+    last = int.from_bytes(g.read(1), 'little', signed=True)
+    need('same-Original-three-lane-field', 16 <= field <= 119 and last == field+8)
+    g.take('488943'+c)
+    g.call(barrier)
+    g.take('488d4b'+b, '4c894b'+b)
+    g.call(barrier)
+    g.take('488b7b'+b)
+    usages, predicates, calls = [], [], []
+    site = g.at
+    usages.append(dict(site=site, cell=g.relative('488b35')))
+    g.take('4885ff')
+    lifecycle._nonnull(g)
+    for index in range(2):
+        if index:
+            site = g.at
+            usages.append(dict(site=site, cell=g.relative('488b35')))
+        g.take('488b0f', '488bd6')
+        calls.append(g.at)
+        predicates.append(g.relative('e8'))
+        g.take('84c0')
+        lifecycle._nonnull(g)
+        if not index:
+            g.take('48897b'+c)
+    need('same-current-allocation-and-both-predicates', len(set(predicates)) == 1 and all(u['cell'] == allocation['cell'] for u in usages))
+    g.take('488d4b'+c, '488b742430', '488b7c2438', '4883c420', '5b')
+    need('same-restored-tail-barrier', g.relative('e9') == barrier)
+    return dict(selectedBytes=g.seen, initializedFlag=flag, constructor=True,
+                allocation=allocation, allocationTarget=allocator, baseClassUsage=ancestor, baseReady=None,
+                baseConstructorTarget=base_ctor, instanceSetter=None,
+                inlineHolderWrites=[dict(offset=o,bytes=8,sameAllocatedReference=True) for o in (cache_slot,base_slot)],
+                strictCast=None,
+                inlineStrictCasts=dict(predicateTarget=predicates[0], predicateCalls=calls,
+                    sameBaseReferenceCached=True, successfulPredicateConditional=True,
+                    runtimePredicateOutcomeObserved=False, referenceRegister='rdi', classRegister='rsi',
+                    entryRspRestored=True, nonvolatilesRestored=['rbx', 'rsi', 'rdi']),
+                classUsages=usages, baseHolderOffset=base_slot, typedCacheOffset=cache_slot,
+                originalConstructorCalled=False, originalConstructorTarget=None,
+                originalConstructorEffectsProved=False, disabledBarrierPreservesR9Required=True,
+                normalReturnViaBarrier=True,
+                vectorDefaultInitialization=dict(mode='inline-broadcast-Single', constantAddress=constant,
+                    fieldOffset=field, bytes=12, storedSlices=[[0,8],[8,4]], everySingleBitPreserved=True),
+                entryRspRestored=True, nonvolatileRegistersRestored=['rbx','rsi','rdi'])
+
+
 def constructor_program(regions, entry, barrier, *, base_slot, cache_slot, base_ctor):
     """Typed allocation, inline Vector3 defaults, two whole holders and tail."""
     from scripts.game_data.memorypack import generated_lifecycle_sources as lifecycle
@@ -60,6 +132,8 @@ def constructor_program(regions, entry, barrier, *, base_slot, cache_slot, base_
          and 16 <= base_slot < cache_slot < 128)
     b, c = bytes((base_slot,)).hex(), bytes((cache_slot,)).hex()
     g = BytesPath(regions, entry)
+    if bytes(g.bytes.get(entry+i, 0) for i in range(2)) == b'\x40\x53':
+        return constructor_program_current(regions, entry, barrier, base_slot=base_slot, cache_slot=cache_slot, base_ctor=base_ctor)
     g.take('4057', '4883ec20')
     flag = lifecycle._direct_flag(g, '803d')
     g.take('488bf9')
@@ -301,3 +375,106 @@ def bind_initialization(image,pins,original_type,program,barrier):
     return dict(originalConstructor=original,valueHelper=helper,currentCollector=collector,
                 identicalNominalDefaultBits=True,wrapperFactorySourceSelected=True,
                 initializedSourceRuntimeOutcomeObserved=False,wireGrammarAdmitted=False)
+
+
+def yz_vector_scalar_leaf_program(data, entry):
+    """Zero-X plus two RIP-Single loads into a Vector3 field, followed by RCX scalar defaults."""
+    from scripts.game_data.memorypack.generated_lifecycle_sources import original_leaf_program
+    need('bounded-yz-leaf', type(data) is bytes and 32 < len(data) <= 128 and type(entry) is int)
+    g = BytesPath([(entry, data)], entry)
+    y_site = g.at; y_addr = g.relative('f30f100d')
+    g.take('0f57c0')
+    z_site = g.at; z_addr = g.relative('f30f1015')
+    g.take('0f14c1', 'f20f1141')
+    offset = int.from_bytes(g.read(1), 'little', signed=True)
+    g.take('f30f1151')
+    last = int.from_bytes(g.read(1), 'little', signed=True)
+    need('contiguous-yz-vector3-lanes', 16 <= offset <= 119 and last == offset + 8, (offset, last))
+    prefix_bytes = g.at - entry
+    scalar_tail = original_leaf_program(data[prefix_bytes:], g.at)
+    need('yz-leaf-direct-return', scalar_tail['normalReturn'] is True and scalar_tail.get('tailTargetVa') is None)
+    vec_span = set(range(offset, offset + 12))
+    for store in scalar_tail['stores']:
+        need('disjoint-yz-vector-and-scalar-store',
+             not (vec_span & set(range(store['offset'], store['offset'] + store['bytes']))), store)
+    return dict(selectedBytes=g.seen + scalar_tail['selectedBytes'],
+                programBytes=prefix_bytes + scalar_tail['programBytes'],
+                yConstantInstructionVa=y_site, yConstantAddress=y_addr,
+                zConstantInstructionVa=z_site, zConstantAddress=z_addr,
+                fieldOffset=offset, managedFieldBytes=12,
+                storedFieldSlices=[[0, 8], [8, 4]], xZeroed=True,
+                scalarStores=scalar_tail['stores'], callFree=True, normalReturn=True,
+                sameReceiverRcx=True, stackUnchanged=True,
+                allNonvolatileRegistersUnchanged=True,
+                volatileVectorWrites=['xmm0', 'xmm1', 'xmm2'], physicalFunctionExtentProved=False)
+
+
+def derive_yz_vector_scalar_leaf(image, pins, *, original_type):
+    """Freshly bind a zero-X/RIP-YZ Vector3 plus scalar-default constructor leaf."""
+    from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
+    from scripts.game_data.il2cpp.reference_layouts import NativeReferenceContext
+    from scripts.game_data.memorypack import scalar_param_native as scalar
+    from scripts.game_data.memorypack.generated_vector_member_sources import layout
+    _publication_gate(image, pins)
+    ctx = NativeReferenceContext(image)
+    md, base = image.metadata, image.pe.image_base
+    choices = image.named_type_definitions.get(original_type, ())
+    need('one-current-original-definition', len(choices) == 1)
+    owner = choices[0]
+    need('current-nongeneric-reference-original', not ctx.is_value_type(original_type) and owner.generic_container_index < 0)
+    methods = [m for m in md.methods_for(owner) if md.string(m.name_index) == '.ctor' and m.parameter_count == 0]
+    need('one-metadata-owned-zero-argument-constructor', len(methods) == 1)
+    method = methods[0]
+    scalar.owned_method_abi(image, ctx, method.index, owner.index, ('void', 1, False), [], LABEL+'.yzConstructor')
+    need('nongeneric-constructor', method.generic_container_index < 0)
+    entry = image.method_pointer_va(method)
+    data = image.pe.bytes_at_va(entry, 128)
+    program = yz_vector_scalar_leaf_program(data, entry)
+    kinds = {'bool': (2, 1), 'byte': (5, 1), 'sbyte': (4, 1), 'short': (6, 2), 'ushort': (7, 2),
+             'int': (8, 4), 'uint': (9, 4), 'long': (10, 8), 'ulong': (11, 8), 'float': (12, 4), 'double': (13, 8)}
+    vec_fields = []
+    scalar_fields = []
+    for typename in _ancestry(ctx, original_type):
+        for field in md.fields_for(ctx.index.types[typename]):
+            if ctx.field_attributes(field.type_index) & 16:
+                continue
+            name = md.string(field.name_index)
+            fact = ctx.field(typename+'::'+name)
+            declared = ctx.type_name(field.type_index)
+            if fact[2] == program['fieldOffset']:
+                need('exact-nominal-Vector3-field', fact[1] == TYPE, fact)
+                scalar.ordinary(image, ctx.type_pointer(field.type_index), 17, LABEL+'.yzField')
+                vec_fields.append(fact)
+            elif declared in kinds:
+                scalar.ordinary(image, ctx.type_pointer(field.type_index), kinds[declared][0], LABEL+'.yzScalarField')
+                scalar_fields.append(dict(owner=typename, name=name, typeName=declared, offset=fact[2], bytes=kinds[declared][1]))
+    need('one-current-owned-yz-Vector3-field', len(vec_fields) == 1, vec_fields)
+    joined_scalars = []
+    for store in program['scalarStores']:
+        owners = []
+        for off in range(store['offset'], store['offset'] + store['bytes']):
+            matches = [f for f in scalar_fields if f['offset'] <= off < f['offset'] + f['bytes']]
+            need('yz-leaf-byte-owned-by-one-scalar-field', len(matches) == 1, (store, off, matches))
+            if matches[0] not in owners:
+                owners.append(matches[0])
+        joined_scalars.append(dict(**store, fields=owners))
+    nominal = layout(image, ctx, TYPE)
+    need('aligned-yz-constants', program['yConstantAddress'] % 4 == 0 and program['zConstantAddress'] % 4 == 0)
+    y_bytes = image.pe.bytes_at_va(program['yConstantAddress'], 4)
+    z_bytes = image.pe.bytes_at_va(program['zConstantAddress'], 4)
+    length = program['programBytes']
+    _publication_gate(image, pins)
+    return dict(schema='endfield.generated-yz-vector-scalar-leaf.v1', status='validated', nativeInputs=dict(pins),
+                originalType=original_type, method=[method.index, original_type, '.ctor', entry-base],
+                program=program, vectorField=vec_fields[0], layout=nominal,
+                constantFieldStores=joined_scalars,
+                codeWindows=[dict(startRva=entry-base, endRva=entry-base+length,
+                                  sha256=hashlib.sha256(data[:length]).hexdigest().upper(),
+                                  boundary='complete reachable call-free original-constructor entry program; physical extent unproved')],
+                yConstantData=dict(startRva=program['yConstantAddress']-base, endRva=program['yConstantAddress']-base+4,
+                                   hex=y_bytes.hex().upper()),
+                zConstantData=dict(startRva=program['zConstantAddress']-base, endRva=program['zConstantAddress']-base+4,
+                                   hex=z_bytes.hex().upper()),
+                storedVectorHex='00000000' + y_bytes.hex().upper() + z_bytes.hex().upper(),
+                completeReachableEntryProgramProved=True, physicalFunctionExtentProved=False,
+                constructorInvocationObserved=False, wireGrammarAdmitted=False)

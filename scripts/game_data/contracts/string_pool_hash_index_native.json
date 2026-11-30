@@ -2,9 +2,9 @@
   "schema": "endfield.string-pool-hash-index-native.v1",
   "status": "reviewed",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "header": {
     "magic": "SHPI",
@@ -105,10 +105,10 @@
   "methods": [
     {
       "method": [
-        357581,
+        296408,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec",
         "ReadHashIndex",
-        93717360
+        97267408
       ],
       "parameters": [
         "System.IO.Stream"
@@ -116,19 +116,49 @@
       "returned": "Beyond.UniqueStringPool.StringPoolHashIndexCodec+HashIndex",
       "codeWindows": [
         {
-          "startRva": 93717360,
-          "endRva": 93718996,
-          "sha256": "A9E0A8981111E8A9FB6D839D2F9BD64FD43A09F61A7B7F20A4B9067292490998",
+          "startRva": 97267408,
+          "endRva": 97267492,
+          "sha256": "17826FE793CC10FF2DDEAC7945F9EFDD51B44BAC16BBFCBA9F5589BDC43B8E05",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 97267492,
+          "endRva": 97267662,
+          "sha256": "298DD0C7AC6F62F6EECC0F06F278155CF0569E36C6D026DC031A7B63EBC7E4C5",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 97267662,
+          "endRva": 97267680,
+          "sha256": "C07B8C19F86579D3843C1CEA0C451A9B75590F75BC7784E16B34CDE6C6378A6B",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 107778686,
+          "endRva": 107778752,
+          "sha256": "8090267738F2A34B98E7BFD4A7559D1FA7827AE255ED2489836FA68BD7E40C4F",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 107778752,
+          "endRva": 107779030,
+          "sha256": "629C6848991E0F6960E201054C9FB343ABBB9D48087DCAF25E48F7CCF1ED8C9C",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 107779030,
+          "endRva": 107779052,
+          "sha256": "13A04745ECE480F9E47C96675C425AFFF02D46A01298FD9F0C664C13530B56BE",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]
     },
     {
       "method": [
-        357586,
+        296413,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec",
         "_ReadHashIndex",
-        41020752
+        69236992
       ],
       "parameters": [
         "System.IO.Stream",
@@ -137,19 +167,49 @@
       "returned": "Beyond.UniqueStringPool.StringPoolHashIndexCodec+HashIndex",
       "codeWindows": [
         {
-          "startRva": 41020752,
-          "endRva": 41024904,
-          "sha256": "729F5AF6B16AFA13F4F70F78B8426E2CBCC0CEF57CD07E0520D672307C420D20",
+          "startRva": 69236992,
+          "endRva": 69237102,
+          "sha256": "4639E63E939332854B13A4DAF830E61B2A1F407BC4C52C80AC997CB96E1D177A",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 69237102,
+          "endRva": 69238496,
+          "sha256": "96FE5633843AF664519042DFA66F6FCD37A2AD3EE39D28CD81B31E205A8A68D0",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 69238496,
+          "endRva": 69238510,
+          "sha256": "461EB6E7900F15CA74CD26F0E509DBBD7130DEF075E82CC4D793C94F2924E9C6",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 69238510,
+          "endRva": 69240041,
+          "sha256": "FB8D13C4CA15BA8AAB0DB4B857670F06381EA4EBBAD96FCB717E51B1BBFF4BAA",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 104013798,
+          "endRva": 104013869,
+          "sha256": "904A0C0DE2BC5E3E5AF4AB1380437A0C2A9F58BCC44A37A538379B200A68EE50",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 104013869,
+          "endRva": 104014858,
+          "sha256": "6F32CF86D40208418C999CFFD16EA391EE1B64FBCB3F1164984F1B507E061B13",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]
     },
     {
       "method": [
-        357589,
+        296416,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec",
         "_ReadUInt32",
-        93719104
+        84930608
       ],
       "parameters": [
         "byte[]",
@@ -158,19 +218,25 @@
       "returned": "uint",
       "codeWindows": [
         {
-          "startRva": 93719104,
-          "endRva": 93719145,
-          "sha256": "E116F7A0071E8EECD870A176CC010CBC9B530726D3715BE0F0AF0F4EDE8DC073",
+          "startRva": 84930608,
+          "endRva": 84930743,
+          "sha256": "8038A7E6C4EAF43D8585BC52880D40B5AC3638386A697665B2A57A41F097654A",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 106496124,
+          "endRva": 106496211,
+          "sha256": "9BD16DFCC9601A21D00932A7E0AFAA70D4A3F0E2104295E27E6B75E5A3F6B920",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]
     },
     {
       "method": [
-        357590,
+        296417,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec",
         "_ReadUInt64",
-        93719008
+        84930512
       ],
       "parameters": [
         "byte[]",
@@ -179,19 +245,37 @@
       "returned": "ulong",
       "codeWindows": [
         {
-          "startRva": 93719008,
-          "endRva": 93719100,
-          "sha256": "628AFB8BE336CD4F559D2C7D937081A61D519052A92848BE685942CE3606A1D8",
+          "startRva": 84930512,
+          "endRva": 84930553,
+          "sha256": "7ED628EED31FF0DC6DBD74D192BD3CBB31AFED7AC68B99259B966C7697A39412",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 84930553,
+          "endRva": 84930596,
+          "sha256": "FCD27A4EF36E228E2143EC48C8E9ED9D2C3FDE20E9159C04DFFD46D3633991FB",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 84930596,
+          "endRva": 84930607,
+          "sha256": "58AB97A7530A732B42D19C06EEF40E7A345C0EE0B50717C1D0EFFFE844D83631",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 106496084,
+          "endRva": 106496124,
+          "sha256": "095F21903FE73F934271C81887647834741F85B9738447D781FC822A8947E513",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]
     },
     {
       "method": [
-        357594,
+        296421,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec",
         "_ReadExact",
-        93719296
+        69236256
       ],
       "parameters": [
         "System.IO.Stream",
@@ -202,19 +286,49 @@
       "returned": "void",
       "codeWindows": [
         {
-          "startRva": 93719296,
-          "endRva": 93720589,
-          "sha256": "823D37173738450C725E45AA6F680CED82FE3C51FA33269C55F2284E0BE0AAB7",
+          "startRva": 69236256,
+          "endRva": 69236310,
+          "sha256": "B6E4842A4A20165E68724A96C3EE8AF7C46D3A6E94B9DCFA75C92AA55638D75C",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 69236310,
+          "endRva": 69236460,
+          "sha256": "4F6D7F70639CB6F730E557176D802C15AD4A113CB303CE27F93B17D6FB7ACE13",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 69236460,
+          "endRva": 69236471,
+          "sha256": "42AD6D3BA0BC51204017CF10A222A196DF915DFA2E2C293D5138EC7E13C2DD1C",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 69236471,
+          "endRva": 69236990,
+          "sha256": "4B78A06289C34D02ADFAD70C2088E0C473674143F7AD3A2318B23B3FA4D5CFE4",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 104013530,
+          "endRva": 104013588,
+          "sha256": "05F7B4EE7163DD9D18F0A86DA16614552ED05C0F5CFD224D1EB0BA4ADB2B555C",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 104013588,
+          "endRva": 104013798,
+          "sha256": "877C0DE7901B58A7B987701F3E0C010EBC5F48158440850C2367AA8AAFA9C7B4",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]
     },
     {
       "method": [
-        357576,
+        296403,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec",
         "ComputeHash64",
-        84354224
+        126608684
       ],
       "parameters": [
         "string",
@@ -223,19 +337,19 @@
       "returned": "ulong",
       "codeWindows": [
         {
-          "startRva": 84354224,
-          "endRva": 84354348,
-          "sha256": "0F9CF1CADD0019B6AC375889F6D2A639852192A717C12F77286E6661AA4AC6E2",
+          "startRva": 126608684,
+          "endRva": 126608828,
+          "sha256": "EA8F2D175C82AD6DBF9BF2DE0253FF4911CCC240FBC91A0FC0DEAEA6D08C9F24",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]
     },
     {
       "method": [
-        357577,
+        296404,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec",
         "_ComputeHashPair",
-        41020544
+        69084080
       ],
       "parameters": [
         "string",
@@ -247,19 +361,25 @@
       "returned": "void",
       "codeWindows": [
         {
-          "startRva": 41020544,
-          "endRva": 41020751,
-          "sha256": "BC987088476B710BE382006C125577CFB00D18855DEB339C1F92D1FBABDD5FEE",
+          "startRva": 69084080,
+          "endRva": 69084228,
+          "sha256": "24D97BF43FBB28897617908414D6D26E1C7C4CA0FEBF89CEDE3FD7A576268D66",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 103988722,
+          "endRva": 103988787,
+          "sha256": "BED781C7D0AB515AB412B2BFEF5AF25D1DD49F265818D1F12C84413377D4B548",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]
     },
     {
       "method": [
-        357578,
+        296405,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec",
         "_ComputeFingerprint",
-        41020464
+        67677392
       ],
       "parameters": [
         "ulong",
@@ -268,19 +388,25 @@
       "returned": "uint",
       "codeWindows": [
         {
-          "startRva": 41020464,
-          "endRva": 41020544,
-          "sha256": "E3FAFD9492AFC01EFCF77DECAB4E1E78C0959B9DCED74B6192F892C0431651FA",
+          "startRva": 67677392,
+          "endRva": 67677445,
+          "sha256": "B848A7D5AC50394CB7A9F4F4183ABD1A2FBEBEE5CA8A440E691842BFB4D8167D",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 103770254,
+          "endRva": 103770294,
+          "sha256": "061C1699438585127C6A0EC67909098A32129B50240D08F7F80478DE8F813060",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]
     },
     {
       "method": [
-        357601,
+        296428,
         "Beyond.UniqueStringPool.StringPoolHashIndexCodec+HashIndex",
         "_TryFindIndexChd",
-        40955536
+        67676496
       ],
       "parameters": [
         "string",
@@ -291,9 +417,45 @@
       "returned": "bool",
       "codeWindows": [
         {
-          "startRva": 40955536,
-          "endRva": 40956432,
-          "sha256": "0A94B9E0E296613E98D503D9E54B00D3C1577454D972E45CECAF9E25C710DB12",
+          "startRva": 67676496,
+          "endRva": 67676618,
+          "sha256": "F5FBE71C6258DF2A034ABD634BAC2D944470B6E7A8502D4A654BCED825C7F41D",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 67676618,
+          "endRva": 67676926,
+          "sha256": "3A3BD5719C233682F2E83727E182346036FED2A23A90D1FFAB5DDD7CDA90C7BA",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 67676926,
+          "endRva": 67676989,
+          "sha256": "448894260CC808F0BD2DDDCD127E67C3D4BF52D1E8FABCF0B8830BF1712059D0",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 67676989,
+          "endRva": 67677093,
+          "sha256": "A9CE0B4DA994B0993A4E48F84C73F26E06CCA0CAD08F2E8FEA5606CA45F972EB",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 67677093,
+          "endRva": 67677132,
+          "sha256": "2EE78EC20021CCF1B01862E6BC6EC6DDA79222DEB36A046EDE2133642734598C",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 67677132,
+          "endRva": 67677368,
+          "sha256": "E9BCB9024BEFC0FC7F56B68772A1D4CD564E2740D9E26018E7A1F3D720A6F43E",
+          "boundary": "reviewed selected method window; no whole-method or runtime claim"
+        },
+        {
+          "startRva": 67677368,
+          "endRva": 67677392,
+          "sha256": "1E45301960DB9E0ED7EC0BF7F301F4842EFE83B86F1299C04AD8FCEB98B4D4E3",
           "boundary": "reviewed selected method window; no whole-method or runtime claim"
         }
       ]

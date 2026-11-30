@@ -83,6 +83,47 @@ def initializer_program(regions,entry,*,cold):
         oneRecursiveLevelReleased=True,entryRspRestored=True,nonvolatilesRestored=['rbx','rdi'])
 
 
+def initializer_wrapper_program(regions,entry):
+    """Current codegen: the initializer entry saves the MethodInfo, calls the body, returns the MethodInfo."""
+    g=BytesPath(regions,entry);g.take('4053','4883ec20','488bd9');body=g.relative('e8')
+    g.take('488bc3','4883c420','5b','c3')
+    return dict(selectedBytes=g.seen,entry=entry,actualInitializerBody=body,bodyArguments=dict(rcx='unchanged incoming MethodInfo'),
+        bodyReturnDiscarded=True,returnsSameIncomingMethodInfo=True,entryRspRestored=True,nonvolatilesRestored=['rbx'])
+
+
+def initializer_body_program_current(regions,entry,*,cold):
+    """Current codegen body: MethodInfo in rdi, current-owner mutex path, context returned in rax.
+
+    Only the path where the current thread already owns the recursive mutex
+    is selected, as for the legacy body. Depth-1 release now clears the owner
+    and calls an unlock helper; that path is not selected (positive depth >1
+    required), matching the legacy decrement-only selection.
+    """
+    need('literal-initializer-context-path',type(cold)is bool)
+    g=BytesPath(regions,entry);g.take('48895c2410','57','4883ec20','488bf9')
+    mutex=g.relative('488d05');g.take('4889442430');thread=g.relative('ff15');g.take('488bd8')
+    owner=g.relative('488b15');g.take('483bc2');g.branch('74',True,1);depth=g.relative('ff05')
+    g.take('48837f3800');g.branch('74',cold,1)
+    context=None
+    if cold:
+        g.take('488b4740','4c8d4008','488b10','488b4a20','4c8d4c2430','8b5248','488b09')
+        context=g.relative('e8');g.take('488bd8','48894738')
+    else:g.take('488b5f38');g.jump('eb',1)
+    g.take('488b4c2430','83795000');g.branch('7e',False,1)
+    g.take('83795001');g.branch('75',True,1);g.take('ff4950')
+    g.take('488bc3','488b5c2438','4883c420','5f','c3')
+    need('same-mutex-depth-cell',depth==mutex+0x50)
+    return dict(selectedBytes=g.seen,entry=entry,cold=cold,codegen='current',mutexAddress=mutex,currentThreadIatCell=thread,
+        ownerCell=owner,recursiveDepthCell=depth,currentThreadAlreadyOwnsMutexRequired=True,
+        positiveBoundedRecursiveDepthRequired=True,methodInfoKeyOffset=64,methodInfoContextOffset=56,
+        keyOriginalDefinitionOffset=0,keyContextPairOffset=8,definitionClassOffset=32,definitionTokenOffset=72,
+        classImageOffset=0,actualRgctxInitializer=context,
+        arguments=dict(rcx='actual original definition.class.image',edx='actual original definition token',
+            r8='address of actual original key.class/method-inst pair',r9='address of same current owned mutex local')if cold else None,
+        returnedContextStoredUnchangedInSameMethodInfo=cold,returnsMethodContext=True,
+        oneRecursiveLevelReleased=True,entryRspRestored=True,nonvolatilesRestored=['rbx','rdi'])
+
+
 def derive(image,pins,**arguments):
     from scripts.game_data.il2cpp.enum_source_variants import select
     variant=select(arguments.get("enum_variant"))
@@ -103,8 +144,18 @@ def derive(image,pins,**arguments):
     need('one-exact-static-generic-provider-definition',len(methods)==1);method,=methods
     entry=GenericEntries(image).resolve(method.index,[],[variant['placeholderType']]);body=owned(image,entry['pointer'])
     provider=provider_program(body['regions'],body['pointer']);initializer=owned(image,provider['actualMethodContextInitializer'])
-    programs=[initializer_program(initializer['regions'],initializer['pointer'],cold=c)for c in(False,True)];graphs={}
-    for role,source in(('provider',body),('initializer',initializer)):
+    sources=[('provider',body),('initializer',initializer)];wrapper=None
+    try:programs=[initializer_program(initializer['regions'],initializer['pointer'],cold=c)for c in(False,True)]
+    except ValueError as legacy:
+        try:
+            wrapper=initializer_wrapper_program(initializer['regions'],initializer['pointer'])
+            inner=owned(image,wrapper['actualInitializerBody'])
+            programs=[initializer_body_program_current(inner['regions'],inner['pointer'],cold=c)for c in(False,True)]
+            for p in programs:p['initializerWrapper']=wrapper;p['returnsSameIncomingMethodInfo']=True
+            sources.append(('initializerBody',inner))
+        except ValueError as current:raise ValueError(f'{legacy}; current: {current}')from current
+    graphs={}
+    for role,source in sources:
         rows=[]
         for at,raw in source['regions']:rows+=checked_rows(decode(image.mapper,raw,at),raw,LABEL)
         rows.sort(key=lambda row:int(row['va'],16));graph,padding=complete_program(source['regions'],rows,source['pointer'])

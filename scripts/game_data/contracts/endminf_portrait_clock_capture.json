@@ -2,16 +2,16 @@
   "schema": "endfield.endminf-portrait-clock-capture.v1",
   "status": "reviewed-native-observer-contract",
   "nativeInputs": {
-    "gameAssemblySha256": "ab00f1c41e13edf9816f142b166e3c2536d5bc7707992c39e5ed52d1cc888e2c",
-    "globalMetadataSha256": "461321d9dca6a832bce3bd2390402efc7c83c145554e97a8058bb68fbec1c8ca"
+    "gameAssemblySha256": "92a1dc8de00d43a18b62f4042f5d87df8a069d71ea9a71762c97677451a9e616",
+    "globalMetadataSha256": "37c838f5ec9f5bee914b2b88b0ea7684a1b61b87b1cf13d5fd5d86b9778d794f"
   },
   "methods": {
     "PlayInAnimation": {
       "type": "Beyond.UI.UIAnimationWrapper",
       "method": "PlayInAnimation",
-      "rva": 84474704,
+      "rva": 74978320,
       "byteCount": 63,
-      "bodySha256": "7a25c66a0e06f0b766cacb3abb7559520d5c28c1763fcff1e47c54103df623c8",
+      "bodySha256": "57a0a4fbf9c2280ad78490da7c6e1fbe2f9d6a1e4c09b7c9aed15ca2e25bf1ba",
       "prologue": [
         72,
         137,
@@ -51,9 +51,9 @@
     "SampleClip": {
       "type": "Beyond.UI.UIAnimationWrapper",
       "method": "SampleClip",
-      "rva": 84480256,
+      "rva": 74984432,
       "byteCount": 108,
-      "bodySha256": "7398d3ed1a7917f2b41d5c242cd8209f0255e5840941b8efa4bba811def12f49",
+      "bodySha256": "78f2bf50f69e0d691a9223f75007367bfd0773a0a7d0d239894012dfc8de290b",
       "prologue": [
         72,
         137,
@@ -68,9 +68,9 @@
         72,
         139,
         5,
-        63,
-        225,
-        104
+        143,
+        55,
+        142
       ],
       "returnType": "void",
       "instance": true,
@@ -93,9 +93,9 @@
     "GetUnscaledTime": {
       "type": "UnityEngine.Time",
       "method": "get_unscaledTime",
-      "rva": 90697776,
+      "rva": 73403056,
       "byteCount": 53,
-      "bodySha256": "68ddb17caa4f98f45fb9536888eed06be2ef52f6575e612663a9d43a1111603c",
+      "bodySha256": "8be99dae5981a3aed4b57859f4d14dd48b0195ff126aacc76207378d0fc97ed7",
       "prologue": [
         72,
         131,
@@ -104,10 +104,10 @@
         72,
         139,
         5,
-        53,
-        32,
+        245,
+        111,
+        167,
         11,
-        12,
         72,
         133,
         192,

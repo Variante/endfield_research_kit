@@ -47,7 +47,10 @@ def stream_header(reader: CookedReader, magic: bytes, chunk: bytes, field: str) 
 def check_bounds(bounds: tuple, vertices: tuple, field: str, quantization_error: tuple = (0, 0, 0), *, lower_error: tuple = (0, 0, 0)) -> None:
     if len(bounds) != 6 or not all(math.isfinite(v) for v in bounds):
         raise ValueError(f"{field}: invalid bounds")
-    if any(bounds[i] > bounds[i+3] for i in range(3)):
+    # ``lower_error`` is the caller's proved minimum-side writer slack (the BV4
+    # zero-clamp branch). On a flat face near zero that clamp can lift the
+    # stored minimum past the stored maximum, so the same slack applies here.
+    if any(bounds[i]-lower_error[i] > bounds[i+3] for i in range(3)):
         raise ValueError(f"{field}: inverted bounds")
     for vertex in vertices:
         for axis in range(3):

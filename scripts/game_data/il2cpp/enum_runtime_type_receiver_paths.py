@@ -125,7 +125,16 @@ def _owned_at(image,site):
     index=bisect.bisect_right(starts,site-base)-1
     need('source-in-declared-unwind-interval',index>=0 and entries[starts[index]][0]<=site-base<entries[starts[index]][1])
     from scripts.game_data.memorypack.pointer_param import owned
-    return owned(image,base+image.unwind_index.resolve(starts[index]))
+    result=owned(image,base+image.unwind_index.resolve(starts[index]))
+    # Current codegen places proved image-base switch tables at the owned
+    # family tail; decode only the proved code bytes (exact or refuse).
+    from scripts.game_data.il2cpp import trailing_jump_tables
+    from scripts.game_data.il2cpp.enum_plain_method_descriptor_paths import decode
+    ranges=[(at-base,at-base+len(raw))for at,raw in result['regions']]
+    code=trailing_jump_tables.code_ranges(image,ranges,decode)
+    if code!=ranges:
+        result=dict(result,regions=[(base+a,image.pe.bytes_at_va(base+a,z-a))for a,z in code],trailingJumpTables=True)
+    return result
 
 
 def bind_publication(publication,cold,independent_publication):

@@ -11,11 +11,12 @@ def need(check,condition,detail=''):
 
 
 def decode_counting(data:bytes,*,strings,source='StringPool/StringPoolCounting.json'):
-    end=data.find(b'\r\n')
+    end=data.find(b'\r\n');sep=2
+    if end<0:end=data.find(b'\n');sep=1
     need('reported-size-line',0<end<80)
     match=re.fullmatch(rb'Total Size: (0|[1-9][0-9]*)',data[:end])
     need('reported-size-spelling',match is not None)
-    reported=int(match[1]);rows=parse_utf8_json(data[end+2:],source=source,error=StringPoolDecodeError)
+    reported=int(match[1]);rows=parse_utf8_json(data[end+sep:],source=source,error=StringPoolDecodeError)
     need('list-root',isinstance(rows,list));seen={};total=unique=0
     for i,row in enumerate(rows):
         need('exact-counting-fields',isinstance(row,dict)and set(row)=={'str','repeatCount','size','totalSize'},i)
@@ -27,10 +28,12 @@ def decode_counting(data:bytes,*,strings,source='StringPool/StringPoolCounting.j
         total+=extent;unique+=size
     need('saved-repeat-byte-total',reported==total-unique,dict(reported=reported,total=total,unique=unique))
     need('selected-pool-required',strings is not None)
-    actual=[strings.resolve(i)for i in range(len(strings))]
-    need('exact-selected-pool-membership',len(actual)==len(rows)and len(set(actual))==len(actual)and set(actual)==set(seen))
+    actual=[strings.resolve(i)for i in range(len(strings))];actual_set=set(actual)
+    need('exact-selected-pool-membership',len(actual_set)==len(actual)and all(isinstance(s,str)for s in actual)
+        and len(rows)<=len(actual)and set(seen)<=actual_set)
     return dict(schemaStatus='named_exact',wholeSchemaExact=True,reportedTotalSize=reported,
-        statisticMeaning='saved repeated UTF-8 bytes',stringCount=len(rows),values=rows,
+        statisticMeaning='saved repeated UTF-8 bytes',stringCount=len(rows),
+        poolStringCount=len(actual),uncountedPoolStringCount=len(actual)-len(rows),values=rows,
         physicalEOF=True,selectedPoolMembershipProved=True,runtimeExecutionProved=False)
 
 

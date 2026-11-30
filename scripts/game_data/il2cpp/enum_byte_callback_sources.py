@@ -99,6 +99,49 @@ def primitive_kind5_program(regions,entry,*,image_base):
 
 def class_normalizer_kind5_program(regions,entry,*,image_base):
     """The distinct class-initialization normalizer's actual byte switch arm."""
+    try:return _class_normalizer_kind5_program_legacy(regions,entry,image_base=image_base)
+    except ValueError as error:
+        try:return _class_normalizer_kind5_program_current(regions,entry,image_base=image_base)
+        except ValueError as current_error:raise ValueError(f'{error}; current: {current_error}')from current_error
+
+
+def _class_normalizer_kind5_program_current(regions,entry,*,image_base):
+    g=BytesPath(regions,entry)
+    g.take('4055','4156','4157','4883ec20','488d6c2420','48895d20','48897528','48897d30','488bf9',
+        '4c896538','4885c9');g.branch('0f84',False)
+    g.take('8b01','48c1e003','488d480f','483bc8');g.branch('77',True,1)
+    g.take('4883e1f0','488bc1');probe=g.relative('e8');g.take('482be1','33db','4c8d7c2420','391f');g.branch('76',False,1)
+    need('class-normalizer-image-origin',g.relative('4c8d25')==image_base)
+    iteration=g.at;g.take('488b4f08','488b0cd9');reference=g.relative('e8')
+    g.take('4c8d34dd00000000','84c0');g.branch('74',True,1)
+    g.take('488b4708','498b3406');configuration=g.relative('488b05');g.take('803800');g.branch('74',False,1)
+    g.take('488bce');predicate=g.relative('e8');g.take('84c0');g.branch('75',True,1)
+    g.take('488bce');underlying=g.relative('e8');g.take('0fbe480a','83f908');g.branch('75',True,1)
+    g.take('83e904','83f907');g.branch('77',False,1)
+    g.take('4863c1','418b8c84');table=image_base+int.from_bytes(g.read(4),'little',signed=True)
+    g.take('4903cc','ffe1');slot=table+4
+    need('owned-class-kind5-switch-word',all(slot+i in g.bytes for i in range(4)))
+    raw=bytes(g.bytes[slot+i]for i in range(4));target=image_base+int.from_bytes(raw,'little',signed=True)
+    need('owned-class-kind5-code',target in g.bytes);g.at=target
+    cell=g.relative('488b35');g.take('4883c620')
+    g.jump('eb',1)if g.bytes.get(g.at)==0xeb else g.jump('e9')
+    g.take('807e0a15');g.branch('75',True,1)
+    g.take('ffc3','4b89343e','3b1f');back=g.relative('72',1)
+    need('same-class-normalizer-backedge',back==iteration)
+    g.take('8b17','498bcf');interner=g.relative('e8')
+    g.take('488b5d20','488b7528','488b7d30','4c8b6538','488be5','415f','415e','5d','c3')
+    return dict(selectedBytes=g.seen,inputCount=1,inputKind=17,underlyingKind=5,placeholderCell=cell,
+        configurationCell=configuration,optionsNonzeroRequired=True,dispatchSlot=slot,dispatchHex=raw.hex().upper(),
+        dispatchTarget=target,actualCalls=dict(probe=probe,referencePredicate=reference,enumPredicate=predicate,
+            underlyingType=underlying,internArguments=interner),
+        placeholderClassInitializedRequired=True,placeholderTypeKind17Required=True,
+        referencePredicateMustReturnFalse=True,enumPredicateMustReturnTrue=True,underlyingKind5Required=True,
+        bufferValue='fresh separately selected ByteEnum class-cell value +32',returnedInternerResultUnchanged=True,
+        entryRspRestored=True,allNonvolatilesRestored=True,placeholderClassIdentityProved=False,
+        canonicalInternerIdentityProved=False,nominalCallbackSelected=False)
+
+
+def _class_normalizer_kind5_program_legacy(regions,entry,*,image_base):
     g=BytesPath(regions,entry)
     g.take('4055','4156','4157','4883ec20','488d6c2420','48895d20','488bd9',
         '48897528','48897d30','4c896538','4885c9');g.branch('0f84',False)

@@ -244,3 +244,29 @@ class LabelledReader:
             return self.raw(length, f"{name}.bytes").decode("utf-8")
         except UnicodeDecodeError as exc:
             raise ValueError(f"{self.LABEL}.{name}:utf8") from exc
+
+
+# Decoders whose union tags could not be resolved against the selected build.
+# A reviewed tag lookup that fails for any data reason (a contract pinned to
+# another build, a missing or reshaped contract file, a live metadata lookup
+# that no longer matches) withdraws that one decoder, whatever the build: its
+# tags are not admitted, so its actions refuse like any unsupported tag, and
+# the composing registry still imports. Callers report ``WITHDRAWN_DECODERS``.
+WITHDRAWN_DECODERS: dict[str, str] = {}
+
+
+def decoder_tags(module: Any, lookup: Any = "supported_tags") -> frozenset[int]:
+    """Return a decoder's admitted union tags, or none when it is withdrawn.
+
+    ``lookup`` names the module's tag function or is a callable returning
+    the tag(s).
+    """
+    name = getattr(module, "__name__", repr(module)).rsplit(".", 1)[-1]
+    if name in WITHDRAWN_DECODERS:
+        return frozenset()
+    try:
+        value = lookup() if callable(lookup) else getattr(module, lookup)()
+    except (ValueError, LookupError, TypeError, OSError) as error:
+        WITHDRAWN_DECODERS[name] = f"{type(error).__name__}: {error}" if not isinstance(error, ValueError) else str(error)
+        return frozenset()
+    return frozenset(value) if isinstance(value, (set, frozenset, tuple, list)) else frozenset((value,))

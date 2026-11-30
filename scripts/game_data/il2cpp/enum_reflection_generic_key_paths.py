@@ -113,6 +113,55 @@ def program(regions,entry,*,owns_mutex,missing_key):
     return result
 
 
+def program_current(regions,entry):
+    """Current codegen: one count1 path; the generic-class lookup/insert is an opaque helper call.
+
+    The inline mutex/hash table of the legacy body is gone. After interning
+    the copied argument the body passes (open class +32, interned argument)
+    to one generic-class getter, then the result to the class-creation helper
+    with dl=1, branches to a throwing cold path on null, and returns the
+    reflection object of (class +32) unchanged.
+    """
+    g=BytesPath(regions,entry);g.take('4055','4156','4157','4883ec40','488d6c2420',
+        '48895d40','48897548','48897d50','488bda','4c8b7910','b201','498bcf')
+    class_helper=g.relative('e8');g.take('4c8bf0','8b7318','8bce','48c1e103','488d410f','483bc1');g.branch('77',True,1)
+    g.take('4883e0f0');probe=g.relative('e8');g.take('482be0','488d7c2420','85f6');g.branch('74',False,1)
+    g.take('488bc7','482bdf','4c8bc6');loop=g.at
+    g.take('488b4c1820','488b5110','488910','488d4008','4983e801')
+    need('same-argument-copy-backedge',g.relative('75',1)==loop)
+    g.take('8bd6','488bcf');intern=g.relative('e8')
+    g.take('498d4e20','488bd0');getter=g.relative('e8')
+    g.take('b201','488bc8');create=g.relative('e8');g.take('4885c0');g.branch('0f84',False)
+    g.take('488d4820');reflection=g.relative('e8')
+    g.take('488b5d40','488b7548','488b7d50','488d6520','415f','415e','5d','c3')
+    return dict(selectedBytes=g.seen,entry=entry,codegen='current',actualClassHelper=class_helper,actualStackProbe=probe,
+        actualArgumentInterner=intern,
+        argumentInternerInputs=dict(rcx='owned count1 argument buffer',edx='unchanged actual array count1'),
+        argumentBufferValue='unchanged actual argument Type payload',
+        actualGenericClassGetter=getter,genericClassGetterInputs=dict(rcx='actual open class return +32',rdx='unchanged actual argument-interner return'),
+        lookupInsertionAndKeyIdentityProved=False,actualClassCreationTarget=create,classCreationInputs=dict(rcx='unchanged getter return',dl=1),
+        actualReflectionObjectTarget=reflection,returnedReflectionResultUnchanged=True,
+        selectedClassResultMustBeNonnull=True,selectedCount1NormalFrameProved=True,
+        count1ArgumentBufferBytes=8,count1ArgumentBufferAlignment=16,
+        entryRspRestored=True,nonvolatilesRestored=['rbx','rsi','rdi','rbp','r14','r15'],
+        normalAbiPreservingProbeAndHelpersRequired=True,otherAritiesFramesProved=False,
+        genericClassAndReflectionObjectIdentityProved=False)
+
+
+def creation_wrapper_program(regions,entry):
+    """Current cached-class wrapper: return key+24 when nonnull, else the creation body result (rcx/dl unchanged)."""
+    g=BytesPath(regions,entry);g.take('4883ec28','488b4118','4885c0');g.branch('74',True,1)
+    create=g.relative('e8');g.jump('eb',1);g.take('4883c428','c3')
+    return dict(selectedBytes=g.seen,entry=entry,cachedClassOffset=24,actualClassCreationTarget=create,
+        missArguments='unchanged incoming rcx and dl',returnValue='creation body result unchanged',entryRspRestored=True)
+
+
+def creating_path(paths):
+    """The count1 path that reaches class creation: legacy cached-miss path, or the single current path."""
+    if len(paths)==1:return paths[0]
+    return paths[1]
+
+
 def derive(image,pins,**arguments):
     from scripts.game_data.buff_formatter_windows_regenerate import _publication_gate
     from scripts.game_data.il2cpp.enum_runtime_type_receiver_paths import derive as receiver_source
@@ -134,7 +183,16 @@ def derive(image,pins,**arguments):
         owned_ranges=[(a,a+len(data))for a,data in body['regions']])
     need('all-current-owned-native-reflection-code-reachable',not graph['nonEntryInstructions'])
     graph['edges']={a:sorted(v)for a,v in graph['edges'].items()}
-    paths=[program(body['regions'],target,owns_mutex=owner,missing_key=missing)for owner in(False,True)for missing in(False,True)]
+    try:paths=[program(body['regions'],target,owns_mutex=owner,missing_key=missing)for owner in(False,True)for missing in(False,True)]
+    except ValueError as legacy:
+        try:paths=[program_current(body['regions'],target)]
+        except ValueError as current:raise ValueError(f'{legacy}; current: {current}')from current
+        # The current creation call goes through a cached-class wrapper; the
+        # legacy body inlined that +24 cache test. Prove the wrapper exactly
+        # and expose the same creation body the legacy path called.
+        wrapper=owned(image,paths[0]['actualClassCreationTarget'])
+        paths[0]['classCreationWrapper']=creation_wrapper_program(wrapper['regions'],paths[0]['actualClassCreationTarget'])
+        paths[0]['actualClassCreationTarget']=paths[0]['classCreationWrapper']['actualClassCreationTarget']
     interner=prior['proof']['nameAndInternerSource']['proof']['internerSource']['proof']['selectedHit']['entryPrefix']['selectedBytes'][0][0]
     class_helper=prior['proof']['typeFromHandlePaths']['empty-new']['classHelperTarget']
     selection=prior['proof']['nameAndInternerSource']['proof']['internerSource']['proof']['placeholderTypeSource']['proof']['argumentKeySource']['proof']['normalizerSelection']

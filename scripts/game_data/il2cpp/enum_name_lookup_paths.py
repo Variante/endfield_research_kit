@@ -59,6 +59,46 @@ def _equal_loop(g,value):
 
 def find_program(regions,entry,*,namespace=b'System',name=b'Int32Enum'):
     """Complete first occupied matching-slot path; no table-population claim."""
+    try:return _find_program_legacy(regions,entry,namespace=namespace,name=name)
+    except ValueError as error:
+        try:return _find_program_current(regions,entry,namespace=namespace,name=name)
+        except ValueError as current_error:raise ValueError(f'{error}; current: {current_error}')from current_error
+
+
+def _find_program_current(regions,entry,*,namespace,name):
+    """Current codegen: table in rsi (pushed), rbp=-1 sentinel, shared restore/store tail."""
+    _ascii(namespace);_ascii(name);g=BytesPath(regions,entry)
+    g.take('4056','4156','4157','4883ec30','488b4148','4d8bf8','4c8bf2','488bf1','483b4140');g.branch('0f84',False)
+    g.take('48895c2450','41b805150000','48896c2458','458bc8','48897c2460','418bd0','4c89642428',
+        '4c8b6150','498b4f10','49ffcc','4c896c2420','4533ed','0fb601','84c0');g.branch('74',False,1)
+    g.take('0f1f440000');_hash_loop(g,name,name=True)
+    g.take('498b4708','4c69d2658b585d','0fb608','498bd0','4d03d1','84c9');g.branch('74',False,1)
+    g.take('6690');_hash_loop(g,namespace,name=False)
+    g.take('488b5e78','48c7c5ffffffff','8b7e58','4869c2658b585d','4903c0','4c69d8dba2fa1c','4d03da',
+        '4d23dc','4d8bcb','49c1e105','413b3c19');g.branch('75',True,1)
+    g.take('48837e4000');g.branch('0f87',False)
+    g.take('4d8bcb','49c1e105','418b0419','413907');g.branch('0f85',False)
+    g.take('41833f00');g.branch('74',True,1)
+    g.take('498b4708','4d8b441908','4c2bc0','90');_equal_loop(g,namespace)
+    g.take('85d2');g.branch('75',False,1)
+    g.take('498b4710','4d8b441910','4c2bc0');_equal_loop(g,name)
+    g.take('85d2');g.branch('0f84',True)
+    g.take('488b5650','4c8bc3','4983fbff');g.branch('74',False,1)
+    g.take('49c1e305','48c1e205','4803d3','498d0c1b');g.jump('eb',1)
+    g.take('4c8b642428','488b7c2460','488b6c2458','488b5c2450','4c8b6c2420',
+        '49895610','49894e08','498936','498bc6','4883c430','415f','415e','5e','c3')
+    return dict(selectedBytes=g.seen,namespaceAscii=namespace.decode('ascii'),nameAscii=name.decode('ascii'),
+        incomingArguments=dict(rcx='table',rdx='iterator output',r8='tag-zero namespace/name key'),
+        keyTag=0,keyNamespaceOffset=8,keyNameOffset=16,slotBytes=32,slotNamespaceOffset=8,slotNameOffset=16,
+        tableCapacityOffset=80,tableSlotsOffset=120,comparisonIncludesBothNullTerminators=True,
+        iteratorTableOffset=0,iteratorSlotOffset=8,iteratorEndOffset=16,returnedOutputPointerUnchanged=True,
+        matchingSlotIndexMustNotBeMinusOne=True,selectedFirstOccupiedSlotMustMatch=True,deletedSlotCountMustBeZero=True,
+        tableMustBeNonempty=True,opaqueCalls=0,normalReturn=True,entryRspRestored=True,
+        nonvolatilesRestored=['rbx','rbp','rsi','rdi','r12','r13','r14','r15'],
+        tablePopulationProved=False,collisionAndRebuildPathsProved=False)
+
+
+def _find_program_legacy(regions,entry,*,namespace,name):
     _ascii(namespace);_ascii(name);g=BytesPath(regions,entry)
     g.take('4055','4156','4157','4883ec30','488b4148','4d8bf8','4c8bf2','488be9','483b4140');g.branch('0f84',False)
     g.take('48895c2450','41b805150000','4889742458','458bc8','48897c2460','418bd0','4c89642428',

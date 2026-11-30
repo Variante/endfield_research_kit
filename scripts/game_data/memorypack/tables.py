@@ -873,17 +873,35 @@ def parse_dialog_id_table_string_list(data: bytes, offset: int, field_name: str,
     return {"count": count, "values": values}, offset
 
 
+# CommonMaskBlendData members in MemoryPack (alphabetical) order after the
+# member-count byte: audioBlackScreenBehaviour, curve (AnimationCurve, FF when
+# null), [customMaskType (Int32), added by the seven-member layout of the
+# 2026-11 client], fadeInDuration, fadeOutDuration (Single), maskType (Int32),
+# useCurve (Boolean). The member count selects the fixed tail; the variable
+# audio-plus-curve bytes between head and tail are reported as "curve" here
+# (the LevelScript mask codec reads the audio part as 16 raw bytes).
+DIALOG_ID_TABLE_MASK_TAIL_BYTES = {6: 13, 7: 17}
+
+
 def parse_dialog_id_table_mask_segment(segment: bytes, field_name: str) -> dict[str, Any]:
     if segment == bytes([MEMORYPACK_NULL_COUNT & 0xFF]):
         return {"isNull": True, "byteLength": 1}
-    if len(segment) < 15 or segment[0] != 6:
+    tail_bytes = DIALOG_ID_TABLE_MASK_TAIL_BYTES.get(segment[0]) if segment else None
+    if tail_bytes is None or len(segment) < 2 + tail_bytes + 1:
         raise ValueError(f"{field_name}:not-common-mask")
-    curve = segment[2:-13]
+    curve = segment[2:-tail_bytes]
     if not curve:
         raise ValueError(f"{field_name}.curve:empty")
-    fade_in = struct.unpack_from("<f", segment, len(segment) - 13)[0]
-    fade_out = struct.unpack_from("<f", segment, len(segment) - 9)[0]
-    mask_type = struct.unpack_from("<i", segment, len(segment) - 5)[0]
+    tail = len(segment) - tail_bytes
+    custom_mask_type = None
+    if segment[0] == 7:
+        custom_mask_type = struct.unpack_from("<i", segment, tail)[0]
+        tail += 4
+        if custom_mask_type < 0 or custom_mask_type > 64:
+            raise ValueError(f"{field_name}.customMaskType:out-of-range={custom_mask_type}")
+    fade_in = struct.unpack_from("<f", segment, tail)[0]
+    fade_out = struct.unpack_from("<f", segment, tail + 4)[0]
+    mask_type = struct.unpack_from("<i", segment, tail + 8)[0]
     use_curve_byte = segment[-1]
     if not math.isfinite(fade_in) or not math.isfinite(fade_out):
         raise ValueError(f"{field_name}.fade:non-finite")
@@ -900,6 +918,7 @@ def parse_dialog_id_table_mask_segment(segment: bytes, field_name: str) -> dict[
         "audioBlackScreenBehaviour": segment[1],
         "curveByteLength": len(curve),
         "curvePrefixHex": curve[:12].hex(),
+        "customMaskType": custom_mask_type,
         "fadeInDuration": round(fade_in, 4),
         "fadeOutDuration": round(fade_out, 4),
         "maskType": mask_type,
@@ -916,6 +935,12 @@ def split_dialog_id_table_masks(prefix: bytes, field_name: str) -> tuple[dict[st
         except (ValueError, struct.error):
             continue
         matches.append((after_mask, before_mask))
+    if not matches:
+        raise ValueError(
+            f"{field_name}.maskPrefix:no-valid-split:prefixLength={len(prefix)}"
+            f":leadingMemberCount={prefix[0] if prefix else None}"
+            f":knownMemberCounts={sorted(DIALOG_ID_TABLE_MASK_TAIL_BYTES)}"
+        )
     if len(matches) != 1:
         raise ValueError(f"{field_name}.maskPrefix:ambiguous-splits={len(matches)}")
     return matches[0]
@@ -1207,6 +1232,7 @@ def decode_dialog_id_table_memorypack(
                     for field in (
                         "audioBlackScreenBehaviour",
                         "curveByteLength",
+                        "customMaskType",
                         "fadeInDuration",
                         "fadeOutDuration",
                         "maskType",

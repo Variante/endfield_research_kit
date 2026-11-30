@@ -76,7 +76,7 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
             and header_address.get('baseAliasInstruction')in header['prologue'])
         local_operand=f"[rbp+{header_address['displacement']:#x}]"
     for site in header['prologue']:g.take(site=_absolute(site,base))
-    saves={base+header['readerSave'][0],base+header['outputSave'][0]};flag=None;image_bases=[];zero_entry=None;zero_uses=[];zero_locals=[]
+    saves={base+header['readerSave'][0],base+header['outputSave'][0]};flag=None;image_bases=[];hoisted_rip=[];hoisted_imm=[];zero_entry=None;zero_uses=[];zero_locals=[]
     zero_graph=owned_partition if owned_partition is not None else header.get('ordinaryZeroFamily')
     def comparison(row):
         op=row.get('memoryRegisterComparisonOperation',{})
@@ -88,6 +88,12 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
             return dict(bits=8,register='bl',memoryReadBytes=1,memoryWriteBytes=0,
                 memoryIsLeftOperand=True,preservesRegisters=True,
                 memoryAddress=dict(ripRelative=True,absoluteAddress=ec.va(row)+6+int.from_bytes(raw[2:],'little',signed=True)))
+        # Plain-REX forms naming the low byte of RBP/RSI/RDI (current codegen).
+        low={0x2d:'bpl',0x35:'sil',0x3d:'dil'}
+        if len(raw)==7 and raw[:2]==bytes.fromhex('4038')and raw[2]in low:
+            return dict(bits=8,register=low[raw[2]],memoryReadBytes=1,memoryWriteBytes=0,
+                memoryIsLeftOperand=True,preservesRegisters=True,
+                memoryAddress=dict(ripRelative=True,absoluteAddress=ec.va(row)+7+int.from_bytes(raw[3:],'little',signed=True)))
         return {}
     def zero_compare(row,bits,*,operand=None,flag_address=None):
         from scripts.game_data.memorypack.generated_header_sources import _owned_zero_source
@@ -102,12 +108,12 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
         proof=_owned_zero_source(rows,entry,[ec.va(row)],zero_entry['register'],base,zero_graph)
         zero_uses.append(dict(instruction=ec.site(row,base),bits=bits,zeroSource=proof))
         return address
-    while saves or flag is None:
+    while saves or flag is None or control_transfer(g.row())['kind']=='next':
         row=g.row();at=ec.va(row);raw=ec.raw(row)
         if at in saves:g.take(site=_absolute(header['readerSave']if at==base+header['readerSave'][0]else header['outputSave'],base));saves.remove(at)
         else:
-            match=re.fullmatch(r'xor (ebx), \1',row['text'])
-            if match:
+            match=re.fullmatch(r'xor (ebx|ebp|esi|edi|r1[2-5]d), \1',row['text'])
+            if match and _ALIASES[match[1]]in NONVOLATILE-{reader,output}:
                 from scripts.game_data.memorypack.generated_header_sources import _owned_zero_source
                 register=_ALIASES[match[1]];by={ec.va(r):r for r in rows};next_at=at+len(raw)
                 while next_at in by and control_transfer(by[next_at])['kind']=='next'and not comparison(by[next_at]):
@@ -125,6 +131,24 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
                     and raw[2]&0xc7==5 and at+7+int.from_bytes(raw[3:7],'little',signed=True)==base
                     and register not in{r['register']for r in image_bases},row)
                 image_bases.append(dict(instruction=ec.site(row,base),register=register,imageBase=base));g.take();continue
+            if address.get('ripRelative')and address.get('absoluteAddress')!=base:
+                register=address.get('destination');target=address.get('absoluteAddress')
+                need('actual-saved-nonvolatile-hoisted-rip',register in NONVOLATILE-{reader,output}
+                    and(zero_entry is None or register!=zero_entry['register'])
+                    and address.get('destinationBits')==64 and address.get('readsMemory')is False and address.get('writesFlags')is False
+                    and len(raw)==7 and raw[0]in(0x48,0x4c)and raw[1]==0x8d and raw[2]&0xc7==5
+                    and type(target)is int and at+7+int.from_bytes(raw[3:7],'little',signed=True)==target
+                    and register not in{r['register']for r in image_bases+hoisted_rip+hoisted_imm},row)
+                hoisted_rip.append(dict(instruction=ec.site(row,base),register=register,targetAddress=target));g.take();continue
+            if len(raw)==10 and raw[0]in(0x48,0x49)and 0xb8<=raw[1]<=0xbf:
+                names=('rax','rcx','rdx','rbx','rsp','rbp','rsi','rdi')
+                register=names[raw[1]-0xb8]if raw[0]==0x48 else f'r{8+raw[1]-0xb8}'
+                imm=int.from_bytes(raw[2:],'little')
+                need('actual-saved-nonvolatile-hoisted-imm64',register in NONVOLATILE-{reader,output}
+                    and(zero_entry is None or register!=zero_entry['register'])
+                    and row['text']==f'mov {register}, {imm:#x}'
+                    and register not in{r['register']for r in image_bases+hoisted_rip+hoisted_imm},row)
+                hoisted_imm.append(dict(instruction=ec.site(row,base),register=register,immediateU64=imm));g.take();continue
             if zero_entry is not None and comparison(row):
                 need('one-initialized-entry-flag',flag is None);flag=zero_compare(row,8)['absoluteAddress'];g.take()
             else:
@@ -159,6 +183,12 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
             else:
                 for _ in range(3):
                     row=g.row();need('direct-header-exact-arguments',row['text']in expected,row);expected.remove(row['text']);g.take()
+        elif ec.raw(g.row())==bytes.fromhex('4533f6')and g.row()['text']=='xor r14d, r14d'and header.get('ordinaryZeroFamily')is not None:
+            row=g.row();from scripts.game_data.memorypack.generated_header_sources import _owned_zero_source
+            need('r14-inline-header-zero-setup',(reader,output)==('rbx','rdi')and bool(header.get('bufferSetup')))
+            proof=_owned_zero_source(rows,entry,[base+header['bufferSetup'][0]['instruction'][0]],'r14',base,zero_graph)
+            need('same-inline-header-zero-definition',ec.va(row)in[at for at,_ in proof['literalZeroInstructions']])
+            zero_entry=dict(register='r14',instruction=ec.site(row,base));g.take()
     elif g.row()['text']in(f'mov rdi, [{output}]',f'mov rbp, [{output}]',f'mov r15, [{output}]',f'mov rsi, [{output}]'):
         receiver=g.row()['text'].split()[1].rstrip(',')
         owned=prehook_source or{};program=owned.get('program',{})
@@ -237,8 +267,8 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
     else:
         g.take(site=_absolute(header['bufferPredicate'],base))
         for item in header.get('bufferSetup',[]):
-            from scripts.game_data.memorypack.interactive_dictionary_parent import validate_literal_zero
-            row=g.row();validate_literal_zero(row,item,base);g.take(site=_absolute(item['instruction'],base));zero_locals.append(item)
+            from scripts.game_data.memorypack.interactive_dictionary_parent import validate_zero
+            row=g.row();validate_zero(row,item,base);g.take(site=_absolute(item['instruction'],base));zero_locals.append(item)
         edge=g.row();flow=control_transfer(edge)
         need('same-inline-buffer-predicate',ec.site(edge,base)==header['bufferEdge']and flow['kind']=='conditional'and flow['conditionCode']in(12,13));g.take()
         if flow['conditionCode']==13:g.at=flow['target']
@@ -274,7 +304,8 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
             g.take('test rax, rax');g.branch(False)
             inline=None;publication=None
             if inline_constructor_prover is not None and(ec.raw(g.row())[:2]==b'\x80\x3d'or
-                    (allocation_register,output)in(('r15','rsi'),('r15','r14'))and owned_partition is not None and ec.raw(g.row())[:2]==b'\x38\x1d'):
+                    (allocation_register,output)in(('r15','rsi'),('r15','r14'))and owned_partition is not None and ec.raw(g.row())[:2]==b'\x38\x1d'or
+                    zero_entry is not None and zero_entry['register']=='rdi'and owned_partition is not None and ec.raw(g.row())[:3]==b'\x40\x38\x3d'):
                 inline=inline_constructor_prover(rows,g.at,allocation_register,output)
                 parsed=inline.get('program',{})
                 need('complete-current-inline-constructor-role',inline.get('schema')=='endfield.generated-inline-constructor-fragment.v1'
@@ -286,6 +317,10 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
                     and(parsed.get('sameFreshOriginalInBothHolders')is True or
                         inline.get('wrappedType')=='Beyond.Gameplay.Core.CharInteractPerform.CharInteractPerformActor'
                         and inline.get('directHolderOnly')is True and parsed.get('directHolderOnly')is True
+                        and parsed.get('baseHolderOffset')==16 and parsed.get('typedCacheOffset')is None
+                        and parsed.get('sameFreshOriginalInOwnedHolder')is True
+                     or inline.get('calledOriginalDirectHolder')is True and parsed.get('calledOriginalDirectHolder')is True
+                        and inline.get('directHolderOnly')is True and parsed.get('originalConstructorCalled')is True
                         and parsed.get('baseHolderOffset')==16 and parsed.get('typedCacheOffset')is None
                         and parsed.get('sameFreshOriginalInOwnedHolder')is True))
                 from scripts.game_data.memorypack.generated_vector_member_sources import selected_rows
@@ -319,6 +354,8 @@ def prefix_program(rows,entry,header,*,base,prehook,constructor,allocate,barrier
     result=dict(selectedRows=g.seen,initializedFlag=flag,existing=existing,wrapperNull=ff,allocation=allocation,
         condition='Initialized current generated metadata; supplied output is null for allocation or contains a coherent compatible wrapper for reuse. Normal owned lifecycle/allocation/header ABI and disabled reference barrier; sufficient buffered input. FF and positive count paths are separate.')
     if image_bases:result['literalImageBaseLoads']=image_bases
+    if hoisted_rip:result['hoistedRipAddresses']=hoisted_rip
+    if hoisted_imm:result['hoistedImmediateConstants']=hoisted_imm
     if zero_locals:result['initializedZeroLocals']=zero_locals
     if zero_entry is not None:result['entryZeroRegister']=dict(**zero_entry,actualUses=zero_uses)
     return result

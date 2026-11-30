@@ -1,278 +1,174 @@
 {
-  "schema": "endfield.memorypack-pooled-string-reader-native.v2",
-  "status": "pendingReview",
-  "pendingReview": {
-    "reason": "The reviewed v2 equivalence does not hold on the installed build (GameAssembly.dll 92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616, global-metadata.dat 37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F, UnityPlayer.dll E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C), so its rows were not regenerated. The pins and rows below still describe only the previously reviewed build.",
-    "failedClaims": [
-      "direct: 'identical pool instance to the same lookup helper' fails. The anonymous optimized reader (3626 direct callers, RVA 0x43E7670 on the installed build) tail-jumps on its RuntimeUniqueStringPool class-check branch to the named Beyond.UniqueStringPool.RuntimeUniqueStringPool.GetString(Int32) and otherwise dispatches through an interface; the named MemoryPackReaderExtensions.BeyondReadString now calls (no longer tail-jumps) a different anonymous helper (RVA 0x43E7FC0) that inlines a register-reallocated copy of GetString. No shared helper exists, and proving the inlined copy equal to GetString needs a body-equivalence check the v2 shape cannot state.",
-      "instructions: the 'named method sentinels and identical pool lookup' row family cannot be regenerated; the named method also gained a lazy metadata-initialization guard and reads the index through a separate Int32 helper instead of an inline cursor advance.",
-      "inlineSources: ParamKeyValueForMemoryPack.Deserialize and ParamValueAtomForMemoryPack.Deserialize no longer inline the pooled branch; both call the anonymous optimized reader directly, so the v2 inline-source rows describe code that is absent from the installed build.",
-      "lookupRva/inlineSymbols: memorypack.pooled_inline_sources derives the empty cell from a 'cmp edi, -0x1' sentinel; the installed reader holds the index in r14d, so the derivation would need a re-reviewed pattern."
-    ],
-    "nextStep": "Restate as a by-name claim on the anonymous reader's devirtualized branch to RuntimeUniqueStringPool.GetString(Int32), with the interface-dispatch branch kept conditional, then bump the schema and update every pooled_source_helper consumer in the same commit."
+ "schema": "endfield.memorypack-pooled-string-reader-native.v3",
+ "status": "exact-current-build",
+ "nativeInputs": {
+  "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+  "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+  "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
+ },
+ "evidenceBoundary": {
+  "exact": "Complete pdata/chained windows of the anonymous optimized reader (the direct callee of generated Beyond MemoryPack string-member reads) and of the metadata-named RuntimeUniqueStringPool.GetString(Int32) it tail-forwards to.",
+  "direct": "With a non-null pool read from MemoryPackReaderExtensions static storage (typed class usage cell), the reader consumes a little-endian Int32 index and advances the cursor by four, returns null for -2 and the metadata empty-string literal for -1, and on the pool-class branch tail-forwards (pool, index, 0) to RuntimeUniqueStringPool.GetString.",
+  "conditional": "The class-check immediate 0x2345 is not a metadata token; selecting the devirtualized branch for the live pool is conditional. The other branch dispatches through Beyond.SparkBuffer.Runtime.IStringPool and is not admitted. Pool-absent (UTF8) behavior, live pool contents and the exact static field name behind storage offset 0 are not proved.",
+  "unresolved": "This proves a string-valued read of an Int32 pool index, not inline MemoryPack string wire compatibility or current corpus admission."
+ },
+ "claim": "MemoryPack.MemoryPackReader.ReadString",
+ "lookupMethod": [
+  296349,
+  "Beyond.UniqueStringPool.RuntimeUniqueStringPool",
+  "GetString",
+  71205360
+ ],
+ "poolType": {
+  "instructionRva": 71203938,
+  "usageCellRva": 253277672,
+  "typeIndex": 129435,
+  "typeName": "MemoryPack.MemoryPackReaderExtensions"
+ },
+ "interfaceType": {
+  "instructionRva": 71204510,
+  "usageCellRva": 253253304,
+  "typeIndex": 123521,
+  "typeName": "Beyond.SparkBuffer.Runtime.IStringPool"
+ },
+ "emptyLiteralIndex": 0,
+ "targetRva": 71202416,
+ "lookupRva": 71205360,
+ "codeWindows": [
+  {
+   "startRva": 71202416,
+   "endRva": 71202446,
+   "sha256": "201085B7771C310BE1FE3D0CACD7BC9D3F82EF02E7719C010AB82857A5A53236",
+   "boundary": "complete pdata body or chained fragment"
   },
-  "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+  {
+   "startRva": 71202446,
+   "endRva": 71203938,
+   "sha256": "46A3CCEBF920C221BF085D2930CC0D356D9333DFBA27C41974E4A23804DDE097",
+   "boundary": "complete pdata body or chained fragment"
   },
-  "evidenceBoundary": {
-    "exact": "Complete pdata/chained windows of the anonymous optimized reader and metadata-named BeyondReadString, plus the shared lookup helper.",
-    "direct": "On the pool-present branch, both consume an Int32 index, return the same empty-string literal for -1 and null for -2, and tail-forward the remaining index and identical pool instance to the same lookup helper.",
-    "conditional": "Selected initialized pool-present branch, compatible reader and pool, sufficient buffered index bytes and normal helpers. Pool-absent behavior and live pool selection are not admitted.",
-    "unresolved": "This proves a string-valued read, not inline MemoryPack string wire compatibility or current corpus admission."
+  {
+   "startRva": 71203938,
+   "endRva": 71203995,
+   "sha256": "0C5F79A146F156CA8A37AA0EC9939784FA14A820EA4F5DC2CEA4D8AAC40A0A80",
+   "boundary": "complete pdata body or chained fragment"
   },
-  "claim": "MemoryPack.MemoryPackReader.ReadString",
-  "equivalentMethod": [
-    353750,
-    "MemoryPack.MemoryPackReaderExtensions",
-    "BeyondReadString",
-    145448856
+  {
+   "startRva": 71203995,
+   "endRva": 71204423,
+   "sha256": "290E23F093C76897F950EE97E8AAF8B89C4EE8639C695E8C49D8909B5F67E1C8",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 71204423,
+   "endRva": 71204796,
+   "sha256": "2053F9A8D54D83D0629195CC83805CD47CF992FB678A1E31C4A918F2807F74C4",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 71205360,
+   "endRva": 71205418,
+   "sha256": "1045744BA8CBFB69EA21A34B3897F3B3C2994C0EE737E53F7DCD3C70BED6CD64",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 71205418,
+   "endRva": 71205716,
+   "sha256": "08213650F88BA99E40A5B6E8C29D87E3C09961759EDCDB17F4CA61A5BD7B1711",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 71205716,
+   "endRva": 71205727,
+   "sha256": "1A23992A26D955AB9ACA9418CB066B8462A7BB1A762FA0B8A2BC0EAF128BF315",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 71205727,
+   "endRva": 71205788,
+   "sha256": "A3188384E64AAAA78FFEFC8980C17F1AC0C2025967ADDA129717DEFA3568ADAC",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 71205788,
+   "endRva": 71205831,
+   "sha256": "1BD45702A28A0B1CDB496AD6486E85271444D77B3B1F3813249DF50AC5A5DFD5",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 71205831,
+   "endRva": 71205885,
+   "sha256": "A906107D0FB71B8122AA732AB0A9A492E5FF8E30EA1E630E9CC0AA7C45CA5CB2",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 104324062,
+   "endRva": 104324103,
+   "sha256": "9495276AA956F34B87C9D95F95D4DEB7D8872D2CDCEF54F863FBD43361BFA33A",
+   "boundary": "complete pdata body or chained fragment"
+  },
+  {
+   "startRva": 104324103,
+   "endRva": 104324204,
+   "sha256": "82B9D224502E03E181D154B804C30A7D4859DA6CD61CFA118C3B1C11BD9B28A5",
+   "boundary": "complete pdata body or chained fragment"
+  }
+ ],
+ "instructions": [
+  [
+   71202416,
+   "488BC45355565741564883EC5033DB488BE9",
+   "prologue: frame, rbp = reader"
   ],
-  "targetRva": 85929408,
-  "lookupRva": 85929664,
-  "codeWindows": [
-    {
-      "startRva": 85929408,
-      "endRva": 85929454,
-      "sha256": "1833ECD09C8E082EF0AE13AEE4FA6AEC15C4D8AEE69DF2CCE77AB71D1A4A6B2F",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929454,
-      "endRva": 85929518,
-      "sha256": "5EB89D972A1D5FD08EBFD6671397695EFE7757E8D294D3A7BC2F74B45CA52756",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929518,
-      "endRva": 85929565,
-      "sha256": "D75D8C34829566C99F370CF430BAB6A16B7CA75C7FEE89628D9585FCA61A060C",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929565,
-      "endRva": 85929577,
-      "sha256": "0F7ABA6E632207F893DD9D9317364FCB3D7182D434C8A5070B8658EB3466271F",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929577,
-      "endRva": 85929583,
-      "sha256": "B13C2122A4910AD1C7F40207D9561E5A2D3418BF2BC40C490E3F913641FD2989",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929583,
-      "endRva": 85929596,
-      "sha256": "757B8405DB9C976C49EB7808D2BFB1AB2E69D2C6D704CE0C5A4CF229147AAF28",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929596,
-      "endRva": 85929602,
-      "sha256": "0551B82B158375D27652496671344AE7A908A39571AA91EDE01E841E158C6155",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929602,
-      "endRva": 85929650,
-      "sha256": "B2D1F8B35A740E98E2DA29F90C7A990B6B3ADEA07E2B15DFE11B8D700F0D4E08",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 122091974,
-      "endRva": 122092022,
-      "sha256": "21C7EC78200E6948BE477A17DF6D3E61BADF3F32DCFCE16E9290F55F2FBED2FE",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 122092022,
-      "endRva": 122092036,
-      "sha256": "21DBC1433DF65B08782999AE9D9C92CDA6C9C9CB562F915ECFA04EDC8CA4BF05",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 145448856,
-      "endRva": 145449048,
-      "sha256": "C542398818DEBF9A9773211C356C06656B9861EF00BEB3A3FA4D331DCDDE3335",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929664,
-      "endRva": 85929731,
-      "sha256": "B29FB0A445440699B4C1CCD4E4E5100B644DB80FC2CCE1EFC682FD02887B1873",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929731,
-      "endRva": 85929805,
-      "sha256": "8717F2275BDA11F862CD915437D165740DEDC9B06B4AB1D8CEAB79FC7845632E",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85929805,
-      "endRva": 85930689,
-      "sha256": "6F27FB186B28BC407061621D609ED69A5E4198E2C1767E83096C1E9D965F376D",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85930689,
-      "endRva": 85930744,
-      "sha256": "EEA00B5F70014C63DB1EB033B8D280F47645C30DA3BBAA0B262173517E6BF7A7",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85930744,
-      "endRva": 85931159,
-      "sha256": "548D61C8DE76844D361B5528912F36EDFC17C73F2A4C8266E0BAABCDCE0C47D3",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85931159,
-      "endRva": 85931374,
-      "sha256": "B0DF67F0FDB4D40618B646AB4B1CC7F0628314429096B28A3E57FA7A35BED3D8",
-      "boundary": "complete pdata body or chained fragment"
-    },
-    {
-      "startRva": 85931374,
-      "endRva": 85931444,
-      "sha256": "66D387ABFDA9C89E9DDA1547595746FFDFBB2334EB816157BA0A39618A180028",
-      "boundary": "complete pdata body or chained fragment"
-    }
+  [
+   71203938,
+   "488B057F39DA0A488B88B8000000488B394885FF0F84D8020000",
+   "MemoryPackReaderExtensions static storage pool load into rdi; null pool leaves the selected branch"
   ],
-  "instructions": [
-    [
-      85929474,
-      "488B43508B388B733083C6FC0F88C8CB270248834350048343400483434404897330",
-      "index load and four-byte cursor advance"
-    ],
-    [
-      85929513,
-      "83FFFF742F83FFFE743C",
-      "sentinel branches"
-    ],
-    [
-      85929523,
-      "488B0576DD460B488B88B8000000488B094885C974334533C08BD7488B7C24384883C4205BE963000000",
-      "pool instance and index tail-forward"
-    ],
-    [
-      85929565,
-      "488B05B490550B488B7C24384883C4205BC3488B7C243833C04883C4205BC3",
-      "empty/null returns"
-    ],
-    [
-      145448965,
-      "8B54244083FAFE743883FAFF7426488B0596ABBA07488B88B8000000488B094885C97506E8128962F7CC4883C4205BE987CE73FC488B05D85E",
-      "named method sentinels and identical pool lookup"
-    ],
-    [
-      145449017,
-      "488B05D85EC9074883C4205BC333C04883C4205BC3",
-      "named empty/null returns"
-    ]
+  [
+   71203964,
+   "837D30040F8DC1010000",
+   "four buffered index bytes check"
   ],
-  "inlineSymbols": {
-    "pool": 275123120,
-    "empty": 276086552
-  },
-  "inlineSources": [
-    {
-      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_ParamKeyValueForMemoryPack",
-      "wrappedType": "Beyond.Gameplay.ParamKeyValue",
-      "fieldName": "key",
-      "readerMethod": [
-        244414,
-        "Beyond.MemoryPack.Beyond_Gameplay_ParamKeyValueForMemoryPack",
-        "Deserialize",
-        85922976
-      ],
-      "wrapperRegister": "r14",
-      "entryRva": 85923256,
-      "codeWindows": [
-        {
-          "startRva": 85922976,
-          "endRva": 85923196,
-          "sha256": "DC985BD9427A6FEA5F0DF35DD9284716DD464FB30D7F556EEC83F2B3A4282FDD",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        },
-        {
-          "startRva": 85923196,
-          "endRva": 85923691,
-          "sha256": "117ECBCCF614814310B1CC96FF2D4AFB30905227A83A15D3692E7BA127E8AF5E",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        },
-        {
-          "startRva": 85923691,
-          "endRva": 85923722,
-          "sha256": "C5F90E4434BE447BB6E63783FAF99768C708806DC0D3250510937E256048611C",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        },
-        {
-          "startRva": 85923722,
-          "endRva": 85923746,
-          "sha256": "8649BB5A224F202A7C09365624DB1EABFEE63B178A325EBEA16872D71382DEA1",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        },
-        {
-          "startRva": 85923746,
-          "endRva": 85923802,
-          "sha256": "65C15826B17783671234756D37DCA13C8D399C4B1F2E95F384EC0D589E6892C0",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        }
-      ],
-      "evidenceBoundary": {
-        "exact": "Selected reader identity, ABI, complete owned code bytes and current typed holder/field identity.",
-        "direct": "All three selected pooled branches consume the Int32 index and store the unchanged null/empty/lookup result in the declared string field.",
-        "conditional": "Source-site Reader/wrapper/original roles and valid disjoint storage, initialized coherent matching nonnull selected pool, buffered count and normal pool-helper ABI; prior hoisted stores and entry reachability are separate.",
-        "unresolved": "Complete caller/control, initialization/refill, pool-absent inline UTF8, bitmap/default/provider/array and whole-owner composition."
-      }
-    },
-    {
-      "wrapperName": "Beyond.MemoryPack.Beyond_Gameplay_ParamValueAtomForMemoryPack",
-      "wrappedType": "Beyond.Gameplay.ParamValueAtom",
-      "fieldName": "valueString",
-      "readerMethod": [
-        259721,
-        "Beyond.MemoryPack.Beyond_Gameplay_ParamValueAtomForMemoryPack",
-        "Deserialize",
-        85926656
-      ],
-      "wrapperRegister": "rsi",
-      "entryRva": 85927025,
-      "codeWindows": [
-        {
-          "startRva": 85926656,
-          "endRva": 85926879,
-          "sha256": "A0F0922E7671D4A66FC258116ADB4C8DA869CF97BAE36DE3B7DCDB31DDFE4E85",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        },
-        {
-          "startRva": 85926879,
-          "endRva": 85927299,
-          "sha256": "C46FC3D2D7CC0DF5F1BAB40E05F68CC6463CB6CEF582883C073418A368946EAC",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        },
-        {
-          "startRva": 85927299,
-          "endRva": 85927361,
-          "sha256": "74C5F3E134B56875B5E481ED9EA6193A7F0C03B696DEF58D05285EB5C25D1EFB",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        },
-        {
-          "startRva": 85927361,
-          "endRva": 85927379,
-          "sha256": "0D35862C9B5D1628B69E395097955B017E496475A5A63A24283E8EBF55821DB3",
-          "boundary": "complete owned caller window; selected inline paths only, not complete caller control"
-        }
-      ],
-      "evidenceBoundary": {
-        "exact": "Selected reader identity, ABI, complete owned code bytes and current typed holder/field identity.",
-        "direct": "All three selected pooled branches consume the Int32 index and store the unchanged null/empty/lookup result in the declared string field.",
-        "conditional": "Source-site Reader/wrapper/original roles and valid disjoint storage, initialized coherent matching nonnull selected pool, buffered count and normal pool-helper ABI; prior hoisted stores and entry reachability are separate.",
-        "unresolved": "Complete caller/control, initialization/refill, pool-absent inline UTF8, bitmap/default/provider/array and whole-owner composition."
-      }
-    }
+  [
+   71204423,
+   "488B4550448B308B753083C6FC7911BA04000000488BCDE86DE83E0384C0751048834550048345400483454404897530",
+   "Int32 index load into r14d and four-byte cursor advance"
+  ],
+  [
+   71204471,
+   "4183FEFE0F84C60000004183FEFF0F84AA000000",
+   "sentinel branches: -2 null, -1 empty"
+  ],
+  [
+   71204491,
+   "488B0781B81C010000452300000F847F000000",
+   "pool class check selects the devirtualized lookup branch"
+  ],
+  [
+   71204510,
+   "488B3513D8D90A",
+   "IStringPool interface cell for the dispatched branch"
+  ],
+  [
+   71204637,
+   "4533C0418BD6488BCF4883C450415E5F5E5D5BE9BB020000",
+   "devirtualized branch tail-forwards (pool, index, 0) to RuntimeUniqueStringPool.GetString"
+  ],
+  [
+   71204661,
+   "488B057C93DD0A4883C450415E5F5E5D5BC3",
+   "empty-string literal return"
+  ],
+  [
+   71204679,
+   "33C04883C450415E5F5E5D5BC3",
+   "null return"
   ]
+ ],
+ "inlineSymbols": {
+  "pool": 253277672,
+  "empty": 253498040
+ },
+ "inlineSources": []
 }

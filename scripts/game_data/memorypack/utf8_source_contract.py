@@ -49,13 +49,19 @@ def derive_contract(image,pins):
     r=body('readString',methods['readString'][3]);u=body('readUtf8',methods['readUtf8'][3]);g=body('encodingGetter',methods['getUtf8'][3])
     pc=body('pointerString',methods['pointer'][3]);body('constructor',methods['constructor'][3])
     rc,uc,gc,pcc=calls(r),calls(u),calls(g),calls(pc)
-    if [len(rc),len(uc),len(gc),len(pcc)]!=[2,6,4,4]:raise ValueError('utf8Derive.selected-call-inventory')
+    if [len(rc),len(uc),len(gc)]!=[2,6,4] or len(pcc) not in (4,11):raise ValueError('utf8Derive.selected-call-inventory')
     body('header',rc[1]);body('advance',uc[-1]);sp=body('spanCreation',uc[1]);sg=body('spanGetString',methods['spanString'][3])
     vh=body('virtualDispatch',gc[2]);body('count',methods['count'][3]);body('fill',methods['fill'][3])
-    ci=next(i for i,row in enumerate(vh) if bytes.fromhex(row['bytes'])==b'\x41\xff\xd0');last=vh[ci+1]
+    ci=next(i for i,row in enumerate(vh) if bytes.fromhex(row['bytes'])==b'\x41\xff\xd0')
+    last=vh[ci+1] if bytes.fromhex(vh[ci+1]['bytes'])[:1] in (b'\xe9',b'\xeb') else vh[ci+6]
     bodies['virtualDispatch']['prefixEndRva']=int(last['va'],16)-base+len(bytes.fromhex(last['bytes']))
     cc=calls([row for group in groups['pointerString'][1:] for row in group])
-    if len(cc)!=14:raise ValueError('utf8Derive.exception-call-inventory')
+    if len(pcc)==4:
+        if len(cc)!=14:raise ValueError('utf8Derive.exception-call-inventory')
+        alloc_exc,range_ctor,null_ctor,throw_exc=cc[2],cc[4],cc[11],cc[6]
+    else:
+        if len(cc)!=7:raise ValueError('utf8Derive.exception-call-inventory')
+        alloc_exc,range_ctor,null_ctor,throw_exc=cc[2],cc[4],pcc[8],cc[6]
     contexts={'span':usage(next(row for row in u if bytes.fromhex(row['bytes'])[:3]==b'\x4c\x8b\x0d')),
               'encodingType':usage(g[2]),'allocationType':usage(g[15]),
               'emptyString':usage(next(row for row in pc if bytes.fromhex(row['bytes'])[:3]==b'\x48\x8b\x05'))}
@@ -64,7 +70,7 @@ def derive_contract(image,pins):
     fields=validate_encoding_bindings(image,{k:contexts[k] for k in ('span','encodingType','allocationType')})
     opaque={'metadataInit':rc[0],'nullThrow':gc[1],'allocate':gc[0],'barrier':gc[3],
             'classInit':calls(sp)[0],'prepareClass':pcc[0],'allocateString':pcc[1],
-            'allocateException':cc[2],'rangeConstructor':cc[4],'nullConstructor':cc[11],'throwException':cc[6],
+            'allocateException':alloc_exc,'rangeConstructor':range_ctor,'nullConstructor':null_ctor,'throwException':throw_exc,
             'advanceFallback':calls(groups['header'][1])[1]}
     loads=[row for row in pc if bytes.fromhex(row['bytes'])[:3]==b'\x4c\x8b\x90']
     if len(loads)!=2:raise ValueError('utf8Derive.virtual-call-inventory')

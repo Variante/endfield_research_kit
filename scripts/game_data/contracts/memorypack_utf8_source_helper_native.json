@@ -2,273 +2,273 @@
   "schema": "endfield.memorypack-utf8-source-helper-native.v2",
   "status": "exact-current-build",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "wireEncoding": "nullable-int32-byte-length-valid-utf8",
   "sourceHelpers": [
-    210516792
+    192809572
   ],
   "methods": {
     "readString": [
-      550329,
+      458072,
       "MemoryPack.MemoryPackReader",
       "ReadString",
-      210516792
+      192809572
     ],
     "readUtf8": [
-      550331,
+      458074,
       "MemoryPack.MemoryPackReader",
       "ReadUtf8",
-      210517112
+      192809892
     ],
     "getNextSpan": [
-      550313,
+      458056,
       "MemoryPack.MemoryPackReader",
       "GetNextSpan",
-      210515120
+      192807900
     ],
     "getUtf8": [
-      397975,
+      331581,
       "System.Text.Encoding",
       "get_UTF8",
-      85939024
+      70717280
     ],
     "spanString": [
-      397961,
+      331567,
       "System.Text.Encoding",
       "GetString",
-      83399168
+      80474752
     ],
     "pointer": [
-      397960,
+      331566,
       "System.Text.Encoding",
       "GetString",
-      85615472
+      68071008
     ],
     "constructor": [
-      397829,
+      331435,
       "System.Text.UTF8Encoding",
       ".ctor",
-      96303136
+      70327072
     ],
     "selectedInitializer": [
-      397830,
+      331436,
       "System.Text.UTF8Encoding",
       "SetDefaultFallbacks",
-      108129632
+      91261520
     ],
     "count": [
-      397847,
+      331453,
       "System.Text.UTF8Encoding",
       "GetCharCount",
-      85615952
+      68071584
     ],
     "fill": [
-      397848,
+      331454,
       "System.Text.UTF8Encoding",
       "GetChars",
-      85616752
+      68069648
     ],
     "insufficient": [
-      550522,
+      458265,
       "MemoryPack.MemoryPackSerializationException",
       "ThrowInsufficientBufferUnless",
-      210523516
+      192816296
     ]
   },
   "bodies": {
     "readString": {
-      "entryRva": 210516792,
+      "entryRva": 192809572,
       "codeWindows": [
         {
-          "startRva": 210516792,
-          "endRva": 210516895,
-          "sha256": "FB2524154C36EAE8EE76FD88A7756457A8D49CC42560405A018E40D1CE7E4029"
+          "startRva": 192809572,
+          "endRva": 192809675,
+          "sha256": "09B832DC8C9000B8723FE492171FB3AEB9E2E9CC0A17A937BDE9E9C85A0106BA"
         }
       ]
     },
     "readUtf8": {
-      "entryRva": 210517112,
+      "entryRva": 192809892,
       "codeWindows": [
         {
-          "startRva": 210517112,
-          "endRva": 210517246,
-          "sha256": "70775FB3D6E071E063E1776B085807FAFD3D30629394A861A266589654742128"
+          "startRva": 192809892,
+          "endRva": 192810026,
+          "sha256": "484608FBDFC5C16B15669CDF2D6BB0BD984760ADAFDA8EC58AD4043F72DD597A"
         }
       ]
     },
     "encodingGetter": {
-      "entryRva": 85939024,
+      "entryRva": 70717280,
       "codeWindows": [
         {
-          "startRva": 85939024,
-          "endRva": 85939194,
-          "sha256": "0253B5B9AAC85551FE6084AF97CA15C1CFABBC0BFB4301490447AFE7792D6804"
+          "startRva": 70717280,
+          "endRva": 70717450,
+          "sha256": "5CDBBCDAF2853806AB39AC443B332730B77578722F5939FF567ADAA5DCBECD5A"
         }
       ]
     },
     "pointerString": {
-      "entryRva": 85615472,
+      "entryRva": 68071008,
       "codeWindows": [
         {
-          "startRva": 85615472,
-          "endRva": 85615716,
-          "sha256": "07FD9C1CAA5C0A1A1A33BD32FF1ACA1A46BED1993BE4FE21756B629C357F93D0"
+          "startRva": 68071008,
+          "endRva": 68071348,
+          "sha256": "F5CB5483A4A66AD8088D8788C2C095B51844EF0B2B09739AE5DF681B4E0ED7CD"
         },
         {
-          "startRva": 120490400,
-          "endRva": 120490600,
-          "sha256": "B41C4AE6412A95179D5DC311950CEF8E141734E5C3A7C92231F5F8874B364AC8"
+          "startRva": 102438374,
+          "endRva": 102438474,
+          "sha256": "B296CA38CFB5052EF1EF6B4143F93D20DC7F5D12BF368B87BBA967CA7924ACCF"
         }
       ]
     },
     "constructor": {
-      "entryRva": 96303136,
+      "entryRva": 70327072,
       "codeWindows": [
         {
-          "startRva": 96303136,
-          "endRva": 96303229,
-          "sha256": "CE83DF088F267CCB34530F40AAD6583F81E76EFCDD647CE06DE27FD7EF5F5046"
+          "startRva": 70327072,
+          "endRva": 70327165,
+          "sha256": "8B4351045C1453442363E95B0BF40B1FD7C2CC80D548768D8DE659E57EF84CB5"
         }
       ]
     },
     "header": {
-      "entryRva": 83754000,
+      "entryRva": 71214496,
       "codeWindows": [
         {
-          "startRva": 83754000,
-          "endRva": 83754116,
-          "sha256": "439B6018A51ACD9C02DD1E65DAC4E192500F5C1A796D7A20D50C77F4BDBBCF9B"
+          "startRva": 71214496,
+          "endRva": 71214612,
+          "sha256": "41167D779571279FA9D4A6BEEC83B3D0F9F022C4DEE42ECE41BA8B2BF6CFD0D5"
         },
         {
-          "startRva": 121754758,
-          "endRva": 121754814,
-          "sha256": "6C9F8F0D502558A9C6FAE58AC7A689717FAC484773F7A2C2C862BA45148279E3"
+          "startRva": 104325504,
+          "endRva": 104325560,
+          "sha256": "95ED7D0F76F102568E1A0F93052B1614665BDC4BA95A0F4498E82091F201DB5C"
         }
       ]
     },
     "advance": {
-      "entryRva": 83754576,
+      "entryRva": 71215072,
       "codeWindows": [
         {
-          "startRva": 83754576,
-          "endRva": 83754596,
+          "startRva": 71215072,
+          "endRva": 71215092,
           "sha256": "F70A1CF33F9F70C6251B657B7E703D09B03355E827F56F2FC54F24E90876218D"
         },
         {
-          "startRva": 83754596,
-          "endRva": 83754640,
-          "sha256": "D108697763A7CCE8BB7D1EBC367F2515321CFF391C7B7152AF651B86BF079111"
+          "startRva": 71215092,
+          "endRva": 71215136,
+          "sha256": "0DC08E81EA3F3B628E5044376495ECA0FB5965B41C388A01D0418495F75A25F7"
         },
         {
-          "startRva": 83754640,
-          "endRva": 83754641,
+          "startRva": 71215136,
+          "endRva": 71215137,
           "sha256": "AE3F4619B0413D70D3004B9131C3752153074E45725BE13B9A148978895E359E"
         },
         {
-          "startRva": 120410922,
-          "endRva": 120410942,
-          "sha256": "16FBBADC19B00C2EB14CE33A7D3DDBFDEF95EFE35C0ED7D5DF9D234193733FBC"
+          "startRva": 102563792,
+          "endRva": 102563812,
+          "sha256": "5DA9B0E8FB49045E8A7A43200A9767994EA9A3B3A7B1C2E9DFF15239BE6E860D"
         }
       ]
     },
     "spanCreation": {
-      "entryRva": 162997316,
+      "entryRva": 143543356,
       "codeWindows": [
         {
-          "startRva": 162997316,
-          "endRva": 162997387,
-          "sha256": "B63E3EFC51C7BAE1627223A5E3B9490ADECF952989A820CE157FA76E7D79A7C2"
+          "startRva": 143543356,
+          "endRva": 143543427,
+          "sha256": "261AF47FC622DDFCE7596AD05F0F87C8A7D743FF660D3A4AE0A6106B2B1EA5AE"
         }
       ]
     },
     "spanGetString": {
-      "entryRva": 83399168,
+      "entryRva": 80474752,
       "codeWindows": [
         {
-          "startRva": 83399168,
-          "endRva": 83399277,
-          "sha256": "01F4F57EABD182F808E52D3E4EB93A1453A38440B91F9F3D2EF32A66C665569B"
+          "startRva": 80474752,
+          "endRva": 80474861,
+          "sha256": "3E00214B40F549113AFE0BE5655AA096C7351F5325D5E40CBD397EEB5D26BDD6"
         }
       ]
     },
     "virtualDispatch": {
-      "entryRva": 11488,
+      "entryRva": 310608,
       "codeWindows": [
         {
-          "startRva": 11488,
-          "endRva": 12165,
-          "sha256": "5411E59BF65085E5FB11793151B3BB2DC4CC101770BAF5A66828902426DF0393"
+          "startRva": 310608,
+          "endRva": 311479,
+          "sha256": "9F563BAC001A69A6AB134F135EAA4ACF5A6A3F693B52DE83B9878E9C76FE097E"
         },
         {
-          "startRva": 7083634,
-          "endRva": 7083940,
-          "sha256": "E1340F146D9E5610FB783DCE9DA0C0838440E34378E004FC1ABB50C7701A054F"
+          "startRva": 3240658,
+          "endRva": 3240946,
+          "sha256": "D73B9122588D2A1264C8D461434354BBCF5ECDB187AB122ED017F0042E467CC2"
         }
       ],
-      "prefixEndRva": 11589
+      "prefixEndRva": 310732
     },
     "count": {
-      "entryRva": 85615952,
+      "entryRva": 68071584,
       "codeWindows": [
         {
-          "startRva": 85615952,
-          "endRva": 85616009,
-          "sha256": "FDA5DCDE5803C7EA9079B2B594186A5C00646C2B9052B77F1621A724CFEE12AC"
+          "startRva": 68071584,
+          "endRva": 68071641,
+          "sha256": "11C220EEE07190589CB29B4A0918D64DDF3F8B1CF6582535F21BBB6D40E4E216"
         },
         {
-          "startRva": 85616009,
-          "endRva": 85616138,
-          "sha256": "102AC3FD0BF154081D5F267EC2FB5BE63BC54C50C562DF17AF3CB69ACBB1B541"
+          "startRva": 68071641,
+          "endRva": 68071770,
+          "sha256": "E151D4F55A7D0CE8F25640970224F27E8DF93467261F3147F60A25B030723423"
         },
         {
-          "startRva": 85616138,
-          "endRva": 85616751,
-          "sha256": "E419CDD17939FC464E60580E5263234C861F83FEE8E05CB429B836A2B30FC4B4"
+          "startRva": 68071770,
+          "endRva": 68072389,
+          "sha256": "9A4C729CC9C9A8E8A91FAEE6743F8B95A79F88E6F0512A549861F2A99A6B73D1"
         },
         {
-          "startRva": 122015416,
-          "endRva": 122015459,
-          "sha256": "E7D085F44AE2EA95FBCC0AF2233086219C66BE89DEF685397DC4FC3AF953F329"
+          "startRva": 103841390,
+          "endRva": 103841433,
+          "sha256": "0B45B2AC8DF16456D858E794F809B03160FCC057744C8938CEC0EA6ABA0D58BF"
         },
         {
-          "startRva": 122015459,
-          "endRva": 122015895,
-          "sha256": "A665FCB99A6F5C8CC93C346506887ABA8F724E40C6C0E6A5E67E7DA0C61BD063"
+          "startRva": 103841433,
+          "endRva": 103841869,
+          "sha256": "BFBFF17CC26C94FDCA4C54874374E52A882DF07C9142F030D475F6739B795BC2"
         }
       ]
     },
     "fill": {
-      "entryRva": 85616752,
+      "entryRva": 68069648,
       "codeWindows": [
         {
-          "startRva": 85616752,
-          "endRva": 85618098,
-          "sha256": "E623B141F2694C97E3DD6449A41CDBD5D5A489DD94F5CFD644F7255046E1A4DA"
+          "startRva": 68069648,
+          "endRva": 68070995,
+          "sha256": "A470FF64369717FE267C76661664EBE5E38C3615FFBB793B9CFDAAEB4B60750F"
         },
         {
-          "startRva": 122015896,
-          "endRva": 122016758,
-          "sha256": "BA7F83054FF621002DDC3D27EE47985584ED38E6B25730B8CC02BAA3C79540C4"
+          "startRva": 103840540,
+          "endRva": 103841389,
+          "sha256": "FB9A61FA576BC6252DEEE9EA3D95334508F32F8D32D55480BADF36EBB4768C37"
         }
       ]
     }
   },
   "opaqueCalls": {
-    "metadataInit": 267424,
-    "nullThrow": 911680,
-    "allocate": 89616,
-    "barrier": 1065824,
-    "classInit": 314912,
-    "prepareClass": 19440,
-    "allocateString": 86768,
-    "allocateException": 89616,
-    "rangeConstructor": 211395524,
-    "nullConstructor": 211394860,
-    "throwException": 372384,
-    "advanceFallback": 145415732
+    "metadataInit": 277872,
+    "nullThrow": 12147924,
+    "allocate": 80272,
+    "barrier": 83856,
+    "classInit": 346112,
+    "prepareClass": 21152,
+    "allocateString": 77376,
+    "allocateException": 80272,
+    "rangeConstructor": 193688264,
+    "nullConstructor": 193687684,
+    "throwException": 488432,
+    "advanceFallback": 125658832
   },
   "readerFieldOffsets": {
     "currentPtr": 80,
@@ -286,16 +286,16 @@
   },
   "contexts": {
     "span": {
-      "instructionRva": 210517145,
-      "instructionHex": "4C8B0DE8E0E903",
-      "usageCellRva": 276176264,
-      "usageRawHex": "3F5210C000000000",
+      "instructionRva": 192809925,
+      "instructionHex": "4C8B0DBC569203",
+      "usageCellRva": 252732040,
+      "usageRawHex": "73E010C000000000",
       "tag": 6,
-      "methodSpecIndex": 534815,
+      "methodSpecIndex": 553017,
       "methodSpec": [
-        400584,
+        334190,
         -1,
-        1374
+        1394
       ],
       "typeName": "System.Runtime.InteropServices.MemoryMarshal",
       "methodName": "CreateReadOnlySpan",
@@ -305,34 +305,34 @@
       ]
     },
     "encodingType": {
-      "instructionRva": 85939030,
-      "instructionHex": "488B05CB444E0B",
-      "usageCellRva": 275617832,
-      "usageRawHex": "F564032000000000",
+      "instructionRva": 70717286,
+      "instructionHex": "488B055B03DA0A",
+      "usageCellRva": 252777160,
+      "usageRawHex": "957C032000000000",
       "tag": 1,
-      "typeIndex": 111226,
+      "typeIndex": 114250,
       "typeName": "System.Text.Encoding",
-      "typeRawHex": "BE090100000000000000120000000000"
+      "typeRawHex": "40A00000000000000000120000000000"
     },
     "allocationType": {
-      "instructionRva": 85939087,
-      "instructionHex": "488B0DBA02560B",
-      "usageCellRva": 276125264,
-      "usageRawHex": "0557042000000000",
+      "instructionRva": 70717343,
+      "instructionHex": "488B0D12D5E10A",
+      "usageCellRva": 253289656,
+      "usageRawHex": "2F71042000000000",
       "tag": 1,
-      "typeIndex": 142210,
+      "typeIndex": 145559,
       "typeName": "System.Text.UTF8Encoding",
-      "typeRawHex": "B6090100000000000000120000000000"
+      "typeRawHex": "38A00000000000000000120000000000"
     },
     "emptyString": {
-      "instructionRva": 85615691,
-      "instructionHex": "488B052EE25B0B",
-      "usageCellRva": 276186752,
-      "usageRawHex": "0D3D042000000000",
+      "instructionRva": 68071227,
+      "instructionHex": "488B0536BB0F0B",
+      "usageCellRva": 253651576,
+      "usageRawHex": "FF56042000000000",
       "tag": 1,
-      "typeIndex": 138886,
+      "typeIndex": 142207,
       "typeName": "string",
-      "typeRawHex": "7B0701000000000000000E0000000000"
+      "typeRawHex": "FD9D00000000000000000E0000000000"
     }
   },
   "pointerLayout": {
@@ -341,7 +341,7 @@
     "firstChar": 20
   },
   "emptyLiteral": {
-    "usageCellRva": 276086552,
+    "usageCellRva": 253498040,
     "value": ""
   },
   "evidenceBoundary": {

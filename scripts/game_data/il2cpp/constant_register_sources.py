@@ -10,7 +10,8 @@ import re
 from .initializer_control import _ALIASES
 
 LABEL = 'constantRegisterSource'
-REGISTERS = {'rbx': 3, 'rbp': 5, 'r12': 12, 'r13': 13, 'r14': 14, 'r15': 15}
+# Win64 nonvolatile general registers (RSI/RDI are callee-saved on Win64).
+REGISTERS = {'rbx': 3, 'rbp': 5, 'rsi': 6, 'rdi': 7, 'r12': 12, 'r13': 13, 'r14': 14, 'r15': 15}
 
 
 def need(check, condition, detail=None):
@@ -72,7 +73,7 @@ def _writes(row, register):
 def prove(part, *, entry, register, sites, image_base):
     """Prove full zero on every ordinary path to each requested instruction."""
     from scripts.game_data.memorypack.generated_owned_code_sources import base_certificate
-    need('explicit-nonvolatile-domain', register in REGISTERS)
+    need('explicit-nonvolatile-domain', register in REGISTERS, register)
     need('bounded-distinct-sites', type(sites) is list and 0 < len(sites) <= 64 and
          all(type(at) is int for at in sites) and len(set(sites)) == len(sites))
     # Current source reports serialize integer dictionary keys as decimal
@@ -129,7 +130,7 @@ def _prove_graph(rows, graph, *, entry, register, sites, certificates):
 def prove_ordinary_family(rows, *, entry, register, sites, owned_ranges):
     'Full discontiguous ordinary byte/edge/frame graph with no computed jump.'
     from .consumer_entry_program import ordinary_consumer_entry
-    need('explicit-nonvolatile-domain', register in REGISTERS)
+    need('explicit-nonvolatile-domain', register in REGISTERS, register)
     need('bounded-distinct-sites', type(sites) is list and 0 < len(sites) <= 64 and
          all(type(at) is int for at in sites) and len(set(sites)) == len(sites))
     ordinary = ordinary_consumer_entry(rows, entry=entry, owned_ranges=owned_ranges)

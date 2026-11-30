@@ -27,9 +27,21 @@ def need(check,condition):
     if not condition:raise ValueError(LABEL+'.'+check)
 
 
+# Exact compare orders seen per codegen (legacy, current); same kind set, all fall through for kind17.
+_REFERENCE_KIND_ORDERS=((18,29,20,14,28,21),(18,29,28,14,20,21))
+
+
 def reference_kind17_program(regions,entry):
+    errors=[]
+    for order in _REFERENCE_KIND_ORDERS:
+        try:return _reference_kind17_program(regions,entry,order)
+        except ValueError as error:errors.append(str(error))
+    raise ValueError('; '.join(errors))
+
+
+def _reference_kind17_program(regions,entry,order):
     g=BytesPath(regions,entry);g.take('4883ec28','4885c9');g.branch('74',False,1)
-    for kind in(18,29,20,14,28,21):
+    for kind in order:
         g.take('80790a'+bytes((kind,)).hex());g.branch('74',False,1)
     g.take('32c0','4883c428','c3')
     return dict(selectedBytes=g.seen,inputKind=17,inputNonnullRequired=True,returnedLowByte=0,
@@ -80,6 +92,43 @@ def class_kind8_program(regions,entry,*,image_base):
 
 def normalizer_program(regions,entry,*,image_base):
     """Complete count1 concrete enum path with explicit fresh raw predicates."""
+    try:return _normalizer_program_legacy(regions,entry,image_base=image_base)
+    except ValueError as error:
+        try:return _normalizer_program_current(regions,entry,image_base=image_base)
+        except ValueError as current_error:raise ValueError(f'{error}; current: {current_error}')from current_error
+
+
+def _normalizer_program_current(regions,entry,*,image_base):
+    """Current codegen: same selected count1 path, input in rdi, ebx counter,
+    r15 buffer, r14 index*8, rsi placeholder. Every byte is still exact."""
+    g=BytesPath(regions,entry)
+    g.take('4055','4156','4157','4883ec20','488d6c2420','48895d20','48897528','48897d30','488bf9',
+        '4c896538','4885c9');g.branch('0f84',False)
+    g.take('8b01','48c1e003','488d480f','483bc8');g.branch('77',True,1)
+    g.take('4883e1f0','488bc1');probe=g.relative('e8');g.take('482be1','33db','4c8d7c2420','391f');g.branch('76',False,1)
+    need('actual-normalizer-image-base',g.relative('4c8d25')==image_base)
+    iteration=g.at;g.take('488b4f08','488b0cd9');reference=g.relative('e8')
+    g.take('4c8d34dd00000000','84c0');g.branch('74',True,1)
+    g.take('488b4708','498b3406');configuration=g.relative('488b05');g.take('803800');g.branch('74',False,1)
+    g.take('488bce');predicate=g.relative('e8');g.take('84c0');g.branch('75',True,1)
+    g.take('488bce');underlying=g.relative('e8');g.take('0fbe480a','83f908');g.branch('75',False,1)
+    placeholder=g.relative('488b35');g.take('4883c620');g.jump('eb',1)
+    g.take('807e0a15');g.branch('75',True,1)
+    g.take('ffc3','4b89343e','3b1f');back=g.relative('72',1)
+    need('same-owned-normalizer-loop-backedge',back==iteration)
+    g.take('8b17','498bcf');intern=g.relative('e8')
+    g.take('488b5d20','488b7528','488b7d30','4c8b6538','488be5','415f','415e','5d','c3')
+    return dict(selectedBytes=g.seen,count=1,configurationCell=configuration,configurationByteNonzeroRequired=True,
+        placeholderCell=placeholder,placeholderClassInitializedRequired=True,placeholderTypeKind17Required=True,
+        referencePredicateMustReturnFalse=True,enumPredicateMustReturnTrue=True,underlyingKind8Required=True,
+        actualCalls=dict(probe=probe,referencePredicate=reference,enumPredicate=predicate,underlyingType=underlying,internArguments=intern),
+        bufferAlignment=16,bufferBytesForCount1=16,storedTypePointer='fresh placeholder class-cell value +32',
+        internerArguments=dict(rcx='owned buffer',edx='unchanged input count1'),returnedInternerResultUnchanged=True,
+        entryRspRestored=True,nonvolatilesRestored=['rbx','rbp','rsi','rdi','r12','r14','r15'],
+        placeholderClassIdentityProved=False,internerResultIdentityProved=False)
+
+
+def _normalizer_program_legacy(regions,entry,*,image_base):
     g=BytesPath(regions,entry)
     g.take('4055','4156','4157','4883ec20','488d6c2420','48895d20','488bd9',
         '48897528','48897d30','4c896538','4885c9');g.branch('0f84',False)

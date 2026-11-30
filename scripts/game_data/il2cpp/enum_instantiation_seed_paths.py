@@ -43,7 +43,73 @@ def seed_loop_program(regions,entry):
 
 
 def insertion_program(regions,entry,*,duplicate=False):
-    need('literal-insertion-path',type(duplicate)is bool);g=BytesPath(regions,entry)
+    need('literal-insertion-path',type(duplicate)is bool)
+    try:return _insertion_program_legacy(regions,entry,duplicate=duplicate)
+    except ValueError as error:
+        try:return _insertion_program_current(regions,entry,duplicate=duplicate)
+        except ValueError as current_error:raise ValueError(f'{error}; current: {current_error}')from current_error
+
+
+def _insertion_program_current(regions,entry,*,duplicate):
+    """Current codegen: same selected first-probe insert / existing-equal paths.
+
+    The initialized marker now skips an explicit rebuild call (zero required),
+    the capacity threshold check branches to the probe block, the probe keeps
+    the hash in rsi and slots in r15, and the duplicate path checks the
+    deleted count after the first-probe tag mismatch. Every byte is exact."""
+    g=BytesPath(regions,entry)
+    g.take('48894c2408','53','55','56','57','4154','4155','4156','4157','4881eca8000000','488bda')
+    mutex=g.relative('488d05');g.take('4889442420');need('same-lock-cell',g.relative('488b0d')==mutex)
+    lock=g.relative('ff15');g.take('90','4c8b33','4c89b424f0000000')
+    marker=g.relative('803d')+1;g.take('00');g.branch('74',True,1)
+    occupied=g.relative('4c8b2d');g.take('4983fdfe');g.branch('0f83',False)
+    capacity=g.relative('4c8b1d');g.take('4983fb04');g.branch('72',False,1)
+    g.take('498d4501');threshold=g.relative('483b05');g.branch('0f86',True)
+    g.take('48c78424f800000000000000','4d8d53ff','4c89942408010000','418b36','458b0e','4d85c9');g.branch('74',False,1)
+    g.take('4d8b4608','6690');hash_loop=g.at;g.take('498b08');hashing=g.relative('e8')
+    g.take('4869f6dba2fa1c','4803f0','4d8d4008','4983e901');back=g.relative('75',1)
+    need('same-counted-hash-backedge',back==hash_loop)
+    g.take('4923f2','49c7c4ffffffff','418b2e','4889ac2400010000')
+    slots=g.relative('4c8b3d');g.take('0f1f840000000000','488bc6','4803c0')
+    sentinel=g.relative('488b0d');g.take('413b0cc7');g.branch('0f85',duplicate)
+    compared=None
+    if duplicate:
+        deleted=g.relative('48833d')+1;g.take('00');g.branch('76',True,1)
+        g.take('488bc6','4803c0','41833cc700');g.branch('75',False,1)
+        g.take('498b4cc708','3b29');g.branch('75',False,1)
+        g.take('33ff','4885ed');g.branch('74',False,1)
+        g.take('498b5e08','4c8b7108','4c2bf3','0f1f8000000000');comparison_loop=g.at
+        g.take('498b141e','488b0b');site=g.at;target=g.relative('e8')
+        g.take('85c0');g.branch('75',False,1)
+        g.take('48ffc7','4883c308','483bfd');back=g.relative('72',1)
+        need('same-counted-comparison-backedge',back==comparison_loop)
+        g.take('49c7c4ffffffff','493bf4');g.branch('0f84',False)
+        g.take('32db');g.jump('eb',1)
+        compared=dict(site=site,target=target,rcx='registered incoming instantiation argument[0]',
+            rdx='existing candidate argument[0]',returnedZeroRequired=True)
+    else:
+        g.take('85c9');g.branch('75',True,1)
+        g.take('4983fcff','4c0f44e6','498bc5');deleted=g.relative('488b1d')
+        g.take('482bc3','48b9ffffffffffffff0f','483bc1');g.branch('0f83',False)
+        g.take('4885db');g.branch('0f84',True)
+        g.take('49ffc5');need('same-occupied-count-publication',g.relative('4c892d')==occupied)
+        g.take('4d03e4','43c704e700000000','488b8424f0000000','4b8944e708','b301')
+    need('same-unlock-cell',g.relative('488b0d')==mutex);unlock=g.relative('ff15')
+    g.take('90','0fb6c3','4881c4a8000000','415f','415e','415d','415c','5f','5e','5d','5b','c3')
+    return dict(selectedBytes=g.seen,inputCount=1,duplicate=duplicate,mutexCell=mutex,lockIatCell=lock,unlockIatCell=unlock,
+        initializedMarkerCell=marker,markerByteMustBeZero=True,occupiedCountCell=occupied,capacityCell=capacity,
+        capacityAtLeastFourRequired=True,capacityThresholdCell=threshold,capacityThresholdSufficientRequired=True,
+        slotsCell=slots,deletedCountCell=deleted,deletedCountMustBeZero=True,sentinelCell=sentinel,
+        sentinelNonzeroRequired=not duplicate,actualHashTarget=hashing,actualComparison=compared,
+        slotBytes=16,slotTagOffset=0,slotPointerOffset=8,
+        unchangedIncomingRegisteredPointerPublished=not duplicate,existingEqualSlotNotReplaced=duplicate,
+        returnedLowByte=0 if duplicate else 1,entryRspRestored=True,normalReturn=True,
+        nonvolatilesRestored=['rbx','rbp','rsi','rdi','r12','r13','r14','r15'],
+        reservationResizeCollisionAndTablePopulationProved=False)
+
+
+def _insertion_program_legacy(regions,entry,*,duplicate):
+    g=BytesPath(regions,entry)
     g.take('48894c2408','53','55','56','57','4154','4155','4156','4157','4881eca8000000','488bda')
     mutex=g.relative('488d05');g.take('4889442428');need('same-lock-cell',g.relative('488b0d')==mutex)
     lock=g.relative('ff15');g.take('90','4c8b33','4c89b42400010000')

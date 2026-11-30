@@ -32,6 +32,30 @@ def need(check,condition):
 
 
 def record_program(regions,entry):
+    try:return _record_program_legacy(regions,entry)
+    except ValueError as error:
+        try:return _record_program_current(regions,entry)
+        except ValueError as current_error:raise ValueError(f'{error}; current: {current_error}')from current_error
+
+
+def _record_program_current(regions,entry):
+    """Current codegen: class in r14, method record in rsi; same selected loads."""
+    g=BytesPath(regions,entry);fallback=g.relative('4c8d15')
+    g.take('498b4668','8b4024','03c2','4898','48c1e005');header=g.relative('488b15')
+    g.take('48637230');metadata=g.relative('480305');g.take('4803f0','48634218','4c630e')
+    need('same-metadata-string-base',g.relative('480305')==metadata)
+    g.take('4c03c8','48634608','83f8ff');g.branch('0f84',False)
+    g.take('488bd0');registration=g.relative('488b05')
+    g.take('488b4838','488b3cd1');token=g.at;g.take('448b6e14')
+    return dict(selectedBytes=g.seen,entry=entry,tokenLoad=token,metadataHeaderCell=header,metadataBaseCell=metadata,
+        metadataRegistrationCell=registration,methodSectionHeaderOffset=48,methodRecordBytes=32,
+        classMetadataOffset=104,classMethodStartOffset=36,recordIndex='class metadata methodStart plus incoming ordinal EDX',
+        currentRecordRegister='rsi',currentTokenRegister='r13d',tokenRecordOffset=20,
+        returnTypeIndexOffset=8,returnTypeIndexMustNotBeMinusOne=True,registeredTypePointersOffset=56,
+        fallbackMethodPointer=fallback)
+
+
+def _record_program_legacy(regions,entry):
     g=BytesPath(regions,entry);fallback=g.relative('4c8d15')
     g.take('488b4668','8b4024','03c2','4898','48c1e005');header=g.relative('488b15')
     g.take('48636a30');metadata=g.relative('480305');g.take('4803e8','48634218','4c634d00')
@@ -45,6 +69,26 @@ def record_program(regions,entry):
         currentRecordRegister='rbp',currentTokenRegister='r13d',tokenRecordOffset=20,
         returnTypeIndexOffset=8,returnTypeIndexMustNotBeMinusOne=True,registeredTypePointersOffset=56,
         fallbackMethodPointer=fallback)
+
+
+def token_program_current(regions,entry):
+    """Current codegen: the same record/token store with the record in rsi."""
+    g=BytesPath(regions,entry);g.take('44896b28','48897318')
+    return dict(selectedBytes=g.seen,tokenStore=entry,tokenRegister='r13d',descriptorBase='rbx -32',
+        tokenDescriptorOffset=72,tokenBytes=4,metadataRecordDescriptorOffset=56,
+        recordSourceRegister='rsi',sameRecordAndTokenRequired=True)
+
+
+def publication_program_current(regions,entry,*,loop_entry):
+    """Current codegen: class in r14, publication counter kept in rbp."""
+    g=BytesPath(regions,entry);g.take('488d4be0','498b8698000000','48890ce8',
+        '4883c358','8b542434','ffc2','89542434','48ffc5','483b6c2448')
+    need('same-actual-counted-record-backedge',g.relative('0f8c')==loop_entry)
+    return dict(selectedBytes=g.seen,entry=entry,classMethodsOffset=152,descriptorBase='rbx -32',
+        descriptorStride=88,arrayPointerStride=8,publicationSourceRegister='rcx',publicationCounterRegister='rbp',
+        publicationCounterStackOffset=None,metadataOrdinalStackOffset=52,methodCountStackOffset=72,
+        descriptorStep=88,arrayCounterStep=1,metadataOrdinalStep=1,
+        unchangedDescriptorBasePublished=True,wholeMethodSetupSemanticsProved=False)
 
 
 def token_program(regions,entry):
@@ -119,11 +163,16 @@ def derive(image,pins,**arguments):
         if len(raw)==5 and raw[0]==0xe8 and at+5+int.from_bytes(raw[1:],'little',signed=True)==inner:recursive[at]=inner
     need('one-exact-self-recursive-call',len(recursive)==1)
     graph,padding=complete_program(body['regions'],rows,inner,recursive_calls=recursive)
-    site=unique(body['regions'],bytes.fromhex('488b46688b402403c2489848c1e005'))-7
+    legacy_record=bytes.fromhex('488b46688b402403c2489848c1e005')
+    site=unique(body['regions'],legacy_record if any(legacy_record in d for _,d in body['regions'])else bytes.fromhex('498b46688b402403c2489848c1e005'))-7
     record=record_program(body['regions'],site)
-    token=token_program(body['regions'],unique(body['regions'],bytes.fromhex('44896b2848896b18')))
-    publication=publication_program(body['regions'],unique(body['regions'],bytes.fromhex('488d4be0488b8698000000')),loop_entry=site)
-    preserved=preserve_until(graph,rows,inner,record['tokenLoad'],token['tokenStore'],('rbp','rbx','r13'))
+    if record['currentRecordRegister']=='rbp':
+        token=token_program(body['regions'],unique(body['regions'],bytes.fromhex('44896b2848896b18')))
+        publication=publication_program(body['regions'],unique(body['regions'],bytes.fromhex('488d4be0488b8698000000')),loop_entry=site)
+    else:
+        token=token_program_current(body['regions'],unique(body['regions'],bytes.fromhex('44896b2848897318')))
+        publication=publication_program_current(body['regions'],unique(body['regions'],bytes.fromhex('488d4be0498b8698000000')),loop_entry=site)
+    preserved=preserve_until(graph,rows,inner,record['tokenLoad'],token['tokenStore'],(record['currentRecordRegister'],'rbx','r13'))
     seed=prior['proof']['methodTableSeedSource'];selection=seed['proof']['argumentSeedSource']['proof']['methodSelectionSource']
     fixed=selection['proof']['primitiveNormalizerSource']['proof']['nameAndInternerSource']['proof']['internerSource']['proof']['placeholderTypeSource']['proof']['argumentKeySource']['proof']['normalizerSelection']['proof']['classFieldSource']['proof']['typeDataFixup']['proof']['fixup']
     need('same-actual-metadata-cells-and-selected-primary-registration',record['metadataBaseCell']==fixed['metadataBaseCell']

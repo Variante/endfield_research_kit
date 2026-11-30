@@ -2,9 +2,9 @@
   "schema": "endfield.serialization-roots-native.v1",
   "status": "validated",
   "nativeInputs": {
-    "GameAssembly.dll": "AB00F1C41E13EDF9816F142B166E3C2536D5BC7707992C39E5ED52D1CC888E2C",
-    "global-metadata.dat": "461321D9DCA6A832BCE3BD2390402EFC7C83C145554E97A8058BB68FBEC1C8CA",
-    "UnityPlayer.dll": "9AA9397A6C5EE4FA083EA379B81FF14019EEBA26A76D15446318D5947FB3D2D0"
+    "GameAssembly.dll": "92A1DC8DE00D43A18B62F4042F5D87DF8A069D71EA9A71762C97677451A9E616",
+    "global-metadata.dat": "37C838F5EC9F5BEE914B2B88B0EA7684A1B61B87B1CF13D5FD5D86B9778D794F",
+    "UnityPlayer.dll": "E8289CD6380840D758BFF40731F5F039ADF26D2F9CF870ACE57B5DF6E831FC3C"
   },
   "records": [
     {
@@ -127,47 +127,61 @@
       "sourceFields": [
         [
           "interactiveActiveRiskEntityIdList",
-          "uint64-list"
+          "uint64-list-setter"
         ],
         [
           "refWorldEntityIdList",
-          "uint64-list"
+          "uint64-list-setter"
         ],
         [
           "lstTemplatePath",
-          "pooled-string"
+          "pooled-string-setter"
         ]
       ],
       "method": [
-        242765,
+        169504,
         "Beyond.MemoryPack.Beyond_Gameplay_LevelScriptDataForMemoryPack",
         "Deserialize",
-        103415216
+        88033760
       ],
       "memberCountInstruction": [
-        103423611,
-        "41 80 fe 1c"
+        88033835,
+        "40 80 fe 1c"
       ],
       "fieldSources": [
         {
           "field": "interactiveActiveRiskEntityIdList",
           "fieldOffset": 88,
-          "readerArgument": "r13",
-          "wrapperArgument": "r15",
-          "callRva": 103424226,
-          "targetRva": 96253232,
-          "storeRva": 103424260,
+          "readerArgument": "rdi",
+          "wrapperArgument": "rbx",
+          "callRva": 88034191,
+          "targetRva": 79652656,
+          "setter": [
+            169483,
+            "Beyond.MemoryPack.Beyond_Gameplay_LevelScriptDataForMemoryPack",
+            "set___interactiveActiveRiskEntityIdList__",
+            75496144
+          ],
+          "setterCallRva": 88034214,
+          "setterWindows": [
+            {
+              "startRva": 75496144,
+              "endRva": 75496180,
+              "sha256": "0D83F41D92950BBE3754C51D310E1D27C698445D261988ADD53416C2A8ADAD75",
+              "boundary": "complete reference setter; collector behavior is separate"
+            }
+          ],
           "typedContext": {
-            "instructionRva": 103424216,
-            "instructionHex": "488B1579224D0A",
-            "usageCellRva": 276251480,
-            "usageRawHex": "5F7013C000000000",
+            "instructionRva": 88034178,
+            "instructionHex": "488B15177ED809",
+            "usageCellRva": 253217184,
+            "usageRawHex": "D11714C000000000",
             "tag": 6,
-            "methodSpecIndex": 636975,
+            "methodSpecIndex": 658408,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              9090
+              9467
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -180,22 +194,36 @@
         {
           "field": "refWorldEntityIdList",
           "fieldOffset": 80,
-          "readerArgument": "r13",
-          "wrapperArgument": "r15",
-          "callRva": 103425336,
-          "targetRva": 96253232,
-          "storeRva": 103425370,
+          "readerArgument": "rdi",
+          "wrapperArgument": "rbx",
+          "callRva": 88034619,
+          "targetRva": 79652656,
+          "setter": [
+            169494,
+            "Beyond.MemoryPack.Beyond_Gameplay_LevelScriptDataForMemoryPack",
+            "set___refWorldEntityIdList__",
+            75496480
+          ],
+          "setterCallRva": 88034642,
+          "setterWindows": [
+            {
+              "startRva": 75496480,
+              "endRva": 75496516,
+              "sha256": "F34C7B1740565DB5C4EB183007385D1BB87FEED1E84B00DD202C2BE1F613C1A4",
+              "boundary": "complete reference setter; collector behavior is separate"
+            }
+          ],
           "typedContext": {
-            "instructionRva": 103425323,
-            "instructionHex": "488B15261E4D0A",
-            "usageCellRva": 276251480,
-            "usageRawHex": "5F7013C000000000",
+            "instructionRva": 88034606,
+            "instructionHex": "488B156B7CD809",
+            "usageCellRva": 253217184,
+            "usageRawHex": "D11714C000000000",
             "tag": 6,
-            "methodSpecIndex": 636975,
+            "methodSpecIndex": 658408,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              9090
+              9467
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -208,18 +236,68 @@
         {
           "field": "lstTemplatePath",
           "fieldOffset": 24,
-          "readerArgument": "r13",
-          "wrapperArgument": "r15",
-          "callRva": 103424636,
-          "targetRva": 85929408,
-          "storeRva": 103424670
+          "readerArgument": "rdi",
+          "wrapperArgument": "rbx",
+          "callRva": 88034347,
+          "targetRva": 71202416,
+          "setter": [
+            169487,
+            "Beyond.MemoryPack.Beyond_Gameplay_LevelScriptDataForMemoryPack",
+            "set___lstTemplatePath__",
+            71194976
+          ],
+          "setterCallRva": 88034370,
+          "setterWindows": [
+            {
+              "startRva": 71194976,
+              "endRva": 71195012,
+              "sha256": "FF40BDC52B83E2D19A4B670420359A8572CFEE4BB4BA192E440454BDD0C61EE8",
+              "boundary": "complete reference setter; collector behavior is separate"
+            }
+          ]
         }
       ],
       "codeWindows": [
         {
-          "startRva": 103415216,
-          "endRva": 103426728,
-          "sha256": "A50265FD4BC0B831731C10DB0CFCF3FA2B53DF7A528B9172AACA528715CA09DA",
+          "startRva": 88033760,
+          "endRva": 88035174,
+          "sha256": "5164246CC74DC878A092EA9D1DE3EF661CA0B7EEDD494D402FF20E471BA0D106",
+          "boundary": "complete owned reader coverage"
+        },
+        {
+          "startRva": 88033815,
+          "endRva": 88034917,
+          "sha256": "8C1E72F19F1A84F9B71EF46510B2882B5C2834C91673D72B42173398E98F0E08",
+          "boundary": "complete owned reader coverage"
+        },
+        {
+          "startRva": 88034917,
+          "endRva": 88034928,
+          "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
+          "boundary": "complete owned reader coverage"
+        },
+        {
+          "startRva": 88034928,
+          "endRva": 88034934,
+          "sha256": "01CE8D4F7973FA98A89292DD6D7B9ACF84CA464E890D151A545B053EA4120EDB",
+          "boundary": "complete owned reader coverage"
+        },
+        {
+          "startRva": 88034934,
+          "endRva": 88035174,
+          "sha256": "FBFF3A61BFE26B1C34DE695BAADAA2AA05EA5417E42D02A762778E0585E161A6",
+          "boundary": "complete owned reader coverage"
+        },
+        {
+          "startRva": 106847684,
+          "endRva": 106847791,
+          "sha256": "BC8039F7B649A598E8B5A6390E548AB3E1294072BED870AFF09F1987F1D42C75",
+          "boundary": "complete owned reader coverage"
+        },
+        {
+          "startRva": 106847791,
+          "endRva": 106847812,
+          "sha256": "7E1D681E6685A0611AC93ED60A0F80725C7360EA612B7563F30D0C81E11ED45A",
           "boundary": "complete owned reader coverage"
         }
       ]
@@ -276,35 +354,35 @@
         ]
       ],
       "method": [
-        242727,
+        169466,
         "Beyond.MemoryPack.Beyond_Gameplay_LevelScriptBriefDataForMemoryPack",
         "Deserialize",
-        97775456
+        76358288
       ],
       "memberCountInstruction": [
-        97780289,
+        76358394,
         "40 80 fd 09"
       ],
       "fieldSources": [
         {
           "field": "interactiveActiveRiskEntityIdList",
           "fieldOffset": 64,
-          "readerArgument": "r14",
-          "wrapperArgument": "r15",
-          "callRva": 97780384,
-          "targetRva": 96253232,
-          "storeRva": 97780418,
+          "readerArgument": "rdi",
+          "wrapperArgument": "rsi",
+          "callRva": 76358494,
+          "targetRva": 79652656,
+          "storeRva": 76358521,
           "typedContext": {
-            "instructionRva": 97780374,
-            "instructionHex": "488B15BB40A30A",
-            "usageCellRva": 276251480,
-            "usageRawHex": "5F7013C000000000",
+            "instructionRva": 76358484,
+            "instructionHex": "488B1545A68A0A",
+            "usageCellRva": 253217184,
+            "usageRawHex": "D11714C000000000",
             "tag": 6,
-            "methodSpecIndex": 636975,
+            "methodSpecIndex": 658408,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              9090
+              9467
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -317,22 +395,22 @@
         {
           "field": "refWorldEntityIdList",
           "fieldOffset": 56,
-          "readerArgument": "r14",
-          "wrapperArgument": "r15",
-          "callRva": 97780846,
-          "targetRva": 96253232,
-          "storeRva": 97780880,
+          "readerArgument": "rdi",
+          "wrapperArgument": "rsi",
+          "callRva": 76358800,
+          "targetRva": 79652656,
+          "storeRva": 76358819,
           "typedContext": {
-            "instructionRva": 97780833,
-            "instructionHex": "488B15F03EA30A",
-            "usageCellRva": 276251480,
-            "usageRawHex": "5F7013C000000000",
+            "instructionRva": 76358787,
+            "instructionHex": "488B1516A58A0A",
+            "usageCellRva": 253217184,
+            "usageRawHex": "D11714C000000000",
             "tag": 6,
-            "methodSpecIndex": 636975,
+            "methodSpecIndex": 658408,
             "methodSpec": [
-              550346,
+              458089,
               -1,
-              9090
+              9467
             ],
             "typeName": "MemoryPack.MemoryPackReader",
             "methodName": "ReadPackable",
@@ -345,33 +423,45 @@
       ],
       "codeWindows": [
         {
-          "startRva": 97775456,
-          "endRva": 97781376,
-          "sha256": "7CD0F73F24F747B770C473B83181478C36C11890810C14F03450CFBEB40B0DA1",
+          "startRva": 76358288,
+          "endRva": 76359018,
+          "sha256": "37911667F65FE54A1138145A508B9982FB52FFA7CBCF13F4EB89AAD6B7051524",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 97775508,
-          "endRva": 97778247,
-          "sha256": "6E73C533D37EBA5FC8CABA85CA4C801FC36B4956F80BC4201324D0A262682FBC",
+          "startRva": 76358379,
+          "endRva": 76358866,
+          "sha256": "D9DA4FCF75F872779CE40C014A7C6ABAD57AC2F9F0A3323EF6285787726DBF67",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 97778247,
-          "endRva": 97778288,
-          "sha256": "BD71E53717A1EB60FB71B83A077B8D74F72B85D49BEE47F2F2BFB43777D2771A",
+          "startRva": 76358866,
+          "endRva": 76358904,
+          "sha256": "DDED25B10A27317FA4088DDB40E37DE58E4CCA19DB5C14E7276FF652FE311FBD",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 97778288,
-          "endRva": 97778718,
-          "sha256": "53D4B958ED6088A127323774B6418C6F6B5D766A41A591CCB1B29794650CA78C",
+          "startRva": 76358904,
+          "endRva": 76358910,
+          "sha256": "C560BD45DD165994109EA111C447DC2F9F038419B729801529D3ED1E4ECAB61C",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 97778718,
-          "endRva": 97781376,
-          "sha256": "9F0BBAFCD35E741F8D8D344E844700C64CB934269D510053C22780B661A04280",
+          "startRva": 76358910,
+          "endRva": 76359018,
+          "sha256": "2AE7C32224183F6D3EE21AD47E05667FB547810AAE3EB3EF21C54BC9E2D6651F",
+          "boundary": "complete owned reader coverage"
+        },
+        {
+          "startRva": 105261572,
+          "endRva": 105261620,
+          "sha256": "712FAC59D4C891183802CA4D2973E6C80D0000F1E0C820E47C40A1908658014F",
+          "boundary": "complete owned reader coverage"
+        },
+        {
+          "startRva": 105261620,
+          "endRva": 105261823,
+          "sha256": "BA8340F73F5DD5EBFA3E5CABFB3E6FBC12D47BE1F497119FB87507180B210C01",
           "boundary": "complete owned reader coverage"
         }
       ]
@@ -560,13 +650,13 @@
         ]
       ],
       "method": [
-        242708,
+        169447,
         "Beyond.MemoryPack.Beyond_Gameplay_LevelDataForMemoryPack",
         "Deserialize",
-        97783744
+        82133568
       ],
       "memberCountInstruction": [
-        97783845,
+        82133669,
         "40 80 fe 2b"
       ],
       "fieldSources": [
@@ -575,22 +665,22 @@
           "fieldOffset": 16,
           "readerArgument": "rbx",
           "wrapperArgument": "rdi",
-          "callRva": 97785899,
-          "targetRva": 85929408,
-          "storeRva": 97785926
+          "callRva": 82135723,
+          "targetRva": 71202416,
+          "storeRva": 82135750
         }
       ],
       "codeWindows": [
         {
-          "startRva": 97783744,
-          "endRva": 97786893,
-          "sha256": "5E8318B22C61CA383122070F63A7FE692AAA0F5F7BE20E62BF9E277EA880E135",
+          "startRva": 82133568,
+          "endRva": 82136661,
+          "sha256": "E04CEE123FCF31AB9E7B5EA646941020F15BDA94F1528973E7D6A310C0D317FA",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 123799412,
-          "endRva": 123799511,
-          "sha256": "D495D6F79220921C4E6C3CA90912DDB9B5C991A423BDA705704A0073D7B8C848",
+          "startRva": 106197518,
+          "endRva": 106197673,
+          "sha256": "9A57BF6C0A1D11CBA3E63038F8536E94E6A76CDBE67EC7FF0DFEC74348655509",
           "boundary": "complete owned reader coverage"
         }
       ]
@@ -631,13 +721,13 @@
         ]
       ],
       "method": [
-        242781,
+        169520,
         "Beyond.MemoryPack.Beyond_Gameplay_LevelScriptTemplateDataForMemoryPack",
         "Deserialize",
-        103414688
+        88033232
       ],
       "memberCountInstruction": [
-        103414763,
+        88033307,
         "40 80 fe 06"
       ],
       "fieldSources": [
@@ -646,20 +736,20 @@
           "fieldOffset": 16,
           "readerArgument": "rdi",
           "wrapperArgument": "rbx",
-          "callRva": 103414968,
-          "targetRva": 85929408,
+          "callRva": 88033512,
+          "targetRva": 71202416,
           "setter": [
-            242778,
+            169517,
             "Beyond.MemoryPack.Beyond_Gameplay_LevelScriptTemplateDataForMemoryPack",
             "set___templateId__",
-            88443952
+            75504896
           ],
-          "setterCallRva": 103414987,
+          "setterCallRva": 88033531,
           "setterWindows": [
             {
-              "startRva": 88443952,
-              "endRva": 88443988,
-              "sha256": "1490A6C2BD8B515067547FCDB5E4AF2D2078371C4497842474F52D6D197A7809",
+              "startRva": 75504896,
+              "endRva": 75504932,
+              "sha256": "AE0F75FEFC5CDD3D9C9D6E380AC3150E405AF3D67EC26CC19630C6F9A5C55167",
               "boundary": "complete reference setter; collector behavior is separate"
             }
           ]
@@ -667,45 +757,45 @@
       ],
       "codeWindows": [
         {
-          "startRva": 103414688,
-          "endRva": 103415110,
-          "sha256": "C480E14A191C90DFBBEB215D75EB5B2031C1C846A0184CE26048182F6C8C2450",
+          "startRva": 88033232,
+          "endRva": 88033654,
+          "sha256": "4921750BA7AD97A7FC2B49ACF2B90D60BB670C3F9F4264EA171E993C9444FBB2",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 103414743,
-          "endRva": 103414997,
-          "sha256": "E01570E2BEC0A439E1AD2A28F0B64095DEDF5F324FA827535A1C233AD0BAC071",
+          "startRva": 88033287,
+          "endRva": 88033541,
+          "sha256": "026F92989A79788E32123B9669C733D9C1D1ADABB6F8A973C309BC929EEBCE10",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 103414997,
-          "endRva": 103415008,
+          "startRva": 88033541,
+          "endRva": 88033552,
           "sha256": "5373E37BE86C7D6A23CCAAFF874B0E61EAEBCBB1FC3484E5DFCF363425AA1B8F",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 103415008,
-          "endRva": 103415014,
-          "sha256": "438469BA8118E4A78655B04CE04F67A9E2C05394F8E7F0EF10CDB954A1D85B31",
+          "startRva": 88033552,
+          "endRva": 88033558,
+          "sha256": "EC6078512B0F50A3475CB4A8FC245403098BD1774FEE407ECC21D89C750CACA4",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 103415014,
-          "endRva": 103415110,
-          "sha256": "49E66A0742BF371A017DA564E6BCCFF6AD18A94ACD6B4147EBD053B0CB5F53FA",
+          "startRva": 88033558,
+          "endRva": 88033654,
+          "sha256": "C9FBABB55811A25A9A775BE530F0912371431EDAEE38858A230508D6B59065C4",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 124463798,
-          "endRva": 124463905,
-          "sha256": "96288D0F36D0BA55A37F4329259BCA81B8E2B0E48EBA53709FF793BAB0A47F8F",
+          "startRva": 106847556,
+          "endRva": 106847663,
+          "sha256": "A636C1B47AA4205CF2B4E362B3F7DE5ACEBD7353618CBBF260043B1FB72E57FC",
           "boundary": "complete owned reader coverage"
         },
         {
-          "startRva": 124463905,
-          "endRva": 124463926,
-          "sha256": "C6B4D8CB158173C9A413C03E41F16F88C7A18C16C223AA68DA8F746D71A1EB76",
+          "startRva": 106847663,
+          "endRva": 106847684,
+          "sha256": "8938E1CC3115A3FEC39F42FE090373920592582706120B2FDBDB0F7FA7B27538",
           "boundary": "complete owned reader coverage"
         }
       ]

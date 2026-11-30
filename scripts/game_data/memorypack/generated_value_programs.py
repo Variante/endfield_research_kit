@@ -361,7 +361,7 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
     proof=class_guard['zeroSource'];need('actual-static-parent-nonzero-state-condition',state.get('rcx')==('class-state',class_guard['load'][0])
        and ec.site(r,base)==class_guard['comparison']and ec.raw(r)==bytes.fromhex('39a9e0000000')
        and proof.get('register')=='rbp'and proof.get('value')==0 and proof.get('zeroOnEveryOrdinaryPath')is True and address in proof.get('sites',[]))
-   variant_ready=interactive_static_setup and static_out_parent['parentType']=='Beyond.Gameplay.Core.InteractiveTemplateVariant'
+   variant_ready=interactive_static_setup and class_guard.get('guardProfile')=='interactive-variant-ready-literal'
    take();edge=take();flow=control_transfer(edge);need('actual-static-parent-selected-class-edge',ec.site(edge,base)==class_guard['edge']
        and flow.get('kind')=='conditional'and flow.get('conditionCode')==(5 if variant_ready else 4)and at<len(path)
        and ec.va(row())==(flow['target']if variant_ready else ec.va(edge)+len(ec.raw(edge)))and ec.site(row(),base)==class_guard['selectedNextInstruction'])
@@ -377,18 +377,25 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
    if load_move.get('direction')=='load'and load_move.get('memoryBytes')==16 and load_address.get('base')=='rsp':
     from scripts.game_data.memorypack.interactive_managed_optional_sources import TYPES as optional_types
     start=load_address.get('displacement');parts=[locals_.get(start+i)for i in range(16)]if type(start)is int else[]
-    need('exact-Optional16-live-hidden-local',start==32 and parts and parts[0]is not None
+    need('exact-Optional16-live-hidden-local',type(start)is int and 32<=start<128 and start%16==0 and parts and parts[0]is not None
         and parts==[(parts[0][0],i)for i in range(16)]and load_move.get('register')=='xmm0'
         and load_move.get('writesFlags')is False and load_address.get('index')is None
-        and not load_address.get('ripRelative')and ec.raw(load)==bytes.fromhex('0f10442420'))
+        and not load_address.get('ripRelative')and ec.raw(load)==bytes.fromhex('0f104424')+bytes((start,)),dict(start=start,parts=parts))
     n=parts[0][0];layout=setters[n].get('managedValueLayout',{});parameter=bytes.fromhex(setters[n].get('parameterTypeRecordHex',''))
     nominal=layout.get('nominal',{}).get('carrier',{});carrier=bytes.fromhex(nominal.get('rawHex',''))
-    need('same-own-Optional16-source-layout-and-reference-lane',n in managed and events[n]['declaredType']in optional_types
+    lang_key=events[n].get('declaredType')=='Beyond.LangKey'
+    need('same-own-Optional16-source-layout-and-reference-lane',n in managed
         and events[n].get('kind')=='managed:'+events[n]['declaredType']and events[n].get('resultAbi')=='hidden-local'
         and layout.get('typeName')==events[n]['declaredType']and layout.get('managedBytes')==setters[n]['storedBytes']==16
-        and layout.get('referenceLaneOffsets')==[8]and layout.get('paddingByteRanges')==[[1,7]]
-        and layout.get('schema')=='endfield.interactive-value-layout.v1'and layout.get('openGenericOffsetsUsed')is False
-        and len(parameter)==len(carrier)==16 and parameter[10:12]==carrier[10:12]==bytes((21,128))and parameter[:8]==carrier[:8])
+        and(events[n]['declaredType']in optional_types and layout.get('referenceLaneOffsets')==[8]and layout.get('paddingByteRanges')==[[1,7]]
+            and layout.get('schema')=='endfield.interactive-value-layout.v1'and layout.get('openGenericOffsetsUsed')is False
+            and len(parameter)==len(carrier)==16 and parameter[10:12]==carrier[10:12]==bytes((21,128))and parameter[:8]==carrier[:8]
+         # Closed LangKey: two reference lanes, no padding, own valuetype record.
+         or lang_key and layout.get('referenceLaneOffsets')==[0,8]and layout.get('paddingByteRanges')==[]
+            and type(layout.get('typeDefinition'))is int and len(parameter)==16 and parameter[10:12]==bytes((17,128))
+            and int.from_bytes(parameter[:8],'little')==layout['typeDefinition']),
+        dict(n=n,declaredType=events[n].get('declaredType'),lanes=layout.get('referenceLaneOffsets'),pad=layout.get('paddingByteRanges'),
+            managedBytes=layout.get('managedBytes'),stored=setters[n].get('storedBytes'),parameter=parameter.hex()))
     state['xmm0']=value(n,0,16);take()
     at,late_setup=_collector_preserved_setup(path,at,state,locals_,base)
     written=row();move=written.get('memoryOperation',{});a=move.get('address',{})
@@ -404,7 +411,7 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
     collectors.append(dict(memberIndex=n,disabledFlagRva=disabled_collector-base,comparison=ec.site(r,base),
         sourceLocalLoad=ec.site(load,base),fieldStore=ec.site(written,base),disabledEdge=ec.site(edge,base),
         flagsPreservingSetup=preserved_setup+late_setup,
-        managedBytes=16,referenceLaneOffsets=[8],allInputBitsAndPaddingCopied=True,enabledCollectorPathAdmitted=False))
+        managedBytes=16,referenceLaneOffsets=list(layout['referenceLaneOffsets']),allInputBitsAndPaddingCopied=True,enabledCollectorPathAdmitted=False))
     pending=None;flags=None;continue
    load=row();load_move=load.get('memoryOperation',{});load_address=load_move.get('address',{})
    if load_move.get('direction')=='load'and load_move.get('memoryBytes')==8 and load_address.get('base')=='rsp':
@@ -447,7 +454,7 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
    cache_uses.append(dict(memberIndex=n,program=p,getterMethod=getter['method'],metadata=access['metadata']));continue
   if address in event_by:
    n,e=event_by[address];need('source-call-order',n==len(sources)and pending is None)
-   if e.get('mode')in('buffered-inline-value','buffered-inline-scalar','buffered-called-advance-scalar','buffered-called-advance-color16','buffered-called-advance-float4','buffered-called-advance-raw16','buffered-called-advance-value12','buffered-called-advance-int-vector12','buffered-called-advance-initial24','buffered-called-advance-clip36','buffered-called-advance-posrot24'):
+   if e.get('mode')in('buffered-inline-value','buffered-inline-scalar','buffered-called-advance-scalar','buffered-called-advance-color16','buffered-called-advance-float4','buffered-called-advance-raw16','buffered-called-advance-value12','buffered-called-advance-quaternion16','buffered-called-advance-int-vector12','buffered-called-advance-initial24','buffered-called-advance-clip36','buffered-called-advance-posrot24'):
     from scripts.game_data.memorypack import generated_inline_value_sources as inline
     need('independent-inline-offsets',inline_offsets is not None)
     parsed=inline.guarded_program([(ec.va(q),ec.raw(q))for q in rows],address,inline_offsets,reader=reader,output=output)
@@ -463,6 +470,7 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
      clip36=e.get('mode')=='buffered-called-advance-clip36'
      posrot24=e.get('mode')=='buffered-called-advance-posrot24'
      raw16=e.get('mode')=='buffered-called-advance-raw16'
+     quaternion=e.get('mode')=='buffered-called-advance-quaternion16'
      if raw16:
       from scripts.game_data.memorypack.interactive_plunging_layout import require_event
       require_event(e,setters[n])
@@ -480,7 +488,8 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
      if clip36:
       from scripts.game_data.memorypack.generated_animation_clip_field_sources import validate_event
       validate_event(e,setters[n])
-      need('independent-exact-inline36-capture',reader=='rbx'and output=='rdi'
+      need('independent-exact-inline36-capture',(reader,output)in(('rbx','rdi'),('rdi','rbx'))
+          and parsed.get('wrapperLoad',{}).get('outputRegister')==output
           and parsed.get('actualReaderArgument')==reader and parsed.get('actualSignedCountArgument')==width==36
           and parsed.get('sourceLocalValues')==[]and parsed.get('preservedCaptureRegistersRequired')==['xmm6','rbp','xmm7'])
      if initial24:
@@ -504,7 +513,7 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
           and parsed.get('actualSignedCountArgument')==16)
      if vector:
       layout=e.get('inlineNominalLayout',{});raw=bytes.fromhex(setters[n].get('parameterTypeRecordHex',''))
-      high='rsi'if(reader,output)==('rdi','r14')else'r14'
+      high={('rdi','r14'):'rsi',('rbx','rsi'):'rbp'}.get((reader,output),'r14')
       need('independent-exact-called-Vector3-capture',e['kind']=='value12:UnityEngine.Vector3'and e.get('declaredType')==layout.get('typeName')=='UnityEngine.Vector3'
           and layout.get('managedBytes')==width==12 and len(raw)==16 and raw[10:12]==bytes((17,128))
           and int.from_bytes(raw[:8],'little')==layout.get('typeDefinition')and parsed.get('preservedCaptureRegistersRequired')==['xmm6',high]
@@ -512,6 +521,17 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
           and parsed.get('actualSignedCountArgument')==12,
           dict(memberIndex=n,reader=reader,output=output,expectedHighRegister=high,
               actualCapturedSourceSlices=parsed.get('capturedSourceSlices'),nominalType=e.get('declaredType')))
+     if quaternion:
+      layout=e.get('inlineNominalLayout',{});raw=bytes.fromhex(setters[n].get('parameterTypeRecordHex',''))
+      need('independent-exact-called-Quaternion-capture',e['kind']=='value16:UnityEngine.Quaternion'
+          and layout.get('managedBytes')==width==16
+          and [tuple(f)for f in layout.get('fields',[])]==[(a,'float',16+4*i)for i,a in enumerate('xyzw')]
+          and len(raw)==16 and raw[10:12]==bytes((17,128))and int.from_bytes(raw[:8],'little')==layout.get('typeDefinition')
+          and reader=='rbx'and output=='rsi'and parsed.get('actualReaderArgument')==reader
+          and parsed.get('actualSignedCountArgument')==16 and parsed.get('sourceLocalValues')==[]
+          and parsed.get('preservedCaptureRegistersRequired')==['xmm6']
+          and [(c['register'],c['sourceOffset'],c['bytes'])for c in parsed['capturedSourceSlices']]==[('xmm6',0,16)],
+          dict(memberIndex=n,layout=layout,width=width,reader=reader,output=output,parsed={k:parsed.get(k)for k in('actualReaderArgument','actualSignedCountArgument','preservedCaptureRegistersRequired')}))
      if integer_vector:
       layout=e.get('inlineNominalLayout',{});raw=bytes.fromhex(setters[n].get('parameterTypeRecordHex',''));setter=setters[n].get('program',{})
       high_register=parsed.get('preservedCaptureRegistersRequired',[None])[0]
@@ -528,7 +548,7 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
           and(wrapper_register!=output or n==len(events)-1)
           and [(c['register'],c['sourceOffset'],c['bytes'])for c in parsed['capturedSourceSlices']]==[('xmm0',0,8),(high_register,8,4)]
           and parsed.get('completeLowEightSpilledBeforeAdvance')is True and parsed.get('actualSignedCountArgument')==12)
-     need('independent-complete-actual-Advance-source',(e.get('mode')=='buffered-called-advance-scalar'or color or raw16 or vector or integer_vector or initial24 or clip36 or posrot24)and e.get('actualSourceProved')is True
+     need('independent-complete-actual-Advance-source',(e.get('mode')=='buffered-called-advance-scalar'or color or raw16 or quaternion or vector or integer_vector or initial24 or clip36 or posrot24)and e.get('actualSourceProved')is True
          and cap.get('targetRva',-base)+base==parsed['advanceTargetVa']and cap.get('completeAdvanceProgramProved')is True
          and cap.get('allFourReaderUpdatesProved')is True and cap.get('entryRspRestored')is True and cap.get('allNonvolatilesRestored')is True
          and cap.get('codeWindows')and all(cap.get('readerOffsets',{}).get(k)==v for k,v in parsed['readerOffsets'].items()))
@@ -624,7 +644,7 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
    else:
     need('same-direct-reader',state.get('rcx')==('reader',))
     if context is not None:need('same-direct-typed-context',state.get('rdx')==('context',context['instructionRva']))
-    need('finite-proved-return-ABI',abi in('rax','xmm0')and width in(1,4,8))
+    need('finite-proved-return-ABI',abi in('rax','xmm0')and(width in(1,4,8)or width==2 and e.get('mode')=='typed-register-raw-optional'))
     clobber();state[abi]=value(n,0,width,e['kind']=='byte')
    take();calls.append(ec.site(r,base));sources.append(dict(memberIndex=n,instruction=ec.site(r,base),resultAbi=abi));flags=None;continue
   if address in context_by:
@@ -681,9 +701,9 @@ def complete_program(rows,path,events,setters,contexts,*,reader,output,base,barr
   if m:
    need('restoration-alias-only-after-complete-fields',pending is None and len(sources)==len(events)and all(got==set(range(s['storedBytes']))for got,s in zip(stores,setters)))
    state['r11']=('frame',int(m[1],16));take();continue
-  m=re.fullmatch(r'lea rcx, \[(rax|rcx|rbx)\+0x([0-9a-f]+)\]',text)
+  m=re.fullmatch(r'lea rcx, \[(rax|rcx|rbx|rdi)\+0x([0-9a-f]+)\]',text)
   if m:
-   need('embedded-only-additional-address-base',m[1]!='rbx'or inline_wrapper)
+   need('embedded-only-additional-address-base',m[1]not in('rbx','rdi')or inline_wrapper)
    candidates=[(n,lane)for n,s in enumerate(setters)for lane in barrier_offsets(n)if s['fieldOffset']+lane==int(m[2],16)and(pending==n or not stores[n])]
    need('reference-address-owned-named-field',len(candidates)==1 and state.get(m[1])==('original',))
    state['rcx']=('field',*candidates[0]);take();continue

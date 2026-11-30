@@ -93,8 +93,11 @@ def derive(image,pins,*,seed_entry,selection_entry,primitive_entry,**key_argumen
     insertion,insert_rows,insert_graph,insert_padding=_complete_family(image,source['insertionTarget'])
     # This is an actual same-table source join, not an admission of its still
     # unproved reservation/resize/key-construction/insertion semantics.
-    site=unique(insertion['regions'],bytes.fromhex('4c8b1d'))
-    g=BytesPath(insertion['regions'],site);slots=g.relative('4c8b1d')
+    # Legacy codegen loads the slots cell into r11, current codegen into r10;
+    # either way exactly one such load exists in the owned insertion family.
+    opcode='4c8b1d'if any(bytes.fromhex('4c8b1d')in data for _,data in insertion['regions'])else'4c8b15'
+    site=unique(insertion['regions'],bytes.fromhex(opcode))
+    g=BytesPath(insertion['regions'],site);slots=g.relative(opcode)
     need('actual-insertion-and-selection-share-table-storage',slots==selection['proof']['selectedNormalizedHit']['slotsCell'])
     reg=image.metadata_registration;need('selected-static-table-layout',
         int.from_bytes(image.pe.bytes_at_va(reg+32,4),'little')==image.registration['genericMethodTableCount']

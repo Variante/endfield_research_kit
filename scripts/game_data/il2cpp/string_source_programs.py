@@ -231,15 +231,22 @@ def prove_pointer_get_string(primary, cold, layout, symbols, empty_cell, *, labe
            'mov rsi, [rsp+0x60]','add rsp, 0x40','pop r14','ret'); j.mark('empty',g)
     if _rip(g,'488b05')!=empty_cell:g.fail('empty-string-type-cell',empty_cell,'different cell')
     _exact(g,'mov rcx, [rax+0xb8]','488b88b8000000'); _exact(g,'mov rdi, [rcx]','488b39'); j.edge('return',_branch(g,'jmp'))
-    j.mark('nullThrow',g); g.call(symbols['nullThrow']); g.take('int3'); g.finish()
-    for role,constructor in (('negativeCount','rangeConstructor'),('nullPointer','nullConstructor')):
-        j.mark(role,c); _rip(c,'488d0d'); c.call(symbols['metadataInit']); _rip(c,'488d0d')
-        c.take('mov rdi, rax'); c.call(symbols['metadataInit']); c.take('mov rcx, rax'); c.call(symbols['allocateException'])
-        c.take('mov rbx, rax','test rax, rax'); j.edge('nullThrow',_branch(c,'je'))
-        _rip(c,'488d0d'); c.call(symbols['metadataInit']); c.take('xor r9d, r9d','mov r8, rdi','mov rdx, rax','mov rcx, rbx')
-        c.call(symbols[constructor]); _rip(c,'488d0d'); c.call(symbols['metadataInit'])
-        c.take('mov rdx, rax','mov rcx, rbx'); c.call(symbols['throwException']); c.take('int3')
-    c.finish()
+    j.mark('nullThrow',g); g.call(symbols['nullThrow']); g.take('int3')
+    def exception_block(stream, role, constructor):
+        j.mark(role,stream); _rip(stream,'488d0d'); stream.call(symbols['metadataInit']); _rip(stream,'488d0d')
+        stream.take('mov rdi, rax'); stream.call(symbols['metadataInit']); stream.take('mov rcx, rax'); stream.call(symbols['allocateException'])
+        stream.take('mov rbx, rax','test rax, rax'); j.edge('nullThrow',_branch(stream,'je'))
+        _rip(stream,'488d0d'); stream.call(symbols['metadataInit']); stream.take('xor r9d, r9d','mov r8, rdi','mov rdx, rax','mov rcx, rbx')
+        stream.call(symbols[constructor]); _rip(stream,'488d0d'); stream.call(symbols['metadataInit'])
+        stream.take('mov rdx, rax','mov rcx, rbx'); stream.call(symbols['throwException']); stream.take('int3')
+    if g.cursor < len(primary):
+        exception_block(g,'nullPointer','nullConstructor'); g.finish()
+        exception_block(c,'negativeCount','rangeConstructor'); c.finish()
+    else:
+        g.finish()
+        for role,constructor in (('negativeCount','rangeConstructor'),('nullPointer','nullConstructor')):
+            exception_block(c,role,constructor)
+        c.finish()
     return {'localJoins':j.finish(),'sameBytePointerCountAndEncodingToBothVirtualCalls':True,
             'bothDecoderStateArgumentsNull':True,'countReturnBecomesAllocationAndCharacterCapacity':True,
             'allocatedStringPreservedAcrossFillAndReturned':True,'fillReturnDoesNotReplaceString':True,
@@ -263,7 +270,14 @@ def prove_virtual_slot_prefix(rows, symbols, *, label='encodingVirtualSlotPrefix
         target=_rip(g,'488d05'); g.take('cmp r8, rax'); edge=_branch(g,'je')
         if target==symbols['selectedMethod']:g.fail('generic-path-selection','selected method differs from each optimized target',target)
         excluded.append({'functionVA':target,'branchVA':edge['target']})
-    g.take('mov rcx, rdi'); _exact(g,'call r8','41ffd0'); continuation=_branch(g,'jmp'); g.finish()
+    g.take('mov rcx, rdi'); _exact(g,'call r8','41ffd0')
+    if g.cursor < len(rows) and bytes.fromhex(rows[g.cursor]['bytes'])[:1] in (b'\xe9',b'\xeb'):
+        continuation=_branch(g,'jmp'); g.finish()
+        continuation_va=continuation['target']
+    else:
+        continuation_va=int(rows[g.cursor]['va'],16)
+        g.take('mov rbx, [rsp+0x50]','mov rsi, [rsp+0x58]','movaps xmm6, [rsp+0x30]','add rsp, 0x40','pop rdi','ret')
+        g.finish()
     return {'vtableOffset':base*16,'entryBytes':16,'methodInfoOffset':8,'slotInputBits':16,
-            'genericCallReceivesSameReceiver':True,'excludedOptimizedTargets':excluded,'continuationVA':continuation['target'],
+            'genericCallReceivesSameReceiver':True,'excludedOptimizedTargets':excluded,'continuationVA':continuation_va,
             'condition':'actual receiver class function at the requested slot equals the authenticated selected method, hence none of the optimized targets; normal class preparation and call ABI; complete helper effects and other paths unproved'}

@@ -16,6 +16,8 @@ def constructor_program(regions,entry,barrier,*,original_ctor,base_slot,cache_sl
     if bytes(g.bytes.get(entry+i,0)for i in range(2))==b'\x40\x53':
         need('r9-constructor-does-not-invoke-original',original_ctor is None)
         return r9_holder_constructor_program(regions,entry,barrier,base_slot=base_slot,cache_slot=cache_slot)
+    if bytes(g.bytes.get(entry+i,0)for i in range(5))==bytes.fromhex('48895c2408'):
+        return exact_class_constructor_program(regions,entry,barrier,original_ctor=original_ctor,base_slot=base_slot,cache_slot=cache_slot)
     g.take('48895c2410','57','4883ec20');flag=life._direct_flag(g,'803d');g.take('488bd9');life._initialized(g)
     site=g.at;cell=g.relative('488b0d');ancestor=dict(site=site,cell=cell);g.take('83b9e000000000');life._initialized(g)
     site=g.at;cell=g.relative('488b0d');allocation=dict(site=site,cell=cell);allocator=g.relative('e8')
@@ -166,3 +168,43 @@ def bind_initialization(image,ctx,wrapper,program):
     constants=[life._bind_factory_constant(image,ctx,child['typeName']if s['object']=='child'else wrapper.wrapped_type,s)for s in record['constantFields']]
     return dict(childAllocation=child,childReferenceField=fields[0],constantFields=constants,sourceProgram=record,
         originalConstructorInvoked=False,childConstructorInvoked=False,childWireGrammarAdmitted=False)
+
+def exact_class_constructor_program(regions,entry,barrier,*,original_ctor,base_slot,cache_slot):
+    """Current codegen: called Original constructor, then two inline exact-class
+    compares (``cmp [holder],class``) of a sealed Original class instead of a
+    called assignability predicate. A null holder and each mismatch leave through
+    owned short branches that are recorded, not admitted."""
+    from scripts.game_data.memorypack import generated_lifecycle_sources as life
+    need('explicit-current-called-original-and-slots',type(original_ctor)is int and original_ctor>0 and 16<=base_slot<cache_slot<128)
+    b,c=bytes((base_slot,)).hex(),bytes((cache_slot,)).hex();g=BytesPath(regions,entry)
+    g.take('48895c2408','57','4883ec20');flag=life._direct_flag(g,'803d');g.take('488bd9');life._initialized(g)
+    site=g.at;cell=g.relative('488b0d');ancestor=dict(site=site,cell=cell);g.take('83b9e000000000');life._initialized(g)
+    site=g.at;cell=g.relative('488b0d');allocation=dict(site=site,cell=cell);allocator=g.relative('e8')
+    g.take('488bf8','4885c0');life._nonnull(g)
+    g.take('33d2','488bc8');g.call(original_ctor)
+    writes=[]
+    for slot in(cache_slot,base_slot):
+        d=bytes((slot,)).hex();at=g.at;g.take('488d4b'+d,'48897b'+d);g.call(barrier)
+        writes.append(dict(offset=slot,bytes=8,sameAllocatedReference=True,programStart=at))
+    g.take('488b4b'+b);usages=[];exits=[];compares=[]
+    def short(op,role):
+        at=g.at;g.take(op);rel=g.read(1)[0];rel=rel-256 if rel>127 else rel
+        exits.append(dict(instructionVa=at,role=role,targetVa=at+2+rel,admitted=False))
+    site=g.at;cell=g.relative('488b15');usages.append(dict(site=site,cell=cell))
+    g.take('4885c9');short('74','null-holder')
+    for i in range(2):
+        if i:
+            site=g.at;cell=g.relative('488b15');usages.append(dict(site=site,cell=cell))
+        compares.append(g.at);g.take('483911');short('75','exact-class-mismatch')
+        if not i:g.take('48894b'+c)
+    need('same-current-exact-Original-class',all(u['cell']==allocation['cell']for u in usages))
+    g.take('488d4b'+c,'488b5c2430','4883c420','5f');need('same-restored-tail-barrier',g.relative('e9')==barrier)
+    return dict(selectedBytes=g.seen,initializedFlag=flag,constructor=True,allocation=allocation,allocationTarget=allocator,
+        baseClassUsage=ancestor,baseReady=None,instanceSetter=None,inlineHolderWrites=writes,
+        strictCast=None,inlineStrictCasts=dict(predicateTarget=None,predicateCalls=[],exactClassCompares=compares,
+            sameBaseReferenceCached=True,successfulPredicateConditional=True,runtimePredicateOutcomeObserved=False,
+            referenceRegister='rcx',classRegister='rdx',entryRspRestored=True,nonvolatilesRestored=['rbx','rdi'],ownedExits=exits),
+        classUsages=usages,baseHolderOffset=base_slot,typedCacheOffset=cache_slot,
+        originalConstructorCalled=True,originalConstructorTarget=original_ctor,originalConstructorEffectsProved=False,
+        normalReturnViaBarrier=True,
+        condition=__doc__+' Current exact-class form: the called Original constructor keeps the allocation in rdi; both holder stores pass the called barrier; each inline check compares the holder class word with the same current Original class; the full restored tail is owned.')

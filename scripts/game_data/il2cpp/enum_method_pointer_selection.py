@@ -36,6 +36,64 @@ def _same_registration(left,right):
 
 
 def program(regions,entry):
+    try:return _program_legacy(regions,entry)
+    except ValueError as error:
+        try:return _program_current(regions,entry)
+        except ValueError as current_error:raise ValueError(f'{error}; current: {current_error}')from current_error
+
+
+def _program_current(regions,entry):
+    """Current codegen: same selected original-miss/normalized-hit path; the
+    probe hash is an out-of-line actual call (same target both lookups) whose
+    result only selects the first probed slot. Every byte is still exact."""
+    g=BytesPath(regions,entry)
+    g.take('488bc4','48895808','48896818','48897020','48895010','57','4154','4155','4156','4157','4883ec50')
+    state=g.relative('488b35');g.take('0f57c0');other=g.relative('483935')
+    g.take('4d8bf0','4d8b20','4c8bf9','4d8b6808','f30f7f40b0','4c8960b0','4c8968b8','488950a8');g.branch('0f84',False)
+    capacity=g.relative('4c8b1d');g.take('488d48a8','33ff','498d6bff');hash_target=g.relative('e8')
+    slots=g.relative('4c8b15');g.take('4c8bc8');sentinel=g.relative('488b1d')
+    g.take('4c23cd','4b8d0449','413b1cc2');g.branch('0f85',False)
+    g.take('85db');g.branch('0f84',False)
+    g.take('4b8d045b','498d14c2','4b8d045b','498d0cc2','483bd1');g.branch('0f85',False)
+    g.take('498b0e');class_site=g.at;normalizer=g.relative('e8')
+    g.take('498b4e08','4889442428');method_site=g.at
+    need('same-actual-class-and-method-normalizer',g.relative('e8')==normalizer)
+    need('same-normalized-state-reload',g.relative('488b3d')==state)
+    g.take('488be8');need('same-normalized-other-state-compare',g.relative('48393d')==other)
+    g.take('4889442430');g.branch('0f84',False)
+    need('same-normalized-capacity',g.relative('4c8b1d')==capacity)
+    g.take('488d4c2420','33f6','4d8d63ff');need('same-normalized-hash',g.relative('e8')==hash_target)
+    need('same-normalized-slots',g.relative('4c8b15')==slots);g.take('4c8bc8')
+    empty_key=g.relative('4c8b2d');need('same-normalized-sentinel',g.relative('488b1d')==sentinel)
+    g.take('4d23cc','4b8d0c49','413b1cca');g.branch('0f85',True)
+    g.take('4885ff');g.branch('0f85',False)
+    g.take('4b8d0449','41833cc200');g.branch('75',False,1)
+    g.take('498b4cc208','488b442420','483b01');g.branch('0f84',True)
+    g.take('488b442428','483b4108');g.branch('0f85',False)
+    g.take('483b6910');g.branch('0f85',False)
+    g.take('b001','84c0');g.branch('0f84',False)
+    g.take('4983f9ff');g.branch('0f84',False)
+    g.take('4b8d0449');g.jump('e9')
+    g.take('498d14c2','4b8d045b','498d0cc2','483bd1');g.branch('0f84',False)
+    g.take('488b5210','4533c0','498bcf');projection_site=g.at;projection=g.relative('e8')
+    g.take('4c8d5c2450','498bc7','498b5b30','498b6b40','498b7348','498be3','415f','415e','415d','415c','5f','c3')
+    return dict(selectedBytes=g.seen,stateCell=state,otherStateCell=other,capacityCell=capacity,slotsCell=slots,
+        emptyKeyCell=empty_key,sentinelCell=sentinel,hashTarget=hash_target,hashResultOnlySelectsFirstProbe=True,
+        entryArguments=dict(rcx='pointer projection output',rdx='method definition key',r8='class/method instantiation pair'),
+        originalFirstSlotMustBeEmpty=True,sentinelMustBeNonzero=True,normalizedStateCellMustBeZero=True,
+        normalizedSlotState=0,slotBytes=24,slotKeyPointerOffset=8,slotValuePointerOffset=16,
+        keyQwordOffsets=[0,8,16],keyValues=['unchanged incoming method key','actual class-normalizer result','actual method-normalizer result'],
+        everyKeyPointerComparedExactly=True,pointerComparisonReplacedByTypeContentEquality=False,
+        normalizerTarget=normalizer,classNormalizationCall=class_site,methodNormalizationCall=method_site,
+        classInstantiationFromInputPairOffset=0,methodInstantiationFromInputPairOffset=8,
+        selectedIndexMustNotBeMinusOne=True,selectedSlotMustNotBeCapacityEnd=True,
+        projectionTarget=projection,projectionCall=projection_site,projectionFlagLowByte=0,
+        projectionInput='same matched slot value pointer',returnedOriginalOutputPointer=True,
+        entryRspRestored=True,nonvolatilesRestored=['rbx','rbp','rsi','rdi','r12','r13','r14','r15'],normalReturn=True,
+        initializedMethodKeyTableIdentityProved=False)
+
+
+def _program_legacy(regions,entry):
     g=BytesPath(regions,entry)
     g.take('488bc4','48895818','48895010','48894808','55','56','57','4154','4155','4156','4157','4883ec50')
     state=g.relative('488b2d');g.take('0f57c0');other=g.relative('48392d')

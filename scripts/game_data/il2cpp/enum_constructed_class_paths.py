@@ -182,8 +182,9 @@ def derive(image,pins,**arguments):
     from scripts.game_data.il2cpp.consumer_control import check_consumer_control
     from scripts.game_data.levelscript_two_routes_native import _window
     from scripts.game_data.memorypack.pointer_param import owned
+    from scripts.game_data.il2cpp.enum_reflection_generic_key_paths import creating_path
     _publication_gate(image,pins);prior=argument_source(image,pins,**arguments);base=image.pe.image_base
-    key=prior['proof']['nativeGenericKeySource'];key_path=key['proof']['count1Programs'][1]
+    key=prior['proof']['nativeGenericKeySource'];key_path=creating_path(key['proof']['count1Programs'])
     creation=owned(image,key_path['actualClassCreationTarget']);need('one-owned-class-code-data-interval',len(creation['regions'])==1)
     at,data=creation['regions'][0]
     part=partition_consumer_rva_switches(image.mapper,data,entry=at,image_base=base,

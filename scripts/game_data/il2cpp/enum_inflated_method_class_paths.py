@@ -54,6 +54,42 @@ def lookup_empty_program(regions,entry):
         actualConstructorResultReturnedUnchanged=True,entryRspRestored=True,allNonvolatilesRestored=True)
 
 
+def lookup_empty_program_current(regions,entry):
+    """Current codegen: same empty-table miss, with the hash probe inlined after the empty test.
+
+    The prologue now saves rdi in the caller's home area (no push), keeps the
+    key in rbx and DL in edi. When the end-state cell equals the occupied
+    cell the body jumps to the shared end-iterator compare with slot index =
+    capacity, which is equal by construction, and falls into the same
+    unlock / sentinel / constructor tail. Only this empty path is selected;
+    the inline probe and hit return are not admitted.
+    """
+    g=BytesPath(regions,entry);g.take('48895c2408','48896c2410','4889742418','48897c2420','4154','4156','4157',
+        '4883ec20','0fb6fa','488bd9','4885c9');g.branch('0f84',False)
+    mutex=g.relative('488b0d');lock=g.relative('ff15');occupied=g.relative('4c8b0d');capacity=g.relative('4c8b1d')
+    end_state=g.relative('4c390d');g.branch('0f84',True)
+    g.take('4b8d045b');slots=g.relative('488b15');g.jump('e9')
+    g.take('4c8d04c2','4b8d045b','488d0cc2','4c3bc1');g.branch('0f85',False)
+    need('same-empty-lookup-mutex-release',g.relative('488b0d')==mutex);unlock=g.relative('ff15');g.take('90','488b03')
+    excluded=[g.relative('488d0d'),g.relative('4c8d05')]
+    g.take('483bc1');g.branch('0f84',False);g.take('493bc0');g.branch('0f84',False)
+    g.take('400fb6d7','488bcb');call=g.at;constructor=g.relative('e8')
+    g.take('488b5c2440','488b6c2448','488b742450','488b7c2458','4883c420','415f','415e','415c','c3')
+    return dict(selectedBytes=g.seen,entry=entry,codegen='current',mutexCell=mutex,lockIatCell=lock,unlockIatCell=unlock,
+        occupiedCell=occupied,capacityCell=capacity,slotsCell=slots,endStateCell=end_state,
+        excludedDefinitionAddresses=excluded,actualConstructorCall=call,actualConstructor=constructor,
+        constructorArguments=dict(rcx='unchanged incoming method key',edx='unchanged zero-extended incoming DL'),
+        incomingDlMustBeZero=True,selectedTableMustBeEmpty=True,originalDefinitionMustDifferFromExcludedSentinels=True,
+        actualConstructorResultReturnedUnchanged=True,entryRspRestored=True,allNonvolatilesRestored=True)
+
+
+def _lookup_empty(regions,entry):
+    try:return lookup_empty_program(regions,entry)
+    except ValueError as legacy:
+        try:return lookup_empty_program_current(regions,entry)
+        except ValueError as current:raise ValueError(f'{legacy}; current: {current}')from current
+
+
 def class_key_program(regions,entry,*,miss):
     need('literal-current-class-key-path',type(miss)is bool)
     g=BytesPath(regions,entry);g.take('488bc4','48895810','48896818','56','57','4156','4881ec90000000',
@@ -159,7 +195,7 @@ def derive(image,pins,**arguments):
     if 'enum_variant'in arguments:constructed_arguments['enum_variant']=arguments['enum_variant']
     constructed=class_source(image,pins,**constructed_arguments)
     entry,=[p['tailTarget']for p in prior['proof']['encodedResolverPaths']if p['tag']==6]
-    lookup=owned(image,entry);selected_lookup=lookup_empty_program(lookup['regions'],entry)
+    lookup=owned(image,entry);selected_lookup=_lookup_empty(lookup['regions'],entry)
     constructor=owned(image,selected_lookup['actualConstructor'])
     programs=[constructor_program(constructor['regions'],constructor['pointer'],class_cached=c)for c in(False,True)]
     need('same-independent-actual-constructed-class-owner',programs[0]['actualClassCreation']==constructed['proof']['selectedClassCachePath']['entry'])
@@ -175,11 +211,17 @@ def derive(image,pins,**arguments):
             actualToken=method.token,declaringType=method.declaring_type,parameterCount=method.parameter_count,
             actualIncomingDescriptorIdentityProved=False))
     key=owned(image,programs[0]['actualClassKeyConstructor']);key_paths=[class_key_program(key['regions'],key['pointer'],miss=m)for m in(False,True)]
-    independent=constructed['proof']['managedArgumentSource']['proof']['nativeGenericKeySource']['proof']['count1Programs'][1]
-    need('same-actual-class-key-cache-lookup-insertion-and-iterator',key_paths[1]['actualLookup']==independent['actualLookupTarget']
-        and key_paths[1]['actualIterator']==independent['actualIteratorHelper']
-        and key_paths[1]['actualInsertion']==independent['allocation']['insertionTarget']
-        and key_paths[1]['capacityCell']==independent['keyTableCapacityCell']and key_paths[1]['slotsCell']==independent['keyTableSlotsCell'])
+    count1=constructed['proof']['managedArgumentSource']['proof']['nativeGenericKeySource']['proof']['count1Programs']
+    if len(count1)==1:
+        # Current codegen: the generic-key path calls the class-key getter
+        # opaquely; join it to this constructor's class-key call instead.
+        need('same-actual-class-key-getter',count1[0]['actualGenericClassGetter']==programs[0]['actualClassKeyConstructor'])
+    else:
+      independent=count1[1]
+      need('same-actual-class-key-cache-lookup-insertion-and-iterator',key_paths[1]['actualLookup']==independent['actualLookupTarget']
+          and key_paths[1]['actualIterator']==independent['actualIteratorHelper']
+          and key_paths[1]['actualInsertion']==independent['allocation']['insertionTarget']
+          and key_paths[1]['capacityCell']==independent['keyTableCapacityCell']and key_paths[1]['slotsCell']==independent['keyTableSlotsCell'])
     graphs={}
     for role,body in(('lookup',lookup),('constructor',constructor),('classKey',key)):
         rows=[]

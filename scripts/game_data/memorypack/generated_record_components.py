@@ -247,13 +247,16 @@ def compile_member_program(source,pins,*,wrapper_name,type_name,value4,value8=No
         elif read.get('mode')=='buffered-called-advance-color16':
             from scripts.game_data.memorypack.generated_color_components import compile_member
             wire=compile_member(source,scope,read,pins)
+        elif read.get('mode')in('buffered-called-advance-value12','buffered-called-advance-quaternion16')and scope.get('headerProof',{}).get('readerRegister')=='rbx':
+            from scripts.game_data.memorypack.generated_rbx_advance_components import compile_member
+            wire=compile_member(source,scope,read,pins)
         elif read.get('mode')in('buffered-called-advance-value12','buffered-called-advance-scalar')and scope.get('headerProof',{}).get('readerRegister')=='rdi':
             from scripts.game_data.memorypack.generated_rdi_advance_components import compile_member
             wire=compile_member(source,scope,read,pins)
         elif read.get('mode')=='buffered-called-advance-scalar':
             from scripts.game_data.memorypack.generated_called_advance_components import compile_member
             wire=compile_member(source,scope,read,pins)
-        elif(read.get('mode')=='buffered-inline-value'and read.get('declaredType','').startswith('Beyond.Optional`1<')):
+        elif(read.get('mode')in('buffered-inline-value','typed-register-raw-optional')and read.get('declaredType','').startswith('Beyond.Optional`1<')):
             from scripts.game_data.memorypack.interactive_raw_optional_components import compile_member
             wire=compile_member(source,scope,read,pins)
         elif read.get('mode')=='buffered-inline-scalar'or read.get('mode')=='buffered-inline-value'and'inlineSourceProgram'in read:
