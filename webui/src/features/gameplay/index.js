@@ -5253,7 +5253,7 @@
   }
 
   function gameplayUpdateStatuses(entry) {
-    return [...new Set(gameplayUpdateIds(entry).map((id) => window.WebUI.updateBadges.status("gameplay", id)).filter(Boolean))];
+    return [...new Set(gameplayUpdateIds(entry).flatMap((id) => window.WebUI.updateBadges.statuses("gameplay", id)))];
   }
 
   function renderList() {

@@ -3423,6 +3423,8 @@ function applyUiStrings() {
   $("#reveal-current").textContent = uiText("revealCurrent");
   $("#show-empty-label").textContent = uiText("showEmpty");
   $("#show-raw-label").textContent = uiText("showRaw");
+  const showUpdateHighlightLabel = $("#show-update-highlight-label");
+  if (showUpdateHighlightLabel) showUpdateHighlightLabel.textContent = uiText("showUpdateHighlight");
   const showDebugLabel = $("#show-debug-label");
   if (showDebugLabel) showDebugLabel.textContent = uiText("showDebug");
   const inlineTagMode = $("#inline-tag-mode");

@@ -423,7 +423,7 @@
   let mapUpdateFacets;
   const updateFacets = () => mapUpdateFacets ||= window.WebUI.facets.create({
     countMode: "total",
-    groups: [window.WebUI.updateBadges.filterGroup("map", (row) => window.WebUI.updateBadges.status("map", [row.id, ...(row.variants || []).map((variant) => variant.id)]))],
+    groups: [window.WebUI.updateBadges.filterGroup("map", (row) => window.WebUI.updateBadges.statuses("map", [row.id, ...(row.variants || []).map((variant) => variant.id)]))],
     onChange: () => refreshMapTree(),
   });
   const refreshMapTree = () => {
@@ -3621,6 +3621,13 @@
     window.addEventListener("webui:ui-locale-changed", () => {
       state.inspectorKey = "";
       render();
+    });
+    window.addEventListener("webui:language-changed", () => {
+      if (state.index) {
+        updateFacets().invalidate();
+        state.inspectorKey = "";
+        render();
+      }
     });
     window.addEventListener("webui:debug-changed", () => {
       const node = targetNode();

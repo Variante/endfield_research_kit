@@ -18,6 +18,9 @@
 //   * Raw JSON is a bounded streaming preview with original-file download.
 //     A partial preview stays verbatim; only complete small files are localized
 //     and formatted. Oversized rendered shards fail visibly before JSON.parse.
+//   * Version changes show per-status counts on table rows/headers, inline
+//     token/character diffs on modified text and structured fields (pairing
+//     handle-ID swaps), compact field-change lists, and sidecar deleted rows.
 (() => {
   const REF_TEXTS = {
     zh: {
@@ -63,6 +66,13 @@
       downloadJson: "下载完整 JSON",
       tableTooLarge: "此表超过 32 MiB 渲染上限。请查看原始预览或下载完整 JSON。",
       loadPreview: "加载预览",
+      diffBefore: "旧版",
+      diffAfter: "新版",
+      diffAbsent: "无此项",
+      fieldChanges: "字段变更",
+      addedSourceFields: "新增源字段",
+      removedText: "已移除文本",
+      deletedRows: "已删除行",
     },
     en: {
       tab: "Text",
@@ -107,6 +117,13 @@
       downloadJson: "Download full JSON",
       tableTooLarge: "This table exceeds the 32 MiB rendered-view limit. Use the raw preview or download the full JSON.",
       loadPreview: "Load preview",
+      diffBefore: "Previous",
+      diffAfter: "Current",
+      diffAbsent: "Absent",
+      fieldChanges: "Field changes",
+      addedSourceFields: "Added source fields",
+      removedText: "Removed text",
+      deletedRows: "Deleted rows",
     },
   };
   const FILTER_PANEL_STORAGE_KEY = "reference_browser_filters_collapsed";
@@ -675,9 +692,11 @@
       "is-selected",
       !!(REF_STATE.selectedTable && referenceTableKey(REF_STATE.selectedTable) === referenceTableKey(table)),
     );
+    const tableBadges = window.WebUI.updateBadges.sourceTableBadgesHtml(table.table);
     button.innerHTML =
       `<div class="reference-table-name">` +
         `<span class="reference-table-label">${escapeHtml(table.label || table.table)}</span>` +
+        tableBadges +
         `<span class="reference-table-source">${escapeHtml(table.source || "")}</span>` +
       `</div>` +
       `<div class="reference-table-meta">${escapeHtml([
@@ -821,7 +840,9 @@
     const empty = ref$("#reference-empty");
     if (empty) empty.hidden = true;
     if (detail) detail.hidden = false;
-    ref$("#reference-detail-title").textContent = table.label || table.table;
+    const titleNode = ref$("#reference-detail-title");
+    titleNode.textContent = table.label || table.table;
+    titleNode.insertAdjacentHTML("beforeend", window.WebUI.updateBadges.sourceTableBadgesHtml(table.table));
     ref$("#reference-detail-meta").textContent = refText("loading");
     ref$("#reference-rows").replaceChildren();
     renderReferenceRaw(table);
@@ -944,8 +965,21 @@
       label.className = "reference-field-label";
       label.textContent = referenceFieldLabel(field);
       label.title = String(field && field.field || "");
+      const fc = options.fieldChanges?.get(field);
+      if (fc) {
+        line.classList.add("version-update-content");
+        line.dataset.versionUpdate = fc.status === "added" ? "added" : "modified";
+        label.insertAdjacentHTML("beforeend", window.WebUI.updateBadges.badge(fc.status === "modified" ? "modified_current_lang" : fc.status));
+      }
       line.appendChild(label);
-      line.appendChild(renderReferenceFieldValue(field));
+      const valueNode = renderReferenceFieldValue(field);
+      if (fc && fc.status === "modified" && Object.hasOwn(fc, "before")) {
+        valueNode.insertAdjacentHTML(
+          "afterbegin",
+          `<span class="reference-field-diff"><span class="reference-field-before">${escapeHtml(formatScalarUpdateValue(fc.before))}</span><span class="reference-field-arrow">→</span></span>`,
+        );
+      }
+      line.appendChild(valueNode);
       options.decorateField?.(line, field);
       section.appendChild(line);
     }
@@ -1066,7 +1100,349 @@
 
   const TEXTS_PAGE_SIZE = 100;
 
-  function renderReferenceTexts(host, texts, tokens) {
+  function formatScalarUpdateValue(value) {
+    if (value === null) return "null";
+    if (value === undefined) return refText("diffAbsent");
+    if (typeof value === "string") return value;
+    return JSON.stringify(value);
+  }
+
+  function isShortScalarUpdateValue(value) {
+    if (value === null || value === undefined || typeof value === "number" || typeof value === "boolean") return true;
+    if (typeof value === "string") return value.length <= 48 && !/[\r\n]/.test(value);
+    return false;
+  }
+
+  function tokenizeDiffText(str) {
+    return String(str || "").match(/<[^>]+>|[A-Za-z0-9_]+|\r?\n|[ \t]+|./gu) || [];
+  }
+
+  function mergeDiffOps(ops) {
+    const merged = [];
+    for (const op of ops) {
+      if (!op.text) continue;
+      const last = merged[merged.length - 1];
+      if (last && last.type === op.type) last.text += op.text;
+      else merged.push({ type: op.type, text: op.text });
+    }
+    return merged;
+  }
+
+  function computeDiffOps(beforeStr, afterStr) {
+    const a = tokenizeDiffText(beforeStr);
+    const b = tokenizeDiffText(afterStr);
+    let prefix = 0;
+    const minLen = Math.min(a.length, b.length);
+    while (prefix < minLen && a[prefix] === b[prefix]) prefix += 1;
+    let suffix = 0;
+    while (suffix < minLen - prefix && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix += 1;
+
+    const ops = [];
+    if (prefix > 0) ops.push({ type: "equal", text: a.slice(0, prefix).join("") });
+    const ma = a.slice(prefix, a.length - suffix);
+    const mb = b.slice(prefix, b.length - suffix);
+    const m = ma.length;
+    const n = mb.length;
+
+    if (m === 0 && n > 0) {
+      ops.push({ type: "insert", text: mb.join("") });
+    } else if (n === 0 && m > 0) {
+      ops.push({ type: "delete", text: ma.join("") });
+    } else if (m > 0 && n > 0) {
+      if (m * n <= 120000) {
+        const cols = n + 1;
+        const dp = new Uint32Array((m + 1) * cols);
+        for (let i = m - 1; i >= 0; i -= 1) {
+          const rowOffset = i * cols;
+          const nextRowOffset = (i + 1) * cols;
+          const tokA = ma[i];
+          for (let j = n - 1; j >= 0; j -= 1) {
+            dp[rowOffset + j] = tokA === mb[j]
+              ? dp[nextRowOffset + j + 1] + 1
+              : Math.max(dp[nextRowOffset + j], dp[rowOffset + j + 1]);
+          }
+        }
+        let i = 0;
+        let j = 0;
+        while (i < m && j < n) {
+          if (ma[i] === mb[j]) {
+            ops.push({ type: "equal", text: ma[i] });
+            i += 1;
+            j += 1;
+          } else if (dp[(i + 1) * cols + j] >= dp[i * cols + j + 1]) {
+            ops.push({ type: "delete", text: ma[i] });
+            i += 1;
+          } else {
+            ops.push({ type: "insert", text: mb[j] });
+            j += 1;
+          }
+        }
+        if (i < m) ops.push({ type: "delete", text: ma.slice(i).join("") });
+        if (j < n) ops.push({ type: "insert", text: mb.slice(j).join("") });
+      } else {
+        ops.push({ type: "delete", text: ma.join("") });
+        ops.push({ type: "insert", text: mb.join("") });
+      }
+    }
+    if (suffix > 0) ops.push({ type: "equal", text: a.slice(a.length - suffix).join("") });
+    return mergeDiffOps(ops);
+  }
+
+  function renderInlineTextDiffHtml(beforeStr, afterStr) {
+    const ops = computeDiffOps(beforeStr, afterStr);
+    const beforeHtml = ops
+      .filter((op) => op.type !== "insert")
+      .map((op) => op.type === "delete" ? `<del class="reference-diff-del">${escapeHtml(op.text)}</del>` : escapeHtml(op.text))
+      .join("");
+    const afterHtml = ops
+      .filter((op) => op.type !== "delete")
+      .map((op) => op.type === "insert" ? `<ins class="reference-diff-ins">${escapeHtml(op.text)}</ins>` : escapeHtml(op.text))
+      .join("");
+    return (
+      `<div class="reference-text-diff">` +
+        `<div class="reference-diff-line is-before"><span class="reference-diff-tag">${escapeHtml(refText("diffBefore"))}</span><span class="reference-diff-body">${beforeHtml || `<span class="version-update-absent">${escapeHtml(refText("diffAbsent"))}</span>`}</span></div>` +
+        `<div class="reference-diff-line is-after"><span class="reference-diff-tag">${escapeHtml(refText("diffAfter"))}</span><span class="reference-diff-body">${afterHtml || `<span class="version-update-absent">${escapeHtml(refText("diffAbsent"))}</span>`}</span></div>` +
+      `</div>`
+    );
+  }
+
+  function recordFieldRelPath(field) {
+    const parts = [...(field?.path || [])];
+    if (parts[0] === "record") parts.shift();
+    return parts.map((p) => String(p));
+  }
+
+  function partitionReferenceRowChanges(row, updateId) {
+    const badgeStatus = window.WebUI.updateBadges.badgeStatus("reference", updateId);
+    const textChanges = new Map();
+    const structuredFieldChanges = new Map();
+    const removedTexts = [];
+    const otherRecordFields = [];
+    if (!badgeStatus || badgeStatus === "modified_other_lang") {
+      return { badgeStatus, textChanges, structuredFieldChanges, removedTexts, otherRecordFields };
+    }
+    const changeRows = window.WebUI.updateBadges.changes("reference", updateId);
+    const allFields = changeRows.flatMap((change) => change.fields || []);
+    if (badgeStatus === "added") {
+      for (const field of allFields) {
+        if ((field.path || [])[0] !== "text") otherRecordFields.push(field);
+      }
+      return { badgeStatus, textChanges, structuredFieldChanges, removedTexts, otherRecordFields };
+    }
+
+    const byHandle = new Map();
+    const recordFields = [];
+    for (const field of allFields) {
+      const path = field.path || [];
+      if (path[0] === "text" && path.length >= 3) byHandle.set(String(path[2]), field);
+      else recordFields.push(field);
+    }
+    const consumedHandles = new Set();
+    const consumedRecords = new Set();
+    const rowTexts = Array.isArray(row?.texts) ? row.texts : [];
+
+    // Pair text-handle ID swaps (record.<field>.id: oldId -> newId) directly
+    // onto the corresponding localized text entry.
+    for (const rec of recordFields) {
+      const rel = recordFieldRelPath(rec);
+      if (rel.length < 1 || rel[rel.length - 1] !== "id" || rec.status !== "modified") continue;
+      const beforeId = String(rec.before ?? "");
+      const afterId = String(rec.after ?? "");
+      if (!beforeId || !afterId || (!byHandle.has(beforeId) && !byHandle.has(afterId))) continue;
+      const prefix = rel.slice(0, -1).join(".");
+      const matchedText = rowTexts.find((t) => String(t.i18nId || "") === afterId)
+        || (prefix ? rowTexts.find((t) => String(t.path || "").replace(/\.text$/, "") === prefix) : null);
+      if (!matchedText || textChanges.has(matchedText)) continue;
+      const oldField = byHandle.get(beforeId);
+      const newField = byHandle.get(afterId);
+      const beforeVal = oldField && Object.hasOwn(oldField, "before") ? oldField.before : undefined;
+      const afterVal = newField && Object.hasOwn(newField, "after") ? newField.after : matchedText.text;
+      textChanges.set(matchedText, {
+        status: beforeVal !== undefined ? "modified" : "added",
+        before: beforeVal,
+        after: afterVal,
+      });
+      consumedHandles.add(beforeId);
+      consumedHandles.add(afterId);
+      consumedRecords.add(rec);
+    }
+
+    for (const t of rowTexts) {
+      if (textChanges.has(t)) continue;
+      const handle = String(t.i18nId || "");
+      if (handle && byHandle.has(handle)) {
+        textChanges.set(t, byHandle.get(handle));
+        consumedHandles.add(handle);
+        continue;
+      }
+      if (!handle) {
+        const wantedPath = String(t.path || t.field || "");
+        const direct = wantedPath && recordFields.find((rec) => !consumedRecords.has(rec)
+          && recordFieldRelPath(rec).join(".") === wantedPath
+          && (typeof rec.before === "string" || typeof rec.after === "string"));
+        if (direct) {
+          textChanges.set(t, direct);
+          consumedRecords.add(direct);
+        }
+      }
+    }
+
+    for (const sf of Array.isArray(row?.fields) ? row.fields : []) {
+      const wanted = String(sf?.field || "");
+      if (!wanted) continue;
+      const matched = recordFields.find((rec) => !consumedRecords.has(rec)
+        && recordFieldRelPath(rec).length === 1
+        && recordFieldRelPath(rec)[0] === wanted
+        && (rec.before == null || typeof rec.before !== "object")
+        && (rec.after == null || typeof rec.after !== "object"));
+      if (matched) {
+        structuredFieldChanges.set(sf, matched);
+        consumedRecords.add(matched);
+      }
+    }
+
+    for (const [handle, field] of byHandle) {
+      if (!consumedHandles.has(handle)) removedTexts.push({ handle, field });
+    }
+    for (const rec of recordFields) {
+      if (!consumedRecords.has(rec)) otherRecordFields.push(rec);
+    }
+    return { badgeStatus, textChanges, structuredFieldChanges, removedTexts, otherRecordFields };
+  }
+
+  function renderCompactFieldChangeHtml(field) {
+    const label = recordFieldRelPath(field).join(" . ") || "value";
+    const statusBadge = window.WebUI.updateBadges.badge(field.status === "modified" ? "modified_current_lang" : field.status);
+    const hasBefore = Object.hasOwn(field, "before");
+    const hasAfter = Object.hasOwn(field, "after");
+    if (hasBefore && hasAfter && typeof field.before === "string" && typeof field.after === "string"
+        && (!isShortScalarUpdateValue(field.before) || !isShortScalarUpdateValue(field.after))) {
+      return (
+        `<div class="reference-change-item is-block" data-update-status="${escapeHtml(field.status)}">` +
+          `<div class="reference-change-head"><code>${escapeHtml(label)}</code>${statusBadge}</div>` +
+          renderInlineTextDiffHtml(field.before, field.after) +
+        `</div>`
+      );
+    }
+    if ((!hasBefore || isShortScalarUpdateValue(field.before)) && (!hasAfter || isShortScalarUpdateValue(field.after))) {
+      const beforeHtml = hasBefore
+        ? `<span class="reference-scalar-before">${escapeHtml(formatScalarUpdateValue(field.before))}</span>`
+        : `<span class="version-update-absent">${escapeHtml(refText("diffAbsent"))}</span>`;
+      const afterHtml = hasAfter
+        ? `<span class="reference-scalar-after">${escapeHtml(formatScalarUpdateValue(field.after))}</span>`
+        : `<span class="version-update-absent">${escapeHtml(refText("diffAbsent"))}</span>`;
+      const valueSummary = field.status === "added"
+        ? afterHtml
+        : field.status === "deleted"
+          ? beforeHtml
+          : `${beforeHtml}<span class="reference-field-arrow">→</span>${afterHtml}`;
+      return (
+        `<div class="reference-change-item is-inline" data-update-status="${escapeHtml(field.status)}">` +
+          `<code class="reference-change-key">${escapeHtml(label)}</code>${statusBadge}` +
+          `<span class="reference-change-scalars">${valueSummary}</span>` +
+        `</div>`
+      );
+    }
+    const formatBlock = (val) => typeof val === "string" ? val : JSON.stringify(val, null, 2);
+    return (
+      `<div class="reference-change-item is-block" data-update-status="${escapeHtml(field.status)}">` +
+        `<div class="reference-change-head"><code>${escapeHtml(label)}</code>${statusBadge}</div>` +
+        `<div class="reference-text-diff">` +
+          (hasBefore ? `<div class="reference-diff-line is-before"><span class="reference-diff-tag">${escapeHtml(refText("diffBefore"))}</span><pre class="reference-diff-json">${escapeHtml(formatBlock(field.before))}</pre></div>` : "") +
+          (hasAfter ? `<div class="reference-diff-line is-after"><span class="reference-diff-tag">${escapeHtml(refText("diffAfter"))}</span><pre class="reference-diff-json">${escapeHtml(formatBlock(field.after))}</pre></div>` : "") +
+        `</div>` +
+      `</div>`
+    );
+  }
+
+  function renderReferenceRowExtraChangesHtml(partitioned) {
+    const { badgeStatus, removedTexts, otherRecordFields } = partitioned;
+    const total = removedTexts.length + otherRecordFields.length;
+    if (!total) return "";
+    const isAddedRow = badgeStatus === "added";
+    const summaryLabel = isAddedRow ? refText("addedSourceFields") : refText("fieldChanges");
+    const removedHtml = removedTexts.map(({ handle, field }) => {
+      const badge = window.WebUI.updateBadges.badge(field.status === "modified" ? "modified_current_lang" : field.status);
+      const body = field.status === "modified" && typeof field.before === "string" && typeof field.after === "string"
+        ? renderInlineTextDiffHtml(field.before, field.after)
+        : `<div class="reference-text-diff">` +
+            (Object.hasOwn(field, "before") ? `<div class="reference-diff-line is-before"><span class="reference-diff-tag">${escapeHtml(refText("diffBefore"))}</span><span class="reference-diff-body">${escapeHtml(String(field.before ?? ""))}</span></div>` : "") +
+            (Object.hasOwn(field, "after") ? `<div class="reference-diff-line is-after"><span class="reference-diff-tag">${escapeHtml(refText("diffAfter"))}</span><span class="reference-diff-body">${escapeHtml(String(field.after ?? ""))}</span></div>` : "") +
+          `</div>`;
+      return (
+        `<div class="reference-change-item is-block" data-update-status="${escapeHtml(field.status)}">` +
+          `<div class="reference-change-head"><span>${escapeHtml(refText("removedText"))}</span><code>${escapeHtml(handle)}</code>${badge}</div>` +
+          body +
+        `</div>`
+      );
+    }).join("");
+    const fieldsHtml = otherRecordFields.map(renderCompactFieldChangeHtml).join("");
+    return (
+      `<details class="version-update-details reference-row-changes"${isAddedRow ? "" : " open"}>` +
+        `<summary>${escapeHtml(summaryLabel)} <span class="version-update-count">${total}</span></summary>` +
+        `<div class="reference-change-list">${removedHtml}${fieldsHtml}</div>` +
+      `</details>`
+    );
+  }
+
+  function deletedEntryMatches(entry, tokens) {
+    if (!tokens.length) return true;
+    const rowId = String(entry.id || "").split("/").slice(1).join("/");
+    const haystack = [rowId, entry.id];
+    const visible = window.WebUI.updateBadges.changes("reference", entry.id);
+    for (const change of visible) {
+      for (const field of change.fields || []) {
+        if (field.before !== undefined) haystack.push(typeof field.before === "string" ? field.before : JSON.stringify(field.before));
+      }
+    }
+    return window.WebUI.queryMatches(haystack, tokens);
+  }
+
+  function renderReferenceDeletedRowsSection(table, tokens, openByDefault) {
+    const entries = window.WebUI.updateBadges.deletedTableEntries(table.table)
+      .filter((entry) => deletedEntryMatches(entry, tokens));
+    if (!entries.length) return null;
+    const details = document.createElement("details");
+    details.className = "version-update-details reference-deleted-rows";
+    if (openByDefault) {
+      details.open = true;
+      details.dataset.forcedOpen = "1";
+    }
+    const summary = document.createElement("summary");
+    summary.innerHTML = `${escapeHtml(refText("deletedRows"))} <span class="version-update-count">${entries.length}</span>`;
+    details.appendChild(summary);
+
+    const list = document.createElement("div");
+    list.className = "reference-deleted-list";
+    for (const entry of entries.slice(0, 100)) {
+      const rowId = String(entry.id || "").split("/").slice(1).join("/");
+      const visible = window.WebUI.updateBadges.changes("reference", entry.id);
+      const allFields = visible.flatMap((c) => c.fields || []);
+      const textFields = allFields.filter((f) => (f.path || [])[0] === "text" && typeof f.before === "string");
+      const recFields = allFields.filter((f) => (f.path || [])[0] !== "text");
+      const card = document.createElement("div");
+      card.className = "reference-row is-deleted-row";
+      card.dataset.versionUpdate = "deleted";
+      card.innerHTML =
+        `<div class="reference-row-head">` +
+          `<span class="reference-row-title">${escapeHtml(rowId)}${window.WebUI.updateBadges.badge("deleted")}</span>` +
+        `</div>` +
+        textFields.map((tf) => (
+          `<div class="reference-text">` +
+            `<div class="reference-text-path">${escapeHtml(String((tf.path || [])[2] || ""))}</div>` +
+            `<div class="reference-text-body">${window.renderDisplayedTextHtml(tf.before || "", "")}</div>` +
+          `</div>`
+        )).join("") +
+        (recFields.length
+          ? `<details class="reference-deleted-raw"><summary>${escapeHtml(refText("fieldChanges"))} <span class="version-update-count">${recFields.length}</span></summary><div class="reference-change-list">${recFields.map(renderCompactFieldChangeHtml).join("")}</div></details>`
+          : "");
+      list.appendChild(card);
+    }
+    details.appendChild(list);
+    return details;
+  }
+
+  function renderReferenceTexts(host, texts, tokens, textChanges = null) {
     if (!texts.length) return;
     const firstMatch = tokens.length ? texts.findIndex((text) => window.WebUI.queryMatches(
       [text.field, text.hint, text.path, text.i18nId, text.text], tokens,
@@ -1079,11 +1455,25 @@
       for (const text of pager ? pager.slice(texts) : texts) {
         const textNode = document.createElement("div");
         textNode.className = "reference-text";
+        const tc = textChanges?.get(text);
+        if (tc) {
+          textNode.classList.add("version-update-content", "reference-text-changed");
+          textNode.dataset.versionUpdate = tc.status === "added" ? "added" : "modified";
+        }
         const label = text.hint || text.field || "text";
+        const badgeHtml = tc
+          ? window.WebUI.updateBadges.badge(tc.status === "modified" ? "modified_current_lang" : tc.status)
+          : "";
+        const diffHtml = tc && tc.status === "modified" && typeof tc.before === "string"
+          ? renderInlineTextDiffHtml(tc.before, typeof tc.after === "string" ? tc.after : String(text.text || ""))
+          : "";
         textNode.innerHTML =
-          `<div class="reference-text-field">${escapeHtml(label)}</div>` +
-          `<div class="reference-text-path">${escapeHtml(text.path || "")}${text.i18nId ? " | " + escapeHtml(text.i18nId) : ""}</div>` +
-          `<div class="reference-text-body">${window.renderDisplayedTextHtml(text.text || "", "")}</div>`;
+          `<div class="reference-text-head">` +
+            `<span class="reference-text-field">${escapeHtml(label)}</span>${badgeHtml}` +
+            `<span class="reference-text-path">${escapeHtml(text.path || "")}${text.i18nId ? " | " + escapeHtml(text.i18nId) : ""}</span>` +
+          `</div>` +
+          `<div class="reference-text-body">${window.renderDisplayedTextHtml(text.text || "", "")}</div>` +
+          diffHtml;
         body.appendChild(textNode);
       }
     };
@@ -1108,17 +1498,28 @@
     const table = REF_STATE.selectedTable;
     if (!payload || !table) return;
 
+    const titleNode = ref$("#reference-detail-title");
+    if (titleNode) {
+      titleNode.textContent = table.label || table.table;
+      titleNode.insertAdjacentHTML("beforeend", window.WebUI.updateBadges.sourceTableBadgesHtml(table.table));
+    }
+
     const q = referenceQuery();
     const tokens = window.WebUI.parseQuery(q);
     // A row a maintained reference asked to focus stays visible even when the
     // active search would hide it. Explicit version-change filters still apply.
     const focusRowId = REF_STATE.focusRowId;
     const updates = referenceFacets().active("update");
+    const tableStem = String(table.table || "").replace(/\.json$/, "");
     const rows = (payload.rows || []).filter((row) => {
-      const statusMatches = !updates.size || updates.has(window.WebUI.updateBadges.status("reference", `${String(table.table || "").replace(/\.json$/, "")}/${row.id}`));
+      const rowStatuses = window.WebUI.updateBadges.statuses("reference", `${tableStem}/${row.id}`);
+      const statusMatches = !updates.size || rowStatuses.some((s) => updates.has(s));
       return statusMatches
         && (rowMatches(row, q, tokens) || (focusRowId && String(row.id || "") === focusRowId));
     });
+    const includeDeleted = !updates.size || updates.has("deleted");
+    const deletedSection = includeDeleted ? renderReferenceDeletedRowsSection(table, tokens, updates.has("deleted")) : null;
+
     const wrap = ref$("#reference-rows");
     const pager = ensureReferenceRowPager(wrap);
     const pagerKey = `${table.file}\u0000${q}\u0000${[...updates].sort().join(",")}`;
@@ -1139,11 +1540,16 @@
     ref$("#reference-detail-meta").textContent = metaParts.filter(Boolean).join(" | ");
 
     wrap.replaceChildren();
+    if (deletedSection && updates.has("deleted")) {
+      wrap.appendChild(deletedSection);
+    }
     if (!shownRows.length) {
-      const empty = document.createElement("div");
-      empty.className = "reference-row";
-      empty.textContent = refText("noRows");
-      wrap.appendChild(empty);
+      if (!deletedSection || !updates.has("deleted")) {
+        const empty = document.createElement("div");
+        empty.className = "reference-row";
+        empty.textContent = refText("noRows");
+        wrap.appendChild(empty);
+      }
       return;
     }
 
@@ -1151,28 +1557,36 @@
       const item = document.createElement("div");
       item.className = "reference-row";
       item.dataset.rowId = String(row.id || "");
-      const updateId = `${String(table.table || "").replace(/\.json$/, "")}/${row.id}`;
-      item.dataset.updateSource = updateId;
+      const updateId = `${tableStem}/${row.id}`;
+      const partitioned = partitionReferenceRowChanges(row, updateId);
+      if (partitioned.badgeStatus === "added" || partitioned.badgeStatus === "modified_current_lang" || partitioned.badgeStatus === "modified") {
+        item.dataset.versionUpdate = partitioned.badgeStatus === "added" ? "added" : "modified";
+      }
       const title = row.title && row.title !== row.id ? row.title : row.id;
       item.innerHTML =
         `<div class="reference-row-head">` +
           `<span class="reference-row-title">${escapeHtml(title)}${window.WebUI.updateBadges.sourceHtml(updateId)}</span>` +
-          `<span class="reference-row-id">${escapeHtml(row.id || "")}</span>` +
+          (title !== row.id ? `<span class="reference-row-id">${escapeHtml(row.id || "")}</span>` : "") +
         `</div>`;
       const hasGuide = renderReferenceGuide(item, row);
-      renderReferenceFields(item, row);
+      renderReferenceFields(item, row, { fieldChanges: partitioned.structuredFieldChanges });
       let textsHost = item;
       if (hasGuide && (row.texts || []).length) {
         textsHost = document.createElement("details");
+        if (partitioned.textChanges.size > 0) textsHost.open = true;
         const summary = document.createElement("summary");
         summary.textContent = refText("guideTexts");
         textsHost.appendChild(summary);
         item.appendChild(textsHost);
       }
-      renderReferenceTexts(textsHost, row.texts || [], tokens);
+      renderReferenceTexts(textsHost, row.texts || [], tokens, partitioned.textChanges);
+      const extraChangesHtml = renderReferenceRowExtraChangesHtml(partitioned);
+      if (extraChangesHtml) item.insertAdjacentHTML("beforeend", extraChangesHtml);
+      window.WebUI.updateBadges.decorateFiles(item);
       wrap.appendChild(item);
-      window.WebUI.updateBadges.decorate(item, "reference", updateId);
-      item.insertAdjacentHTML("beforeend", window.WebUI.updateBadges.panel("reference", updateId));
+    }
+    if (deletedSection && !updates.has("deleted")) {
+      wrap.appendChild(deletedSection);
     }
     applyReferenceRowFocus(wrap);
   }

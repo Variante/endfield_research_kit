@@ -11,7 +11,8 @@
 //     in both directions; size-delta sort uses current size for additions,
 //     previous size for deletions and absolute size delta for modifications.
 //   * Added/modified/deleted pills and status chips share the green, gold and
-//     red semantic palette of the Character update badges.
+//     red semantic palette of the Character update badges, with an additional
+//     current-language modified status filter and badge distinction.
 //   * A modified media asset shows old and new previews. Modified videos combine
 //     synced old/new playback with an interactive client-side Error-vs-Timeline
 //     chart (changed-pixel ratio and mean pixel error over frames, using Range
@@ -106,6 +107,8 @@
       listUnit: "\u6761",
       added: "\u65b0\u589e",
       modified: "\u4fee\u6539",
+      modified_current_lang: "\u4fee\u6539\uff08\u5f53\u524d\u8bed\u8a00\uff09",
+      modified_other_lang: "\u4fee\u6539\uff08\u5176\u4ed6\u8bed\u8a00\uff09",
       deleted: "\u5220\u9664",
       total: "\u603b\u8ba1",
       empty: "\u4ece\u5de6\u4fa7\u9009\u62e9\u4e00\u9879\u53d8\u5316",
@@ -197,6 +200,8 @@
       listUnit: "items",
       added: "Added",
       modified: "Modified",
+      modified_current_lang: "Modified (current lang)",
+      modified_other_lang: "Modified (other lang)",
       deleted: "Deleted",
       total: "Total",
       empty: "Select a changed item",
@@ -288,6 +293,24 @@
 
   function statusLabel(status) {
     return updateText(String(status || ""));
+  }
+
+  function entryMatchesCurrentLanguage(entry) {
+    return window.WebUI.updateBadges?.fileMatchesCurrentLanguage
+      ? window.WebUI.updateBadges.fileMatchesCurrentLanguage(entry)
+      : true;
+  }
+
+  function entryStatusValues(entry) {
+    if (!entry || !entry.status) return [];
+    if (entry.status !== "modified") return [entry.status];
+    return entryMatchesCurrentLanguage(entry) ? ["modified", "modified_current_lang"] : ["modified"];
+  }
+
+  function entryDisplayStatus(entry) {
+    if (!entry || !entry.status) return "unknown";
+    if (entry.status !== "modified") return entry.status;
+    return entryMatchesCurrentLanguage(entry) ? "modified_current_lang" : "modified_other_lang";
   }
 
   function relocationMatchLabel(method) {
@@ -584,7 +607,8 @@
       countMode: "total", // chip counts are dataset totals, as on every other page
       groups: [
         { id: "status", container: "#updates-status-filter", section: "updates-status",
-          values: (entry) => entry.status, label: statusLabel, order: ["added", "modified", "deleted"] },
+          values: entryStatusValues, items: ["added", "modified", "modified_current_lang", "deleted"],
+          label: statusLabel, order: ["added", "modified", "modified_current_lang", "deleted"] },
         { id: "category", container: "#updates-category-filter", section: "updates-category",
           values: (entry) => String(entry.category || "other"), label: categoryLabel },
         { id: "extension", container: "#updates-extension-filter", section: "updates-extension",
@@ -705,9 +729,10 @@
           ? formatSignedNumber(entry.line_delta)
           : "";
       const rowDomainLabel = domainLabel(entry);
+      const displayStatus = entryDisplayStatus(entry);
       row.innerHTML =
         `<div class="updates-row-main">` +
-          `<span class="updates-status-pill updates-status-${escapeHtml(entry.status || "unknown")}">${escapeHtml(statusLabel(entry.status))}</span>` +
+          `<span class="updates-status-pill updates-status-${escapeHtml(displayStatus)}">${escapeHtml(statusLabel(displayStatus))}</span>` +
           `<span class="updates-domain-pill">${escapeHtml(rowDomainLabel)}</span>` +
           `<span class="updates-row-path">${escapeHtml(entry.path || "")}</span>` +
         `</div>` +
@@ -1535,9 +1560,10 @@
 
     empty.hidden = true;
     detail.hidden = false;
+    const detailStatus = entryDisplayStatus(entry);
     up$("#updates-detail-title").textContent = entry.path || "";
     up$("#updates-detail-meta").textContent = [
-      statusLabel(entry.status),
+      statusLabel(detailStatus),
       domainLabel(entry),
       categoryLabel(entry.category),
       normalizeExtension(entry.extension),
@@ -1546,8 +1572,13 @@
     const facts = [
       factRow(updateText("path"), entry.path, { mono: true }),
       factRow(updateText("domain"), domainLabel(entry)),
-      factRow(updateText("status"), statusLabel(entry.status)),
-      factRow(updateText("changeKind"), entry.change_kind === "relocated" ? updateText("relocated") : entry.change_kind),
+      factRow(updateText("status"), statusLabel(detailStatus)),
+      factRow(
+        updateText("changeKind"),
+        entry.relocation_match === "wwise_media_id"
+          ? ""
+          : (entry.change_kind === "relocated" ? updateText("relocated") : entry.change_kind),
+      ),
       factRow(updateText("relocationMatch"), relocationMatchLabel(entry.relocation_match)),
       factRow(updateText("category"), categoryLabel(entry.category)),
       factRow(updateText("assetKind"), entry.asset_kind),
@@ -1606,6 +1637,13 @@
     window.addEventListener("webui:ui-locale-changed", (event) => {
       UPDATE_STATE.uiLocale = normalizeUiLocale(event.detail && event.detail.locale) || UPDATE_STATE.uiLocale;
       refreshUpdates();
+    });
+    window.addEventListener("webui:language-changed", () => {
+      if (UPDATE_STATE.loaded) {
+        updateFacets().invalidate();
+        populateUpdateFilters();
+        applyUpdateFilters();
+      }
     });
   }
 

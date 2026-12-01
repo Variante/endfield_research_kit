@@ -74,10 +74,13 @@
     npc_asset: ui("Asset NPC", "资源 NPC"),
   }[type] || type);
   const SPECIAL_FILTERS = ["no_i18n", "merged", "needs_merge", "name_overridden"];
-  const UPDATE_STATUSES = ["added", "modified", "deleted"];
-  const updateStatusLabel = (status) => ({
+  const UPDATE_RAW_STATUSES = ["added", "modified", "deleted"];
+  const UPDATE_STATUSES = ["added", "modified", "modified_current_lang", "deleted"];
+  const updateStatusLabel = (status) => window.WebUI.updateBadges?.label?.(status) || ({
     added: ui("Added", "新增"),
     modified: ui("Modified", "修改"),
+    modified_current_lang: ui("Modified (current lang)", "修改（当前语言）"),
+    modified_other_lang: ui("Modified (other lang)", "修改（其他语言）"),
     deleted: ui("Deleted", "删除"),
   }[status] || status);
   const SORT_KEYS = ["default", "alphabet", "identities", "evidence_groups", "assets", "names", "sources"];
@@ -133,7 +136,7 @@
       if (!entry || typeof entry !== "object") return [];
       const status = String(entry.status || entry.change || entry.type || "").toLowerCase();
       const id = String(entry.characterKey || entry.id || entry.characterId || entry.character_id || entry.key || "").trim();
-      if (!UPDATE_STATUSES.includes(status) || !id) return [];
+      if (!UPDATE_RAW_STATUSES.includes(status) || !id) return [];
       const oldNames = entry.oldNames || entry.names?.old;
       const newNames = entry.newNames || entry.names?.new;
       const localizedName = (value) => {
@@ -162,7 +165,29 @@
   }
 
   function updateStatusesForGroup(row, entries) {
-    return [...new Set(updatesForGroup(row, entries).map((entry) => entry.status))];
+    const matched = updatesForGroup(row, entries);
+    const filterSet = new Set();
+    for (const entry of matched) {
+      const entryStatuses = window.WebUI.updateBadges?.statuses?.("characters", entry.id) || [entry.status];
+      for (const s of entryStatuses) filterSet.add(s);
+    }
+    return [...filterSet];
+  }
+
+  function updateBadgeStatusesForGroup(row, entries) {
+    const matched = updatesForGroup(row, entries);
+    const badgeSet = new Set();
+    for (const entry of matched) {
+      const b = window.WebUI.updateBadges?.badgeStatus?.("characters", entry.id) || entry.status;
+      if (b) badgeSet.add(b);
+    }
+    if (badgeSet.has("modified_current_lang")) {
+      badgeSet.delete("modified_other_lang");
+      badgeSet.delete("modified");
+    } else if (badgeSet.has("modified_other_lang")) {
+      badgeSet.delete("modified");
+    }
+    return [...badgeSet];
   }
 
   function deletedUpdateRows() {
@@ -174,6 +199,7 @@
         primaryName: entry.oldName || entry.newName || entry.id,
         oldName: entry.oldName || entry.newName || "",
         updateStatuses: ["deleted"],
+        updateBadgeStatuses: ["deleted"],
         deletedUpdate: entry,
         records: [], kinds: [], sourceTypes: [], aliases: [entry.id], names: [], mergedIds: [],
       }));
@@ -206,7 +232,11 @@
         && displayCache.language === state.language) return displayCache.rows;
     const entries = normalizedUpdateEntries();
     const rows = [
-      ...groups.map((row) => ({ ...row, updateStatuses: updateStatusesForGroup(row, entries) })),
+      ...groups.map((row) => ({
+        ...row,
+        updateStatuses: updateStatusesForGroup(row, entries),
+        updateBadgeStatuses: updateBadgeStatusesForGroup(row, entries),
+      })),
       ...deletedUpdateRows(),
     ];
     // Build once when source inputs change, before the first search keystroke.
@@ -752,7 +782,7 @@
       const evidenceTypes = [...new Set(row.records.flatMap((r) => (r.evidence || []).map((e) => e.type).filter(Boolean)))].sort();
       const typeTags = evidenceTypes.map((t) => `<span class="characters-evidence-type" data-evidence-type="${esc(t)}">${esc(evidenceTypeLabel(t))}</span>`).join("");
       const stats = rowStats(row);
-      const updateTags = (row.updateStatuses || []).map((status) => `<span class="characters-update-badge" data-update-status="${esc(status)}">${esc(updateStatusLabel(status))}</span>`).join(" ");
+      const updateTags = (row.updateBadgeStatuses || row.updateStatuses || []).map((status) => `<span class="characters-update-badge" data-update-status="${esc(status)}">${esc(updateStatusLabel(status))}</span>`).join(" ");
       return `
       <button class="characters-list-row${row.id === state.selectedId ? " is-selected" : ""}${row.deletedUpdate ? " is-deleted" : ""}" type="button" data-character-id="${esc(row.id)}">
         <span class="characters-row-name">${(row.kinds || []).map((kind) => `<span class="characters-kind">${esc(kindLabel(kind))}</span>`).join(" ")} ${updateTags} ${esc(row.primaryName || row.id)}</span>
@@ -909,7 +939,7 @@
         <div>
           ${(row.kinds || []).map((kind) => `<span class="characters-kind">${esc(kindLabel(kind))}</span>`).join(" ")}
           ${row.nameOverridden ? `<span class="characters-kind characters-name-override-badge">${esc(ui("Renamed", "已改名"))}</span>` : ""}
-          ${(row.updateStatuses || []).map((status) => `<span class="characters-update-badge" data-update-status="${esc(status)}">${esc(updateStatusLabel(status))}</span>`).join(" ")}
+          ${(row.updateBadgeStatuses || row.updateStatuses || []).map((status) => `<span class="characters-update-badge" data-update-status="${esc(status)}">${esc(updateStatusLabel(status))}</span>`).join(" ")}
           <h2>${esc(row.primaryName || row.id)}</h2>
           <code>${stats.identities.toLocaleString()} ${ui(stats.identities === 1 ? "grouped identity" : "grouped identities", "已合并身份")}</code>
         </div>

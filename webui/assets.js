@@ -704,7 +704,7 @@
       countMode: "total",
       chipClassName: "asset-filter-chip",
       groups: [
-        window.WebUI.updateBadges.filterGroup("asset", (entry) => window.WebUI.updateBadges.fileStatus(assetFilePaths(entry))),
+        window.WebUI.updateBadges.filterGroup("asset", (entry) => window.WebUI.updateBadges.fileStatuses(assetFilePaths(entry))),
         { id: "type", container: "#asset-type-filter", section: "asset-type", order: "count",
           values: (entry) => entry.ext || entry.kind, label: assetTypeLabel,
           title: (value) => `${assetTypeLabel(value)}\n${assetUiText("filterCountHint")}` },
@@ -5567,6 +5567,13 @@
     bindAssetEvents();
     window.addEventListener("webui:ui-locale-changed", (event) => {
       setAssetUiLocale(event.detail && event.detail.locale);
+    });
+    window.addEventListener("webui:language-changed", () => {
+      if (ASSET_STATE.facets && ASSET_STATE.entries?.length) {
+        ASSET_STATE.facets.invalidate().render(ASSET_STATE.entries);
+        applyAssetFilters();
+        if (ASSET_STATE.selected) renderAssetDetail(ASSET_STATE.selected);
+      }
     });
     window.addEventListener("webui:debug-changed", syncDebugViewVisibility);
     ensureAssetPanelToggle();

@@ -2,10 +2,19 @@
 // missing/invalid sidecars remove badges and their filters. Deleted IDs remain in the
 // comparison and never create recovered page content.
 (() => {
-  const statuses = new Set(["added", "modified", "deleted"]);
+  const HIGHLIGHT_STORAGE_KEY = "webui.showUpdateHighlight";
+  const rawStatuses = new Set(["added", "modified", "deleted"]);
+  const filterStatuses = ["added", "modified", "modified_current_lang", "deleted"];
+  const badgeStatuses = new Set(["added", "modified", "modified_current_lang", "modified_other_lang", "deleted"]);
+  const KNOWN_LANGUAGE_CODES = new Set([
+    "CN", "EN", "JP", "KR", "TC", "MX", "BR", "FR", "DE", "RU", "IT", "ID", "TH", "VN", "CHT", "ES", "PT", "VI",
+  ]);
+  const FOLDER_LANGUAGE_MAP = { chinese: "CN", english: "EN", japanese: "JP", korean: "KR" };
   const pages = new Map();
   const available = new Set();
+  const referenceByTable = new Map();
   const sourceTables = new Map();
+  let sourceTablesLang = "";
   const pending = new Map();
   const files = new Map();
   const localeZh = () => String(window.WEBUI_UI_LOCALE || document.documentElement.lang || "zh").toLowerCase().startsWith("zh");
@@ -13,8 +22,110 @@
   const esc = (value) => window.WebUI.escapeHtml(value);
   const language = () => String(document.querySelector("#language")?.value || "CN").toUpperCase();
   const label = (status) => (localeZh()
-    ? { added: "新增", modified: "修改", deleted: "删除" }
-    : { added: "Added", modified: "Modified", deleted: "Deleted" })[status] || "";
+    ? {
+      added: "新增",
+      modified: "修改",
+      modified_current_lang: "修改（当前语言）",
+      modified_other_lang: "修改（其他语言）",
+      deleted: "删除",
+    }
+    : {
+      added: "Added",
+      modified: "Modified",
+      modified_current_lang: "Modified (current lang)",
+      modified_other_lang: "Modified (other lang)",
+      deleted: "Deleted",
+    })[status] || "";
+  const filterTitle = (status) => (localeZh()
+    ? {
+      added: "相较上次导出新增",
+      modified: "相较上次导出修改（包含全部对比语言）",
+      modified_current_lang: "仅包含在当前所选语言（及通用数据）下发生修改的项",
+      deleted: "相较上次导出删除",
+    }
+    : {
+      added: "Added since the previous export",
+      modified: "Modified since the previous export (all compared languages)",
+      modified_current_lang: "Modified under the currently selected language (or shared data)",
+      deleted: "Deleted since the previous export",
+    })[status] || "";
+  const badgeTitle = (status) => (localeZh()
+    ? {
+      modified_current_lang: "相较上次导出，关联的游戏源数据在当前语言下发生变化",
+      modified_other_lang: "相较上次导出，关联的游戏源数据仅在其他语言下发生变化",
+    }
+    : {
+      modified_current_lang: "Linked game source data changed under the current language",
+      modified_other_lang: "Linked game source data changed only in other languages",
+    })[status] || ui("Linked game source data changed since the previous export", "相较上次导出，关联的游戏源数据发生变化");
+
+  let highlightEnabled = window.WebUI.storageGet?.(HIGHLIGHT_STORAGE_KEY) !== "0";
+  function syncHighlightDom() {
+    document.body?.classList.toggle("hide-update-highlights", !highlightEnabled);
+    const button = document.querySelector("#show-update-highlight");
+    if (button) {
+      const stateStr = highlightEnabled ? "true" : "false";
+      button.setAttribute("aria-pressed", stateStr);
+      button.setAttribute("aria-checked", stateStr);
+    }
+    const buttonLabel = document.querySelector("#show-update-highlight-label");
+    if (buttonLabel) buttonLabel.textContent = ui("Update highlights", "更新高亮");
+  }
+  function setHighlightEnabled(next, { persist = true } = {}) {
+    const enabled = Boolean(next);
+    if (highlightEnabled === enabled) {
+      syncHighlightDom();
+      return;
+    }
+    highlightEnabled = enabled;
+    if (persist) window.WebUI.storageSet?.(HIGHLIGHT_STORAGE_KEY, enabled ? "1" : "0");
+    syncHighlightDom();
+    window.dispatchEvent(new CustomEvent("webui:update-highlight-changed", { detail: { enabled } }));
+  }
+  function bindHighlightToggle() {
+    syncHighlightDom();
+    const button = document.querySelector("#show-update-highlight");
+    if (button && !button.dataset.updateHighlightBound) {
+      button.dataset.updateHighlightBound = "1";
+      button.addEventListener("click", () => setHighlightEnabled(!highlightEnabled));
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindHighlightToggle, { once: true });
+  else bindHighlightToggle();
+  window.addEventListener("webui:ui-locale-changed", syncHighlightDom);
+
+  function fileLanguage(rawPath) {
+    const clean = String(rawPath || "").replace(/\\/g, "/").split(/[?#]/)[0];
+    if (!clean) return "";
+    const i18nMatch = clean.match(/(?:^|\/)I18nTextTable_([A-Za-z0-9]+)(?:\.json)?(?:\/|$)/i);
+    if (i18nMatch) return i18nMatch[1].toUpperCase();
+    const audioMatch = clean.match(/(?:^|\/)Audio\/([A-Za-z0-9_]+)\//i);
+    if (audioMatch) {
+      const seg = audioMatch[1];
+      const mapped = FOLDER_LANGUAGE_MAP[seg.toLowerCase()];
+      if (mapped) return mapped;
+      const upper = seg.toUpperCase();
+      if (KNOWN_LANGUAGE_CODES.has(upper)) return upper;
+    }
+    const lipSyncMatch = clean.match(/(?:^|\/)LipSync\/([A-Za-z0-9_]+)\//i);
+    if (lipSyncMatch) {
+      const seg = lipSyncMatch[1];
+      const mapped = FOLDER_LANGUAGE_MAP[seg.toLowerCase()];
+      if (mapped) return mapped;
+      const upper = seg.toUpperCase();
+      if (KNOWN_LANGUAGE_CODES.has(upper)) return upper;
+    }
+    return "";
+  }
+  function fileMatchesCurrentLanguage(entryOrPath, lang = language()) {
+    const target = typeof entryOrPath === "string"
+      ? entryOrPath
+      : (entryOrPath?.new_asset_export_rel || entryOrPath?.new_asset_rel || entryOrPath?.path
+        || entryOrPath?.old_asset_export_rel || entryOrPath?.old_asset_rel || "");
+    const fl = fileLanguage(target);
+    return !fl || fl === lang;
+  }
+
   async function load(page) {
     if (pending.has(page)) return pending.get(page);
     const promise = fetchPage(page);
@@ -49,24 +160,128 @@
       && (page === "characters" || payload.page === page) && Array.isArray(payload.entries);
     if (valid) available.add(page);
     else available.delete(page);
-    pages.set(page, new Map(valid ? payload.entries.filter((entry) => statuses.has(entry?.status))
+    pages.set(page, new Map(valid ? payload.entries.filter((entry) => rawStatuses.has(entry?.status))
       .map((entry) => [String(entry.id || entry.characterKey || entry.characterId || ""), entry]).filter(([id]) => id) : []));
     if (page === "reference") {
+      referenceByTable.clear();
       sourceTables.clear();
+      sourceTablesLang = "";
       for (const [id, entry] of pages.get(page)) {
         const table = id.split("/")[0].replace(/\.json$/, "");
-        if (!sourceTables.has(table)) sourceTables.set(table, new Set());
-        sourceTables.get(table).add(entry.status);
+        if (!referenceByTable.has(table)) referenceByTable.set(table, []);
+        referenceByTable.get(table).push(entry);
       }
     }
   }
+  function visibleFields(change, lang = language()) {
+    const srcLang = fileLanguage(change?.source || "");
+    if (srcLang && srcLang !== lang) return [];
+    return (change?.fields || []).filter((field) => {
+      const path = field.path || [];
+      if (path[0] === "text" && path.length > 1) return String(path[1]).toUpperCase() === lang;
+      if (path[0] === "languages" && path.length > 1) return String(path[1]).toUpperCase() === lang;
+      return true;
+    });
+  }
+  function entryModifiedScope(entry, lang = language()) {
+    if (Array.isArray(entry?.changes)) {
+      return entry.changes.some((change) => visibleFields(change, lang).length > 0) ? "current" : "other";
+    }
+    if (entry?.oldNames || entry?.newNames) {
+      if (Object.hasOwn(entry.oldNames || {}, lang) || Object.hasOwn(entry.newNames || {}, lang)) {
+        return String(entry.oldNames?.[lang] ?? "") !== String(entry.newNames?.[lang] ?? "") ? "current" : "other";
+      }
+    }
+    return "unknown";
+  }
+  function entryAffectsCurrentLanguage(entry, lang = language()) {
+    if (!entry) return false;
+    if (entry.status === "modified") return entryModifiedScope(entry, lang) === "current";
+    if (Array.isArray(entry.changes)) {
+      return entry.changes.length === 0 || entry.changes.some((change) => visibleFields(change, lang).length > 0);
+    }
+    return true;
+  }
+  function ensureSourceTables() {
+    const lang = language();
+    if (sourceTablesLang === lang) return sourceTables;
+    sourceTables.clear();
+    sourceTablesLang = lang;
+    for (const [table, rows] of referenceByTable) {
+      const statusSet = new Set();
+      let added = 0;
+      let modified = 0;
+      let modifiedCurrentLang = 0;
+      let modifiedOtherLang = 0;
+      let modifiedUnknown = 0;
+      let deleted = 0;
+      for (const entry of rows) {
+        if (entry.status === "added") {
+          added += 1;
+          statusSet.add("added");
+        } else if (entry.status === "deleted") {
+          deleted += 1;
+          statusSet.add("deleted");
+        } else if (entry.status === "modified") {
+          modified += 1;
+          statusSet.add("modified");
+          const scope = entryModifiedScope(entry, lang);
+          if (scope === "current") {
+            modifiedCurrentLang += 1;
+            statusSet.add("modified_current_lang");
+          } else if (scope === "other") {
+            modifiedOtherLang += 1;
+          } else {
+            modifiedUnknown += 1;
+          }
+        }
+      }
+      const badges = [];
+      if (added) badges.push({ status: "added", count: added });
+      if (modifiedCurrentLang) badges.push({ status: "modified_current_lang", count: modifiedCurrentLang });
+      if (modifiedOtherLang) badges.push({ status: "modified_other_lang", count: modifiedOtherLang });
+      if (modifiedUnknown) badges.push({ status: "modified", count: modifiedUnknown });
+      if (deleted) badges.push({ status: "deleted", count: deleted });
+      sourceTables.set(table, {
+        statuses: [...statusSet],
+        badges,
+        added,
+        modified,
+        modifiedCurrentLang,
+        modifiedOtherLang,
+        deleted,
+        total: rows.length,
+      });
+    }
+    return sourceTables;
+  }
   // Table facets use the sidecar index without fetching every Text payload.
+  function sourceTableSummary(table) {
+    return ensureSourceTables().get(String(table || "").replace(/\.json$/, "")) || null;
+  }
   function sourceTableStatuses(table) {
-    return [...(sourceTables.get(String(table || "").replace(/\.json$/, "")) || [])];
+    return sourceTableSummary(table)?.statuses || [];
+  }
+  function sourceTableBadgesHtml(table, { showCounts = true } = {}) {
+    const summary = sourceTableSummary(table);
+    if (!summary?.badges?.length) return "";
+    return summary.badges.map((item) => badge(item.status, badgeTitle(item.status), showCounts ? item.count : null)).join("");
+  }
+  function deletedTableEntries(table) {
+    const stem = String(table || "").replace(/\.json$/, "");
+    return (referenceByTable.get(stem) || []).filter((entry) => entry.status === "deleted");
   }
   function filterGroup(prefix, values, options = {}) {
-    return { id: "update", container: `#${prefix}-update-filter`, section: `${prefix}-updates`,
-      values, items: [...statuses], label, ...options };
+    return {
+      id: "update",
+      container: `#${prefix}-update-filter`,
+      section: `${prefix}-updates`,
+      values,
+      items: [...filterStatuses],
+      label,
+      title: filterTitle,
+      ...options,
+    };
   }
   function filterSection(prefix) {
     return window.WebUI.filters.sectionMarkup({
@@ -107,22 +322,31 @@
     }
     return pages.get(page)?.get(String(id || ""))?.status || "";
   }
+  function badgeStatus(page, id) {
+    const list = entries(page, id);
+    if (!list.length) return "";
+    if (list.every((entry) => entry.status === "added")) return "added";
+    if (list.every((entry) => entry.status === "deleted")) return "deleted";
+    const lang = language();
+    if (list.some((entry) => entryAffectsCurrentLanguage(entry, lang))) return "modified_current_lang";
+    if (list.some((entry) => entry.status === "modified" && entryModifiedScope(entry, lang) === "unknown")) return "modified";
+    return "modified_other_lang";
+  }
+  function statuses(page, id) {
+    const currentBadge = badgeStatus(page, id);
+    if (!currentBadge) return [];
+    if (currentBadge === "added" || currentBadge === "deleted") return [currentBadge];
+    return currentBadge === "modified_current_lang" ? ["modified", "modified_current_lang"] : ["modified"];
+  }
   function html(page, id) {
-    const change = status(page, id);
+    const change = badgeStatus(page, id);
     if (!change) return "";
-    const title = localeZh() ? "相较上次导出，关联的游戏源数据发生变化" : "Linked game source data changed since the previous export";
-    return `<span class="version-update-badge" data-update-status="${change}" title="${title}">${label(change)}</span>`;
+    return badge(change, badgeTitle(change));
   }
-  function badge(change, title = "") {
-    return statuses.has(change) ? `<span class="version-update-badge" data-update-status="${change}" title="${esc(title || ui("Changed since the previous export", "相较上次导出发生变化"))}">${label(change)}</span>` : "";
-  }
-  function visibleFields(change) {
-    return (change.fields || []).filter((field) => {
-      const path = field.path || [];
-      if (path[0] === "text" && path.length > 1) return String(path[1]).toUpperCase() === language();
-      if (path[0] === "languages" && path.length > 1) return String(path[1]).toUpperCase() === language();
-      return true;
-    });
+  function badge(change, title = "", count = null) {
+    if (!badgeStatuses.has(change)) return "";
+    const countHtml = count != null ? ` <span class="version-update-badge-count">${esc(String(count))}</span>` : "";
+    return `<span class="version-update-badge" data-update-status="${change}" title="${esc(title || badgeTitle(change))}">${label(change)}${countHtml}</span>`;
   }
   function changes(page, id) {
     const result = new Map();
@@ -269,7 +493,7 @@
       if (!payload || !Array.isArray(payload.entries) || ![1, 2, 3, 4].includes(payload.schemaVersion)) return;
       available.add("files");
       for (const entry of payload.entries) {
-        if (!statuses.has(entry.status)) continue;
+      if (!rawStatuses.has(entry.status)) continue;
         for (const path of [entry.path, entry.asset_rel, entry.new_asset_rel, entry.new_asset_export_rel]) {
           const key = fileKey(path);
           if (key) files.set(key, entry);
@@ -311,12 +535,41 @@
     visit(values);
     return [...found];
   }
+  function fileEntryBadgeStatus(entry) {
+    if (!entry || !rawStatuses.has(entry.status)) return "";
+    if (entry.status !== "modified") return entry.status;
+    return fileMatchesCurrentLanguage(entry) ? "modified_current_lang" : "modified_other_lang";
+  }
   function fileStatus(values) {
     const rows = fileEntries(values);
     return rows.length ? rows.every((row) => row.status === rows[0].status) ? rows[0].status : "modified" : "";
   }
+  function fileBadgeStatus(values) {
+    const rows = fileEntries(values);
+    if (!rows.length) return "";
+    if (rows.every((row) => row.status === "added")) return "added";
+    if (rows.every((row) => row.status === "deleted")) return "deleted";
+    return rows.some((row) => fileMatchesCurrentLanguage(row)) ? "modified_current_lang" : "modified_other_lang";
+  }
+  function fileStatuses(values) {
+    const currentBadge = fileBadgeStatus(values);
+    if (!currentBadge) return [];
+    if (currentBadge === "added" || currentBadge === "deleted") return [currentBadge];
+    return currentBadge === "modified_current_lang" ? ["modified", "modified_current_lang"] : ["modified"];
+  }
   function fileHtml(values) {
-    return badge(fileStatus(values));
+    return badge(fileBadgeStatus(values));
+  }
+  function isExporterAudioCategoryMove(oldPath, newPath, entry) {
+    if (entry?.relocation_match === "wwise_media_id") return true;
+    const matchWwise = (p) => /^game\/Audio\/([^/]+)\/wwise\/[^/]+\/(\d+\.[^/]+)$/i.exec(String(p || ""));
+    const oldMatch = matchWwise(oldPath);
+    const newMatch = matchWwise(newPath);
+    return Boolean(
+      oldMatch && newMatch
+      && oldMatch[1].toLowerCase() === newMatch[1].toLowerCase()
+      && oldMatch[2].toLowerCase() === newMatch[2].toLowerCase()
+    );
   }
   function fileDetails(values, { rows = fileEntries(values), open = false } = {}) {
     if (!rows.length) return "";
@@ -328,9 +581,10 @@
       const diff = Array.isArray(entry.text_diff) && entry.text_diff.length ? `<pre class="version-update-file-diff">${entry.text_diff.map((line) => `<span class="${line.startsWith("+") ? "is-added" : line.startsWith("-") ? "is-deleted" : ""}">${esc(line)}</span>`).join("\n")}</pre>` : `<p class="version-update-note">${fileNote(entry)}</p>`;
       const note = entry.text_diff_truncated ? `<p>${ui("Preview truncated; open the files for the full content.", "差异预览已截断，可打开文件查看完整内容。")}</p>` : "";
       const size = [ui("Previous", "旧版"), entry.old_size == null ? "—" : `${entry.old_size.toLocaleString()} B`, ui("Current", "新版"), entry.new_size == null ? "—" : `${entry.new_size.toLocaleString()} B`].join(" · ");
-      const relocated = oldPath && newPath && oldPath !== newPath ? `<p class="version-update-note"><code>${esc(oldPath)}</code> → <code>${esc(newPath)}</code></p>` : "";
+      const relocated = oldPath && newPath && oldPath !== newPath && !isExporterAudioCategoryMove(oldPath, newPath, entry)
+        ? `<p class="version-update-note"><code>${esc(oldPath)}</code> → <code>${esc(newPath)}</code></p>` : "";
       const coverage = entry.text_kind === "decoded_partial" ? `<p class="version-update-note">${ui("This comparison covers only the fields exposed by the current reader.", "此对比仅覆盖当前读取器已解析的字段。")}</p>` : "";
-      return `<div class="version-update-source"><div class="version-update-source-title">${badge(entry.status)}<code>${esc(newPath || oldPath)}</code></div>${relocated}<div class="version-update-file-links">${links}</div><p class="version-update-note">${esc(size)}</p>${coverage}${diff}${note}</div>`;
+      return `<div class="version-update-source"><div class="version-update-source-title">${badge(fileEntryBadgeStatus(entry))}<code>${esc(newPath || oldPath)}</code></div>${relocated}<div class="version-update-file-links">${links}</div><p class="version-update-note">${esc(size)}</p>${coverage}${diff}${note}</div>`;
     }).join("")}</details>`;
   }
   function fileNote(entry) {
@@ -366,11 +620,16 @@
       seen.add(entry);
       const marker = document.createElement("span");
       marker.className = "version-update-file-marker";
-      marker.innerHTML = badge(entry.status);
+      marker.innerHTML = badge(fileEntryBadgeStatus(entry));
       node.insertAdjacentElement("afterend", marker);
     });
   }
-  window.WebUI.updateBadges = { load, register, status, html, changes, sourceChanges, sourceHtml,
-    sourceTableStatuses, filterGroup, filterSection, syncFilter, bindFilter, fileStatus,
-    panel, detailsHtml, decorate, mount, mountFiles, loadFiles, fileKey, fileEntries, fileHtml, fileDetails, decorateFiles, badge };
+  window.WebUI.updateBadges = {
+    load, register, entries, status, badgeStatus, statuses, html, label, changes, sourceChanges, sourceHtml,
+    sourceTableSummary, sourceTableStatuses, sourceTableBadgesHtml, deletedTableEntries,
+    filterGroup, filterSection, syncFilter, bindFilter,
+    fileLanguage, fileMatchesCurrentLanguage, fileStatus, fileBadgeStatus, fileStatuses,
+    panel, detailsHtml, decorate, mount, mountFiles, loadFiles, fileKey, fileEntries, fileHtml, fileDetails, decorateFiles, badge,
+    isHighlightEnabled: () => highlightEnabled, setHighlightEnabled, bindHighlightToggle,
+  };
 })();

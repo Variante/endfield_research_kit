@@ -903,7 +903,8 @@ def asset_update_entry(
     if new_digest:
         entry["new_digest"] = new_digest
     if relocation_match:
-        entry["change_kind"] = "relocated"
+        if relocation_match != "wwise_media_id":
+            entry["change_kind"] = "relocated"
         entry["relocation_match"] = relocation_match
     return entry
 
@@ -1707,7 +1708,7 @@ def modified_wwise_media_relocations(
     new_by_id: dict[tuple[str, str], list[str]] = {}
     for rel_path in unmatched_deleted_paths:
         old_asset = old_assets[rel_path]
-        if not is_wwise_numeric_audio(old_asset):
+        if old_asset.get("missing_on_disk") or not is_wwise_numeric_audio(old_asset):
             continue
         parts = PurePosixPath(normalize_posix(rel_path)).parts
         old_by_id.setdefault((parts[1].casefold(), parts[4].casefold()), []).append(rel_path)

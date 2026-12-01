@@ -1284,10 +1284,21 @@
   }
 
   // Update-feed status over the row's own fields, computed once per row
-  // version; facet counts and every list render reuse it.
+  // and selected language; facet counts and every list render reuse it.
+  function ensureRecordFileState(record) {
+    const lang = currentLanguage();
+    if (record.fileStatusLang !== lang) {
+      record.fileStatusLang = lang;
+      record.fileBadge = window.WebUI.updateBadges.fileBadgeStatus(record.raw);
+      record.fileStatuses = window.WebUI.updateBadges.fileStatuses(record.raw);
+    }
+    return record;
+  }
   function recordFileStatus(record) {
-    if (record.fileStatus === undefined) record.fileStatus = window.WebUI.updateBadges.fileStatus(record.raw);
-    return record.fileStatus;
+    return ensureRecordFileState(record).fileBadge;
+  }
+  function recordFileStatuses(record) {
+    return ensureRecordFileState(record).fileStatuses;
   }
 
   function searchText(record, kind, taxonomy = {}) {
@@ -2054,7 +2065,7 @@
         group("recovery", "recoveryTags", recoveryLabel),
         group("scope", "scope"),
         group("source", "source"),
-        window.WebUI.updateBadges.filterGroup("audio", recordFileStatus),
+        window.WebUI.updateBadges.filterGroup("audio", recordFileStatuses),
       ],
       chipClassName: "audio-filter-chip",
       onChange: () => applyFilters({ resetScroll: true }),

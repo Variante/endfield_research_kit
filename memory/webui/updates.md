@@ -107,7 +107,8 @@ Media ID swaps and shift chains do not surface as opposite-delta modifications.
 Remaining numeric Wwise files whose folder changed between `unknown` and a
 classified Wwise folder with both files on disk and changed content pair
 one-to-one by `(scope, filename)` as `modified` (`wwise_media_id`), preserving
-waveform comparisons across category moves. Unchanged content is omitted as
+waveform comparisons across category moves without labeling the exporter
+category move as a `relocated` path change in `latest.json` or `Changed files`. Unchanged content is omitted as
 path-only churn; a stable Unity or Wwise media identity with changed content
 stays one `modified` entry. Obsolete numeric AudioDialog copies are suppressed
 only under the exact external-source hash, single canonical asset, and

@@ -483,7 +483,7 @@
       { id: 'category', section: 'battle-category', container: '#battle-category-filter', param: 'battleCategory', values: (row) => row.category, label: (id) => { const row = state.entries.find((entry) => entry.category === id); return row ? categoryLabel(row) : id; } },
       { id: 'mode', section: 'battle-mode', container: '#battle-mode-filter', param: 'battleMode', values: (row) => row.mode, label: mode },
       { id: 'level', section: 'battle-level', container: '#battle-level-filter', param: 'battleLevel', values: (row) => row.recommendLevel > 0 ? String(row.recommendLevel) : 'unspecified', label: (id) => id === 'unspecified' ? text('Unspecified', '未指定') : id },
-      W.updateBadges.filterGroup('battle', (row) => W.updateBadges.status('gameplay', updateId(row))),
+      W.updateBadges.filterGroup('battle', (row) => W.updateBadges.statuses('gameplay', updateId(row))),
     ], onChange: () => { W.continuousList.reset($('list')); renderList(); writeUrl(); } });
     W.filters.createPanelToggle({ panel: '#battle-filter-panel', toggle: '#battle-filter-toggle', left: '#battle-left', storageKey: 'battle_filters_collapsed', labels: (collapsed) => collapsed ? text('Show filters', '显示筛选') : text('Hide filters', '隐藏筛选') });
     W.setupListShellSplitters({ shell: host, sidebar: $('left'), pane: $('splitter'), panel: $('filter-panel'), filter: $('filter-splitter'), list: $('list'),

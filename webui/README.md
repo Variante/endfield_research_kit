@@ -533,8 +533,12 @@ precedence over feature-local heading defaults.
 
 - Normal navigation exposes exactly the ten pages above.
 - The top bar owns the data-language select (`#language`), the interface-locale
-  switch (`#ui-language`), the colour-theme select (`#theme`), and the shared
-  `Show debug info` toggle (`#show-debug`).
+  switch (`#ui-language`), the colour-theme select (`#theme`), the shared
+  `Update highlights` switch (`#show-update-highlight`, default on, persisted in
+  `localStorage` under `webui.showUpdateHighlight`, toggling
+  `body.hide-update-highlights` to hide update badges, tints/outlines, and
+  change panels outside the Updates page while keeping sidebar Version changes
+  filters available), and the shared `Show debug info` toggle (`#show-debug`).
 - Every list page with a detail pane shows Locate current file
   (`src/ui/locate.js`, `.locate-current-button`) at the detail header's top
   right; it expands the selected group and mounts/scrolls the selected virtual row.
@@ -1040,6 +1044,12 @@ obsolete detail downloads. Rendered shards above 32 MiB show an explicit size
 limit; table caches retain at most eight entries within a 24 MiB source-byte
 budget. Text renders at most 100 rows per page and 100 text entries per row;
 both pagers retain access to all loaded entries, and search covers them all.
+Table list rows and detail headers display per-status version-change counts;
+modified rows render inline previous/current diffs on changed localized text
+(including paired `I18nText` handle swaps) and structured fields, group
+remaining raw field changes compactly, and list deleted rows from the
+comparison sidecar without duplicating added-row fields or expanding empty
+other-language panels.
 
 ### Audio
 
@@ -1530,18 +1540,23 @@ changes include bounded plain/decoded diffs, file sizes, and previous/current
 export links. Reader coverage gaps and truncated previews are stated explicitly.
 Missing legacy detail data is explained instead of leaving a tag unexplained.
 
-Story, Text Tables, Map, Gameplay, Gameplay item catalogs, Audio and Assets share
-Characters' collapsible **Version changes** filter: Added, Modified and Deleted.
-Selections combine with existing filters; selecting multiple statuses matches
-any of them, and clearing the selection includes unchanged items again. Counts
-are dataset totals (tables for Text Tables), independent of other filters,
-except Gameplay's Version changes counts, which follow the selected dataset
-and other facet filters while ignoring their own status selection and search.
-Text Tables narrows both the table list and its displayed rows. Map filters
-zone groups using the same combined variant status as their badge; Audio and
-Assets use the same linked-file status as their badges. Missing comparison
-data hides this filter and clears its selection. Deleted filters show only entries present in the page's
-dataset; they do not reconstruct removed content.
+Story, Text Tables, Map, Gameplay, Gameplay item catalogs, Audio, Assets and
+Updates share Characters' collapsible **Version changes** / **Status** filter:
+Added, Modified, Modified (current lang), and Deleted. `Modified` includes all
+modifications across compared languages; `Modified (current lang)` includes only
+entries/files with changes under the selected `#language` or shared
+language-independent data, and row/header badges distinguish
+`Modified (current lang)` (`修改（当前语言）`) from `Modified (other lang)`
+(`修改（其他语言）`). Selections combine with existing filters; selecting
+multiple statuses matches any of them, and clearing the selection includes
+unchanged items again. Counts are dataset totals (tables for Text Tables),
+independent of other filters, except Gameplay's Version changes counts, which
+follow the selected dataset and other facet filters while ignoring their own
+status selection and search. Text Tables narrows both the table list and its
+displayed rows (and reveals deleted sidecar rows when filtering by Deleted). Map
+filters zone groups using the same combined variant status as their badge; Audio
+and Assets use the same linked-file status as their badges. Missing comparison
+data hides this filter and clears its selection.
 
 ## Verification
 

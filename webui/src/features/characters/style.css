@@ -249,8 +249,11 @@
 }
 
 .characters-update-badge[data-update-status="added"] { color: var(--status-added); }
-.characters-update-badge[data-update-status="modified"] { color: var(--status-modified); }
+.characters-update-badge[data-update-status="modified"],
+.characters-update-badge[data-update-status="modified_current_lang"] { color: var(--status-modified); }
+.characters-update-badge[data-update-status="modified_other_lang"] { color: var(--status-modified); opacity: .72; border-style: dashed; }
 .characters-update-badge[data-update-status="deleted"] { color: var(--status-deleted); }
+body.hide-update-highlights .characters-update-badge { display: none; }
 .characters-list-row.is-deleted { border-style: dashed; opacity: .86; }
 .characters-deleted-snapshot { max-width: 48rem; }
 

@@ -36,7 +36,7 @@
       label: (id) => state.tags[id]?.name?.text || id, title: (id) => id },
     { id: 'schedule', container: '#activities-schedule-filter', section: 'activities-schedule', param: 'activitySchedule', values: (row) => row.scheduleTag,
       label: (id) => ({ permanent: text('Permanent activity', '常驻活动'), limited: text('Limited-time activity', '限时活动'), unknown: text('Unspecified time', '未指定时间') })[id] },
-    W.updateBadges.filterGroup('activities', (row) => W.updateBadges.status('activities', updateId(row))),
+    W.updateBadges.filterGroup('activities', (row) => W.updateBadges.statuses('activities', updateId(row))),
   ], onChange: () => { W.continuousList.reset($('list')); renderList(); writeUrl(); } });
   facets.fromParams(new URL(location.href).searchParams, { silent: true });
   W.setupListShellSplitters({ shell: $('app'), sidebar: $('left'), pane: $('splitter'), panel: $('filter-panel'), filter: $('filter-splitter'), list: $('list'),

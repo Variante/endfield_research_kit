@@ -329,9 +329,15 @@ their current publications, including grouped Map variants and linked files;
 the comparison never writes into another page's dataset or alters its
 recovery evidence. See [Updates](webui/updates.md) for the comparison boundary.
 Every page with change tags also offers Characters-style Version changes
-facets, using the badge's status and combining with the page's other filters.
-Text Tables filters table membership from the reference sidecar and filters
-loaded rows by their exact source key. Audio and Assets share linked-file
+facets (`Added`, `Modified`, `Modified (current lang)`, and `Deleted`),
+distinguishing modifications with changes under the selected `#language` (or
+shared non-language data) from other-language-only modifications on both filter
+chips and row/header badges, while combining with the page's other filters.
+A top-bar `Update highlights` switch toggles visual badges, content highlights,
+and diff panels outside the Updates tab without hiding the facet filters.
+Text Tables shows per-table change counts, pairs localized text and handle-swap
+edits into inline character/token diffs beside rendered rows, and surfaces
+deleted rows from the sidecar. Audio and Assets share linked-file
 status aggregation; Map uses the displayed group's combined variant status.
 Unavailable comparisons hide the facets without changing the published data.
 

@@ -304,7 +304,7 @@ const storyFacets = window.WebUI.facets.create({
   countMode: "total",
   onChange: () => applyFilters(),
   groups: [
-    window.WebUI.updateBadges.filterGroup("story", (entry) => window.WebUI.updateBadges.status("story", entry.k)),
+    window.WebUI.updateBadges.filterGroup("story", (entry) => window.WebUI.updateBadges.statuses("story", entry.k)),
     {
       id: "kind", container: "#kind-filter", section: "kind",
       values: entryKindChipToken,

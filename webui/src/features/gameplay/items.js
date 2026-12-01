@@ -779,7 +779,7 @@
     W.sorting.refresh();
     state.facets = W.facets.create({
       countMode: "total", groups: [
-        W.updateBadges.filterGroup("gameplay-items", (row) => W.updateBadges.status("gameplay", `${row.kind}:${row.id}`), { param: "itemUpdate" }),
+        W.updateBadges.filterGroup("gameplay-items", (row) => W.updateBadges.statuses("gameplay", `${row.kind}:${row.id}`), { param: "itemUpdate" }),
         { id: "type", container: "#gameplay-items-type-filter", section: "gameplay-items-type", param: "itemType",
           values: typeValue, label: (value) => value === "other" ? ui("Other", "其它") : value === "building" ? ui("Buildings", "建筑") : state.rows.find((row) => typeValue(row) === value)?.typeName || value },
         { id: "category", container: "#gameplay-items-category-filter", section: "gameplay-items-category", param: "itemCategory",
