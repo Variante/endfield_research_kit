@@ -141,6 +141,9 @@
     layerOpacities: { minimap: 1, terrain: 1, elevation: 1, surface: 1, water: 1, points: 0.82 },
     showMinimap: true,
     showQuests: false,
+    showStoryFlow: new URL(location.href).searchParams.get("flow") === "1",
+    showFlowEnvelopes: true,
+    showFlowOrderEdges: true,
     storyOnly: false,
     mapMarkOnly: false,
     mission: "", // "" means every mission this level hosts
@@ -251,7 +254,15 @@
     return [...rows, { ...registry, note: t("registryBacked"), focus: registryFocus(node) }];
   };
   const fileName = (path) => String(path || "").replace(/\\/g, "/").split("/").filter(Boolean).pop() || String(path || "");
-  const kindColor = (node) => (node?.type === "quest" ? QUEST_COLOR : KIND_COLORS[node?.kind] || "#8b9298");
+  const FLOW_TIER_COLORS = {
+    exact: "#c8410f",
+    script_envelope: "#b75d12",
+    quest_anchor: "#2f7d4f",
+    chained_anchor: "#7759a8",
+  };
+  const kindColor = (node) => (node?.type === "flow_stop"
+    ? (FLOW_TIER_COLORS[node.bestTier] || KIND_COLORS.story)
+    : node?.type === "quest" ? QUEST_COLOR : KIND_COLORS[node?.kind] || "#8b9298");
   const KIND_LABELS = {
     en: { story: "Story", travel: "Travel", device: "Device", scenery: "Scenery", trigger: "Trigger zone", enemy: "Enemy", npc: "NPC", spawn: "Spawn", narrative: "Narrative", collectible: "Collectible", waypoint: "Waypoint", quest: "Quest", campfire_teleport: "Campfire teleport", spaceship_visit_portal: "Spaceship visit portal", teleport_point: "Teleport point" },
     zh: { story: "剧情", travel: "移动设施", device: "交互装置", scenery: "场景物件", trigger: "触发区域", enemy: "敌人", npc: "NPC", spawn: "出生点", narrative: "叙事锚点", collectible: "收集物", waypoint: "任务坐标", quest: "任务点", campfire_teleport: "营火传送点", spaceship_visit_portal: "访问传送门", teleport_point: "传送点" },
@@ -377,11 +388,21 @@
   // level's own table rows (LevelDescTable + per-language I18nTextTable),
   // keeping the id as the stable handle next to it.
   const escapeRegExp = (value) => String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const activeLevelsFor = (data) => [...new Set([...state.payloads.keys(), data?.levelId, state.selectedVariant, state.selected].filter(Boolean))];
+  const mergedMissionFacets = (data) => {
+    const base = data?.facets?.missions || {};
+    const flowMissions = window.WebUI?.mapStoryFlow?.missionsForLevels?.(activeLevelsFor(data)) || {};
+    const merged = { ...base };
+    for (const [mid, info] of Object.entries(flowMissions)) {
+      if (!merged[mid]) merged[mid] = { markers: 0, questPoints: 0, stories: info.placedSteps || 0 };
+    }
+    return merged;
+  };
   const unnamedSubMissions = (data, missionId) => {
     const id = String(missionId || "").trim();
     if (!id) return [];
     const pattern = new RegExp(`^${escapeRegExp(id)}d\\d+$`, "i");
-    const facets = data?.facets?.missions || {};
+    const facets = mergedMissionFacets(data);
     const details = data?.missionDetails || {};
     return Object.keys(facets).filter((sub) => (
       sub.toLowerCase() !== id.toLowerCase()
@@ -392,7 +413,7 @@
   const missionScopeIds = (data, missionId) => {
     const id = String(missionId || "").trim();
     if (!id) return new Set();
-    const facets = data?.facets?.missions || {};
+    const facets = mergedMissionFacets(data);
     const exact = Object.keys(facets).find((key) => key.toLowerCase() === id.toLowerCase()) || id;
     return new Set([exact, ...unnamedSubMissions(data, exact)]);
   };
@@ -524,21 +545,36 @@
   // from its summary, then inspect the files owned by that mission in place.
   const missionSelectHtml = (data) => {
     const details = data.missionDetails || {};
-    const missions = Object.entries(data.facets?.missions || {}).map(([id, counts]) => [id, { ...counts, ...(details[id] || {}) }]);
+    const activeLevels = activeLevelsFor(data);
+    const flowMissions = window.WebUI?.mapStoryFlow?.missionsForLevels?.(activeLevels) || {};
+    const facets = mergedMissionFacets(data);
+    const missions = Object.entries(facets).map(([id, counts]) => [id, {
+      ...counts,
+      ...(details[id] || {}),
+      name: details[id]?.name || flowMissions[id]?.name || "",
+    }]);
     if (!missions.length) return `<p class="mr-note">${esc(t("missionNone"))}</p>`;
     const scopeIds = missionScopeIds(data, state.mission);
-    const hasExactSelected = !!(state.mission && data.facets?.missions?.[state.mission]);
+    const hasExactSelected = !!(state.mission && facets[state.mission]);
     const rows = missions
-      .sort((a, b) => (b[1].markers + b[1].questPoints) - (a[1].markers + a[1].questPoints) || a[0].localeCompare(b[0]))
+      .sort((a, b) => (b[1].markers + b[1].questPoints + (b[1].stories || 0)) - (a[1].markers + a[1].questPoints + (a[1].stories || 0)) || a[0].localeCompare(b[0]))
       .map(([id, counts]) => {
         const active = id === state.mission || (!hasExactSelected && scopeIds.has(id));
         const files = (counts.files || []).map((path) => `<li><a href="/${esc(path)}" target="_blank" rel="noreferrer" title="${esc(path)}">${esc(fileName(path))}</a>${storyLink(path)}</li>`).join("");
-        const linkedMap = id === "e0m0" && data.levelId === "indie_dg002"
-          ? (state.index?.maps || []).find((row) => row.id === "indie_dg004")
-          : null;
+        const otherLevels = window.WebUI?.mapStoryFlow?.missionOtherLevels?.(id, activeLevels) || [];
+        const targetLevels = otherLevels.length
+          ? otherLevels
+          : (id === "e0m0" && data.levelId === "indie_dg002" ? ["indie_dg004"] : []);
+        const transitionButtons = targetLevels.map((lvl) => {
+          const mapRow = (state.index?.maps || []).find((row) => row.id === lvl || (row.variants || []).some((v) => v.id === lvl));
+          if (!mapRow) return "";
+          const shortTarget = mapRow.name ? `${mapRow.name} (${lvl})` : lvl.replace(/^indie_/, "");
+          const hint = id === "e0m0" && lvl === "indie_dg004" ? t("missionNextMap") : (isZh() ? "切换至此任务的关联地图" : "Switch to linked mission map");
+          return `<button type="button" class="mr-map-transition" data-flow-portal-map="${esc(lvl)}" data-flow-portal-mission="${esc(id)}"><b>${esc(id)} → ${esc(shortTarget)}</b><span>${esc(hint)}</span></button>`;
+        }).join("");
         return `<details class="mr-mission-item${active ? " is-active" : ""}" ${active ? "open" : ""}>
           <summary data-map-mission="${esc(id)}"><b>${esc(missionTitle(id, counts, data))}</b><span>${counts.stories || 0}${esc(t("countStories"))}</span></summary>
-          <div class="mr-mission-files">${linkedMap ? `<button type="button" class="mr-map-transition" data-map-id="${esc(linkedMap.id)}"><b>${esc(id)} → dg004</b><span>${esc(t("missionNextMap"))}</span></button>` : ""}<div class="mr-mission-file-list"><span>${esc(`${t("missionFiles")} (${counts.files?.length || 0})`)}</span>${files ? `<ul>${files}</ul>` : `<p>${esc(t("noFiles"))}</p>`}</div></div>
+          <div class="mr-mission-files">${transitionButtons}<div class="mr-mission-file-list"><span>${esc(`${t("missionFiles")} (${counts.files?.length || 0})`)}</span>${files ? `<ul>${files}</ul>` : `<p>${esc(t("noFiles"))}</p>`}</div></div>
         </details>`;
       }).join("");
     return `<div class="mr-mission-list"><button type="button" class="mr-mission-all${state.mission ? "" : " is-active"}" data-map-mission="">${esc(`${t("missionAll")} (${missions.length})`)}</button>${rows}</div>`;
@@ -552,7 +588,7 @@
   const resolveMissionSelection = (map, rawId) => {
     const id = String(rawId || "").trim();
     if (!id) return "";
-    const facets = map?.facets?.missions || {};
+    const facets = mergedMissionFacets(map);
     const exactKey = Object.keys(facets).find((key) => key.toLowerCase() === id.toLowerCase());
     const subs = unnamedSubMissions(map, exactKey || id);
     const pointTotal = (key) => {
@@ -655,6 +691,7 @@
   const isEnvironmentTalkNode = (node) => [node?.detailId, node?.storyKey, node?.label, ...(node?.sceneKeys || [])]
     .some((value) => String(value || "").startsWith("env_envTalk"));
   const nodeDisplayLabel = (node) => {
+    if (node.type === "flow_stop") return String(node.labelText || node.label || node.id);
     if (node.type === "quest") return String(node.questId).replace("e0m0_", "");
     if (isEnvironmentTalkNode(node)) return isZh() ? "\u73af\u5883\u5bf9\u8bdd" : "Environment dialogue";
     const interactive = node.interactive;
@@ -1071,7 +1108,17 @@
           ? `PolyLine ${(node.triggerShape.polyLinePoints || []).length} points`
           : `Sphere R ${node.triggerShape.radius ?? "?"} m`
       : "";
-    const rows = node.type === "quest"
+    const rows = node.type === "flow_stop"
+      ? [
+        [t("mission"), node.missionId],
+        [isZh() ? "流程步序" : "Flow steps", node.badgeText],
+        [isZh() ? "定位依据" : "Placement tier", window.WebUI?.mapStoryFlow?.tierLabel?.(node.bestTier) || node.bestTier],
+        [t("evidenceField"), node.evidence],
+        [t("triggerGeometry"), triggerGeometry],
+        [isZh() ? "跨图衔接" : "Cross-map portals", (node.portals || []).map((portal) => `${portal.targetLevelName || portal.targetLevelId} (${portal.storyCount})`).join(", ")],
+        [t("coordinates"), coords],
+      ]
+      : node.type === "quest"
       ? [
         [t("mission"), node.endpointRole ? t(node.endpointRole === "start" ? "missionStart" : "missionEnd") : ""],
         [t("questId"), node.questId],
@@ -1120,10 +1167,14 @@
     return rows.filter(([, value]) => value !== null && value !== undefined && String(value) !== "");
   }
 
-  const nodeTitle = (node) => (node.type === "quest" ? String(node.questId) : nodeDisplayLabel(node));
-  const nodeRole = (node) => (node.type === "quest"
-    ? (node.endpointRole ? t(node.endpointRole === "start" ? "missionStart" : "missionEnd") : t("questPoint"))
-    : t("entityNode"));
+  const nodeTitle = (node) => (node.type === "flow_stop"
+    ? String(node.label || node.labelText || node.id)
+    : node.type === "quest" ? String(node.questId) : nodeDisplayLabel(node));
+  const nodeRole = (node) => (node.type === "flow_stop"
+    ? (window.WebUI?.mapStoryFlow?.tierLabel?.(node.bestTier) || (isZh() ? "剧情流程节点" : "Story flow stop"))
+    : node.type === "quest"
+      ? (node.endpointRole ? t(node.endpointRole === "start" ? "missionStart" : "missionEnd") : t("questPoint"))
+      : t("entityNode"));
   const accessibleName = (node) => `${nodeRole(node)}: ${fields(node).map(([label, value]) => `${label} ${value}`).join(", ")}`;
 
   function priority(node) {
@@ -1131,6 +1182,7 @@
     // A pinned node outranks story/quest so hovering elsewhere never culls the
     // label of the node whose details the reader deliberately kept open.
     if (node.id === state.selectedId) return 4;
+    if (node.type === "flow_stop") return 3.5;
     if (node.kind === "story") return 3;
     if (node.type === "quest") return 2;
     return 1;
@@ -1714,6 +1766,24 @@
     });
   }
 
+  function syncFlowStepSelection(scrollToActive = false) {
+    const panel = root()?.querySelector(".mr-flow-panel");
+    if (!panel) return;
+    let firstActive = null;
+    panel.querySelectorAll(".mr-flow-step").forEach((item) => {
+      const btn = item.querySelector(".mr-flow-step-btn");
+      if (!btn) return;
+      const stopId = btn.dataset.flowStepStop || "";
+      const stepConv = btn.dataset.flowStepConv || btn.dataset.flowNonspatialConv || "";
+      const active = state.filePath
+        ? stepConv === state.filePath
+        : !!(stopId && stopId === state.selectedId);
+      item.classList.toggle("is-active", active);
+      if (active && !firstActive) firstActive = item;
+    });
+    if (scrollToActive && firstActive) firstActive.scrollIntoView({ block: "nearest" });
+  }
+
   function syncFileSelection() {
     root()?.querySelectorAll("[data-map-file]").forEach((button) => {
       const active = button.dataset.mapFile === state.filePath
@@ -1721,6 +1791,7 @@
       button.setAttribute("aria-pressed", active ? "true" : "false");
       button.closest(".mr-file")?.classList.toggle("is-active", active);
     });
+    syncFlowStepSelection();
   }
 
   function openFile(href, path, focus = null, toggle = true) {
@@ -1923,6 +1994,7 @@
       node.el?.classList.toggle("is-selected", selected);
       node.el?.setAttribute("aria-pressed", selected ? "true" : "false");
     });
+    syncFlowStepSelection(true);
   }
 
   function clearSelection() {
@@ -2218,7 +2290,14 @@
       }
       : backgroundSource?.worldBounds;
     const hasDeclaredBounds = ["minX", "maxX", "minZ", "maxZ"].every((key) => Number.isFinite(Number(declaredBounds?.[key])));
-    const positions = [...questRows, ...markerRows].map((row) => row.position);
+    const activeLevels = activeLevelsFor(data);
+    const flowModel = state.mission && window.WebUI?.mapStoryFlow
+      ? window.WebUI.mapStoryFlow.resolveMissionFlow(state.mission, missionScopeIds(data, state.mission), activeLevels)
+      : null;
+    const flowStopPositions = state.showStoryFlow && flowModel?.available && !flowModel.empty
+      ? (flowModel.stops || []).map((st) => finitePosition(st.position)).filter(Boolean)
+      : [];
+    const positions = [...questRows, ...markerRows].map((row) => row.position).concat(flowStopPositions);
     const minX = hasDeclaredBounds ? Number(declaredBounds.minX) : (positions.length ? Math.min(...positions.map((p) => p.x)) : 0);
     const maxX = hasDeclaredBounds ? Number(declaredBounds.maxX) : (positions.length ? Math.max(...positions.map((p) => p.x)) : 1);
     const minZ = hasDeclaredBounds ? Number(declaredBounds.minZ) : (positions.length ? Math.min(...positions.map((p) => p.z)) : 0);
@@ -2248,8 +2327,26 @@
       return { ...p, x: centreX + (p.z - centreZ), z: centreZ - (p.x - centreX) };
     };
     const plot = (p) => ({ x: viewX + (p.x - minX) * fitScale, y: viewY + viewH - (p.z - minZ) * fitScale });
+    const plotForLevel = (pos, levelId) => {
+      const mapInverted = !!(state.payloads.get(levelId)?.mapConfig?.needInverseXZ ?? (levelId === data.levelId && data.mapConfig?.needInverseXZ));
+      return plot(oriented(pos, { mapInverted }));
+    };
 
-    state.nodes = [
+    const flowNodes = (state.showStoryFlow && flowModel?.available && !flowModel.empty
+      ? window.WebUI.mapStoryFlow.buildFlowNodes(flowModel, {
+        plotForLevel,
+        showEnvelopes: state.showFlowEnvelopes,
+      })
+      : []).map((node) => {
+      const pillW = Math.max(20, String(node.badgeText || "").length * 6.4 + 10);
+      return {
+        ...node,
+        labelPx: labelWidth(node.labelText),
+        labelOffset: { x: Math.round(pillW / 2 + 6), y: -4 },
+      };
+    });
+
+    const baseNodes = [
       // A map now carries the quests of every mission that plays in the level,
       // and a region surface merges several levels, so both the mission and the
       // level are part of the node id: quest ids are only unique inside their
@@ -2271,6 +2368,7 @@
         labelOffset: node.type === "quest" ? { x: 10, y: 18 } : { x: 11, y: -10 },
       };
     });
+    state.nodes = [...baseNodes, ...flowNodes];
 
     if (!state.nodes.some((node) => node.id === state.selectedId)) state.selectedId = "";
     if (!state.nodes.some((node) => node.id === state.previewId)) state.previewId = "";
@@ -2535,7 +2633,7 @@
     state.lastNodeScale = null;
     state.lastLocationScale = null;
 
-    const triggerZoneSvg = state.nodes.map((node) => {
+    const triggerZoneSvg = baseNodes.map((node) => {
       const shape = node.triggerShape;
       if (!shape || !shape.position) return "";
       const center = finitePosition(shape.position);
@@ -2574,7 +2672,7 @@
       return geometry ? `<g class="mr-node mr-trigger-zone" data-node="${esc(node.id)}" data-kind="trigger" role="button" tabindex="0" aria-label="${title}"><title>${title}</title>${geometry}</g>` : "";
     }).join("");
 
-    const nodeSvg = state.nodes.map((node) => {
+    const nodeSvg = baseNodes.map((node) => {
       const quest = node.type === "quest";
       // A node reads as a story node when dialog is actually pinned to it, not
       // when its structural kind happens to be `story`: on a full map most
@@ -2609,6 +2707,27 @@
         + `<text class="mr-label" x="${node.labelOffset.x}" y="${node.labelOffset.y}">${esc(node.labelText)}</text></g>`;
     }).join("");
 
+    const flowActive = !!(state.showStoryFlow && window.WebUI?.mapStoryFlow && flowModel?.available && !flowModel.empty);
+    const flowDefsSvg = flowActive ? window.WebUI.mapStoryFlow.defsSvg() : "";
+    const flowZoneSvg = flowActive
+      ? window.WebUI.mapStoryFlow.renderZonesSvg(flowNodes, { plotForLevel, showEnvelopes: state.showFlowEnvelopes })
+      : "";
+    const flowEdgeSvg = flowActive
+      ? window.WebUI.mapStoryFlow.renderEdgesSvg(flowModel, flowNodes, { plotForLevel, showOrderEdges: state.showFlowOrderEdges })
+      : "";
+    const flowNodeSvg = flowActive
+      ? flowNodes.map((node) => window.WebUI.mapStoryFlow.renderStopNodeSvg(node, node.id === state.selectedId)).join("")
+      : "";
+    const effectiveRouteSvg = flowActive && (flowModel?.questEdges || []).length ? "" : routeSvg;
+    const flowPanelHtml = window.WebUI?.mapStoryFlow?.panelHtml(flowModel, {
+      enabled: state.showStoryFlow,
+      showEnvelopes: state.showFlowEnvelopes,
+      showOrderEdges: state.showFlowOrderEdges,
+      selectedNodeId: state.selectedId,
+      activeFileHref: state.filePath,
+      hasMission: !!state.mission,
+    }) || "";
+
     const layerControls = layerTreeHtml(data, markerRows);
     const modelLayerControls = modelLayerControlsHtml();
     const height = state.pointHeightRange;
@@ -2638,6 +2757,7 @@
         <button type="button" data-map-layers="none">${esc(t("layersNone"))}</button>
         <button type="button" data-map-layers="facilities">${isZh() ? "设施与机关" : "Facilities"}</button>
         <button type="button" data-map-layers="story">${esc(t("layersStory"))}</button>
+        <button type="button" data-map-story-flow-toggle aria-pressed="${state.showStoryFlow ? "true" : "false"}">${isZh() ? "剧情流程" : "Story flow"}</button>
         ${(data.markers || []).some((row) => row.mapMark) ? `<button type="button" data-map-layers="marks" aria-pressed="${state.mapMarkOnly}">${esc(t("layersMapMarks"))}</button>` : ""}
       </div>
       <p class="mr-note mr-layer-selection-hint">${esc(t("layerSelectionHint"))}</p>
@@ -2704,7 +2824,7 @@
       <span class="mr-tool-sep" aria-hidden="true"></span>` : "";
 
     host.innerHTML = `<div class="mr-map" tabindex="0" role="group" aria-label="${esc(`${mapTitle(data)} - ${t("mapSurface")}`)}">
-        <svg class="mr-canvas" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="group" aria-label="${esc(mapTitle(data))}"><rect width="100%" height="100%" class="mr-map-bg"/><g class="mr-viewport">${backgroundImages}<g class="mr-location-labels">${locationLabelSvg}</g><g class="mr-routes">${routeSvg}</g><g class="mr-trigger-zones">${triggerZoneSvg}</g><g class="mr-nodes">${nodeSvg}</g><g class="mr-encounter-overlay"></g></g></svg>
+        <svg class="mr-canvas" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="group" aria-label="${esc(mapTitle(data))}">${flowDefsSvg}<rect width="100%" height="100%" class="mr-map-bg"/><g class="mr-viewport">${backgroundImages}<g class="mr-location-labels">${locationLabelSvg}</g><g class="mr-routes">${effectiveRouteSvg}</g><g class="mr-story-flow-zones">${flowZoneSvg}</g><g class="mr-trigger-zones">${triggerZoneSvg}</g><g class="mr-story-flow-edges">${flowEdgeSvg}</g><g class="mr-nodes">${nodeSvg}</g><g class="mr-story-flow-nodes">${flowNodeSvg}</g><g class="mr-encounter-overlay"></g></g></svg>
         <div class="mr-tip" hidden></div>
         <div class="mr-floor-tip" hidden></div>
         <div class="mr-coordinate-tip" hidden aria-hidden="true"></div>
@@ -2742,7 +2862,7 @@
         <div class="mr-float-body">
           <div class="mr-browser-tree">
             <nav class="mr-map-column" aria-label="${esc(t("title"))}"><select id="map-sort"><option value="default">${esc(isZh() ? "默认排序" : "Default order")}</option><option value="name">${esc(isZh() ? "名称" : "Name")}</option><option value="id">ID</option><option value="stories">${esc(isZh() ? "剧情数量" : "Story count")}</option></select>${window.WebUI.updateBadges.filterSection("map")}${mapTreeHtml()}</nav>
-            <section class="mr-task-column" aria-label="${esc(t("mission"))}"><h2>${esc(t("mission"))}</h2>${window.WebUI.updateBadges.html("map", mapUpdateIds())}${window.WebUI.updateBadges.panel("map", mapUpdateIds())}${variantControls}${missionControls}<div class="mr-task-map-status">${mapMetrics}${surfaceAccuracy}</div></section>
+            <section class="mr-task-column" aria-label="${esc(t("mission"))}"><h2>${esc(t("mission"))}</h2>${window.WebUI.updateBadges.html("map", mapUpdateIds())}${window.WebUI.updateBadges.panel("map", mapUpdateIds())}${variantControls}${flowPanelHtml}${missionControls}<div class="mr-task-map-status">${mapMetrics}${surfaceAccuracy}</div></section>
             ${objectFilters}
             <section class="mr-inspector-column" aria-label="${esc(t("inspector"))}">
               <div class="mr-inspector-title-row"><h2>${esc(t("inspector"))}</h2><button class="locate-current-button" type="button" data-map-locate>${esc(window.WebUI.locateCurrent?.label() || "Locate current file")}</button></div>
@@ -2876,6 +2996,7 @@
       const scope = button.dataset.mapRegionScope;
       if (scope === state.regionScope || !["single", "all"].includes(scope)) return;
       state.regionScope = scope;
+      if (state.mission) linkedMissionPending = state.mission;
       void switchMap(state.selected, state.selectedVariant);
     }));
     host.querySelectorAll("[data-map-mission]").forEach((button) => button.addEventListener("click", () => {
@@ -2887,6 +3008,69 @@
       state.pendingFit = true;
       state.pendingFitTarget = "nodes";
       render();
+    }));
+    host.querySelectorAll("[data-map-story-flow-toggle]").forEach((button) => button.addEventListener("click", () => {
+      state.showStoryFlow = !state.showStoryFlow;
+      if (state.showStoryFlow && !state.mission) {
+        const defaultMission = state.map?.defaultMission || Object.keys(mergedMissionFacets(state.map))[0] || "";
+        if (defaultMission) state.mission = defaultMission;
+      }
+      state.pendingFit = true;
+      state.pendingFitTarget = state.showStoryFlow ? "nodes" : "map";
+      render();
+    }));
+    host.querySelector("[data-map-flow-envelopes]")?.addEventListener("change", (event) => {
+      state.showFlowEnvelopes = event.currentTarget.checked;
+      render();
+    });
+    host.querySelector("[data-map-flow-order-edges]")?.addEventListener("change", (event) => {
+      state.showFlowOrderEdges = event.currentTarget.checked;
+      render();
+    });
+    host.querySelectorAll("[data-flow-portal-map]").forEach((portalEl) => {
+      portalEl.addEventListener("pointerdown", (event) => event.stopPropagation());
+      portalEl.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const targetMap = portalEl.dataset.flowPortalMap;
+        const targetMission = portalEl.dataset.flowPortalMission || state.mission || "";
+        if (!targetMap) return;
+        if (targetMission) linkedMissionPending = targetMission;
+        void switchMap(targetMap);
+      });
+    });
+    host.querySelectorAll("[data-flow-step-stop]").forEach((btn) => btn.addEventListener("click", () => {
+      const stopId = btn.dataset.flowStepStop || "";
+      const convHref = btn.dataset.flowStepConv || "";
+      const convPath = btn.dataset.flowStepPath || "";
+      if (!stopId) return;
+      state.selectedId = stopId;
+      state.filePath = "";
+      state.filePathLabel = "";
+      state.fileFocus = null;
+      syncSelection();
+      layoutLabelsSafely();
+      renderInspector();
+      if (convHref) openFile(convHref, convPath, null, false);
+      const stopNode = state.nodes.find((row) => row.id === stopId);
+      if (stopNode) {
+        const nextScale = Math.max(state.transform.scale, 1.35);
+        animateTo(clamped({
+          scale: nextScale,
+          x: WIDTH / 2 + MAP_RAIL_OFFSET - nextScale * stopNode.plot.x,
+          y: HEIGHT / 2 - nextScale * stopNode.plot.y,
+        }));
+      }
+    }));
+    host.querySelectorAll("[data-flow-nonspatial-conv]").forEach((btn) => btn.addEventListener("click", () => {
+      const convHref = btn.dataset.flowNonspatialConv || "";
+      const convPath = btn.dataset.flowNonspatialPath || "";
+      if (!convHref) return;
+      state.selectedId = "";
+      syncSelection();
+      layoutLabelsSafely();
+      renderInspector();
+      openFile(convHref, convPath, null, false);
     }));
     host.querySelectorAll("[data-map-kind]").forEach((input) => {
       const kind = input.dataset.mapKind;
@@ -3464,7 +3648,11 @@
     window.WebUI.updateLoaderPhase("map", "preparing");
     await window.WebUI.nextPaint();
     if (request !== state.mapLoadRequest) return false;
-    await window.WebUI?.mapEncounters?.load(members.map((member) => member.id));
+    const memberIds = members.map((member) => member.id);
+    await Promise.all([
+      window.WebUI?.mapEncounters?.load(memberIds),
+      window.WebUI?.mapStoryFlow?.load(memberIds),
+    ]);
     if (request !== state.mapLoadRequest) return false;
     // A few regions at most should stay resident; the rest are re-fetchable.
     if (state.payloads.size > 40) {
@@ -3516,12 +3704,12 @@
     state.storyOnly = false;
     state.mapMarkOnly = false;
     const linkedMission = consumeLinkedMission(state.map);
-    state.mission = linkedMission || state.map.defaultMission || "";
+    state.mission = linkedMission || state.map.defaultMission || (state.showStoryFlow ? (Object.keys(mergedMissionFacets(state.map))[0] || "") : "");
     state.missionPhase = "";
     state.transform = { x: 0, y: 0, scale: 1 };
     state.pendingFit = true;
     state.pendingFitTarget = "map";
-    if (linkedMission) state.pendingFitTarget = "nodes";
+    if (linkedMission || (state.showStoryFlow && state.mission)) state.pendingFitTarget = "nodes";
     state.selectedId = "";
     state.previewId = "";
     state.filePath = "";

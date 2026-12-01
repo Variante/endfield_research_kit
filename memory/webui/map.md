@@ -478,6 +478,36 @@ an assumed transform. Coordinates, timestamps, counts, raw modes, comparison
 codes and variable defaults describe configuration; they establish neither live
 activation, current condition results, visible NPCs nor traversable paths.
 
+## Mission Story Flow sidecar
+
+[`build_map_story_flow.py`](../../scripts/webui/map/build_map_story_flow.py)
+publishes Map-owned sidecars under
+`webui/data/map_recovery/story_flow/{index.json,<levelId>.json}` after the map
+index and encounter sidecars, leaving ordinary `maps/<levelId>.json` markers
+and quest points strict. It validates Data's `levelscript-data` and `level-data`
+publications through the shared read-only publication gate and selected native
+inputs before reading spatial script envelopes.
+
+Each mission Story file on a map is projected into one explicit placement tier:
+
+- `exact` — Story already placed on an identity-verified Map marker (local
+  trigger volume, NPC proxy, teleport arrival, spawner/encounter host, patrol
+  checkpoint, or world narrative component).
+- `script_envelope` — conditional anchor on the hosting LevelScript's authored
+  `triggerVolumes`, `startShapeList`, `activeShapeList`, or script-owned entity
+  group when the Story's trigger event is non-spatial; lifecycle preload/unload
+  and stop actions are excluded.
+- `quest_anchor` and `chained_anchor` — conditional grouping onto an authored
+  quest tracking point or an upstream/downstream scene-graph continuation.
+- `cross_level` and `non_spatial` — cross-map portal targets and HUD/SNS or
+  unplaced Story steps (`position: null`), with unreferenced `possiblyUnused`
+  cutscene definitions separated into `unusedCandidates`.
+
+Directed flow edges keep source-backed quest/scene-graph edges (`source`),
+cross-level excursions (`cross_level_bridge`), and Story presentation sequence
+(`presentation_order`) visually and structurally distinct; manual
+`story_order.json` ordering is never promoted to causal runtime evidence.
+
 ## Highest-value remaining gaps
 
 - Authenticate the InitChunkData draw-ref column role against its native

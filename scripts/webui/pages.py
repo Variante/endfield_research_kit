@@ -188,7 +188,14 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
     # Reads lang/CN/{mission,conv,missions.json} from Story for markers.
     tasks.append(TaskSpec(
         "map_recovery",
-        (module("scripts.webui.map.build_map_recovery_data", "--jobs", jobs),),
+        (
+            module(
+                "scripts.webui.story.native_receiver_activation_frontier",
+                "--ensure-current",
+                "--trigger-zones-only",
+            ),
+            module("scripts.webui.map.build_map_recovery_data", "--jobs", jobs),
+        ),
         after=("story", "data_inspector"),
         reads=of(("table", "json-data")),
         # Height grids feed the elevation underlay; Texture2D the minimap

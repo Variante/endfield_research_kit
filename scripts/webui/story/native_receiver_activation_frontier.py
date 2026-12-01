@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import tempfile
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -41,8 +42,10 @@ ROOT = REPO_ROOT
 from scripts.common import (
     NATIVE_EVIDENCE_MISMATCHED,
     STORY_RECOVERY_REPORTS_DIR,
+    check_installed_native_inputs,
     md_escape,
     native_evidence_required,
+    native_evidence_skip_message,
     resolve_installed_native_inputs,
     read_bytes_cached,
     read_json,
@@ -85,6 +88,590 @@ from scripts.webui.story.mission_recovery import (
 )
 from scripts.webui.story.mission_recovery import const_value as _unwrap_const
 from scripts.common import EXPORT_LAYOUT
+from contextlib import ExitStack, contextmanager
+from scripts.game_data import levelscript_union_tags as union_tags
+from scripts.game_data.codecs.levelscript import top_level_tail as levelscript_top_level_tail
+from scripts.game_data.codecs.levelscript.framing_common import _u64_offsets
+from scripts.game_data.memorypack.levelscript_current_source import (
+    CurrentLevelScriptSource,
+    CurrentLevelScriptSourceError,
+)
+from scripts.game_data.memorypack.levelscript_decode_batch import (
+    LevelScriptDecodeBatchError,
+    measure_batch_inputs,
+    verified_projection_scope,
+)
+from scripts.game_data.memorypack.levelscript_param_batch import (
+    batch_param_operations,
+)
+from scripts.game_data.string_pool import export_string_pool
+from scripts.webui.story.uid_batch import load_current_uid_sources
+
+_CURRENT_SHAPE_TYPE_NAMES = {
+    0: "None",
+    1: "Box",
+    2: "Sphere",
+    3: "PolyLine",
+    4: "Infinite",
+}
+_CURRENT_TRIGGER_VOLUME_UNION_NAMES = {
+    0: "KickableInteractive",
+    1: "Leader",
+    2: "Team",
+}
+
+
+def _selected_json_root(levelscript_root: Path) -> Path | None:
+    resolved = Path(levelscript_root).resolve()
+    roots = [parent for parent in resolved.parents if parent.name == "Json"]
+    if len(roots) != 1:
+        return None
+    json_root = roots[0]
+    export_root = json_root.parent.parent
+    if json_root != export_root / "game/Json":
+        return None
+    return json_root
+
+
+@contextmanager
+def _open_levelscript_projection_context(
+    levelscript_root: Path,
+    *,
+    need_current_owner: bool = False,
+):
+    """Share native validation proofs, param operations, and optional current owner."""
+    json_root = _selected_json_root(levelscript_root)
+    try:
+        selected_game_root = resolve_installed_native_inputs()[1].parents[2]
+    except (OSError, ValueError, IndexError):
+        selected_game_root = None
+    if json_root is None or selected_game_root is None:
+        yield selected_game_root, None, None
+        return
+    try:
+        batch_inputs = measure_batch_inputs(selected_game_root, json_root)
+    except LevelScriptDecodeBatchError:
+        yield selected_game_root, None, None
+        return
+    with ExitStack() as stack:
+        scope = stack.enter_context(
+            verified_projection_scope(selected_game_root, batch_inputs)
+        )
+        shared_strings = export_string_pool(json_root)
+        stack.enter_context(
+            batch_param_operations(
+                game_root=selected_game_root,
+                strings=shared_strings,
+                native_scope=scope,
+            )
+        )
+        current_owner = None
+        if need_current_owner:
+            export_root = json_root.parent.parent
+            evidence = export_root / "meta/evidence/animestudio"
+            summary_path = evidence / "jsondata_source_current.json"
+            ledger_path = evidence / "jsondata_source_files_current.jsonl.gz"
+            if summary_path.is_file() and ledger_path.is_file():
+                try:
+                    owner_candidate = CurrentLevelScriptSource.from_source_inventory(
+                        json_root,
+                        gameassembly=selected_game_root.parent / "GameAssembly.dll",
+                        metadata=(
+                            selected_game_root
+                            / "il2cpp_data/Metadata/global-metadata.dat"
+                        ),
+                        summary_path=summary_path,
+                        ledger_path=ledger_path,
+                    )
+                    current_owner = stack.enter_context(owner_candidate)
+                except (OSError, ValueError, CurrentLevelScriptSourceError):
+                    current_owner = None
+        yield selected_game_root, shared_strings, current_owner
+    after_inputs = measure_batch_inputs(selected_game_root, json_root)
+    if after_inputs != batch_inputs:
+        raise LevelScriptDecodeBatchError(
+            "frontier-projection-input-drift",
+            json_root,
+            "unchanged reader, native, and StringPool inputs",
+            "changed",
+        )
+
+
+def _normalize_current_trigger_map(
+    raw_map: dict[str, Any],
+    *,
+    data_len: int,
+) -> dict[str, Any] | None:
+    """Project CurrentLevelScriptSource.trigger_map into triggerVolumesDetails."""
+    if (
+        not isinstance(raw_map, dict)
+        or raw_map.get("parseStatus") != "decoded"
+        or raw_map.get("endOffset") != data_len
+    ):
+        return None
+    start_offset = raw_map.get("startOffset")
+    offset_hex = (
+        f"0x{int(start_offset):x}" if isinstance(start_offset, int) else ""
+    )
+    end_hex = f"0x{data_len:x}"
+    status = str(raw_map.get("status") or "")
+    count = raw_map.get("count")
+    if status == "null" or count in (None, 0):
+        return {
+            "offset": offset_hex,
+            "endOffset": end_hex,
+            "status": status,
+            "count": count,
+            "parseStatus": "decoded",
+            "volumes": [],
+            "slotIds": [],
+            "currentBuildMemberCount": 9,
+        }
+    volumes: list[dict[str, Any]] = []
+    for entry in raw_map.get("entries") or []:
+        if not isinstance(entry, dict):
+            return None
+        key_slot_id = entry.get("key")
+        union_obj = entry.get("value")
+        if not isinstance(union_obj, dict):
+            return None
+        union_tag = union_obj.get("unionTag")
+        rec = union_obj.get("value")
+        if not isinstance(rec, dict):
+            return None
+        raw_shape_list = rec.get("shapeList")
+        if not isinstance(raw_shape_list, dict):
+            return None
+        shape_rows = raw_shape_list.get("rows")
+        shapes: list[dict[str, Any]] = []
+        if isinstance(shape_rows, list):
+            for raw_shape in shape_rows:
+                if not isinstance(raw_shape, dict):
+                    return None
+                shape_enum = raw_shape.get("shapeType")
+                shape_name = _CURRENT_SHAPE_TYPE_NAMES.get(shape_enum, "")
+                pos = raw_shape.get("position") or {}
+                rot = raw_shape.get("rotation") or {}
+                sz = raw_shape.get("size") or {}
+                raw_poly = raw_shape.get("polyLinePoints") or {}
+                poly_points = [
+                    {
+                        "x": round(float(pt["x"]), 3),
+                        "y": round(float(pt["y"]), 3),
+                    }
+                    for pt in (raw_poly.get("rows") or [])
+                    if isinstance(pt, dict) and "x" in pt and "y" in pt
+                ]
+                shapes.append({
+                    "offset": f"0x{int(raw_shape['startOffset']):x}",
+                    "endOffset": f"0x{int(raw_shape['endOffset']):x}",
+                    "memberCount": raw_shape.get("memberCount"),
+                    "shapeTypeRaw": shape_enum,
+                    "shapeType": shape_name,
+                    "position": {
+                        "x": round(float(pos.get("x", 0.0)), 3),
+                        "y": round(float(pos.get("y", 0.0)), 3),
+                        "z": round(float(pos.get("z", 0.0)), 3),
+                    },
+                    "rotation": {
+                        "x": round(float(rot.get("x", 0.0)), 3),
+                        "y": round(float(rot.get("y", 0.0)), 3),
+                        "z": round(float(rot.get("z", 0.0)), 3),
+                    },
+                    "size": {
+                        "x": round(float(sz.get("x", 0.0)), 3),
+                        "y": round(float(sz.get("y", 0.0)), 3),
+                        "z": round(float(sz.get("z", 0.0)), 3),
+                    },
+                    "radius": round(float(raw_shape.get("radius") or 0.0), 3),
+                    "polyLinePoints": {
+                        "count": raw_poly.get("count", 0),
+                        "points": poly_points,
+                    },
+                })
+        shape_count = raw_shape_list.get("count")
+        volumes.append({
+            "offset": f"0x{int(union_obj['startOffset']):x}",
+            "keySlotId": key_slot_id,
+            "unionTag": union_tag,
+            "triggerVolumeType": _CURRENT_TRIGGER_VOLUME_UNION_NAMES.get(
+                union_tag, ""
+            ),
+            "memberCount": rec.get("memberCount"),
+            "enterCheckOnGround": rec.get("enterCheckOnGround"),
+            "exitShapeStartIndex": rec.get("exitShapeStartIndex"),
+            "isImportant": rec.get("isImportant"),
+            "slotId": rec.get("slotId"),
+            "triggerCountLimit": rec.get("triggerCountLimit"),
+            "triggerOnPole": rec.get("triggerOnPole"),
+            "waitSrvRes": rec.get("waitSrvRes"),
+            "usePointCheck": rec.get("usePointCheck"),
+            "shapeList": {
+                "offset": f"0x{int(raw_shape_list['startOffset']):x}",
+                "endOffset": f"0x{int(raw_shape_list['endOffset']):x}",
+                "status": "null" if shape_count == -1 else "present",
+                "count": None if shape_count == -1 else shape_count,
+                "parseStatus": "decoded",
+                "shapes": shapes,
+            },
+        })
+    return {
+        "offset": offset_hex,
+        "endOffset": end_hex,
+        "status": status,
+        "count": count,
+        "parseStatus": "decoded",
+        "slotIds": [
+            row.get("slotId")
+            for row in volumes
+            if isinstance(row.get("slotId"), int)
+        ],
+        "volumes": volumes,
+        "currentBuildMemberCount": 9,
+    }
+
+
+def _make_cached_trigger_tail_decoder(
+    *,
+    current_owner: Any = None,
+    fallback_decoder: Any = None,
+):
+    """Fast trigger-tail decoder that avoids re-decoding activeShapeList."""
+    cache: dict[tuple[str, int, str], dict[str, Any]] = {}
+
+    def _decode(
+        path: Path,
+        script_id: int | str,
+        *,
+        data: bytes | None = None,
+    ) -> dict[str, Any]:
+        try:
+            numeric_script_id = int(script_id)
+        except (TypeError, ValueError):
+            return {}
+        resolved = Path(path).resolve()
+        if data is None:
+            try:
+                data = read_bytes_cached(resolved)
+            except OSError:
+                return {}
+        if not data or numeric_script_id <= 0:
+            return {}
+        digest = hashlib.sha256(data).hexdigest()
+        key = (str(resolved), numeric_script_id, digest)
+        if key in cache:
+            return cache[key]
+        offsets = _u64_offsets(data, numeric_script_id)
+        candidates = [
+            levelscript_top_level_tail.decode_tail_candidate(data, offset)
+            for offset in offsets
+        ]
+        best = max(
+            candidates,
+            key=lambda item: int(item.get("score") or 0),
+            default={},
+        )
+        tv_details = best.get("triggerVolumes") or {}
+        if (
+            data[0] == 28
+            and current_owner is not None
+            and (
+                tv_details.get("parseStatus") != "decoded"
+                or tv_details.get("endOffset") != f"0x{len(data):x}"
+            )
+        ):
+            raw_map = None
+            tv_offset = best.get("triggerVolumesOffset")
+            if isinstance(tv_offset, int) and 0 <= tv_offset <= len(data):
+                try:
+                    raw_map, end_off = current_owner.trigger_map(
+                        data, tv_offset, strings=current_owner.strings
+                    )
+                    if end_off != len(data):
+                        raw_map = None
+                except (ValueError, KeyError, TypeError, CurrentLevelScriptSourceError):
+                    raw_map = None
+            if raw_map is None:
+                try:
+                    frame = current_owner.frame(resolved, data)
+                    raw_map = (frame.get("fields") or {}).get("triggerVolumes")
+                except (ValueError, KeyError, TypeError, CurrentLevelScriptSourceError):
+                    raw_map = None
+            normalized = (
+                _normalize_current_trigger_map(raw_map, data_len=len(data))
+                if isinstance(raw_map, dict)
+                else None
+            )
+            if normalized is not None:
+                summary = {
+                    "serializedMemberCount": data[0],
+                    "expectedMemberCount": 28,
+                    "scriptId": str(numeric_script_id),
+                    "scriptIdVerified": True,
+                    "startTypeRaw": best.get("startTypeRaw"),
+                    "startTypeName": best.get("startTypeName") or "",
+                    "taskMapStatus": best.get("taskMapStatus") or "",
+                    "taskMapCount": best.get("taskMapCount"),
+                    "triggerVolumesOffsetHex": normalized.get("offset") or "",
+                    "triggerVolumesStatus": normalized.get("status") or "",
+                    "triggerVolumesCount": normalized.get("count"),
+                    "triggerVolumesDetails": normalized,
+                    "triggerVolumeSlotIds": normalized.get("slotIds") or [],
+                }
+                cache[key] = summary
+                return summary
+        if (
+            tv_details.get("parseStatus") == "decoded"
+            and tv_details.get("endOffset") == f"0x{len(data):x}"
+        ):
+            summary = {
+                "serializedMemberCount": data[0],
+                "expectedMemberCount": 28,
+                "scriptId": str(numeric_script_id),
+                "scriptIdVerified": bool(offsets),
+                "startTypeRaw": best.get("startTypeRaw"),
+                "startTypeName": best.get("startTypeName") or "",
+                "taskMapStatus": best.get("taskMapStatus") or "",
+                "taskMapCount": best.get("taskMapCount"),
+                "triggerVolumesOffsetHex": best.get("triggerVolumesOffsetHex") or "",
+                "triggerVolumesStatus": best.get("triggerVolumesStatus") or "",
+                "triggerVolumesCount": best.get("triggerVolumesCount"),
+                "triggerVolumesDetails": tv_details,
+                "triggerVolumeSlotIds": tv_details.get("slotIds") or [],
+            }
+            cache[key] = summary
+            return summary
+        if fallback_decoder is not None:
+            summary = fallback_decoder(resolved, numeric_script_id, data=data)
+            cache[key] = summary
+            return summary
+        return {}
+
+    return _decode
+
+
+def _classify_local_trigger_volume_context_compat(
+    decoded: dict[str, Any],
+    selector_slot_ids: list[int],
+    *,
+    trigger_volume_type: str = "Leader",
+) -> dict[str, Any]:
+    """Classify 8-member legacy or 9-member current-build Leader trigger volumes."""
+    legacy = classify_local_trigger_volume_context(
+        decoded,
+        selector_slot_ids,
+        trigger_volume_type=trigger_volume_type,
+    )
+    if (
+        legacy.get("status")
+        == "exact_local_levelscript_trigger_volume_without_foreign_identity"
+    ):
+        return legacy
+    details = decoded.get("triggerVolumesDetails") or {}
+    if details.get("currentBuildMemberCount") != 9 or trigger_volume_type != "Leader":
+        return legacy
+    unique_slots = sorted({
+        slot_id
+        for slot_id in selector_slot_ids
+        if isinstance(slot_id, int)
+        and not isinstance(slot_id, bool)
+        and slot_id > 0
+    })
+    volumes = details.get("volumes") or []
+    matches: list[dict[str, Any]] = []
+    ambiguous_slots: list[int] = []
+    for slot_id in unique_slots:
+        candidates = [
+            volume
+            for volume in volumes
+            if isinstance(volume, dict)
+            and volume.get("slotId") == slot_id
+            and volume.get("keySlotId") == slot_id
+            and 80_000 <= slot_id <= 89_999
+            and volume.get("triggerVolumeType") == "Leader"
+            and volume.get("unionTag") == 1
+            and volume.get("memberCount") == 9
+            and isinstance(volume.get("usePointCheck"), bool)
+            and isinstance(volume.get("shapeList"), dict)
+            and volume["shapeList"].get("status") == "present"
+            and volume["shapeList"].get("parseStatus") == "decoded"
+            and bool(volume["shapeList"].get("shapes"))
+        ]
+        if len(candidates) == 1:
+            matches.append(candidates[0])
+        elif len(candidates) > 1:
+            ambiguous_slots.append(slot_id)
+    matched_slots = sorted(int(volume["slotId"]) for volume in matches)
+    missing_slots = sorted(set(unique_slots) - set(matched_slots))
+    exact = (
+        bool(unique_slots)
+        and decoded.get("scriptIdVerified") is True
+        and decoded.get("triggerVolumesStatus") == "present"
+        and details.get("parseStatus") == "decoded"
+        and not missing_slots
+        and not ambiguous_slots
+        and len(matches) == len(unique_slots)
+    )
+    serialized_fields = [
+        "enterCheckOnGround",
+        "exitShapeStartIndex",
+        "isImportant",
+        "shapeList",
+        "slotId",
+        "triggerCountLimit",
+        "triggerOnPole",
+        "waitSrvRes",
+        "usePointCheck",
+    ]
+    return {
+        "status": (
+            "exact_local_levelscript_trigger_volume_without_foreign_identity"
+            if exact
+            else "unresolved_local_levelscript_trigger_volume"
+        ),
+        "selectorSlotIds": unique_slots,
+        "matchedSlotIds": matched_slots,
+        "missingSlotIds": missing_slots,
+        "ambiguousSlotIds": ambiguous_slots,
+        "triggerVolumesStatus": decoded.get("triggerVolumesStatus") or "",
+        "triggerVolumesParseStatus": details.get("parseStatus") or "",
+        "triggerVolumesOffsetHex": decoded.get("triggerVolumesOffsetHex") or "",
+        "topLevelSerializedMemberCount": decoded.get("serializedMemberCount"),
+        "scriptIdVerified": bool(decoded.get("scriptIdVerified")),
+        "triggerVolumes": matches,
+        "schema": {
+            "baseType": "Beyond.Gameplay.LevelScriptTriggerVolumeData",
+            "baseDeclaredFieldCount": 8,
+            "baseDeclaredFields": [
+                "isImportant",
+                "waitSrvRes",
+                "enterCheckOnGround",
+                "triggerOnPole",
+                "slotId",
+                "triggerCountLimit",
+                "exitShapeStartIndex",
+                "shapeList",
+            ],
+            "leaderType": "Beyond.Gameplay.LevelScriptTriggerVolumeDataForLeader",
+            "leaderDeclaredFieldCount": 1,
+            "serializedMemberCount": 9,
+            "serializedFields": serialized_fields,
+            "mappingId": "endfield.levelscript-trigger-components.v1",
+        },
+        "dynamicSceneIdentityFieldPresent": False,
+        "missionOrQuestIdentityFieldPresent": False,
+        "foreignKeyBridgeFound": False,
+        "missionGraphAction": "none",
+    }
+
+
+def _load_batched_uid_sources(
+    levelscript_root: Path,
+    overlay_index: dict[str, Any] | None = None,
+    *,
+    game_root: Path | None = None,
+) -> dict[Path, Any]:
+    """Load verified UID sources once across the active LevelScript corpus."""
+    candidate_paths: set[Path] = set()
+    if _selected_json_root(levelscript_root) is not None and levelscript_root.is_dir():
+        for path in levelscript_root.glob("*/*.json"):
+            if path.is_file():
+                candidate_paths.add(path.resolve())
+    for row in ((overlay_index or {}).get("files") or {}).values():
+        if not isinstance(row, dict):
+            continue
+        source_text = str(row.get("sourceFile") or "").strip()
+        if not source_text:
+            continue
+        candidate = Path(source_text)
+        if not candidate.is_absolute():
+            candidate = ROOT / candidate
+        if candidate.is_file() and _selected_json_root(candidate.parent) is not None:
+            candidate_paths.add(candidate.resolve())
+    if not candidate_paths:
+        return {}
+    return load_current_uid_sources(
+        sorted(candidate_paths),
+        game_root=game_root,
+        progress=lambda message: print(f"[story:frontier-uid] {message}", flush=True),
+    )
+
+
+def _make_cached_topology_decoder(
+    uid_sources_by_path: dict[Path, Any],
+    *,
+    game_root: Path | None = None,
+):
+    cache: dict[tuple[str, str], tuple[dict[str, Any], dict[str, Any] | None]] = {}
+
+    def _decode(
+        data: bytes,
+        *,
+        source_path: Path | None = None,
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        resolved = Path(source_path).resolve() if source_path is not None else None
+        digest = hashlib.sha256(data).hexdigest()
+        cache_key = (str(resolved) if resolved is not None else "", digest)
+        if resolved is not None and cache_key in cache:
+            return cache[cache_key]
+        uid_source = uid_sources_by_path.get(resolved) if resolved is not None else None
+        if uid_source is not None and getattr(uid_source, "data", None) != data:
+            uid_source = None
+        result = decode_levelscript_native_action_topology(
+            data,
+            source_path=source_path,
+            game_root=game_root,
+            uid_source=uid_source,
+        )
+        if resolved is not None:
+            cache[cache_key] = result
+        return result
+
+    _decode._accepts_source_path = True  # type: ignore[attr-defined]
+    return _decode
+
+
+def _make_cached_binary_summary_decoder(
+    *,
+    game_root: Path | None = None,
+    strings: Any = None,
+):
+    cache: dict[tuple[str, int, str], dict[str, Any]] = {}
+
+    def _decode(
+        path: Path,
+        script_id: int | str,
+        *,
+        data: bytes | None = None,
+    ) -> dict[str, Any]:
+        try:
+            numeric_script_id = int(script_id)
+        except (TypeError, ValueError):
+            return {}
+        resolved = Path(path).resolve()
+        if data is None:
+            try:
+                data = read_bytes_cached(resolved)
+            except OSError:
+                return {}
+        digest = hashlib.sha256(data).hexdigest()
+        key = (str(resolved), numeric_script_id, digest)
+        if key not in cache:
+            effective_root = (
+                game_root
+                if game_root is not None
+                else resolve_installed_native_inputs()[1].parents[2]
+            )
+            cache[key] = decode_levelscript_binary_summary(
+                data,
+                numeric_script_id,
+                strings=strings,
+                source_path=resolved,
+                game_root=effective_root,
+            )
+        return cache[key]
+
+    return _decode
 
 
 SCHEMA = "nativeReceiverActivationFrontier.v29"
@@ -953,6 +1540,7 @@ def build_teleport_finish_correlation_census(
     runtime_contract: dict[str, Any],
     *,
     topology_decoder: Any = decode_levelscript_native_action_topology,
+    uid_sources_by_path: dict[Path, Any] | None = None,
 ) -> dict[str, Any]:
     """Correlate every typed teleport-finish filter across the complete corpus.
 
@@ -999,7 +1587,35 @@ def build_teleport_finish_correlation_census(
             match.group(1).decode("ascii")
             for match in TELEPORT_FINISH_FILTER_BYTES_RE.finditer(data)
         )
-        topology, diagnostic = (topology_decoder(data, source_path=path) if topology_decoder is decode_levelscript_native_action_topology else topology_decoder(data))
+        uid_src = (
+            uid_sources_by_path.get(path.resolve())
+            if uid_sources_by_path is not None
+            else None
+        )
+        if uid_src is not None and getattr(uid_src, "data", None) == data:
+            for rec in getattr(uid_src, "records", None) or []:
+                if not isinstance(rec, dict) or rec.get("layout") != "pooled":
+                    continue
+                rec_uid = safe_text(rec.get("uid"))
+                if TELEPORT_FINISH_FILTER_RE.fullmatch(rec_uid):
+                    raw_hex_counts[rec_uid] += 1
+                for hit in rec.get("strings") or []:
+                    if (
+                        isinstance(hit, dict)
+                        and hit.get("encoding") == "int32-pool-index"
+                    ):
+                        hit_text = safe_text(hit.get("text"))
+                        if TELEPORT_FINISH_FILTER_RE.fullmatch(hit_text):
+                            raw_hex_counts[hit_text] += 1
+        accepts_source = (
+            topology_decoder is decode_levelscript_native_action_topology
+            or bool(getattr(topology_decoder, "_accepts_source_path", False))
+        )
+        topology, diagnostic = (
+            topology_decoder(data, source_path=path)
+            if accepts_source
+            else topology_decoder(data)
+        )
         status = safe_text((topology or {}).get("status"))
         if diagnostic or not status.startswith("exact_"):
             failures.append({
@@ -1637,7 +2253,7 @@ def structured_identity_cocarrier_census(
     if structured_json_root.is_dir():
         for path in sorted(structured_json_root.rglob("*.json")):
             try:
-                data = read_bytes_cached(path)
+                data = path.read_bytes()
             except OSError as exc:
                 parse_failures.append({
                     "sourceFile": rel_path(path),
@@ -1811,6 +2427,8 @@ def build_story_trigger_zone_coverage(
     index_payload: dict[str, Any],
     *,
     overlay_index: dict[str, Any] | None = None,
+    topology_decoder: Any = None,
+    binary_summary_decoder: Any = None,
 ) -> dict[str, Any]:
     """Confirm the local trigger carrier for every native Story placement.
 
@@ -1829,6 +2447,7 @@ def build_story_trigger_zone_coverage(
         if overlay_index is None
         else overlay_index
     )
+    decode_topology = topology_decoder or decode_levelscript_native_action_topology
     nodes = (
         (index_payload.get("storyCoverage") or {}).get(
             "missionlessNativeRuntimeNodes"
@@ -1846,7 +2465,7 @@ def build_story_trigger_zone_coverage(
     # same exact typed-owner, selector-slot, current-script volume, and unique
     # decoded-shape gates below; this only broadens discovery, not admission.
     active_occurrences_by_story = (
-        build_active_levelscript_action_story_occurrences(overlay)
+        build_active_levelscript_action_story_occurrences(overlay, include_pooled_fmv=False)
     )
     direct_candidate_count = 0
     direct_seen: set[tuple[str, str, str, int, int]] = set()
@@ -1922,13 +2541,18 @@ def build_story_trigger_zone_coverage(
         path = Path(source_file)
         return path if path.is_absolute() else ROOT / path
 
+    def _hashable_part(value: Any) -> Any:
+        if isinstance(value, (str, int, float, bool)) or value is None:
+            return value
+        return json.dumps(value, sort_keys=True, ensure_ascii=False)
+
     def add_observation(story_key: str, observation: dict[str, Any]) -> None:
         identity = (
             safe_text(observation.get("sourceFile")),
             safe_text(observation.get("sourceSha256")),
-            observation.get("listenerHeaderLocalId"),
+            _hashable_part(observation.get("listenerHeaderLocalId")),
             safe_text(observation.get("eventName")),
-            observation.get("triggerSlotIdFilter"),
+            _hashable_part(observation.get("triggerSlotIdFilter")),
         )
         story_entries[story_key][identity] = observation
 
@@ -1982,7 +2606,7 @@ def build_story_trigger_zone_coverage(
         nonlocal active_occurrences_by_story
         if active_occurrences_by_story is None:
             active_occurrences_by_story = (
-                build_active_levelscript_action_story_occurrences(overlay)
+                build_active_levelscript_action_story_occurrences(overlay, include_pooled_fmv=False)
             )
         candidates: list[dict[str, Any]] = []
         for occurrence in active_occurrences_by_story.get(story_key) or []:
@@ -2034,7 +2658,7 @@ def build_story_trigger_zone_coverage(
                 if active_hash and actual_hash != active_hash:
                     continue
                 topology, topology_diagnostic = (
-                    *decode_levelscript_native_action_topology(data, source_path=repo_path(active_source)),
+                    *decode_topology(data, source_path=repo_path(active_source)),
                 )
                 topology_cache[active_source] = (
                     topology,
@@ -2279,7 +2903,7 @@ def build_story_trigger_zone_coverage(
                             })
                         else:
                             topology_cache[active_source] = (
-                                *decode_levelscript_native_action_topology(data, source_path=repo_path(active_source)),
+                                *decode_topology(data, source_path=repo_path(active_source)),
                             )
                 topology, topology_diagnostic = topology_cache[active_source]
                 if topology_diagnostic or not str(
@@ -2352,7 +2976,7 @@ def build_story_trigger_zone_coverage(
                 if native_actions:
                     if active_occurrences_by_story is None:
                         active_occurrences_by_story = (
-                            build_active_levelscript_action_story_occurrences(overlay)
+                            build_active_levelscript_action_story_occurrences(overlay, include_pooled_fmv=False)
                         )
                     base["playbackControlPathEvidence"] = (
                         _classify_trigger_rooted_story_playback(
@@ -2364,58 +2988,141 @@ def build_story_trigger_zone_coverage(
                     )
                 if event_name in _SPATIAL_TRIGGER_EVENT_NAMES:
                     selector_kind = "triggerSlotIdFilter"
-                    slot_id = event_detail.get("triggerSlotIdFilter")
+                    raw_slot_filter = event_detail.get("triggerSlotIdFilter")
+                    slot_id: int | None = None
+                    if (
+                        isinstance(raw_slot_filter, int)
+                        and not isinstance(raw_slot_filter, bool)
+                        and raw_slot_filter > 0
+                    ):
+                        slot_id = raw_slot_filter
+                    elif (
+                        isinstance(raw_slot_filter, dict)
+                        and raw_slot_filter.get("paramSource") == 0
+                        and raw_slot_filter.get("idRef") == -1
+                        and raw_slot_filter.get("path") is None
+                        and event_detail.get("targetScript") is None
+                        and event_detail.get("triggerTarget") in (0, "SELF")
+                        and isinstance(raw_slot_filter.get("value"), int)
+                        and not isinstance(raw_slot_filter.get("value"), bool)
+                        and raw_slot_filter["value"] > 0
+                    ):
+                        slot_id = raw_slot_filter["value"]
                     selector_slot_ids = (
                         [slot_id] if isinstance(slot_id, int) else []
                     )
                     entity_selector_failures: list[dict[str, Any]] = []
                     if event_name == "ScriptEvent_OnLeaderEnterTriggerVolumeList":
-                        selector_kind = "triggerSlotIdFilters"
-                        raw_slot_ids = event_detail.get("triggerSlotIdFilters")
-                        validate_param = event_detail.get("validateParam") or {}
-                        list_checks = (
-                            (event.get("unionTag"), "0x00bf", "headerUnionTag"),
-                            (event.get("serializedMemberCount"), 17, "headerSerializedMemberCount"),
-                            (event_detail.get("scriptEventScope"), "owning-level-script", "scriptEventScope"),
-                            (event_detail.get("triggerTarget"), "SELF", "triggerTarget"),
-                            (event_detail.get("targetScriptPresent"), False, "targetScriptPresent"),
-                            (event_detail.get("payloadShape"), "constant-trigger-slot-list-selector-prefix", "payloadShape"),
-                            (event_detail.get("transport"), "local-authored-trigger-volume-event", "transport"),
-                            (event_detail.get("serverExchange"), False, "serverExchange"),
-                            (event_detail.get("serializedMissionOrQuestId"), False, "serializedMissionOrQuestId"),
-                            (event_detail.get("payloadSchemaStatus"), "exact_current_build_memorypack_fields", "payloadSchemaStatus"),
-                            (event_detail.get("payloadSchemaMappingId"), LEVELSCRIPT_NATIVE_EVENT_PAYLOAD_MAPPING_ID, "payloadSchemaMappingId"),
-                            (validate_param.get("constValue"), True, "validateParam.constValue"),
-                        )
-                        for actual, expected, field in list_checks:
-                            if actual != expected:
-                                entity_selector_failures.append({
-                                    "field": field,
-                                    "expected": expected,
-                                    "actual": actual,
-                                })
-                        if not (
-                            isinstance(raw_slot_ids, list)
-                            and raw_slot_ids
-                            and all(
-                                isinstance(value, int)
-                                and not isinstance(value, bool)
-                                and value > 0
-                                for value in raw_slot_ids
+                        if "triggerSlotIds" in event_detail:
+                            selector_kind = "triggerSlotIds"
+                            slot_list_param = event_detail.get("triggerSlotIds")
+                            expected_list_tag = f"0x{union_tags.header_code('ScriptEvent_OnLeaderEnterTriggerVolumeList')[0]:04x}"
+                            typed_list_checks = (
+                                (event.get("unionTag"), expected_list_tag, "headerUnionTag"),
+                                (event.get("serializedMemberCount"), 17, "headerSerializedMemberCount"),
+                                (event_detail.get("targetScript"), None, "targetScript"),
+                                (event_detail.get("triggerTarget"), 0, "triggerTarget"),
+                                (
+                                    slot_list_param.get("paramSource")
+                                    if isinstance(slot_list_param, dict)
+                                    else None,
+                                    0,
+                                    "triggerSlotIds.paramSource",
+                                ),
+                                (
+                                    slot_list_param.get("idRef")
+                                    if isinstance(slot_list_param, dict)
+                                    else None,
+                                    -1,
+                                    "triggerSlotIds.idRef",
+                                ),
+                                (
+                                    slot_list_param.get("path")
+                                    if isinstance(slot_list_param, dict)
+                                    else "invalid",
+                                    None,
+                                    "triggerSlotIds.path",
+                                ),
                             )
-                            and len(set(raw_slot_ids)) == len(raw_slot_ids)
-                            and event_detail.get("triggerSlotIdFilterCount")
-                            == len(raw_slot_ids)
-                        ):
-                            entity_selector_failures.append({
-                                "field": "triggerSlotIdFilters",
-                                "expected": "non-empty unique positive integer list with exact count",
-                                "actual": raw_slot_ids,
-                            })
-                            selector_slot_ids = []
+                            for actual, expected, field in typed_list_checks:
+                                if actual != expected:
+                                    entity_selector_failures.append({
+                                        "field": field,
+                                        "expected": expected,
+                                        "actual": actual,
+                                    })
+                            raw_slot_ids = (
+                                slot_list_param.get("value")
+                                if isinstance(slot_list_param, dict)
+                                else None
+                            )
+                            if not (
+                                isinstance(raw_slot_ids, list)
+                                and raw_slot_ids
+                                and all(
+                                    isinstance(value, int)
+                                    and not isinstance(value, bool)
+                                    and value > 0
+                                    for value in raw_slot_ids
+                                )
+                                and len(set(raw_slot_ids)) == len(raw_slot_ids)
+                            ):
+                                entity_selector_failures.append({
+                                    "field": "triggerSlotIds.value",
+                                    "expected": "non-empty unique positive integer list",
+                                    "actual": raw_slot_ids,
+                                })
+                                selector_slot_ids = []
+                            else:
+                                selector_slot_ids = list(raw_slot_ids)
+                            slot_id = None
                         else:
-                            selector_slot_ids = list(raw_slot_ids)
-                        slot_id = None
+                            selector_kind = "triggerSlotIdFilters"
+                            raw_slot_ids = event_detail.get("triggerSlotIdFilters")
+                            validate_param = event_detail.get("validateParam") or {}
+                            list_checks = (
+                                (event.get("unionTag"), "0x00bf", "headerUnionTag"),
+                                (event.get("serializedMemberCount"), 17, "headerSerializedMemberCount"),
+                                (event_detail.get("scriptEventScope"), "owning-level-script", "scriptEventScope"),
+                                (event_detail.get("triggerTarget"), "SELF", "triggerTarget"),
+                                (event_detail.get("targetScriptPresent"), False, "targetScriptPresent"),
+                                (event_detail.get("payloadShape"), "constant-trigger-slot-list-selector-prefix", "payloadShape"),
+                                (event_detail.get("transport"), "local-authored-trigger-volume-event", "transport"),
+                                (event_detail.get("serverExchange"), False, "serverExchange"),
+                                (event_detail.get("serializedMissionOrQuestId"), False, "serializedMissionOrQuestId"),
+                                (event_detail.get("payloadSchemaStatus"), "exact_current_build_memorypack_fields", "payloadSchemaStatus"),
+                                (event_detail.get("payloadSchemaMappingId"), LEVELSCRIPT_NATIVE_EVENT_PAYLOAD_MAPPING_ID, "payloadSchemaMappingId"),
+                                (validate_param.get("constValue"), True, "validateParam.constValue"),
+                            )
+                            for actual, expected, field in list_checks:
+                                if actual != expected:
+                                    entity_selector_failures.append({
+                                        "field": field,
+                                        "expected": expected,
+                                        "actual": actual,
+                                    })
+                            if not (
+                                isinstance(raw_slot_ids, list)
+                                and raw_slot_ids
+                                and all(
+                                    isinstance(value, int)
+                                    and not isinstance(value, bool)
+                                    and value > 0
+                                    for value in raw_slot_ids
+                                )
+                                and len(set(raw_slot_ids)) == len(raw_slot_ids)
+                                and event_detail.get("triggerSlotIdFilterCount")
+                                == len(raw_slot_ids)
+                            ):
+                                entity_selector_failures.append({
+                                    "field": "triggerSlotIdFilters",
+                                    "expected": "non-empty unique positive integer list with exact count",
+                                    "actual": raw_slot_ids,
+                                })
+                                selector_slot_ids = []
+                            else:
+                                selector_slot_ids = list(raw_slot_ids)
+                            slot_id = None
                     if event_name in {
                         "EntityEvent_OnLeaderEnterTrigger",
                         "EntityEvent_OnLeaderLeaveTrigger",
@@ -2428,132 +3135,170 @@ def build_story_trigger_zone_coverage(
                             else None
                         )
                         exact_entity_selector = True
-                        entity_checks = (
-                            (
-                                "entityEventScope",
-                                event_detail.get("entityEventScope"),
-                                "specified-entity",
-                            ),
-                            (
-                                "triggerTarget",
-                                event_detail.get("triggerTarget"),
-                                "SPECIFY_ENTITY",
-                            ),
-                            (
-                                "targetEntity.logicId",
-                                (target_entity or {}).get("logicId"),
-                                0,
-                            ),
-                            (
-                                "targetEntity.useSlotId",
-                                (target_entity or {}).get("useSlotId"),
-                                True,
-                            ),
-                            (
-                                "targetEntityListPresent",
-                                event_detail.get("targetEntityListPresent"),
-                                False,
-                            ),
-                            (
-                                "targetEntityListOutputPresent",
-                                event_detail.get(
-                                    "targetEntityListOutputPresent"
-                                ),
-                                False,
-                            ),
-                            (
-                                "transport",
-                                event_detail.get("transport"),
-                                "local-authored-trigger-volume-event",
-                            ),
-                            (
-                                "serverExchange",
-                                event_detail.get("serverExchange"),
-                                False,
-                            ),
-                            (
-                                "serializedMissionOrQuestId",
-                                event_detail.get("serializedMissionOrQuestId"),
-                                False,
-                            ),
-                            (
-                                "payloadSchemaStatus",
-                                event_detail.get("payloadSchemaStatus"),
-                                "exact_current_build_memorypack_fields",
-                            ),
-                            (
-                                "payloadSchemaMappingId",
-                                event_detail.get("payloadSchemaMappingId"),
-                                LEVELSCRIPT_NATIVE_EVENT_PAYLOAD_MAPPING_ID,
-                            ),
-                            (
-                                "validateParam.constValue",
-                                (event_detail.get("validateParam") or {}).get(
-                                    "constValue"
-                                ),
-                                True,
-                            ),
-                        )
-                        for field, actual, expected in entity_checks:
-                            if actual != expected:
-                                exact_entity_selector = False
-                                entity_selector_failures.append({
-                                    "field": field,
-                                    "expected": expected,
-                                    "actual": actual,
-                                })
-                        for field, actual in (
-                            (
-                                "targetEntity.logicId",
-                                (target_entity or {}).get("logicId"),
-                            ),
-                            (
-                                "targetEntity.useSlotId",
-                                (target_entity or {}).get("useSlotId"),
-                            ),
-                            (
-                                "targetEntityListPresent",
-                                event_detail.get("targetEntityListPresent"),
-                            ),
-                            (
-                                "targetEntityListOutputPresent",
-                                event_detail.get(
-                                    "targetEntityListOutputPresent"
-                                ),
-                            ),
-                            (
-                                "serverExchange",
-                                event_detail.get("serverExchange"),
-                            ),
-                            (
-                                "serializedMissionOrQuestId",
-                                event_detail.get("serializedMissionOrQuestId"),
-                            ),
-                            (
-                                "validateParam.constValue",
-                                (event_detail.get("validateParam") or {}).get(
-                                    "constValue"
-                                ),
-                            ),
+                        if (
+                            isinstance(target_entity, dict)
+                            and "constantWasNull" in target_entity
+                            and "entityEventScope" not in event_detail
                         ):
-                            expected_type = int if field == "targetEntity.logicId" else bool
-                            if (
-                                type(actual) is not expected_type
+                            target_list_param = event_detail.get("targetEntityList")
+                            target_list_absent = (
+                                target_list_param is None
                                 or (
-                                    field == "targetEntity.logicId"
-                                    and actual != 0
+                                    isinstance(target_list_param, dict)
+                                    and target_list_param.get("paramSource") == 0
+                                    and target_list_param.get("idRef") == -1
+                                    and target_list_param.get("path") is None
+                                    and target_list_param.get("value") is None
                                 )
-                            ):
-                                exact_entity_selector = False
-                                entity_selector_failures.append({
-                                    "field": field,
-                                    "expected": (
-                                        "integer 0"
-                                        if field == "targetEntity.logicId"
-                                        else "boolean exact value"
+                            )
+                            typed_entity_checks = (
+                                ("triggerTarget", event_detail.get("triggerTarget"), 1),
+                                ("targetEntity.paramSource", target_entity.get("paramSource"), 0),
+                                ("targetEntity.idRef", target_entity.get("idRef"), -1),
+                                ("targetEntity.path", target_entity.get("path"), None),
+                                ("targetEntity.constantWasNull", target_entity.get("constantWasNull"), False),
+                                ("targetEntity.logicId", target_entity.get("logicId"), 0),
+                                ("targetEntity.useSlotId", target_entity.get("useSlotId"), True),
+                                ("targetEntityListAbsent", target_list_absent, True),
+                                ("targetEntityListOutput", event_detail.get("targetEntityListOutput"), None),
+                            )
+                            for field, actual, expected in typed_entity_checks:
+                                if actual != expected or (
+                                    isinstance(expected, bool) and type(actual) is not bool
+                                ):
+                                    exact_entity_selector = False
+                                    entity_selector_failures.append({
+                                        "field": field,
+                                        "expected": expected,
+                                        "actual": actual,
+                                    })
+                        else:
+                            entity_checks = (
+                                (
+                                    "entityEventScope",
+                                    event_detail.get("entityEventScope"),
+                                    "specified-entity",
+                                ),
+                                (
+                                    "triggerTarget",
+                                    event_detail.get("triggerTarget"),
+                                    "SPECIFY_ENTITY",
+                                ),
+                                (
+                                    "targetEntity.logicId",
+                                    (target_entity or {}).get("logicId"),
+                                    0,
+                                ),
+                                (
+                                    "targetEntity.useSlotId",
+                                    (target_entity or {}).get("useSlotId"),
+                                    True,
+                                ),
+                                (
+                                    "targetEntityListPresent",
+                                    event_detail.get("targetEntityListPresent"),
+                                    False,
+                                ),
+                                (
+                                    "targetEntityListOutputPresent",
+                                    event_detail.get(
+                                        "targetEntityListOutputPresent"
                                     ),
-                                    "actual": actual,
-                                })
+                                    False,
+                                ),
+                                (
+                                    "transport",
+                                    event_detail.get("transport"),
+                                    "local-authored-trigger-volume-event",
+                                ),
+                                (
+                                    "serverExchange",
+                                    event_detail.get("serverExchange"),
+                                    False,
+                                ),
+                                (
+                                    "serializedMissionOrQuestId",
+                                    event_detail.get("serializedMissionOrQuestId"),
+                                    False,
+                                ),
+                                (
+                                    "payloadSchemaStatus",
+                                    event_detail.get("payloadSchemaStatus"),
+                                    "exact_current_build_memorypack_fields",
+                                ),
+                                (
+                                    "payloadSchemaMappingId",
+                                    event_detail.get("payloadSchemaMappingId"),
+                                    LEVELSCRIPT_NATIVE_EVENT_PAYLOAD_MAPPING_ID,
+                                ),
+                                (
+                                    "validateParam.constValue",
+                                    (event_detail.get("validateParam") or {}).get(
+                                        "constValue"
+                                    ),
+                                    True,
+                                ),
+                            )
+                            for field, actual, expected in entity_checks:
+                                if actual != expected:
+                                    exact_entity_selector = False
+                                    entity_selector_failures.append({
+                                        "field": field,
+                                        "expected": expected,
+                                        "actual": actual,
+                                    })
+                            for field, actual in (
+                                (
+                                    "targetEntity.logicId",
+                                    (target_entity or {}).get("logicId"),
+                                ),
+                                (
+                                    "targetEntity.useSlotId",
+                                    (target_entity or {}).get("useSlotId"),
+                                ),
+                                (
+                                    "targetEntityListPresent",
+                                    event_detail.get("targetEntityListPresent"),
+                                ),
+                                (
+                                    "targetEntityListOutputPresent",
+                                    event_detail.get(
+                                        "targetEntityListOutputPresent"
+                                    ),
+                                ),
+                                (
+                                    "serverExchange",
+                                    event_detail.get("serverExchange"),
+                                ),
+                                (
+                                    "serializedMissionOrQuestId",
+                                    event_detail.get("serializedMissionOrQuestId"),
+                                ),
+                                (
+                                    "validateParam.constValue",
+                                    (event_detail.get("validateParam") or {}).get(
+                                        "constValue"
+                                    ),
+                                ),
+                            ):
+                                expected_type = int if field == "targetEntity.logicId" else bool
+                                if (
+                                    type(actual) is not expected_type
+                                    or (
+                                        field == "targetEntity.logicId"
+                                        and actual != 0
+                                    )
+                                ):
+                                    exact_entity_selector = False
+                                    entity_selector_failures.append({
+                                        "field": field,
+                                        "expected": (
+                                            "integer 0"
+                                            if field == "targetEntity.logicId"
+                                            else "boolean exact value"
+                                        ),
+                                        "actual": actual,
+                                    })
                         if not (
                             isinstance(target_slot_id, int)
                             and not isinstance(target_slot_id, bool)
@@ -2574,7 +3319,19 @@ def build_story_trigger_zone_coverage(
                     if active_source not in binary_cache:
                         try:
                             data = read_bytes_cached(repo_path(active_source))
-                            binary_cache[active_source] = decode_levelscript_binary_summary(data, int(script_id), source_path=repo_path(active_source), game_root=resolve_installed_native_inputs()[1].parents[2])
+                            if binary_summary_decoder is not None:
+                                binary_cache[active_source] = binary_summary_decoder(
+                                    repo_path(active_source),
+                                    int(script_id),
+                                    data=data,
+                                )
+                            else:
+                                binary_cache[active_source] = decode_levelscript_binary_summary(
+                                    data,
+                                    int(script_id),
+                                    source_path=repo_path(active_source),
+                                    game_root=resolve_installed_native_inputs()[1].parents[2],
+                                )
                         except (OSError, ValueError, TypeError) as error:
                             binary_cache[active_source] = {
                                 "status": "unavailable",
@@ -2627,7 +3384,7 @@ def build_story_trigger_zone_coverage(
                             }],
                         })
                         continue
-                    context = classify_local_trigger_volume_context(
+                    context = _classify_local_trigger_volume_context_compat(
                         decoded,
                         selector_slot_ids,
                     )
@@ -2744,7 +3501,7 @@ def build_story_trigger_zone_coverage(
         zone_identities = {
             (
                 safe_text(row.get("sourceSha256")),
-                row.get("triggerSlotIdFilter"),
+                _hashable_part(row.get("triggerSlotIdFilter")),
                 json.dumps(row.get("decodedShape") or [], sort_keys=True),
             )
             for row in exact_zones
@@ -4308,6 +5065,46 @@ def encounter_controller_contexts(
     return contexts
 
 
+def _level_brief_dictionaries(
+    level_id: str,
+    *,
+    leveldata_root: Path,
+    levelscript_root: Path,
+    brief_cache: dict[tuple[str, str, str], tuple[set[int], list[tuple[Path, dict[int, dict]]]]] | None = None,
+) -> tuple[set[int], list[tuple[Path, dict[int, dict]]]]:
+    leveldata_dir = leveldata_root / level_id
+    levelscript_dir = levelscript_root / level_id
+    if not leveldata_dir.is_dir() or not levelscript_dir.is_dir():
+        return set(), []
+    cache_key = (
+        str(leveldata_root.resolve()),
+        str(levelscript_root.resolve()),
+        level_id,
+    )
+    if brief_cache is not None and cache_key in brief_cache:
+        return brief_cache[cache_key]
+    candidate_script_ids = {
+        int(path.stem)
+        for path in levelscript_dir.glob("*.json")
+        if path.stem.isdigit()
+    }
+    parsed: list[tuple[Path, dict[int, dict]]] = []
+    for path in sorted(leveldata_dir.glob("*.json")):
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        dictionary = parse_leveldata_levelscript_brief_dictionary(
+            data,
+            candidate_script_ids,
+        )
+        parsed.append((path, dictionary))
+    result = (candidate_script_ids, parsed)
+    if brief_cache is not None:
+        brief_cache[cache_key] = result
+    return result
+
+
 def validated_leveldata_hosts(
     level_id: str,
     target_script_id: str,
@@ -4315,31 +5112,23 @@ def validated_leveldata_hosts(
     *,
     leveldata_root: Path,
     levelscript_root: Path,
+    brief_cache: dict[tuple[str, str, str], tuple[set[int], list[tuple[Path, dict[int, dict]]]]] | None = None,
 ) -> list[dict[str, Any]]:
     """Return containers whose complete member-22 dictionary validates."""
-    leveldata_dir = leveldata_root / level_id
-    levelscript_dir = levelscript_root / level_id
-    if not leveldata_dir.is_dir() or not levelscript_dir.is_dir():
+    candidate_script_ids, parsed_dictionaries = _level_brief_dictionaries(
+        level_id,
+        leveldata_root=leveldata_root,
+        levelscript_root=levelscript_root,
+        brief_cache=brief_cache,
+    )
+    if not candidate_script_ids:
         return []
-    candidate_script_ids = {
-        int(path.stem)
-        for path in levelscript_dir.glob("*.json")
-        if path.stem.isdigit()
-    }
     numeric_target = int(target_script_id)
     if numeric_target not in candidate_script_ids:
         return []
 
     hosts: list[dict[str, Any]] = []
-    for path in sorted(leveldata_dir.glob("*.json")):
-        try:
-            data = read_bytes_cached(path)
-        except OSError:
-            continue
-        dictionary = parse_leveldata_levelscript_brief_dictionary(
-            data,
-            candidate_script_ids,
-        )
+    for path, dictionary in parsed_dictionaries:
         brief = dictionary.get(numeric_target)
         if not brief:
             continue
@@ -4415,6 +5204,7 @@ def nominal_mission_host_comparison(
     *,
     leveldata_root: Path,
     levelscript_root: Path,
+    brief_cache: dict[tuple[str, str, str], tuple[set[int], list[tuple[Path, dict[int, dict]]]]] | None = None,
 ) -> dict[str, Any]:
     """Test whether same-level nominal-mission hosts contain the receiver.
 
@@ -4426,40 +5216,32 @@ def nominal_mission_host_comparison(
         for row in story_candidates
         if safe_text(row.get("nominalMissionId"))
     }
-    leveldata_dir = leveldata_root / level_id
-    levelscript_dir = levelscript_root / level_id
     comparisons: list[dict[str, Any]] = []
-    if leveldata_dir.is_dir() and levelscript_dir.is_dir() and mission_ids:
-        candidate_script_ids = {
-            int(path.stem)
-            for path in levelscript_dir.glob("*.json")
-            if path.stem.isdigit()
-        }
-        numeric_target = int(target_script_id)
-        for path in sorted(leveldata_dir.glob("*.json")):
-            mission_id = _parse_leveldata_mission_host_name(
-                path.name,
-                level_id,
-                mission_ids,
-            )
-            if not mission_id:
-                continue
-            try:
-                data = read_bytes_cached(path)
-            except OSError:
-                continue
-            dictionary = parse_leveldata_levelscript_brief_dictionary(
-                data,
-                candidate_script_ids,
-            )
-            comparisons.append({
-                "missionId": mission_id,
-                "sourceFile": rel_path(path),
-                "fileName": path.name,
-                "dictionaryValidated": bool(dictionary),
-                "dictionaryEntryCount": len(dictionary),
-                "receiverScriptPresent": numeric_target in dictionary,
-            })
+    if mission_ids:
+        candidate_script_ids, parsed_dictionaries = _level_brief_dictionaries(
+            level_id,
+            leveldata_root=leveldata_root,
+            levelscript_root=levelscript_root,
+            brief_cache=brief_cache,
+        )
+        if candidate_script_ids:
+            numeric_target = int(target_script_id)
+            for path, dictionary in parsed_dictionaries:
+                mission_id = _parse_leveldata_mission_host_name(
+                    path.name,
+                    level_id,
+                    mission_ids,
+                )
+                if not mission_id:
+                    continue
+                comparisons.append({
+                    "missionId": mission_id,
+                    "sourceFile": rel_path(path),
+                    "fileName": path.name,
+                    "dictionaryValidated": bool(dictionary),
+                    "dictionaryEntryCount": len(dictionary),
+                    "receiverScriptPresent": numeric_target in dictionary,
+                })
 
     classification = classify_nominal_mission_host_comparisons(comparisons)
     return {
@@ -4566,7 +5348,10 @@ def activation_class(
 def exact_active_phase_receiver_contract(
     script_data: bytes,
     receiver: dict[str, Any],
-    activation_control: dict[str, Any], *, source_path: Path | None = None,
+    activation_control: dict[str, Any],
+    *,
+    source_path: Path | None = None,
+    topology_decoder: Any = None,
 ) -> dict[str, Any]:
     """Join exact receiver header ids to their original serialized phase."""
     header_ids = sorted({
@@ -4574,7 +5359,8 @@ def exact_active_phase_receiver_contract(
         for value in receiver.get("listenerHeaderLocalIds") or []
         if isinstance(value, int)
     })
-    topology, diagnostic = decode_levelscript_native_action_topology(script_data, source_path=source_path)
+    decode_topology = topology_decoder or decode_levelscript_native_action_topology
+    topology, diagnostic = decode_topology(script_data, source_path=source_path)
     roots_by_id: dict[int, list[dict[str, Any]]] = defaultdict(list)
     if isinstance(topology, dict):
         for root in topology.get("eventRoots") or []:
@@ -4810,6 +5596,65 @@ def exact_client_active_request_contract(
     }
 
 
+def build_trigger_zones_only_report(
+    index_payload: dict[str, Any] | None = None,
+    *,
+    levelscript_root: Path = LEVELSCRIPT_DIR,
+    active_levelscript_overlay: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build Story trigger-zone coverage without Mission Pipeline dependencies."""
+    with _open_levelscript_projection_context(
+        levelscript_root, need_current_owner=True
+    ) as (
+        selected_game_root,
+        shared_strings,
+        current_owner,
+    ):
+        effective_overlay = (
+            build_active_levelscript_overlay_index()
+            if active_levelscript_overlay is None
+            else active_levelscript_overlay
+        )
+        uid_sources_by_path = _load_batched_uid_sources(
+            levelscript_root,
+            effective_overlay,
+            game_root=selected_game_root,
+        )
+        topology_decoder = _make_cached_topology_decoder(
+            uid_sources_by_path,
+            game_root=selected_game_root,
+        )
+        binary_summary_decoder = _make_cached_binary_summary_decoder(
+            game_root=selected_game_root,
+            strings=shared_strings,
+        )
+        trigger_tail_decoder = _make_cached_trigger_tail_decoder(
+            current_owner=current_owner,
+            fallback_decoder=binary_summary_decoder,
+        )
+        story_trigger_zone_coverage = build_story_trigger_zone_coverage(
+            index_payload or {},
+            overlay_index=effective_overlay,
+            topology_decoder=topology_decoder,
+            binary_summary_decoder=trigger_tail_decoder,
+        )
+    return {
+        "schemaVersion": SCHEMA,
+        "mode": "trigger_zones_only",
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "sources": {
+            "levelScriptRoot": rel_path(levelscript_root),
+        },
+        "counts": {
+            "receiverScripts": 0,
+            "activationClasses": {},
+            "storyTriggerZones": story_trigger_zone_coverage.get("counts") or {},
+        },
+        "storyTriggerZoneCoverage": story_trigger_zone_coverage,
+        "rows": [],
+    }
+
+
 def build_report(
     index_payload: dict[str, Any],
     *,
@@ -4827,6 +5672,56 @@ def build_report(
     dungeon_table_path: Path = DEFAULT_DUNGEON_TABLE,
     structured_json_root: Path = DEFAULT_STRUCTURED_JSON_ROOT,
     active_levelscript_overlay: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    with _open_levelscript_projection_context(
+        levelscript_root, need_current_owner=True
+    ) as (
+        selected_game_root,
+        shared_strings,
+        current_owner,
+    ):
+        return _build_report_inner(
+            index_payload,
+            leveldata_root=leveldata_root,
+            levelscript_root=levelscript_root,
+            mission_root=mission_root,
+            mission_runtime_root=mission_runtime_root,
+            spawner_root=spawner_root,
+            script_task_extra_info_path=script_task_extra_info_path,
+            world_entity_registry_path=world_entity_registry_path,
+            subgame_table_path=subgame_table_path,
+            game_mechanic_condition_table_path=(
+                game_mechanic_condition_table_path
+            ),
+            dungeon_table_path=dungeon_table_path,
+            structured_json_root=structured_json_root,
+            active_levelscript_overlay=active_levelscript_overlay,
+            _selected_game_root=selected_game_root,
+            _shared_strings=shared_strings,
+            _current_owner=current_owner,
+        )
+
+
+def _build_report_inner(
+    index_payload: dict[str, Any],
+    *,
+    leveldata_root: Path = LEVELDATA_DIR,
+    levelscript_root: Path = LEVELSCRIPT_DIR,
+    mission_root: Path = DEFAULT_PIPELINE_MISSION_ROOT,
+    mission_runtime_root: Path = MRA_DIR,
+    spawner_root: Path = SPAWNER_CONFIG_DIR,
+    script_task_extra_info_path: Path = DEFAULT_SCRIPT_TASK_EXTRA_INFO_TABLE,
+    world_entity_registry_path: Path = DEFAULT_WORLD_ENTITY_REGISTRY,
+    subgame_table_path: Path = DEFAULT_SUBGAME_TABLE,
+    game_mechanic_condition_table_path: Path = (
+        DEFAULT_GAME_MECHANIC_CONDITION_TABLE
+    ),
+    dungeon_table_path: Path = DEFAULT_DUNGEON_TABLE,
+    structured_json_root: Path = DEFAULT_STRUCTURED_JSON_ROOT,
+    active_levelscript_overlay: dict[str, Any] | None = None,
+    _selected_game_root: Path | None = None,
+    _shared_strings: Any = None,
+    _current_owner: Any = None,
 ) -> dict[str, Any]:
     known_mission_ids = {
         safe_text(row.get("id"))
@@ -4882,6 +5777,28 @@ def build_report(
             "SubGameInstanceData.bindScriptId",
         ]
     )
+    effective_overlay = (
+        build_active_levelscript_overlay_index()
+        if active_levelscript_overlay is None
+        else active_levelscript_overlay
+    )
+    uid_sources_by_path = _load_batched_uid_sources(
+        levelscript_root,
+        effective_overlay,
+        game_root=_selected_game_root,
+    )
+    topology_decoder = _make_cached_topology_decoder(
+        uid_sources_by_path,
+        game_root=_selected_game_root,
+    )
+    binary_summary_decoder = _make_cached_binary_summary_decoder(
+        game_root=_selected_game_root,
+        strings=_shared_strings,
+    )
+    trigger_tail_decoder = _make_cached_trigger_tail_decoder(
+        current_owner=_current_owner,
+        fallback_decoder=binary_summary_decoder,
+    )
     manual_control_index = build_manual_control_index(
         levelscript_root=levelscript_root,
         self_control_contract=manual_self_control,
@@ -4911,7 +5828,9 @@ def build_report(
     receiver_sources = receiver_script_rows(index_payload)
     story_trigger_zone_coverage = build_story_trigger_zone_coverage(
         index_payload,
-        overlay_index=active_levelscript_overlay,
+        overlay_index=effective_overlay,
+        topology_decoder=topology_decoder,
+        binary_summary_decoder=trigger_tail_decoder,
     )
     attach_direct_playback_mission_shell_context(
         story_trigger_zone_coverage,
@@ -4969,6 +5888,8 @@ def build_report(
     teleport_finish_census = build_teleport_finish_correlation_census(
         levelscript_root,
         teleport_runtime_contract,
+        topology_decoder=topology_decoder,
+        uid_sources_by_path=uid_sources_by_path,
     )
     teleport_context_index = teleport_finish_receiver_contexts(
         teleport_finish_census
@@ -4984,22 +5905,31 @@ def build_report(
     task_conditions_with_operand_sources = 0
     task_conditions_with_mission_consumers = 0
     tasks_with_mission_consumers = 0
+    leveldata_brief_cache: dict[
+        tuple[str, str, str],
+        tuple[set[int], list[tuple[Path, dict[int, dict]]]],
+    ] = {}
 
     for receiver in receiver_sources:
         level_id = receiver["levelId"]
         script_id = receiver["scriptId"]
         script_path = levelscript_root / level_id / f"{script_id}.json"
-        levelscript = decode_levelscript_binary_file(script_path, script_id, game_root=resolve_installed_native_inputs()[1].parents[2])
         try:
             script_data = read_bytes_cached(script_path)
         except OSError:
             script_data = b""
+        levelscript = (
+            binary_summary_decoder(script_path, script_id, data=script_data)
+            if script_data
+            else {}
+        )
         hosts = validated_leveldata_hosts(
             level_id,
             script_id,
             known_mission_ids,
             leveldata_root=leveldata_root,
             levelscript_root=levelscript_root,
+            brief_cache=leveldata_brief_cache,
         )
         module_property_families = module_property_family_contexts(
             hosts,
@@ -5023,6 +5953,7 @@ def build_report(
             story_candidates,
             leveldata_root=leveldata_root,
             levelscript_root=levelscript_root,
+            brief_cache=leveldata_brief_cache,
         )
         incoming = incoming_by_target.get((level_id, script_id), [])
         subgames = subgames_by_script.get(script_id, [])
@@ -5103,7 +6034,13 @@ def build_report(
                     consumer_type = safe_text(consumer.get("conditionType"))
                     if consumer_type:
                         task_mission_consumer_types[consumer_type] += 1
-        active_phase_receiver = exact_active_phase_receiver_contract(script_data, receiver, activation_control, source_path=script_path)
+        active_phase_receiver = exact_active_phase_receiver_contract(
+            script_data,
+            receiver,
+            activation_control,
+            source_path=script_path,
+            topology_decoder=topology_decoder,
+        )
         active_phase_receiver_validated = (
             active_phase_receiver.get("status") == "validated"
         )
@@ -7656,6 +8593,84 @@ def markdown_report(payload: dict[str, Any]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def _levelscript_dir_signature(root: Path) -> dict[str, Any]:
+    digest = hashlib.sha256()
+    count = total_bytes = latest_mtime = 0
+    if root.is_dir():
+        for path in sorted(root.rglob("*.json")):
+            stat = path.stat()
+            digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+            digest.update(b"\0" + str(stat.st_size).encode("ascii"))
+            digest.update(b"\0" + str(stat.st_mtime_ns).encode("ascii") + b"\n")
+            count += 1
+            total_bytes += stat.st_size
+            latest_mtime = max(latest_mtime, stat.st_mtime_ns)
+    return {
+        "sha256": digest.hexdigest(),
+        "files": count,
+        "bytes": total_bytes,
+        "latestMtimeNs": latest_mtime,
+    }
+
+
+TRIGGER_ZONE_DECODER_VERSION = 2
+
+
+def current_report_status(
+    report_path: Path,
+    *,
+    native_hashes: dict[str, str],
+    levelscript_sig: dict[str, Any],
+    pipeline_index_sha256: str | None = None,
+    trigger_zones_only: bool = False,
+) -> tuple[bool, str]:
+    if not report_path.is_file():
+        return False, "report missing"
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return False, f"report unreadable: {exc}"
+    if not isinstance(report, dict):
+        return False, "report must be a JSON object"
+    if report.get("schemaVersion") != SCHEMA:
+        return False, f"schemaVersion is {report.get('schemaVersion')!r}"
+    tz_cov = report.get("storyTriggerZoneCoverage") or {}
+    tz_schema = tz_cov.get("schema")
+    if tz_schema != STORY_TRIGGER_ZONE_SCHEMA:
+        return False, f"storyTriggerZoneCoverage.schema is {tz_schema!r}"
+    overlay_info = tz_cov.get("overlay") or {}
+    if (
+        overlay_info.get("status") != "validated_active_overlay"
+        or (overlay_info.get("validationFailures") or [])
+    ):
+        return False, "storyTriggerZoneCoverage.overlay is not validated"
+    if not trigger_zones_only:
+        if report.get("mode") == "trigger_zones_only":
+            return False, "report only contains trigger-zone coverage"
+        for key in (
+            "structuredIdentityCarrierCensus",
+            "missionAreaLevelDataShellCensus",
+            "teleportFinishCorrelationCensus",
+        ):
+            status = ((report.get(key) or {}).get("validation") or {}).get("status")
+            if status != "validated":
+                return False, f"{key}.validation.status is {status!r}"
+    sources = report.get("sources") or {}
+    if sources.get("triggerZoneDecoderVersion") != TRIGGER_ZONE_DECODER_VERSION:
+        return False, "triggerZoneDecoderVersion differs or is missing"
+    if sources.get("nativeSignature") != native_hashes:
+        return False, "nativeSignature differs or is missing"
+    if sources.get("levelScriptDirSignature") != levelscript_sig:
+        return False, "levelScriptDirSignature differs or is missing"
+    if (
+        not trigger_zones_only
+        and pipeline_index_sha256 is not None
+        and sources.get("pipelineIndexSha256") != pipeline_index_sha256
+    ):
+        return False, "pipelineIndexSha256 differs or is missing"
+    return True, "validated report hashes and LevelScript inventory match current inputs"
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--pipeline-index", type=Path, default=DEFAULT_PIPELINE_INDEX)
@@ -7671,21 +8686,99 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=DEFAULT_STRUCTURED_JSON_ROOT,
     )
+    parser.add_argument(
+        "--ensure-current",
+        action="store_true",
+        help="Reuse DEFAULT_JSON when schema, native inputs, and LevelScript inventory are current.",
+    )
+    parser.add_argument(
+        "--trigger-zones-only",
+        action="store_true",
+        help="Build only storyTriggerZoneCoverage without requiring Mission Pipeline publication.",
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    native = check_installed_native_inputs()
+    if not native.validated:
+        required = native_evidence_required()
+        print(
+            native_evidence_skip_message(
+                "native-receiver-frontier", native, required=required
+            ),
+            file=sys.stderr,
+        )
+        raise SystemExit(1 if required else 0)
+    native_hashes = {
+        "gameAssemblySha256": native.gameassembly_sha256,
+        "metadataSha256": native.metadata_sha256,
+    }
+    ls_sig = _levelscript_dir_signature(LEVELSCRIPT_DIR)
+    trigger_zones_only = bool(
+        args.trigger_zones_only
+        or (args.ensure_current and not args.pipeline_index.is_file())
+    )
+    pipeline_sha = (
+        hashlib.sha256(args.pipeline_index.read_bytes()).hexdigest()
+        if args.pipeline_index.is_file()
+        else ""
+    )
+    if args.ensure_current:
+        is_current, reason = current_report_status(
+            args.json,
+            native_hashes=native_hashes,
+            levelscript_sig=ls_sig,
+            pipeline_index_sha256=pipeline_sha,
+            trigger_zones_only=trigger_zones_only,
+        )
+        if is_current:
+            print(f"native receiver activation frontier current: {reason}")
+            return
+        print(f"native receiver activation frontier refresh required: {reason}")
+
+    if trigger_zones_only:
+        payload = build_trigger_zones_only_report(
+            read_json(args.pipeline_index) if args.pipeline_index.is_file() else {},
+        )
+        payload["sources"]["triggerZoneDecoderVersion"] = TRIGGER_ZONE_DECODER_VERSION
+        payload["sources"]["nativeSignature"] = native_hashes
+        payload["sources"]["levelScriptDirSignature"] = ls_sig
+        _write_large_report_json(args.json, payload)
+        tz_cov = payload.get("storyTriggerZoneCoverage") or {}
+        overlay_info = tz_cov.get("overlay") or {}
+        if (
+            overlay_info.get("status") != "validated_active_overlay"
+            or (overlay_info.get("validationFailures") or [])
+        ):
+            raise SystemExit(
+                "storyTriggerZoneCoverage active overlay validation failed: "
+                f"status={overlay_info.get('status')!r}; "
+                f"failures={(overlay_info.get('validationFailures') or [])[:1]!r}"
+            )
+        tz_counts = tz_cov.get("counts") or {}
+        print(
+            f"wrote {rel_path(args.json)} "
+            f"(mode=trigger_zones_only, storyFiles={tz_counts.get('storyFiles')}, "
+            f"status={tz_counts.get('status')})"
+        )
+        return
+
     payload = build_report(
         read_json(args.pipeline_index) or {},
         mission_root=args.mission_root,
         structured_json_root=args.structured_json_root,
     )
     payload["sources"]["missionPipelineIndex"] = rel_path(args.pipeline_index)
+    payload["sources"]["pipelineIndexSha256"] = pipeline_sha
+    payload["sources"]["triggerZoneDecoderVersion"] = TRIGGER_ZONE_DECODER_VERSION
     payload["sources"]["missionPipelineMissionRoot"] = rel_path(args.mission_root)
     payload["sources"]["structuredJsonRoot"] = rel_path(
         args.structured_json_root
     )
+    payload["sources"]["nativeSignature"] = native_hashes
+    payload["sources"]["levelScriptDirSignature"] = ls_sig
     _write_large_report_json(args.json, payload)
     write_text_if_changed(args.markdown, markdown_report(payload))
     counts = payload["counts"]

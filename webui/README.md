@@ -131,7 +131,7 @@ Load order, as `index.html` declares it:
 | `src/features/gameplay/{items.js,items.css}` | Gameplay's item, recipe and machine catalogs using shared facets, sorting, continuous virtual lists, and Data file links |
 | `src/features/gameplay/{labels.js,loadout.js,skill_refs.js,mechanics.js,index.js}` | Gameplay entity details, loadout, semantic summaries, authored skill references and item effects |
 | `src/features/audio/{index.js,style.css}` | Audio evidence browser |
-| `src/features/map_recovery/{index.js,encounters.js,style.css}` | Map view and selection-only authored encounter overlays |
+| `src/features/map_recovery/{index.js,encounters.js,story_flow.js,style.css}` | Map view, selection-only authored encounter overlays, and opt-in Mission Story Flow progression overlay |
 | `src/features/map_recovery/scene3d.js` | WebGL2 3D scene viewer after the 0BSD endfield-noclip project: instanced InitChunkData draws with per-renderer LOD bands and HLOD clusters, shader-family looks (lit, mist card, unlit; light beams/VFX/water hidden), sRGB textures, default-profile sun, baked irradiance-volume ambient (coarsest level) blended with the phase sky SH, a two-layer sun shadow map, atmosphere + two-layer height fog with an analytic volumetric-fog range from a name-matched environment phase (HUD select; default fog when none), sky and ACES tonemap, fly camera, 128 m cell streaming; Shaded/Albedo/Evidence tier/LOD/Normals modes. Owns the Map page's 2D / 3D switch: 2D stays mounted (invisible) in 3D so its pan/zoom/filters survive, and leaving 3D stops streaming and releases the WebGL context. With the debug toggle on, the HUD shows CPU/GPU ms and draw calls; `WebUI.mapScene3d.bench(n)` times n forced redraws; a HUD select lowers the render resolution (100/75/50 %); mesh OBJ parsing runs in Web Workers |
 | `src/features/next_views.js` | shared page-bootstrap wiring |
 | `src/features/reference/{files,index}.js` | bounded file reads/cache and localized Text Tables browser |
@@ -947,15 +947,19 @@ world bounds share an explicit transform. Generated contract:
 - `data/map_recovery/index.json` lists maps, their exact `regionKey`, the
   default map, and compact counts; `maps/<levelId>.json` owns markers, quest
   points, facets, mission/file evidence, minimap metadata, `mapMark`
-  annotations with `mapMarkCoverage`, and one render manifest; `render/` owns
-  generated minimap composites, Terrain byte previews, elevation, surface,
-  point, height-mask, and water PNGs plus manifests.
+  annotations with `mapMarkCoverage`, and one render manifest; `story_flow/`
+  owns the opt-in Mission Story Flow sidecar (`index.json` and `<levelId>.json`);
+  `render/` owns generated minimap composites, Terrain byte previews, elevation,
+  surface, point, height-mask, and water PNGs plus manifests.
 - Deep links: `?map=<map or variant id>` opens that map once; an optional
-  `?mission=<id>` selects that mission when the map's facets list it (or its
-  unnamed `<id>d<N>` runtime stage when the parent mission owns no direct points
-  on that map); selecting a parent mission also includes its unnamed `<id>d<N>`
-  runtime stages on the same map, while named sequel quests stay separate.
-  Mission files link back to Story conversations.
+  `?mission=<id>` selects that mission when the map's facets or Story Flow
+  sidecar list it (or its unnamed `<id>d<N>` runtime stage when the parent
+  mission owns no direct points on that map); `?flow=1` enables the opt-in
+  Mission Story Flow progression overlay and step list, keeping conditional
+  `script_envelope` zones and presentation-order arrows visually distinct from
+  exact trigger markers and source-backed edges; selecting a parent mission also
+  includes its unnamed `<id>d<N>` runtime stages on the same map, while named
+  sequel quests stay separate. Mission files link back to Story conversations.
 - Declared DungeonTable.sceneId maps remain published without registry or Story
   points, with separate scene payloads and streaming sources. Their empty point
   arrays claim no recovered positions; stages sharing an exact scene ID can

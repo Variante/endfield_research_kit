@@ -6074,6 +6074,18 @@ def main() -> int:
     encounters = build_encounters(data_root=ROOT / "webui/data/data_inspector",
                                   export_root=EXPORT_LAYOUT.root, map_root=OUT)
     print(f"map encounters: {encounters['recordCount']} authored records")
+    from scripts.webui.map.build_map_story_flow import build as build_story_flow
+    story_flow = build_story_flow(
+        map_root=OUT,
+        lang_root=ROOT / f"webui/data/lang/{language}",
+        data_root=ROOT / "webui/data/data_inspector",
+        frontier_path=ROOT / NATIVE_TRIGGER_FRONTIER_REL,
+        story_order_path=ROOT / "webui/overrides/story_order.json",
+        export_root=EXPORT_LAYOUT.root,
+        language=language,
+        levels=set(args.level) if args.level else None,
+    )
+    print(f"map story flow: {story_flow['placedStepCount']} placed story steps")
     print(
         f"map recovery: {len(entries)} levels, "
         f"{sum(row['markerCount'] for row in entries)} markers, "

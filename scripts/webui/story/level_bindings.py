@@ -2312,7 +2312,7 @@ def _levelscript_native_control_paths_to_record(
 
 def decode_levelscript_native_action_topology(
     data: bytes, *, strings=None, source_path: Path | None = None,
-    game_root: Path | None = None,
+    game_root: Path | None = None, uid_source=None,
 ) -> tuple[dict, dict | None]:
     """Decode one complete serialized LevelScript action/event graph.
 
@@ -2343,14 +2343,84 @@ def decode_levelscript_native_action_topology(
         data,
         tagged_offsets={int(row.get("offset") or 0) for row in tagged_strings},
     )
-    try:
-        records = extract_levelscript_uid_records(
-            data, strings=strings, source_path=source_path,
-            game_root=game_root if game_root is not None else resolve_installed_native_inputs()[1].parents[2],
-        )
-    except ValueError as error:
-        diagnostic = {**getattr(error, 'diagnostics', {'validator': 'levelScriptNativeActionTopology', 'gate': 'typedPooledRecords', 'detail': str(error)[:1000]}), 'sourceFile': str(source_path) if source_path else None, 'sourceSha256': hashlib.sha256(data).hexdigest()}
-        return {'schema': 'levelScriptNativeActionTopology.v4', 'status': 'unavailable_fail_closed', 'validatorDiagnostic': diagnostic, 'actionControlFlowEvidence': False, 'storyOrderEvidence': False}, diagnostic
+    if uid_source is not None:
+        failure = getattr(uid_source, "failure", None)
+        if failure is not None:
+            base_diag = (
+                failure.get("diagnostics")
+                if isinstance(failure, dict) and isinstance(failure.get("diagnostics"), dict)
+                else {
+                    "validator": "levelScriptNativeActionTopology",
+                    "gate": "typedPooledRecords",
+                    "detail": str(
+                        failure.get("detail") if isinstance(failure, dict) else failure
+                    )[:1000],
+                }
+            )
+            diagnostic = {
+                **base_diag,
+                "sourceFile": str(source_path) if source_path else None,
+                "sourceSha256": hashlib.sha256(data).hexdigest(),
+            }
+            return {
+                "schema": "levelScriptNativeActionTopology.v4",
+                "status": "unavailable_fail_closed",
+                "validatorDiagnostic": diagnostic,
+                "actionControlFlowEvidence": False,
+                "storyOrderEvidence": False,
+            }, diagnostic
+        records = uid_source.records
+        if not records:
+            from scripts.game_data.codecs.levelscript.uid_records import (
+                levelscript_uid_records_require_native,
+            )
+            try:
+                requires_native = levelscript_uid_records_require_native(data)
+            except ValueError as error:
+                diagnostic = {
+                    **getattr(
+                        error,
+                        "diagnostics",
+                        {
+                            "validator": "levelScriptNativeActionTopology",
+                            "gate": "typedPooledRecords",
+                            "detail": str(error)[:1000],
+                        },
+                    ),
+                    "sourceFile": str(source_path) if source_path else None,
+                    "sourceSha256": hashlib.sha256(data).hexdigest(),
+                }
+                return {
+                    "schema": "levelScriptNativeActionTopology.v4",
+                    "status": "unavailable_fail_closed",
+                    "validatorDiagnostic": diagnostic,
+                    "actionControlFlowEvidence": False,
+                    "storyOrderEvidence": False,
+                }, diagnostic
+            if requires_native:
+                diagnostic = {
+                    "validator": "levelScriptNativeActionTopology",
+                    "gate": "selectedNativePreflight",
+                    "detail": "selected native build skipped UID record projection",
+                    "sourceFile": str(source_path) if source_path else None,
+                    "sourceSha256": hashlib.sha256(data).hexdigest(),
+                }
+                return {
+                    "schema": "levelScriptNativeActionTopology.v4",
+                    "status": "unavailable_fail_closed",
+                    "validatorDiagnostic": diagnostic,
+                    "actionControlFlowEvidence": False,
+                    "storyOrderEvidence": False,
+                }, diagnostic
+    else:
+        try:
+            records = extract_levelscript_uid_records(
+                data, strings=strings, source_path=source_path,
+                game_root=game_root if game_root is not None else resolve_installed_native_inputs()[1].parents[2],
+            )
+        except ValueError as error:
+            diagnostic = {**getattr(error, 'diagnostics', {'validator': 'levelScriptNativeActionTopology', 'gate': 'typedPooledRecords', 'detail': str(error)[:1000]}), 'sourceFile': str(source_path) if source_path else None, 'sourceSha256': hashlib.sha256(data).hexdigest()}
+            return {'schema': 'levelScriptNativeActionTopology.v4', 'status': 'unavailable_fail_closed', 'validatorDiagnostic': diagnostic, 'actionControlFlowEvidence': False, 'storyOrderEvidence': False}, diagnostic
     action_map, membership = levelscript_action_map_membership(data, records)
     action_records = [
         record
@@ -3721,15 +3791,33 @@ def _build_non_fmv_levelscript_action_story_occurrences(
     return result
 
 
-def build_levelscript_action_story_occurrences(level_script_root: Path | None = None, *,game_root=None) -> dict[str,list[dict]]:
+def build_levelscript_action_story_occurrences(
+    level_script_root: Path | None = None,
+    *,
+    game_root=None,
+    include_pooled_fmv: bool = True,
+) -> dict[str, list[dict]]:
     """Keep generic stored carriers separate from freshly replayed pooled FMV names."""
     global _LEVELSCRIPT_FMV_PLAYBACK_SCAN_FAILURES_CACHE
+    base = _build_non_fmv_levelscript_action_story_occurrences(
+        level_script_root, game_root=game_root
+    )
+    if not include_pooled_fmv:
+        return {key: list(rows) for key, rows in base.items()}
     from scripts.webui.story.video_bindings import current_pooled_levelscript_fmv_sources
-    base=_build_non_fmv_levelscript_action_story_occurrences(level_script_root,game_root=game_root)
-    pooled,failures=current_pooled_levelscript_fmv_sources(level_script_root or LEVELSCRIPT_DIR,game_root=game_root)
-    result={key:list(rows)for key,rows in base.items()}
-    for key,rows in pooled.items():result.setdefault(key,[]).extend(rows)
-    if level_script_root is None:_LEVELSCRIPT_FMV_PLAYBACK_SCAN_FAILURES_CACHE=[r for r in(_LEVELSCRIPT_FMV_PLAYBACK_SCAN_FAILURES_CACHE or[])if r.get('validator')!='pooledFmvSource']+failures
+
+    pooled, failures = current_pooled_levelscript_fmv_sources(
+        level_script_root or LEVELSCRIPT_DIR, game_root=game_root
+    )
+    result = {key: list(rows) for key, rows in base.items()}
+    for key, rows in pooled.items():
+        result.setdefault(key, []).extend(rows)
+    if level_script_root is None:
+        _LEVELSCRIPT_FMV_PLAYBACK_SCAN_FAILURES_CACHE = [
+            r
+            for r in (_LEVELSCRIPT_FMV_PLAYBACK_SCAN_FAILURES_CACHE or [])
+            if r.get("validator") != "pooledFmvSource"
+        ] + failures
     return result
 
 
@@ -3745,6 +3833,8 @@ def build_levelscript_fmv_playback_scan_failures() -> list[dict]:
 
 def build_active_levelscript_action_story_occurrences(
     overlay_index: dict | None = None,
+    *,
+    include_pooled_fmv: bool = True,
 ) -> dict[str, list[dict]]:
     """Decode Story actions from the selected active LevelScript overlay only."""
     overlay = (
@@ -3768,7 +3858,9 @@ def build_active_levelscript_action_story_occurrences(
     for root_text, selected_sources in sorted(rows_by_root.items()):
         if not root_text:
             continue
-        root_occurrences = build_levelscript_action_story_occurrences(Path(root_text))
+        root_occurrences = build_levelscript_action_story_occurrences(
+            Path(root_text), include_pooled_fmv=include_pooled_fmv
+        )
         for story_key, occurrences in root_occurrences.items():
             for occurrence in occurrences or []:
                 if not isinstance(occurrence, dict):
