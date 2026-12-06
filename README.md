@@ -5,13 +5,7 @@ offline research browser. Its static WebUI brings recovered dialogue, character
 identities, gameplay data, maps, audio, visual assets, localized text, and version
 comparisons into one searchable interface.
 
-<p>
-  <img src="res/story_screenshot.jpg" alt="Story browser with recovered reading image, dialogue, and mission rewards" height="100">
-  <img src="res/gameplay_screenshot.jpg" alt="Gameplay browser with character skills, dataset tabs, and shared filters" height="100">
-  <img src="res/activities_screenshot.jpg" alt="Activities browser with configured schedules, prerequisites, targets, and rewards" height="100">
-  <img src="res/map_screenshot.jpg" alt="Map browser with recovered Wuling terrain and regional layers" height="100">
-  <img src="res/assets_screenshot.jpg" alt="Assets browser with exported media and linked metadata" height="100">
-</p>
+![Endfield Research Kit WebUI preview: 3D Map scene, Story, Gameplay (Characters, Weapons, Items with version diff, Activities), and Assets 3D model viewer](res/webui_preview.png)
 
 > [!CAUTION]
 > This is an unofficial community project and is not affiliated with or endorsed
@@ -249,3 +243,7 @@ affiliated with this repository, but they are useful public references:
 
 These resources complement this local research workspace; important claims
 should still be checked against primary game data.
+
+Thanks also to [mary-ext/endfield-kitchensink](https://github.com/mary-ext/endfield-kitchensink)
+for its open Endfield format, streaming, terrain, foliage, and shader/material
+research.
