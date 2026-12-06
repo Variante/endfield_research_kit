@@ -44,6 +44,7 @@ are absent.
 from __future__ import annotations
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import mmap
 import re
 from pathlib import Path
@@ -75,12 +76,36 @@ SPLAT_CELL_METRES = 8
 LAYER_SKIP_MIPS = 1  # drop the 1024 top mip: 512 texels over 2-9 m repeats is still < 2 cm
 
 
-def _surfaces_path_id(layout: ExportLayout, level: str, asset_maps: tuple[tuple[str, str], ...]) -> int | None:
-    return _container_path_id(layout, _CONTAINER.format(level=level), asset_maps)
+_TERRAIN_CONTAINER_ROW = re.compile(
+    rb'"Container":\s*"(assets/beyond/dynamicassets/scenes/pc/[^"]+/terrain/'
+    rb'(?:hgterrainsurfacesdata\.asset|splatindexmap\.tga))"[^{}]{0,1024}?"PathID":\s*(-?\d+)'
+)
+
+
+def scan_terrain_containers(layout: ExportLayout,
+                            asset_maps: tuple[tuple[str, str], ...]) -> dict[str, int]:
+    """Index every scene's terrain surfaces/splat PathID in one asset-map pass."""
+    out: dict[str, int] = {}
+    for layer, name in asset_maps:
+        path = layout.asset_map_dir(layer) / name
+        if not path.is_file():
+            continue
+        with path.open("rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            for match in _TERRAIN_CONTAINER_ROW.finditer(data):
+                out.setdefault(match.group(1).decode("ascii").casefold(), int(match.group(2)))
+    return out
+
+
+def _surfaces_path_id(layout: ExportLayout, level: str, asset_maps: tuple[tuple[str, str], ...],
+                      container_index: dict[str, int] | None = None) -> int | None:
+    return _container_path_id(layout, _CONTAINER.format(level=level), asset_maps, container_index)
 
 
 def _container_path_id(layout: ExportLayout, container: str,
-                       asset_maps: tuple[tuple[str, str], ...]) -> int | None:
+                       asset_maps: tuple[tuple[str, str], ...],
+                       container_index: dict[str, int] | None = None) -> int | None:
+    if container_index is not None:
+        return container_index.get(container.casefold())
     needle = ('"Container": "' + container + '"').encode()
     for layer, name in asset_maps:
         path = layout.asset_map_dir(layer) / name
@@ -104,9 +129,10 @@ def _surfaces(store: UnityObjectStore, path_id: int) -> dict[str, Any] | None:
 
 
 def _splat_index(layout: ExportLayout, level: str, asset_maps: tuple[tuple[str, str], ...],
-                 terrain_size: float, layer_count: int) -> tuple[int, bytearray] | None:
+                 terrain_size: float, layer_count: int,
+                 container_index: dict[str, int] | None = None) -> tuple[int, bytearray] | None:
     """Return (side, RGBA ordinals x 4) with row 0 at minimum z, or None."""
-    path_id = _container_path_id(layout, _SPLAT_CONTAINER.format(level=level), asset_maps)
+    path_id = _container_path_id(layout, _SPLAT_CONTAINER.format(level=level), asset_maps, container_index)
     if path_id is None:
         return None
     path = layout.unity_type_dir("Texture2D") / f"SplatIndexMap_p{path_id & 0xFFFFFFFFFFFFFFFF:016X}.png"
@@ -184,12 +210,13 @@ def _layers(folder: Path, out: Path, surfaces: dict[str, Any], terrain_size: flo
 
 
 def build_terrain(layout: ExportLayout, store: UnityObjectStore, level: str, level_out: Path,
-                  asset_maps: tuple[tuple[str, str], ...]) -> dict[str, Any] | None:
+                  asset_maps: tuple[tuple[str, str], ...],
+                  container_index: dict[str, int] | None = None) -> dict[str, Any] | None:
     """Write ``level_out/terrain/`` and return the index block, or None."""
     folder = layout.terrain_dir / "PC" / level
     if not folder.is_dir():
         return None
-    path_id = _surfaces_path_id(layout, level, asset_maps)
+    path_id = _surfaces_path_id(layout, level, asset_maps, container_index)
     surfaces = _surfaces(store, path_id) if path_id is not None else None
     if not surfaces:
         return None
@@ -204,7 +231,11 @@ def build_terrain(layout: ExportLayout, store: UnityObjectStore, level: str, lev
         return tier
 
     layer_count = len(surfaces.get("layerData") or [])
-    splat = _splat_index(layout, level, asset_maps, terrain_size, layer_count) if layer_count else None
+    splat = (
+        _splat_index(layout, level, asset_maps, terrain_size, layer_count, container_index)
+        if layer_count
+        else None
+    )
     layers = None
     if splat is not None:
         layers = _layers(folder, level_out / "terrain", surfaces, terrain_size)
@@ -224,11 +255,14 @@ def build_terrain(layout: ExportLayout, store: UnityObjectStore, level: str, lev
 
     def publish(tier: int, detail: bool = False) -> dict[str, Any] | None:
         tile_size = terrain_size / (1 << tier)
-        rows = []
-        for tile in list_tiles(folder, tier):
+        tiles = list_tiles(folder, tier)
+        if not tiles:
+            return None
+        out = level_out / "terrain"
+        out.mkdir(parents=True, exist_ok=True)
+
+        def _encode_one(tile):
             key = f"{tier}_{tile.x}_{tile.z}"
-            out = level_out / "terrain"
-            out.mkdir(parents=True, exist_ok=True)
             core, albedo = read_albedo_core(tile)
             (out / f"{key}.png").write_bytes(encode_png_rgba(core, core, albedo))
             has_normal = tile.page("N").is_file()
@@ -256,7 +290,10 @@ def build_terrain(layout: ExportLayout, store: UnityObjectStore, level: str, lev
                     tile_doc["cliff"] = base64.b64encode(bytes(v // 4 for v in cliff)).decode("ascii")
                     row["cliff"] = True
             write_canonical_json(out / f"{key}.json", tile_doc)
-            rows.append(row)
+            return row
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            rows = list(pool.map(_encode_one, tiles))
         if not rows:
             return None
         return {"level": tier, "tileSize": tile_size, "tiles": rows}

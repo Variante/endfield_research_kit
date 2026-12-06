@@ -9514,3 +9514,43 @@ body.hide-update-highlights .reference-text.reference-text-changed {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(255, 225, 0, 0.45);
 }
+
+/* Map Boundaries & Out-of-Bounds Illegal Area Overlay (2D + 3D) */
+.mr-bounds-illegal-mask {
+  fill: rgba(220, 38, 38, 0.12);
+  pointer-events: none;
+}
+
+.mr-bounds-perimeter {
+  fill: none;
+  stroke: #f43f5e;
+  stroke-width: 2.2px;
+  stroke-dasharray: 8 5;
+  opacity: 0.92;
+}
+
+.mr-airwall-line {
+  fill: none;
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mr-airwall-line.is-permanent {
+  stroke: #ef4444;
+  stroke-dasharray: 6 3;
+}
+
+.mr-airwall-line.is-conditional {
+  stroke: #f59e0b;
+  stroke-dasharray: 4 4;
+}
+
+.mr-bounds-btn.is-on,
+.ms3d-bounds-btn.is-on {
+  background: #dc2626 !important;
+  border-color: #b91c1c !important;
+  color: #ffffff !important;
+  font-weight: 600;
+}
+

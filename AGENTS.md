@@ -24,8 +24,8 @@ scores; rerun the recipe's input checks to verify that it can still render.
 - Every commit created, amended, cherry-picked, or rebased by an agent must use
   `Variante <382086919@qq.com>` as its author. No other author name or email
   is allowed; do not rely on inherited Git configuration or preserved authors.
-- Claude and Codex may be credited with `Co-authored-by` trailers. No other
-  coauthors are allowed.
+- Claude, Codex, Antigravity, and Gemini may be credited with `Co-authored-by`
+  trailers. No other coauthors are allowed.
 - Before committing, verify the effective author identity. Before pushing,
   verify the author and coauthor trailers of every commit being pushed and
   correct any violations first.
@@ -58,6 +58,13 @@ Keep the active documentation hierarchy concise:
 - Network protocol work is out of scope for this repository. It is done in
   the separate `tools/endfield_network_viewer/` project, which keeps its own
   code, contracts and dossier; transfer network material there.
+- Before starting game-data, 3D scene/material, or map recovery work every time,
+  check whether the local `tools/endfield-kitchensink` checkout (when present)
+  has remote updates (`git -C tools/endfield-kitchensink fetch` and fast-forward
+  pull if clean) and inspect its latest binary-backed format, streaming,
+  foliage, terrain, and shader/material findings. Reuse verified algorithms and
+  layouts while keeping every claim strictly anchored to the installed game
+  binary and this repository's evidence boundaries.
 
 Fold durable observations, conclusions, and recovery status into the existing
 topic documents under `memory/`. Do not recreate one-file-per-investigation or

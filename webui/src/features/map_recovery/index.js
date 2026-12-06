@@ -53,8 +53,13 @@
 //   * NPC proxies with explicit npcProxyDialogAttachments expose their owning
 //     mission and quest ids as selectable phases; no order is derived from
 //     proxy ids, registration order or coordinates.
-//   * Selecting a mission keeps missionless level-world entities available
-//     through type/floor filters; compact maps enable every recovered type.
+//   * Selecting a named mission strictly isolates markers, quest routes, Story
+//     stops, 3D pins/NPCs, Map Index entries, and file lists to that mission
+//     (and its unnamed `<id>d<N>` runtime sub-stages); missionless persistent
+//     world entities are explored separately under `__world__` (World Free-Roam).
+//   * Missions with `MapConfig.sceneStateConditions` or `LevelScript` dynamic
+//     actions expose a scene progression timeline and drive conditional 3D
+//     `sceneStates` chunk overlays as Story walkthrough stops advance.
 //   * Enemy, device, scenery and travel markers use distinct glyphs; grenade
 //     towers keep their Factory/Combat/Model evidence. Enemy labels resolve
 //     through EnemyTemplateDisplayInfo plus localized text; reading points use
@@ -90,7 +95,7 @@
   const POINT_HEIGHT_SLICE_COUNT = 32;
   const MAP_ASSET_VERSION = "20261002-map-devices";
   const PAN_OVERHANG = 96; // px of surface a pan may run past the content edge
-  const MAP_RAIL_OFFSET = 72; // keep the map's visual centre clear of the left rail
+  const MAP_RAIL_OFFSET = 0; // .mr-map occupies its own center flex pane between rails
   const LABEL_ZOOM = 1.7; // minor entity labels stay hidden below this zoom
   const GEO_LABEL_ZOOM = 0.3; // keep one primary name per sibling at region view
   const GEO_LOCAL_ZOOM = 1.25; // reveal local place names after the map is readable
@@ -126,6 +131,24 @@
   const MAX_RAW_CHARS = 12000;
   const MAX_TOKENS = 400;
 
+  const FLY_SPEED_VALUES = ["0.5", "1", "2", "4", "0"];
+  const readStoredFlySpeed = () => {
+    try {
+      const v = typeof localStorage !== "undefined" ? localStorage.getItem("webui.map.flySpeed") : null;
+      return FLY_SPEED_VALUES.includes(v) ? v : "1";
+    } catch {
+      return "1";
+    }
+  };
+  const tourIntervalMsForSpeed = (spd) => {
+    const n = Number(spd);
+    if (spd === "0" || n === 0) return 950;
+    if (n <= 0.5) return 7600;
+    if (n >= 4) return 1300;
+    if (n >= 2) return 2400;
+    return 4400;
+  };
+
   const state = {
     index: null,
     map: null,
@@ -141,9 +164,19 @@
     layerOpacities: { minimap: 1, terrain: 1, elevation: 1, surface: 1, water: 1, points: 0.82 },
     showMinimap: true,
     showQuests: false,
-    showStoryFlow: new URL(location.href).searchParams.get("flow") === "1",
+    lens: (typeof location !== "undefined" && /[?&]flow=1(?:&|#|$)/.test(String(location.href || ""))) ? "flow" : "atlas",
+    mapPickerOpen: false,
+    mapSearch: "",
+    leftCollapsed: false,
+    rightCollapsed: false,
+    dirState: { tab: "stories", query: "", limit: 120, activeUid: "" },
+    showStoryFlow: typeof location !== "undefined" && /[?&]flow=1(?:&|#|$)/.test(String(location.href || "")),
     showFlowEnvelopes: true,
-    showFlowOrderEdges: true,
+    showFlowOrderEdges: false,
+    flySpeed: readStoredFlySpeed(),
+    showWorldItems: true,
+    showBounds: typeof location !== "undefined" && /[?&]bounds=(?:1|true)(?:&|#|$)/.test(String(location.href || "")),
+    propBoundaries: new Map(), // levelId -> { state, boundaries }
     storyOnly: false,
     mapMarkOnly: false,
     mission: "", // "" means every mission this level hosts
@@ -188,6 +221,11 @@
     loadRequest: 0,
     mapLoadRequest: 0,
     loadController: null,
+    flowModel: null,
+    flowNodes: [],
+    walkStepIndex: -1,
+    tourTimer: 0,
+    _sync3dResetCamera: false,
   };
 
   // The page re-renders its whole DOM on every filter change, so floating panel
@@ -201,7 +239,9 @@
   const root = () => document.querySelector("#map-app");
   const mapEl = () => root()?.querySelector(".mr-map");
   const svgEl = () => root()?.querySelector(".mr-canvas");
-  const esc = window.WebUI.escapeHtml;
+  const esc = (v) => (window.WebUI?.escapeHtml
+    ? window.WebUI.escapeHtml(v)
+    : String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;"));
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const isTerrainBytePreview = (underlay) => underlay?.status === "terrain_height_grid_diagnostic";
   const pointHeightMasks = () => state.modelBackgrounds
@@ -388,7 +428,9 @@
   // level's own table rows (LevelDescTable + per-language I18nTextTable),
   // keeping the id as the stable handle next to it.
   const escapeRegExp = (value) => String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const activeLevelsFor = (data) => [...new Set([...state.payloads.keys(), data?.levelId, state.selectedVariant, state.selected].filter(Boolean))];
+  const activeLevelsFor = (data) => (Array.isArray(data?.activeLevelIds) && data.activeLevelIds.length
+    ? data.activeLevelIds
+    : [...new Set([data?.levelId, state.selectedVariant, state.selected].filter(Boolean))]);
   const mergedMissionFacets = (data) => {
     const base = data?.facets?.missions || {};
     const flowMissions = window.WebUI?.mapStoryFlow?.missionsForLevels?.(activeLevelsFor(data)) || {};
@@ -410,9 +452,11 @@
       && !String(details[sub]?.name || "").trim()
     ));
   };
+  const WORLD_MISSION_ID = "__world__";
+  const isNamedMission = (missionId) => Boolean(missionId && missionId !== WORLD_MISSION_ID);
   const missionScopeIds = (data, missionId) => {
     const id = String(missionId || "").trim();
-    if (!id) return new Set();
+    if (!id || id === WORLD_MISSION_ID) return new Set();
     const facets = mergedMissionFacets(data);
     const exact = Object.keys(facets).find((key) => key.toLowerCase() === id.toLowerCase()) || id;
     return new Set([exact, ...unnamedSubMissions(data, exact)]);
@@ -452,16 +496,24 @@
     if (!nav) return;
     nav.querySelectorAll(".mr-map-group, .mr-map-empty").forEach((group) => group.remove());
     nav.insertAdjacentHTML("beforeend", mapTreeHtml());
-    nav.querySelectorAll("[data-map-id]").forEach((button) => button.addEventListener("click", () => { void switchMap(button.dataset.mapId); }));
+    nav.querySelectorAll("[data-map-id]").forEach((button) => button.addEventListener("click", () => {
+      state.mapPickerOpen = false;
+      void switchMap(button.dataset.mapId);
+    }));
   };
   const mapTreeHtml = () => {
     const sort = state.mapSort || "default";
+    const query = String(state.mapSearch || "").trim().toLowerCase();
     const compare = (a, b) => {
       if (sort === "stories") return (b.storyKeyCount || 0) - (a.storyKeyCount || 0);
       return String(sort === "name" ? mapTitle(a) : a.id).localeCompare(String(sort === "name" ? mapTitle(b) : b.id), undefined, { numeric: true });
     };
     const groups = new Map();
     for (const row of updateFacets().filter(state.index?.maps || []).sort(window.WebUI.sorting.comparator("map-sort", (a, b) => sort === "default" ? (state.index.maps.indexOf(a) - state.index.maps.indexOf(b)) : compare(a, b)))) {
+      if (query) {
+        const hay = `${mapTitle(row)} ${row.id} ${row.family || ""} ${(row.missions || []).join(" ")}`.toLowerCase();
+        if (!hay.includes(query)) continue;
+      }
       const family = row.family || "Other";
       if (!groups.has(family)) groups.set(family, []);
       groups.get(family).push(row);
@@ -541,23 +593,87 @@
     }).join("");
   };
 
-  // Missions use the same expandable-list shape as Story: select the mission
-  // from its summary, then inspect the files owned by that mission in place.
-  const missionSelectHtml = (data) => {
-    const details = data.missionDetails || {};
+  const sortedMissionsForMap = (data) => {
+    const details = data?.missionDetails || {};
     const activeLevels = activeLevelsFor(data);
     const flowMissions = window.WebUI?.mapStoryFlow?.missionsForLevels?.(activeLevels) || {};
     const facets = mergedMissionFacets(data);
-    const missions = Object.entries(facets).map(([id, counts]) => [id, {
-      ...counts,
-      ...(details[id] || {}),
-      name: details[id]?.name || flowMissions[id]?.name || "",
-    }]);
+    return Object.entries(facets)
+      .map(([id, counts]) => [id, {
+        ...counts,
+        ...(details[id] || {}),
+        stories: Math.max(Number(counts?.stories || 0), Number(flowMissions[id]?.placedSteps || 0)),
+        totalSteps: Number(flowMissions[id]?.totalSteps || counts?.stories || 0),
+        name: details[id]?.name || flowMissions[id]?.name || "",
+      }])
+      .sort((a, b) => {
+        const mainA = /^e\d+/i.test(a[0]) ? 2 : /^c\d+/i.test(a[0]) ? 1 : 0;
+        const mainB = /^e\d+/i.test(b[0]) ? 2 : /^c\d+/i.test(b[0]) ? 1 : 0;
+        const scoreA = (a[1].stories || 0) * 3 + (a[1].questPoints || 0) * 2 + (a[1].markers || 0);
+        const scoreB = (b[1].stories || 0) * 3 + (b[1].questPoints || 0) * 2 + (b[1].markers || 0);
+        return scoreB - scoreA || mainB - mainA || a[0].localeCompare(b[0], undefined, { numeric: true });
+      });
+  };
+
+  const pickPrimaryMission = (data) => {
+    const def = resolveMissionSelection(data, data?.defaultMission);
+    if (def) return def;
+    const list = sortedMissionsForMap(data);
+    if (list.length) return list[0][0];
+    return (data?.markers || []).length ? WORLD_MISSION_ID : "";
+  };
+
+  const countMissionlessMarkers = (data) =>
+    (data?.markers || []).filter(
+      (r) => !((r.missions && r.missions.length) || (r.missionContexts && r.missionContexts.length)),
+    ).length;
+
+  const missionQuickBarHtml = (data) => {
+    const missions = sortedMissionsForMap(data);
+    const worldCount = countMissionlessMarkers(data);
+    if (!missions.length && !worldCount) return "";
+    const scopeIds = missionScopeIds(data, state.mission);
+    const facets = mergedMissionFacets(data);
+    const hasExactSelected = !!(isNamedMission(state.mission) && facets[state.mission]);
+    const missionOpts = missions.map(([id, info]) => {
+      const selected = id === state.mission || (!hasExactSelected && scopeIds.has(id));
+      const countTxt = info.stories ? ` — ${info.stories}${t("countStories")}` : "";
+      return `<option value="${esc(id)}" ${selected ? "selected" : ""}>${esc(`${missionTitle(id, info, data)}${countTxt}`)}</option>`;
+    }).join("");
+    const worldOpt = worldCount
+      ? `<option value="${WORLD_MISSION_ID}" ${state.mission === WORLD_MISSION_ID ? "selected" : ""}>${esc(isZh() ? `🌍 世界常驻探索（无任务对象 · ${worldCount}）` : `🌍 World Free-Roam (Missionless · ${worldCount})`)}</option>`
+      : "";
+    const options = missions.length && worldOpt
+      ? `<optgroup label="${esc(isZh() ? "单任务视图（每次仅显示一个任务）" : "Single Mission (1 mission at a time)")}">${missionOpts}</optgroup><optgroup label="${esc(isZh() ? "无任务世界探索" : "Missionless Exploration")}">${worldOpt}</optgroup>`
+      : `${missionOpts}${worldOpt}`;
+    const worldToggleHtml = isNamedMission(state.mission) && worldCount > 0
+      ? `<label class="mr-world-items-toggle" title="${esc(isZh() ? "开启后在查看当前单任务的同时，保留地图上的全部宝箱、采集物、矿脉、机关、滑索与敌人（不混入其他任务的剧情与文件）" : "Show all persistent chests, gathering nodes, ore veins, devices, ziplines, and enemies alongside the active mission without mixing other missions' stories or files")}">
+          <input type="checkbox" data-map-world-items ${state.showWorldItems ? "checked" : ""}>
+          <span>📦 ${esc(isZh() ? `同屏显示场景物件与采集物 (${worldCount})` : `Show World Objects & Items (${worldCount})`)}</span>
+        </label>`
+      : "";
+    return `<div class="mr-rail-mission-row">
+      <span class="mr-rail-mission-label">${esc(isZh() ? "当前任务" : "Mission")}</span>
+      <select class="mr-mission-quick-select" data-map-mission-select aria-label="${esc(isZh() ? "选择当前显示的任务（每次仅显示一个任务）" : "Select active mission (one mission shown at a time)")}">${options}</select>
+    </div>${worldToggleHtml}`;
+  };
+
+  // Show strictly the active mission's files when a single mission is selected so
+  // unrelated missions' file inventories never clutter the map.
+  const missionSelectHtml = (data) => {
+    const activeLevels = activeLevelsFor(data);
+    const facets = mergedMissionFacets(data);
+    const missions = sortedMissionsForMap(data);
+    if (state.mission === WORLD_MISSION_ID) {
+      return `<p class="mr-note">${esc(isZh() ? "当前为「世界常驻探索」模式，仅显示不属于任何任务的常驻世界物件与文献。" : "World Free-Roam mode: showing only missionless persistent world entities and documents.")}</p>`;
+    }
     if (!missions.length) return `<p class="mr-note">${esc(t("missionNone"))}</p>`;
     const scopeIds = missionScopeIds(data, state.mission);
-    const hasExactSelected = !!(state.mission && facets[state.mission]);
-    const rows = missions
-      .sort((a, b) => (b[1].markers + b[1].questPoints + (b[1].stories || 0)) - (a[1].markers + a[1].questPoints + (a[1].stories || 0)) || a[0].localeCompare(b[0]))
+    const hasExactSelected = !!(isNamedMission(state.mission) && facets[state.mission]);
+    const visibleMissions = isNamedMission(state.mission) && scopeIds.size
+      ? missions.filter(([id]) => id === state.mission || scopeIds.has(id))
+      : missions;
+    const rows = visibleMissions
       .map(([id, counts]) => {
         const active = id === state.mission || (!hasExactSelected && scopeIds.has(id));
         const files = (counts.files || []).map((path) => `<li><a href="/${esc(path)}" target="_blank" rel="noreferrer" title="${esc(path)}">${esc(fileName(path))}</a>${storyLink(path)}</li>`).join("");
@@ -577,14 +693,22 @@
           <div class="mr-mission-files">${transitionButtons}<div class="mr-mission-file-list"><span>${esc(`${t("missionFiles")} (${counts.files?.length || 0})`)}</span>${files ? `<ul>${files}</ul>` : `<p>${esc(t("noFiles"))}</p>`}</div></div>
         </details>`;
       }).join("");
-    return `<div class="mr-mission-list"><button type="button" class="mr-mission-all${state.mission ? "" : " is-active"}" data-map-mission="">${esc(`${t("missionAll")} (${missions.length})`)}</button>${rows}</div>`;
+    return `<div class="mr-mission-list">${rows}</div>`;
   };
 
   // `?mission=<id>` from the Story page selects that mission once on the
   // linked map; later map switches use the map's own default mission.
   // When a parent mission owns zero direct points on a sub-stage map and one
   // unnamed `<id>d<N>` runtime stage owns the points, resolve directly to it.
-  let linkedMissionPending = new URL(location.href).searchParams.get("mission") || "";
+  const urlQueryParam = (name) => {
+    if (typeof location === "undefined" || !location?.href) return "";
+    if (typeof URL === "function") {
+      try { return new URL(location.href).searchParams.get(name) || ""; } catch { /* fallback */ }
+    }
+    const m = String(location.href).match(new RegExp(`[?&]${name}=([^&#]*)`));
+    return m ? decodeURIComponent(m[1]) : "";
+  };
+  let linkedMissionPending = urlQueryParam("mission");
   const resolveMissionSelection = (map, rawId) => {
     const id = String(rawId || "").trim();
     if (!id) return "";
@@ -693,6 +817,10 @@
   const nodeDisplayLabel = (node) => {
     if (node.type === "flow_stop") return String(node.labelText || node.label || node.id);
     if (node.type === "quest") return String(node.questId).replace("e0m0_", "");
+    const atlasName = window.WebUI?.mapAtlas?.locText?.(node.atlas?.displayLabel);
+    if (atlasName) {
+      return node.kind === "npc" && node.phaseLabel ? `${plainText(atlasName)} · ${node.phaseLabel}` : plainText(atlasName);
+    }
     if (isEnvironmentTalkNode(node)) return isZh() ? "\u73af\u5883\u5bf9\u8bdd" : "Environment dialogue";
     const interactive = node.interactive;
     if (interactive && ["device", "travel", "scenery"].includes(node.kind)) {
@@ -1716,44 +1844,201 @@
         : "");
   }
 
+  let activeVoiceAudio = null;
+  let activeVoiceBtn = null;
+  function playInlineVoice(src, btn) {
+    if (!src) return;
+    if (activeVoiceAudio && activeVoiceAudio.dataset?.src === src && !activeVoiceAudio.paused) {
+      activeVoiceAudio.pause();
+      if (activeVoiceBtn) activeVoiceBtn.classList.remove("is-playing");
+      return;
+    }
+    if (activeVoiceAudio) {
+      activeVoiceAudio.pause();
+      if (activeVoiceBtn) activeVoiceBtn.classList.remove("is-playing");
+    }
+    const audio = new Audio(src);
+    audio.dataset.src = src;
+    activeVoiceAudio = audio;
+    activeVoiceBtn = btn || null;
+    btn?.classList.add("is-playing");
+    audio.addEventListener("ended", () => {
+      if (activeVoiceBtn === btn) btn?.classList.remove("is-playing");
+    });
+    audio.addEventListener("error", () => {
+      if (activeVoiceBtn === btn) btn?.classList.remove("is-playing");
+    });
+    audio.play().catch(() => {
+      btn?.classList.remove("is-playing");
+    });
+  }
+
+  function defaultLevelStepIndex(steps) {
+    if (!steps || !steps.length) return -1;
+    const spatialIdx = steps.findIndex(
+      (s) => s && s.position && Number.isFinite(Number(s.position.x)) && Number.isFinite(Number(s.position.z)),
+    );
+    return spatialIdx >= 0 ? spatialIdx : 0;
+  }
+
+  function currentActiveStep() {
+    const steps = state.flowModel?.steps || [];
+    if (!steps.length) return null;
+    const idx = Number.isInteger(state.walkStepIndex) && state.walkStepIndex >= 0 && state.walkStepIndex < steps.length
+      ? state.walkStepIndex
+      : steps.findIndex(
+          (s) =>
+            (s.stopId && s.stopId === state.selectedId) ||
+            (!s.stopId && s.convHref && s.convHref === state.filePath),
+        );
+    const resolved = idx >= 0 ? idx : defaultLevelStepIndex(steps);
+    return resolved >= 0 ? steps[resolved] : null;
+  }
+
   function renderInspector() {
     const host = root();
     const head = host?.querySelector(".mr-inspector-head");
     const body = host?.querySelector(".mr-inspector-body");
     if (!head || !body) return;
     const node = targetNode();
-    const key = `${node?.id || ""}|${isZh() ? "zh" : "en"}`;
+    const activeStep = currentActiveStep();
+    const stateTagKey = (activeStep?.activeSceneStates || []).map((s) => s.name).join(",");
+    const key = `${node?.id || ""}|${state.mission || ""}|${stateTagKey}|${state.filePath || ""}|${isZh() ? "zh" : "en"}`;
     if (key === state.inspectorKey) {
       syncFileSelection();
       return;
     }
     state.inspectorKey = key;
+    const clearBtn = host?.querySelector("[data-inspector-clear]");
+    if (clearBtn) clearBtn.hidden = !state.selectedId && !state.filePath;
 
     if (!node) {
-      head.innerHTML = `<p class="mr-role">${esc(t("inspector"))}</p><h2>${esc(mapTitle(state.map || {}))} ${window.WebUI.updateBadges.html("map", state.selectedVariant || state.selected)}</h2>`;
-      body.innerHTML = `<p class="mr-placeholder">${esc(t("inspectorHint"))}</p>${mapFilesHtml()}<div class="mr-viewer-slot"></div>`;
+      const activeLevels = activeLevelsFor(state.map);
+      const namedMission = isNamedMission(state.mission);
+      const collectables = (!namedMission || state.showWorldItems)
+        ? (window.WebUI?.mapAtlas?.getSceneCollectables?.(activeLevels) || [])
+        : [];
+      const radioCard = window.WebUI?.mapStoryFlow?.radioTriggerCardHtml?.(null, activeStep) || "";
+      const collectablesHtml = collectables.length
+        ? `<section class="mr-rich-card mr-rich-items"><div class="mr-rich-head"><span class="mr-rich-kicker">${esc(isZh() ? "本图可收集要素" : "Scene Collectibles")}</span></div><div class="mr-item-chips">${collectables.map((it) => `<span class="mr-item-chip">${it.iconHref ? `<img src="${esc(it.iconHref)}" alt="" loading="lazy">` : ""}<span><b>${esc(window.WebUI.mapAtlas.locText(it.label))}</b></span></span>`).join("")}</div></section>`
+        : "";
+      let missionSummaryCard = "";
+      if (namedMission) {
+        const mInfo = state.map?.missionDetails?.[state.mission] || {};
+        const stRaw = (activeStep?.activeSceneStates || []).map((s) => s.name);
+        const stShown = window.WebUI?.mapStoryFlow?.primaryVisibleStateNames?.(stRaw) || stRaw;
+        const stBadges = stShown
+          .map((n) => `<span class="mr-trig-pill">⚡ ${esc(window.WebUI?.mapStoryFlow?.formatStateBadge?.(n) || n)}</span>`)
+          .join(" ");
+        missionSummaryCard = `<section class="mr-rich-card mr-rich-stories">
+          <div class="mr-rich-head">
+            <span class="mr-rich-kicker">${esc(isZh() ? "当前显示任务（单任务纯净视图）" : "Active Mission (Single-Mission View)")}</span>
+          </div>
+          <div class="mr-char-row"><b>${esc(missionTitle(state.mission, mInfo, state.map))}</b> ${stBadges}</div>
+        </section>`;
+      }
+      head.innerHTML = `<p class="mr-role">${esc(namedMission ? (isZh() ? "任务专属文件与阅读器" : "Mission Files & Reader") : (isZh() ? "地图总览与阅读器" : "Map Overview & Reader"))}</p><h2>${esc(mapTitle(state.map || {}))} ${window.WebUI.updateBadges.html("map", state.selectedVariant || state.selected)}</h2>`;
+      body.innerHTML = `${radioCard}<div class="mr-viewer-slot"></div>
+        ${missionSummaryCard}
+        ${collectablesHtml}
+        ${window.WebUI.updateBadges.panel("map", mapUpdateIds())}
+        <p class="mr-placeholder">${esc(t("inspectorHint"))}</p>
+        ${mapFilesHtml()}`;
       window.WebUI.updateBadges.mountFiles(body);
       bindFilePicks(body);
       renderViewer();
       return;
     }
 
-    head.innerHTML = `<p class="mr-role" style="color:${esc(kindColor(node))}">${esc(nodeRole(node))}${node.kind ? ` / ${esc(kindLabel(node.kind))}` : ""}</p>
-      <h2>${esc(nodeTitle(node))}</h2>`;
+    const iconHref = node.atlas?.iconHref || "";
+    const subTxt = window.WebUI?.mapAtlas?.locText?.(node.atlas?.subtitle) || "";
+    const p = node.position;
+    const coordsBadge = p ? `X ${Number(p.x).toFixed(1)}${p.y != null ? ` · Y ${Number(p.y).toFixed(1)}` : ""} · Z ${Number(p.z).toFixed(1)}` : "";
+    head.innerHTML = `<div class="mr-insp-node-top">
+        ${iconHref ? `<img class="mr-insp-node-icon" src="${esc(iconHref)}" alt="">` : `<span class="mr-insp-node-swatch" style="background:${esc(kindColor(node))}"></span>`}
+        <div class="mr-insp-node-titles">
+          <p class="mr-role" style="color:${esc(kindColor(node))}">${esc(nodeRole(node))}${node.kind ? ` · ${esc(kindLabel(node.kind))}` : ""}${state.selectedId === node.id ? ` · <b>${esc(isZh() ? "已固定" : "Pinned")}</b>` : ""}</p>
+          <h2>${esc(nodeTitle(node))}</h2>
+          ${subTxt || coordsBadge ? `<p class="mr-insp-sub">${esc([subTxt, coordsBadge].filter(Boolean).join(" · "))}</p>` : ""}
+        </div>
+      </div>`;
+
+    const richCards = window.WebUI?.mapAtlas?.inspectorCardsHtml?.(node, state.filePath) || "";
+    const radioCard = window.WebUI?.mapStoryFlow?.radioTriggerCardHtml?.(node, activeStep) || "";
     const nodeFiles = visibleFilePins(relatedFiles(node));
-    body.innerHTML = `<dl class="mr-fields">${fields(node).map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>
-      <h3 class="mr-section-title">${esc(`${t("relatedFiles")} (${nodeFiles.length})`)}</h3>
-      ${fileListHtml(nodeFiles)}
-      <div class="mr-viewer-slot"></div>`;
+    body.innerHTML = `${radioCard}${richCards}
+      <div class="mr-viewer-slot"></div>
+      <details class="mr-tech-details"${!richCards ? " open" : ""}>
+        <summary>${esc(isZh() ? `实体属性与源文件 (${nodeFiles.length})` : `Attributes & Source Files (${nodeFiles.length})`)}</summary>
+        <dl class="mr-fields">${fields(node).map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>
+        <h3 class="mr-section-title">${esc(`${t("relatedFiles")} (${nodeFiles.length})`)}</h3>
+        ${fileListHtml(nodeFiles)}
+      </details>`;
     window.WebUI.updateBadges.mountFiles(body);
     bindFilePicks(body);
     renderViewer();
   }
 
+  function missionScopedPins() {
+    const data = state.map;
+    if (!data) return [];
+    if (isNamedMission(state.mission)) {
+      const scopeIds = missionScopeIds(data, state.mission);
+      const pins = [];
+      const seen = new Set();
+      for (const s of state.flowModel?.steps || []) {
+        if (s.convPath && !seen.has(s.convPath)) {
+          seen.add(s.convPath);
+          pins.push({
+            path: s.convPath,
+            href: s.convHref,
+            relation: `story_${s.placementTier}`,
+            strength: "strong",
+            note: `#${s.step} · ${s.preview || s.title || s.key}`,
+          });
+        }
+      }
+      for (const mid of scopeIds) {
+        for (const path of data.missionDetails?.[mid]?.files || []) {
+          if (!path || seen.has(path)) continue;
+          seen.add(path);
+          const isStory = Boolean(storyRef(path));
+          pins.push({
+            path,
+            href: `/${String(path).replace(/^webui\//, "").replace(/^\/+/, "")}`,
+            relation: isStory ? "story_mission" : "mission_source",
+            strength: isStory ? "strong" : "weak",
+            note: mid,
+          });
+        }
+      }
+      return visibleFilePins(pins);
+    }
+    if (state.mission === WORLD_MISSION_ID) {
+      // Only missionless marker files, never mission-scoped files
+      const pins = [];
+      const seen = new Set();
+      for (const mk of data.markers || []) {
+        if ((mk.missions || []).length || (mk.missionContexts || []).length) continue;
+        for (const rf of mk.relatedFiles || []) {
+          if (rf?.path && !seen.has(rf.path)) {
+            seen.add(rf.path);
+            pins.push(rf);
+          }
+        }
+      }
+      return visibleFilePins(pins);
+    }
+    return visibleFilePins(data.relatedFiles || [], { mapWide: true });
+  }
+
   function mapFilesHtml() {
-    const pins = visibleFilePins(state.map?.relatedFiles || [], { mapWide: true });
+    const pins = missionScopedPins();
     if (!pins.length) return "";
-    return `<h3 class="mr-section-title">${esc(`${t("mapFiles")} (${pins.length})`)}</h3>${fileListHtml(pins, { mapWide: true })}`;
+    const heading = isNamedMission(state.mission)
+      ? `${t("missionFiles")} · ${state.mission} (${pins.length})`
+      : `${t("mapFiles")} (${pins.length})`;
+    return `<h3 class="mr-section-title">${esc(heading)}</h3>${fileListHtml(pins, { mapWide: !isNamedMission(state.mission) })}`;
   }
 
   function bindFilePicks(scope) {
@@ -1776,7 +2061,7 @@
       const stopId = btn.dataset.flowStepStop || "";
       const stepConv = btn.dataset.flowStepConv || btn.dataset.flowNonspatialConv || "";
       const active = state.filePath
-        ? stepConv === state.filePath
+        ? stepConv === state.filePath || `/${stepConv.replace(/^\/+/, "")}` === state.filePath
         : !!(stopId && stopId === state.selectedId);
       item.classList.toggle("is-active", active);
       if (active && !firstActive) firstActive = item;
@@ -1789,7 +2074,7 @@
       const active = button.dataset.mapFile === state.filePath
         && (button.dataset.mapFileFocus || "") === (state.fileFocus ? encodeURIComponent(fileFocusKey(state.fileFocus)) : "");
       button.setAttribute("aria-pressed", active ? "true" : "false");
-      button.closest(".mr-file")?.classList.toggle("is-active", active);
+      button.closest(".mr-file, .mr-story-card, .mr-doc-card, .mr-trig-act")?.classList.toggle("is-active", active);
     });
     syncFlowStepSelection();
   }
@@ -1798,6 +2083,10 @@
     state.filePath = toggle && fileSelected(href, focus) ? "" : href;
     state.filePathLabel = path || "";
     state.fileFocus = state.filePath ? focus : null;
+    if (state.filePath && state.rightCollapsed) {
+      state.rightCollapsed = false;
+      root()?.querySelector(".mr-shell")?.classList.remove("is-right-collapsed");
+    }
     syncFileSelection();
     renderViewer();
   }
@@ -1815,12 +2104,8 @@
     const label = state.filePathLabel || href;
     slot.innerHTML = `<section class="mr-viewer"><div class="mr-viewer-head"><b>${esc(fileName(label))}</b>${storyLink(label, t("openInStory"))}<span></span></div>
       <div class="mr-viewer-body"><p class="mr-viewer-state">${esc(t("loadingFile"))}</p></div></section>`;
-    // The pinned-file list can be long enough to push the viewer below the
-    // fold, so opening a file brings its content into view.
     slot.scrollIntoView({ block: "nearest" });
-    getFile(href).then((result) => {
-      // The reader can pick another file (or another node) while a fetch is in
-      // flight; only the still-current selection is allowed to paint.
+    getFile(href).then(async (result) => {
       if (!fileSelected(href, focus)) return;
       const current = host.querySelector(".mr-viewer-slot .mr-viewer");
       if (!current) return;
@@ -1839,7 +2124,12 @@
         return;
       }
       if (result.kind === "conv") {
-        target.innerHTML = convHtml(result.conv);
+        const audioInfo = await window.WebUI?.mapAtlas?.loadConvAudioMap?.(result.conv.key, "CN");
+        if (!fileSelected(href, focus)) return;
+        target.innerHTML = convHtml(result.conv, audioInfo);
+        target.querySelectorAll("[data-map-voice-src]").forEach((btn) => {
+          btn.addEventListener("click", () => playInlineVoice(btn.dataset.mapVoiceSrc, btn));
+        });
         return;
       }
       if (result.kind === "registry") {
@@ -1924,17 +2214,18 @@
     return `<p class="mr-viewer-state"><b>${esc(t("registryMatch"))}</b><br>${esc(source)}</p><pre class="mr-registry-code">${lines.map((line, index) => `<span class="mr-registry-line mr-registry-hit"><i>${index + 1}</i><mark>${esc(line)}</mark></span>`).join("")}</pre>`;
   }
 
-  function convHtml(conv) {
+  function convHtml(conv, audioInfo = null) {
     const lines = Array.isArray(conv.lines) ? conv.lines : [];
     const shown = lines.slice(0, MAX_DIALOG_LINES);
-    // `summary` is a list of {text} rows carrying authoring metadata (prefab
-    // path, tags, components), not story text, so it is kept collapsed under
-    // the scene title rather than presented as the scene's opening line.
     const notes = (Array.isArray(conv.summary) ? conv.summary : [])
       .map((row) => plainText(row && row.text))
       .filter(Boolean);
     const title = plainText(conv.title);
+    const sceneTracks = (audioInfo?.sceneAudio || [])
+      .map((a) => `<button type="button" class="mr-voice-btn mr-voice-scene" data-map-voice-src="${esc(a.src)}">▶ ${esc(a.id)}</button>`)
+      .join("");
     const head = (title ? `<p class="mr-dialog-summary">${esc(title)}</p>` : "")
+      + (sceneTracks ? `<div class="mr-dialog-tracks">${sceneTracks}</div>` : "")
       + (notes.length
         ? `<details class="mr-dialog-notes"><summary>${esc(`${t("sceneNotes")} (${notes.length})`)}</summary>${notes.map((note) => `<p>${esc(note)}</p>`).join("")}</details>`
         : "");
@@ -1943,7 +2234,11 @@
       const text = plainText(line.text);
       const hint = plainText(line.hint);
       if (!text && !hint) return "";
-      return `<div class="mr-dialog-line"><b>${esc(plainText(line.actor) || "-")}</b>`
+      const voiceSrc = audioInfo?.byLineId?.get(String(line.id || ""));
+      const voiceBtn = voiceSrc
+        ? `<button type="button" class="mr-voice-btn" data-map-voice-src="${esc(voiceSrc)}" title="${esc(isZh() ? "播放语音" : "Play voice")}">▶</button>`
+        : "";
+      return `<div class="mr-dialog-line"><div class="mr-dialog-speaker"><b>${esc(plainText(line.actor) || "-")}</b>${voiceBtn}</div>`
         + `<p>${esc(text)}${hint ? `<i>${esc(hint)}</i>` : ""}</p></div>`;
     }).join("");
     const more = lines.length > shown.length ? `<p class="mr-dialog-more">+${lines.length - shown.length} ${esc(t("moreLines"))}</p>` : "";
@@ -1967,6 +2262,13 @@
     state.filePath = "";
     state.filePathLabel = "";
     state.fileFocus = null;
+    if (next && state.rightCollapsed) {
+      state.rightCollapsed = false;
+      const shell = root()?.querySelector(".mr-shell");
+      shell?.classList.remove("is-right-collapsed");
+      root()?.querySelector(".mr-rail-expand--right")?.remove();
+      applyTransform();
+    }
     syncSelection();
     layoutLabelsSafely();
     renderInspector();
@@ -1976,13 +2278,39 @@
       renderViewer();
       return;
     }
+    const chosenNode = state.nodes.find((row) => row.id === next);
+    if (chosenNode?.plot) {
+      const keepScale = state.transform.scale;
+      animateTo(clamped({
+        scale: keepScale,
+        x: WIDTH / 2 + MAP_RAIL_OFFSET - keepScale * chosenNode.plot.x,
+        y: HEIGHT / 2 - keepScale * chosenNode.plot.y,
+      }));
+    }
+    if (chosenNode?.position) {
+      window.WebUI?.mapScene3d?.centerOnTarget?.({
+        id: chosenNode.id,
+        position: chosenNode.position,
+        closeUp: chosenNode.type !== "quest",
+      });
+    }
     // A story file is what the reader is usually after, so it wins the auto-open
     // even when a stronger placement file is listed above it.
-    const pins = visibleFilePins(relatedFiles(state.nodes.find((row) => row.id === next)));
-    const first = pins.find((pin) => pin.relation.startsWith("story"))
-      || pins.find((pin) => pin.strength !== "weak")
-      || pins[0];
-    if (first) openFile(first.href, first.path, first.focus || null, false);
+    const pins = visibleFilePins(relatedFiles(chosenNode));
+    const storyPin = pins.find((pin) => pin.relation.startsWith("story"));
+    if (storyPin) {
+      openFile(storyPin.href, storyPin.path, storyPin.focus || null, false);
+      return;
+    }
+    const atlasStory = chosenNode?.atlas?.stories?.[0];
+    const atlasConvKey = atlasStory?.key || atlasStory?.convKey || "";
+    if (atlasConvKey) {
+      const href = `/data/lang/CN/conv/${encodeURIComponent(atlasConvKey)}.json`;
+      openFile(href, `webui/data/lang/CN/conv/${atlasConvKey}.json`, null, false);
+      return;
+    }
+    const fallbackPin = pins.find((pin) => pin.strength !== "weak") || pins[0];
+    if (fallbackPin) openFile(fallbackPin.href, fallbackPin.path, fallbackPin.focus || null, false);
     else renderViewer();
   }
 
@@ -2187,8 +2515,22 @@
       || (row.missionContexts || []).some((id) => activeMissions.has(id))
     );
     const hasMissionScope = (row) => (row.missions || []).length || (row.missionContexts || []).length;
-    const inMission = (row) => !state.mission || matchesMission(row) || !hasMissionScope(row);
-    const questInMission = (row) => !state.mission || matchesMission(row);
+    const isWorldFreeRoam = state.mission === WORLD_MISSION_ID;
+    const missionSelected = isNamedMission(state.mission);
+    // Strict single-mission Story/File isolation: unrelated missions NEVER appear.
+    // When `state.showWorldItems` is enabled (default), missionless persistent world
+    // objects/items/chests/ores/devices/enemies are displayed alongside the active mission!
+    const isPersistentWorldProp = (row) => !hasMissionScope(row) && !["story", "trigger", "waypoint"].includes(row.kind);
+    const inMission = (row) => !state.mission
+      ? true
+      : isWorldFreeRoam
+        ? !hasMissionScope(row)
+        : (matchesMission(row) || (state.showWorldItems && isPersistentWorldProp(row)));
+    const questInMission = (row) => !state.mission
+      ? true
+      : isWorldFreeRoam
+        ? false
+        : matchesMission(row);
     const npcPhases = (row) => (row.missionPhases || []).filter((phase) => activeMissions.has(phase.missionId));
     const inNpcPhase = (row) => row.kind !== "npc" || !state.missionPhase
       || npcPhases(row).some((phase) => phase.questId === state.missionPhase);
@@ -2196,7 +2538,6 @@
       const ids = row.mapLayerIds || [];
       return ids.length ? ids.some((id) => state.mapLayers.has(id)) : true;
     };
-    const missionSelected = !!state.mission;
     const eligibleQuests = ((state.showQuests || missionSelected) ? (data.questPoints || []) : [])
       .filter(questInMission)
       .map((row) => ({ ...row, type: "quest", position: finitePosition(row.position) }))
@@ -2328,7 +2669,8 @@
     };
     const plot = (p) => ({ x: viewX + (p.x - minX) * fitScale, y: viewY + viewH - (p.z - minZ) * fitScale });
     const plotForLevel = (pos, levelId) => {
-      const mapInverted = !!(state.payloads.get(levelId)?.mapConfig?.needInverseXZ ?? (levelId === data.levelId && data.mapConfig?.needInverseXZ));
+      const targetId = levelId || data.levelId;
+      const mapInverted = !!(state.payloads.get(targetId)?.mapConfig?.needInverseXZ ?? (targetId === data.levelId && data.mapConfig?.needInverseXZ));
       return plot(oriented(pos, { mapInverted }));
     };
 
@@ -2345,6 +2687,8 @@
         labelOffset: { x: Math.round(pillW / 2 + 6), y: -4 },
       };
     });
+    state.flowModel = flowModel || null;
+    state.flowNodes = flowNodes;
 
     const baseNodes = [
       // A map now carries the quests of every mission that plays in the level,
@@ -2672,28 +3016,92 @@
       return geometry ? `<g class="mr-node mr-trigger-zone" data-node="${esc(node.id)}" data-kind="trigger" role="button" tabindex="0" aria-label="${title}"><title>${title}</title>${geometry}</g>` : "";
     }).join("");
 
+    const ropeSvg = (state.kinds.has("travel") && window.WebUI?.mapAtlas
+      ? window.WebUI.mapAtlas.getPolylines(activeLevels)
+      : []
+    ).map((pl) => {
+      if (!pl.from || !pl.to) return "";
+      const a = plotForLevel(pl.from, pl.levelId);
+      const b = plotForLevel(pl.to, pl.levelId);
+      return `<line class="mr-rope-link" x1="${a.x.toFixed(2)}" y1="${a.y.toFixed(2)}" x2="${b.x.toFixed(2)}" y2="${b.y.toFixed(2)}" vector-effect="non-scaling-stroke"><title>${esc(`Rope / Zipline (${pl.distanceMeters || "?"}m)`)}</title></line>`;
+    }).join("");
+
+    let boundsSvg = "";
+    if (state.showBounds) {
+      const boundParts = [];
+      for (const lid of activeLevels) {
+        let rec = state.propBoundaries.get(lid);
+        if (!rec) {
+          rec = { state: "pending", boundaries: null };
+          state.propBoundaries.set(lid, rec);
+          fetch(`data/map_recovery/prop3d/${encodeURIComponent(lid)}.json?v=20261202-propfix7`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((doc) => {
+              rec.boundaries = (doc && doc.boundaries) || null;
+              rec.state = "ready";
+              if (state.showBounds) scheduleRender();
+            })
+            .catch(() => { rec.state = "empty"; });
+        }
+        const lvlPayload = state.payloads.get(lid) || (lid === currentLevelId() ? data : null);
+        const wb = rec.boundaries?.worldBounds
+          || lvlPayload?.mapConfig?.worldBounds
+          || lvlPayload?.minimap?.worldBounds
+          || lvlPayload?.renderBackground?.worldBounds
+          || lvlPayload?.worldBounds;
+        if (wb && Number.isFinite(wb.minX) && Number.isFinite(wb.maxX) && Number.isFinite(wb.minZ) && Number.isFinite(wb.maxZ)) {
+          const p00 = plotForLevel({ x: wb.minX, z: wb.maxZ }, lid);
+          const p10 = plotForLevel({ x: wb.maxX, z: wb.maxZ }, lid);
+          const p11 = plotForLevel({ x: wb.maxX, z: wb.minZ }, lid);
+          const p01 = plotForLevel({ x: wb.minX, z: wb.minZ }, lid);
+          const innerRing = `M${p00.x.toFixed(2)},${p00.y.toFixed(2)} L${p10.x.toFixed(2)},${p10.y.toFixed(2)} L${p11.x.toFixed(2)},${p11.y.toFixed(2)} L${p01.x.toFixed(2)},${p01.y.toFixed(2)} Z`;
+          if (activeLevels.length === 1) {
+            boundParts.push(`<path class="mr-bounds-illegal-mask" fill-rule="evenodd" d="M-6000,-6000 H8000 V8000 H-6000 Z ${innerRing}"/>`);
+          }
+          boundParts.push(`<path class="mr-bounds-perimeter" d="${innerRing}" vector-effect="non-scaling-stroke"><title>${esc(isZh() ? `${lid} 地图外圈边界（外侧为非法区域） [${wb.minX}..${wb.maxX}, ${wb.minZ}..${wb.maxZ}]` : `${lid} World Bounds (exterior out-of-bounds)`)}</title></path>`);
+        }
+        for (const aw of rec.boundaries?.airWalls || []) {
+          const pts = aw.pts || [];
+          if (pts.length < 2) continue;
+          const dPts = pts.map((pt, idx) => {
+            const p = plotForLevel({ x: pt[0], z: pt[1] }, lid);
+            return `${idx === 0 ? "M" : "L"}${p.x.toFixed(2)},${p.y.toFixed(2)}`;
+          }).join(" ");
+          const cls = aw.defaultOn !== false ? "mr-airwall-line is-permanent" : "mr-airwall-line is-conditional";
+          const tip = isZh()
+            ? `空气墙 / 非法区边界 (${aw.defaultOn !== false ? "常驻开启" : "条件/剧情控制"}) · Group ${aw.id}${aw.radio ? ` · 遣返语音 ${aw.radio}` : ""}${aw.missions ? ` · 任务 ${aw.missions.join(", ")}` : ""}`
+            : `AirWall Boundary (${aw.defaultOn !== false ? "Default ON" : "Conditional"}) · Group ${aw.id}${aw.radio ? ` · Radio ${aw.radio}` : ""}`;
+          boundParts.push(`<path class="${cls}" d="${dPts}" vector-effect="non-scaling-stroke"><title>${esc(tip)}</title></path>`);
+        }
+      }
+      boundsSvg = boundParts.join("");
+    }
+
     const nodeSvg = baseNodes.map((node) => {
       const quest = node.type === "quest";
-      // A node reads as a story node when dialog is actually pinned to it, not
-      // when its structural kind happens to be `story`: on a full map most
-      // recovered dialog sits on NPC proxies, triggers and narrative anchors.
       const hasStory = quest ? false : (node.storyCount || 0) > 0;
+      const hasDoc = quest ? false : (node.atlas?.documents?.length || 0) > 0;
       const endpoint = quest && node.endpointRole;
       const endpointLabel = endpoint ? t(endpoint === "start" ? "missionStart" : "missionEnd") : "";
+      const spriteIcon = !quest && node.atlas?.iconHref ? node.atlas.iconHref : "";
       const icon = ["device", "travel"].includes(node.kind) && node.interactive?.icon;
-      const markerGlyph = icon
+      const markerGlyph = spriteIcon
+        ? `<circle class="mr-shape mr-icon-backing" r="10.5" fill="${esc(kindColor(node))}"/><image class="mr-pin-icon" href="${esc(spriteIcon)}" x="-8" y="-8" width="16" height="16"/>`
+        : icon
         ? `<rect class="mr-shape" x="-9" y="-9" width="18" height="18" rx="4" fill="${esc(kindColor(node))}"/>${deviceGlyph(icon)}`
-        : node.kind === "enemy"
-        ? `<path class="mr-shape" d="M0,-8 L8,0 L0,8 L-8,0 Z" fill="${esc(kindColor(node))}"/>`
-        : node.kind === "device"
-          ? `<rect class="mr-shape" x="-6.5" y="-6.5" width="13" height="13" rx="2" fill="${esc(kindColor(node))}"/>`
-          : node.kind === "script_target_candidate" || node.kind === "script_target"
-            ? `<circle class="mr-shape" r="7" fill="none" stroke="${esc(kindColor(node))}" stroke-width="2.5"/><path class="mr-shape" d="M-10,0 H10 M0,-10 V10" stroke="${esc(kindColor(node))}" stroke-width="2"/>`
-          : node.kind === "scenery"
-            ? `<path class="mr-shape" d="M-6,-3.5 L0,-7 L6,-3.5 L6,3.5 L0,7 L-6,3.5 Z" fill="${esc(kindColor(node))}"/>`
-            : node.kind === "travel"
-              ? `<path class="mr-shape" d="M0,-8 L7,6 L-7,6 Z" fill="${esc(kindColor(node))}"/>`
-              : `<circle class="mr-shape" r="${hasStory || node.kind === "story" ? 9 : 6}" fill="${esc(kindColor(node))}"/>`;
+        : hasDoc
+          ? `<rect class="mr-shape" x="-8" y="-9.5" width="16" height="19" rx="3" fill="${esc(kindColor(node))}"/><path class="mr-device-glyph" d="M-4,-4 H4 M-4,0 H4 M-4,4 H1"/>`
+          : node.kind === "enemy"
+          ? `<path class="mr-shape" d="M0,-8 L8,0 L0,8 L-8,0 Z" fill="${esc(kindColor(node))}"/>`
+          : node.kind === "device"
+            ? `<rect class="mr-shape" x="-6.5" y="-6.5" width="13" height="13" rx="2" fill="${esc(kindColor(node))}"/>`
+            : node.kind === "script_target_candidate" || node.kind === "script_target"
+              ? `<circle class="mr-shape" r="7" fill="none" stroke="${esc(kindColor(node))}" stroke-width="2.5"/><path class="mr-shape" d="M-10,0 H10 M0,-10 V10" stroke="${esc(kindColor(node))}" stroke-width="2"/>`
+            : node.kind === "scenery"
+              ? `<path class="mr-shape" d="M-6,-3.5 L0,-7 L6,-3.5 L6,3.5 L0,7 L-6,3.5 Z" fill="${esc(kindColor(node))}"/>`
+              : node.kind === "travel"
+                ? `<path class="mr-shape" d="M0,-8 L7,6 L-7,6 Z" fill="${esc(kindColor(node))}"/>`
+                : `<circle class="mr-shape" r="${hasStory || node.kind === "story" ? 9 : 6.5}" fill="${esc(kindColor(node))}"/>`;
       const shape = endpoint === "start"
         ? `<circle class="mr-endpoint-halo" r="11"/><circle class="mr-shape" r="7"/><path class="mr-endpoint-glyph" d="M-2.5,-4 L4,0 L-2.5,4 Z"/>`
         : endpoint === "end"
@@ -2701,7 +3109,7 @@
           : quest
             ? `<rect class="mr-shape" x="-5.5" y="-5.5" width="11" height="11"/>`
         : markerGlyph;
-      return `<g class="mr-node${quest ? " mr-quest" : " mr-marker"}${endpoint ? ` is-mission-${endpoint}` : ""}${hasStory || node.kind === "story" ? " is-story" : ""}" data-node="${esc(node.id)}" data-kind="${esc(node.kind || "quest")}" role="button" tabindex="0" aria-pressed="${node.id === state.selectedId ? "true" : "false"}" aria-label="${esc(accessibleName(node))}">`
+      return `<g class="mr-node${quest ? " mr-quest" : " mr-marker"}${endpoint ? ` is-mission-${endpoint}` : ""}${hasStory || node.kind === "story" ? " is-story" : ""}${hasDoc ? " is-doc" : ""}" data-node="${esc(node.id)}" data-kind="${esc(node.kind || "quest")}" role="button" tabindex="0" aria-pressed="${node.id === state.selectedId ? "true" : "false"}" aria-label="${esc(accessibleName(node))}">`
         + `<circle class="mr-hit" r="15" fill="none" pointer-events="all"/>${shape}`
         + (endpoint ? `<text class="mr-endpoint-label" x="0" y="-17">${esc(endpointLabel)}</text>` : "")
         + `<text class="mr-label" x="${node.labelOffset.x}" y="${node.labelOffset.y}">${esc(node.labelText)}</text></g>`;
@@ -2715,17 +3123,25 @@
     const flowEdgeSvg = flowActive
       ? window.WebUI.mapStoryFlow.renderEdgesSvg(flowModel, flowNodes, { plotForLevel, showOrderEdges: state.showFlowOrderEdges })
       : "";
+    const flowSteps = flowModel?.steps || [];
+    const curWalkIdx = Number.isInteger(state.walkStepIndex) && state.walkStepIndex >= 0 && state.walkStepIndex < flowSteps.length
+      ? state.walkStepIndex
+      : flowSteps.findIndex((s) => (s.stopId && s.stopId === state.selectedId) || (!s.stopId && s.convHref && s.convHref === state.filePath));
+    const curWalkStepNum = curWalkIdx >= 0 ? flowSteps[curWalkIdx].step : -1;
     const flowNodeSvg = flowActive
-      ? flowNodes.map((node) => window.WebUI.mapStoryFlow.renderStopNodeSvg(node, node.id === state.selectedId)).join("")
+      ? flowNodes.map((node) => window.WebUI.mapStoryFlow.renderStopNodeSvg(node, node.id === state.selectedId, curWalkStepNum)).join("")
       : "";
     const effectiveRouteSvg = flowActive && (flowModel?.questEdges || []).length ? "" : routeSvg;
     const flowPanelHtml = window.WebUI?.mapStoryFlow?.panelHtml(flowModel, {
-      enabled: state.showStoryFlow,
+      enabled: state.showStoryFlow && isNamedMission(state.mission),
       showEnvelopes: state.showFlowEnvelopes,
       showOrderEdges: state.showFlowOrderEdges,
       selectedNodeId: state.selectedId,
       activeFileHref: state.filePath,
-      hasMission: !!state.mission,
+      walkStepIndex: state.walkStepIndex,
+      hasMission: isNamedMission(state.mission),
+      tourPlaying: !!state.tourTimer,
+      flySpeed: state.flySpeed,
     }) || "";
 
     const layerControls = layerTreeHtml(data, markerRows);
@@ -2744,36 +3160,72 @@
         ${state.nodes.length === (data.questPoints || []).length + (data.markers || []).length
           ? ""
           : `<span class="mr-metric-active"><b>${state.nodes.length}</b>${esc(t("shownNodes"))}</span>`}
-        <span><b>${(data.questPoints || []).length}</b>${esc(t("questPoints"))}</span>
-        <span><b>${(data.markers || []).length}</b>${esc(t("entityMarkers"))}</span>
-        <span><b>${(data.markers || []).filter((row) => (row.storyCount || 0) > 0).length}</b>${esc(t("storyNodes"))}</span>
-        <span><b>${data.pinnedFileCount ?? 0}</b>${esc(t("pinnedFiles"))}</span>
+        <span><b>${questRows.length}</b>${esc(t("questPoints"))}</span>
+        <span><b>${markerRows.length}</b>${esc(t("entityMarkers"))}</span>
+        <span><b>${markerRows.filter((row) => (row.storyCount || 0) > 0).length}</b>${esc(t("storyNodes"))}</span>
+        <span><b>${isNamedMission(state.mission) ? missionScopedPins().length : (data.pinnedFileCount ?? 0)}</b>${esc(t("pinnedFiles"))}</span>
         <span><b>${data.npcCoverage?.exactProxyCount ?? 0}</b>${esc(t("exactNpcs"))}</span>
       </section>`;
+    const activeMissionScope = missionScopeIds(data, state.mission);
+    state.activeMissionScope = activeMissionScope;
+    const groupPills = window.WebUI?.mapAtlas?.groupPillsHtml?.(data, state) || "";
+    const directoryEntries = window.WebUI?.mapAtlas?.buildDirectoryEntries?.(data, activeLevels, activeMissionScope, state.mission) || [];
+    const missionCountTotal = Object.keys(mergedMissionFacets(data)).length;
+    const missionQuickBar = missionQuickBarHtml(data);
+    const activeMissionBadge = isNamedMission(state.mission)
+      ? `· <b>${esc(state.mission)}</b>`
+      : state.mission === WORLD_MISSION_ID
+        ? `· <b>${esc(isZh() ? "世界常驻" : "World")}</b>`
+        : `(${missionCountTotal})`;
     const objectFilters = `<section class="mr-object-filters" aria-label="${esc(t("objectFilters"))}">
-      <h2>${esc(t("objectFilters"))}</h2>
+      ${groupPills}
       <div class="mr-layer-actions">
+        <button type="button" data-map-layers="curated">${isZh() ? "精选图层" : "Curated"}</button>
         <button type="button" data-map-layers="all">${esc(t("layersAll"))}</button>
         <button type="button" data-map-layers="none">${esc(t("layersNone"))}</button>
         <button type="button" data-map-layers="facilities">${isZh() ? "设施与机关" : "Facilities"}</button>
-        <button type="button" data-map-layers="story">${esc(t("layersStory"))}</button>
-        <button type="button" data-map-story-flow-toggle aria-pressed="${state.showStoryFlow ? "true" : "false"}">${isZh() ? "剧情流程" : "Story flow"}</button>
+        <button type="button" data-map-layers="story" aria-pressed="${state.storyOnly}">${esc(t("layersStory"))}</button>
         ${(data.markers || []).some((row) => row.mapMark) ? `<button type="button" data-map-layers="marks" aria-pressed="${state.mapMarkOnly}">${esc(t("layersMapMarks"))}</button>` : ""}
       </div>
-      <p class="mr-note mr-layer-selection-hint">${esc(t("layerSelectionHint"))}</p>
-      <div class="mr-filter-summary" role="status"><span>${isZh() ? "已显示" : "Shown"} <b>${state.nodes.length}${floorHidden ? ` / ${state.nodes.length + floorHidden}` : ""}</b> ${isZh() ? "个点位" : "points"}</span>
+      <div class="mr-filter-summary" role="status"><span>${isZh() ? "画布已显示" : "Plotted"} <b>${state.nodes.length}${floorHidden ? ` / ${state.nodes.length + floorHidden}` : ""}</b> ${isZh() ? "个点位" : "points"}</span>
         ${floorHidden ? `<button type="button" data-map-matched-floors>${isZh() ? `${floorHidden} 个点位被楼层隐藏 · 显示所在楼层` : `${floorHidden} hidden by floor · Show their floors`}</button>` : ""}
       </div>
-      <input class="mr-type-search" type="search" data-map-type-search value="${esc(state.typeQuery)}" placeholder="${isZh() ? "查找类型，如：供电、开关…" : "Find a type: power, switch…"}" aria-label="${isZh() ? "查找设施与对象类型" : "Find facility and object types"}">
-      <p class="mr-type-count-hint">${isZh() ? "数量：已显示 / 总计。搜索仅筛选下方类型列表。" : "Counts: shown / total. Search filters the type list only."}</p>
-      <p class="mr-note mr-type-empty" hidden>${isZh() ? "没有匹配的类型" : "No matching types"}</p>
-      <div class="mr-layers">${(data.questPoints || []).length ? `<label class="mr-layer" style="--mr-chip:${QUEST_COLOR}"><input type="checkbox" data-map-quests ${state.showQuests ? "checked" : ""}><span class="mr-swatch" style="background:${QUEST_COLOR}"></span>${esc(kindLabel("quest"))}<span class="mr-layer-count">${questRows.length}/${data.questPoints.length}</span></label>` : ""}${layerControls}</div>
-      <p class="mr-floor-help">${esc(t("help"))}</p>
+      <details class="mr-fine-layers" ${state.typeQuery ? "open" : ""}>
+        <summary>${isZh() ? "按原始类型细分筛选" : "Fine-grained layer tree"}</summary>
+        <input class="mr-type-search" type="search" data-map-type-search value="${esc(state.typeQuery)}" placeholder="${isZh() ? "查找类型，如：供电、开关、宝箱…" : "Find a type: power, switch, chest…"}" aria-label="${isZh() ? "查找设施与对象类型" : "Find facility and object types"}">
+        <p class="mr-note mr-type-empty" hidden>${isZh() ? "没有匹配的类型" : "No matching types"}</p>
+        <div class="mr-layers">${(data.questPoints || []).length ? `<label class="mr-layer" style="--mr-chip:${QUEST_COLOR}"><input type="checkbox" data-map-quests ${state.showQuests ? "checked" : ""}><span class="mr-swatch" style="background:${QUEST_COLOR}"></span>${esc(kindLabel("quest"))}<span class="mr-layer-count">${questRows.length}/${data.questPoints.length}</span></label>` : ""}${layerControls}</div>
+      </details>
+      <details class="mr-atlas-missions" ${isNamedMission(state.mission) ? "open" : ""}>
+        <summary>${isZh() ? "当前任务关联文件" : "Active mission files"} ${activeMissionBadge}</summary>
+        ${missionControls}
+      </details>
     </section>`;
-    const unlinked = (data.unlinkedMissionFiles || []).filter((path) => String(path || "").trim()).sort((a, b) => a.localeCompare(b));
-    const unresolvedSlots = data.unresolvedTriggerSlots || { count: 0 };
-    const unplaced = data.unplacedStories || { count: 0 };
-    const unplacedActions = data.unplacedActionTargets || { count: 0 };
+    const allowedMissionFiles = isNamedMission(state.mission)
+      ? new Set([...activeMissionScope].flatMap((mid) => data.missionDetails?.[mid]?.files || []))
+      : null;
+    const unlinked = (data.unlinkedMissionFiles || [])
+      .filter((path) => String(path || "").trim() && (!allowedMissionFiles || allowedMissionFiles.has(path)))
+      .sort((a, b) => a.localeCompare(b));
+    const storyInActiveScope = (row) => {
+      if (!isNamedMission(state.mission)) return true;
+      if (row.missionId && activeMissionScope.has(row.missionId)) return true;
+      if ((row.missions || []).some((m) => activeMissionScope.has(m))) return true;
+      return [...activeMissionScope].some((m) => String(row.key || "").includes(`_${m}_`) || String(row.path || "").includes(`_${m}_`));
+    };
+    const rawUnresolved = data.unresolvedTriggerSlots || { count: 0 };
+    const filteredUnresolvedStories = (rawUnresolved.stories || []).filter(storyInActiveScope);
+    const unresolvedSlots = isNamedMission(state.mission)
+      ? { ...rawUnresolved, count: filteredUnresolvedStories.length, stories: filteredUnresolvedStories }
+      : rawUnresolved;
+    const rawUnplaced = data.unplacedStories || { count: 0 };
+    const filteredUnplacedStories = (rawUnplaced.stories || []).filter(storyInActiveScope);
+    const filteredReasonCounts = {};
+    for (const s of filteredUnplacedStories) filteredReasonCounts[s.reason] = (filteredReasonCounts[s.reason] || 0) + 1;
+    const unplaced = isNamedMission(state.mission)
+      ? { ...rawUnplaced, count: filteredUnplacedStories.length, reasonCounts: filteredReasonCounts, stories: filteredUnplacedStories }
+      : rawUnplaced;
+    const unplacedActions = isNamedMission(state.mission) ? { count: 0, targets: [] } : (data.unplacedActionTargets || { count: 0 });
     const mapMarkCoverage = data.mapMarkCoverage || {};
     const mapMarkEvidence = ["validated", "partial"].includes(mapMarkCoverage.status)
       ? `<details><summary>${esc(t("authoredMapMarks"))} (${Number(mapMarkCoverage.publishedMarksInLevel || 0)})</summary>
@@ -2823,13 +3275,69 @@
       </div>
       <span class="mr-tool-sep" aria-hidden="true"></span>` : "";
 
-    host.innerHTML = `<div class="mr-map" tabindex="0" role="group" aria-label="${esc(`${mapTitle(data)} - ${t("mapSurface")}`)}">
-        <svg class="mr-canvas" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="group" aria-label="${esc(mapTitle(data))}">${flowDefsSvg}<rect width="100%" height="100%" class="mr-map-bg"/><g class="mr-viewport">${backgroundImages}<g class="mr-location-labels">${locationLabelSvg}</g><g class="mr-routes">${effectiveRouteSvg}</g><g class="mr-story-flow-zones">${flowZoneSvg}</g><g class="mr-trigger-zones">${triggerZoneSvg}</g><g class="mr-story-flow-edges">${flowEdgeSvg}</g><g class="mr-nodes">${nodeSvg}</g><g class="mr-story-flow-nodes">${flowNodeSvg}</g><g class="mr-encounter-overlay"></g></g></svg>
+    const lensBodyHtml = state.lens === "flow"
+      ? `<div class="mr-lens-pane mr-lens-flow">${variantControls}${flowPanelHtml}<div class="mr-flow-mission-picker"><h3>${esc(isZh() ? "选择任务查看剧情动线" : "Choose a Mission")}</h3>${missionControls}</div></div>`
+      : state.lens === "directory"
+        ? `<div class="mr-lens-pane mr-lens-directory">${window.WebUI?.mapAtlas?.directoryHtml?.(directoryEntries, state.dirState) || ""}</div>`
+        : `<div class="mr-lens-pane mr-lens-atlas">${variantControls}${objectFilters}<p class="mr-floor-help">${esc(t("help"))}</p></div>`;
+
+    host.querySelectorAll(".mr-float").forEach((panel) => {
+      const key = panel.dataset.panel;
+      const body = panel.querySelector(".mr-float-body");
+      if (key && body) {
+        const flags = panelUi.get(key) || {};
+        flags.scrollTop = body.scrollTop;
+        panelUi.set(key, flags);
+      }
+    });
+
+    host.innerHTML = `<div class="mr-shell${state.leftCollapsed ? " is-left-collapsed" : ""}${state.rightCollapsed ? " is-right-collapsed" : ""}">
+      <aside class="mr-rail mr-float" data-panel="controls" aria-label="${esc(t("controls"))}">
+        <header class="mr-rail-head">
+          <div class="mr-rail-map-row">
+            <select id="map-select" class="mr-map-quick-select" aria-label="${esc(t("title"))}">${mapOptions()}</select>
+            <button type="button" class="mr-map-tree-btn${state.mapPickerOpen ? " is-open" : ""}" data-map-picker-toggle aria-expanded="${state.mapPickerOpen ? "true" : "false"}" title="${esc(isZh() ? "展开分类地图树与版本变化筛选" : "Toggle categorized map tree & update filters")}">${esc(isZh() ? "列表" : "Tree")}</button>
+            <button type="button" class="mr-rail-collapse-btn" data-rail-collapse="left" title="${esc(t("collapse"))}">◀</button>
+          </div>
+          ${missionQuickBar}
+          <div class="mr-map-picker-drawer"${state.mapPickerOpen ? "" : " hidden"}>
+            <div class="mr-map-picker-controls">
+              <input type="search" class="mr-map-tree-search" data-map-tree-search value="${esc(state.mapSearch)}" placeholder="${esc(isZh() ? "搜索地图名称 / ID / 任务…" : "Search map name / ID / mission…")}">
+              <select id="map-sort"><option value="default">${esc(isZh() ? "默认排序" : "Default order")}</option><option value="name">${esc(isZh() ? "名称" : "Name")}</option><option value="id">ID</option><option value="stories">${esc(isZh() ? "剧情数量" : "Story count")}</option></select>
+            </div>
+            ${window.WebUI.updateBadges.filterSection("map")}
+            <nav class="mr-map-column" aria-label="${esc(t("title"))}">${mapTreeHtml()}</nav>
+          </div>
+          <nav class="mr-lens-tabs" role="tablist" aria-label="${esc(isZh() ? "探索模式" : "Exploration lenses")}">
+            <button type="button" class="mr-lens-tab${state.lens === "atlas" ? " is-active" : ""}" data-map-lens="atlas" role="tab" aria-selected="${state.lens === "atlas"}">
+              <span>${esc(isZh() ? "全图探索" : "World Atlas")}</span>
+            </button>
+            <button type="button" class="mr-lens-tab${state.lens === "flow" ? " is-active" : ""}" data-map-lens="flow" role="tab" aria-selected="${state.lens === "flow"}">
+              <span>${esc(isZh() ? "剧情流程" : "Story Flow")}</span>
+              ${missionCountTotal ? `<small>${missionCountTotal}</small>` : ""}
+            </button>
+            <button type="button" class="mr-lens-tab${state.lens === "directory" ? " is-active" : ""}" data-map-lens="directory" role="tab" aria-selected="${state.lens === "directory"}">
+              <span>${esc(isZh() ? "本图检索" : "Map Index")}</span>
+              ${directoryEntries.length ? `<small>${directoryEntries.length}</small>` : ""}
+            </button>
+          </nav>
+        </header>
+        <div class="mr-rail-body mr-float-body">
+          ${lensBodyHtml}
+        </div>
+      </aside>
+
+      <div class="mr-map" tabindex="0" role="group" aria-label="${esc(`${mapTitle(data)} - ${t("mapSurface")}`)}">
+        ${state.leftCollapsed ? `<button type="button" class="mr-rail-expand mr-rail-expand--left" data-rail-expand="left">▶ ${esc(isZh() ? "导航与图层" : "Navigator")}</button>` : ""}
+        ${state.rightCollapsed ? `<button type="button" class="mr-rail-expand mr-rail-expand--right" data-rail-expand="right">${esc(isZh() ? "详情与阅读器" : "Inspector")} ◀</button>` : ""}
+        <svg class="mr-canvas" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="group" aria-label="${esc(mapTitle(data))}">${flowDefsSvg}<rect width="100%" height="100%" class="mr-map-bg"/><g class="mr-viewport">${backgroundImages}<g class="mr-map-boundaries">${boundsSvg}</g><g class="mr-location-labels">${locationLabelSvg}</g><g class="mr-ropes">${ropeSvg}</g><g class="mr-routes">${effectiveRouteSvg}</g><g class="mr-story-flow-zones">${flowZoneSvg}</g><g class="mr-trigger-zones">${triggerZoneSvg}</g><g class="mr-story-flow-edges">${flowEdgeSvg}</g><g class="mr-nodes">${nodeSvg}</g><g class="mr-story-flow-nodes">${flowNodeSvg}</g><g class="mr-encounter-overlay"></g></g></svg>
         <div class="mr-tip" hidden></div>
         <div class="mr-floor-tip" hidden></div>
         <div class="mr-coordinate-tip" hidden aria-hidden="true"></div>
         <div class="mr-tools" role="toolbar" aria-label="${esc(t("mapSurface"))}">
           ${regionScopeTools}
+          <button type="button" class="mr-bounds-btn${state.showBounds ? " is-on" : ""}" data-map-bounds aria-pressed="${state.showBounds ? "true" : "false"}" title="${esc(isZh() ? "显示/隐藏地图边界与空气墙（非法区域）" : "Show/hide map boundaries & out-of-bounds airWalls")}">${esc(isZh() ? "地图边界" : "Map Bounds")}</button>
+          <span class="mr-tool-sep" aria-hidden="true"></span>
           ${(modelLayerControls || heightControl) ? `<details class="mr-display-menu" ${state.displayMenuOpen ? "open" : ""}>
             <summary>${esc(t("modelLayers"))}</summary>
             <div class="mr-display-menu-popover">${modelLayerControls}${heightControl}</div>
@@ -2854,88 +3362,355 @@
         </div>
         ${state.nodes.length || bgRects.length || modelRects.length || state.locationLabels.length ? "" : `<p class="mr-empty">${esc(t("noNodes"))}</p>`}
       </div>
-      <aside class="mr-float mr-float--controls" data-panel="controls" aria-label="${esc(t("controls"))}">
-        <div class="mr-float-head" data-panel-drag>
-          <h2 class="mr-float-title">${esc(t("controls"))}</h2>
-          <button type="button" class="mr-float-toggle" data-panel-toggle aria-label="${esc(t("collapse"))}">–</button>
-        </div>
-        <div class="mr-float-body">
-          <div class="mr-browser-tree">
-            <nav class="mr-map-column" aria-label="${esc(t("title"))}"><select id="map-sort"><option value="default">${esc(isZh() ? "默认排序" : "Default order")}</option><option value="name">${esc(isZh() ? "名称" : "Name")}</option><option value="id">ID</option><option value="stories">${esc(isZh() ? "剧情数量" : "Story count")}</option></select>${window.WebUI.updateBadges.filterSection("map")}${mapTreeHtml()}</nav>
-            <section class="mr-task-column" aria-label="${esc(t("mission"))}"><h2>${esc(t("mission"))}</h2>${window.WebUI.updateBadges.html("map", mapUpdateIds())}${window.WebUI.updateBadges.panel("map", mapUpdateIds())}${variantControls}${flowPanelHtml}${missionControls}<div class="mr-task-map-status">${mapMetrics}${surfaceAccuracy}</div></section>
-            ${objectFilters}
-            <section class="mr-inspector-column" aria-label="${esc(t("inspector"))}">
-              <div class="mr-inspector-title-row"><h2>${esc(t("inspector"))}</h2><button class="locate-current-button" type="button" data-map-locate>${esc(window.WebUI.locateCurrent?.label() || "Locate current file")}</button></div>
-              <div class="mr-inspector-head"></div>
-              <div class="mr-inspector-body"></div>
-            </section>
+
+      <aside class="mr-drawer mr-float" data-panel="inspector" aria-label="${esc(t("inspector"))}">
+        <header class="mr-drawer-head">
+          <div class="mr-inspector-head"></div>
+          <div class="mr-drawer-actions">
+            <button type="button" class="mr-clear-pin-btn" data-inspector-clear hidden title="${esc(isZh() ? "取消固定选择" : "Clear pinned selection")}">✕</button>
+            <button class="locate-current-button" type="button" data-map-locate title="${esc(window.WebUI.locateCurrent?.label() || "Locate current file")}">${esc(isZh() ? "定位地图" : "Locate")}</button>
+            <button type="button" class="mr-rail-collapse-btn" data-rail-collapse="right" title="${esc(t("collapse"))}">▶</button>
           </div>
-          ${window.WebUI?.mapEncounters?.markup() || ""}
-          <div class="mr-technical-evidence">
-          <h2>${esc(t("evidence"))}</h2>
-           <p class="mr-note"><b>${state.backgrounds.length}</b> ${esc(surfaceLabel)}</p>
-          <p class="mr-note"><code>${esc(minimapBg.status || "unknown")}</code>${minimapBg.src
-            ? ` · ${t("minimapFrom")}: <b>${minimapBg.tileCount}</b> ${t("minimapTiles")} / ${t("minimapTier")} <b>${minimapBg.layer}</b>`
-            : ""}${esc(minimapBg.boundary || "")}</p>
-          <p class="mr-note"><code>${esc(bg.status || "unknown")}</code>${esc(renderBoundary)}</p>
-          ${sceneBlock}
-          ${bg.gridFit ? `<p class="mr-note">${esc(t("gridFit"))}: <b>${Math.round((bg.gridFit.coverage || 0) * 100)}%</b> ${esc(t("gridFitOf"))} ${bg.gridFit.samplePoints} ${esc(t("gridFitMarkers"))} — <code>origin ${bg.gridFit.originX}, ${bg.gridFit.originZ}</code> / <code>${bg.gridFit.baseCellSize}m</code></p>` : ""}
-          <p class="mr-note">${esc(data.npcCoverage?.boundary || "")}</p>
-          ${mapMarkEvidence}
-          ${unplaced.count
-            ? `<details><summary>${esc(`${t("unplacedStories")} (${unplaced.count})`)}</summary>
-                <p class="mr-note">${esc(unplaced.boundary || "")}</p>
-                ${Object.entries(unplaced.reasonCounts || {}).map(([reason, count]) => `
-                  <p class="mr-reason-head">${esc(t(`reason_${reason}`))} <b>${count}</b></p>
-                  <ul class="mr-file-list">${(unplaced.stories || []).filter((row) => row.reason === reason).map((row) => `<li><code>${esc(row.key)}</code> ${storyLink(row.path)}</li>`).join("")}</ul>`).join("")}
-              </details>`
-            : ""}
-          ${unresolvedSlots.count
-            ? `<details><summary>${esc(`${t("unplacedTriggers")} (${unresolvedSlots.count})`)}</summary>
-                <p class="mr-note">${esc(unresolvedSlots.boundary || "")}</p>
-                <ul class="mr-file-list">${(unresolvedSlots.stories || []).map((row) => `<li><code>${esc(row.key)}</code> ${esc((row.triggerSlotIds || []).join(", "))}</li>`).join("")}</ul>
-              </details>`
-            : ""}
-          ${unplacedActions.count
-            ? `<details><summary>${esc(`${t("unplacedActionTargets")} (${unplacedActions.count})`)}</summary>
-                <p class="mr-note">${esc(unplacedActions.boundary || "")}</p>
-                <ul class="mr-file-list">${(unplacedActions.targets || []).map((row) => {
-                  const source = String(row.sourceFile || "");
-                  const sourceLink = source
-                    ? `<a href="/${esc(source)}" target="_blank" rel="noreferrer">${esc(row.actionName || source)}</a>`
-                    : esc(row.actionName || "");
-                  return `<li><code>${esc(String(row.entityLogicId || ""))}</code> ${sourceLink} <small>${esc(row.fieldName || "")}</small></li>`;
-                }).join("")}</ul>
-              </details>`
-            : ""}
-          <details><summary>${esc(`${t("unlinkedFiles")} (${unlinked.length})`)}</summary>
-            ${unlinked.length
-              ? `<ul class="mr-file-list">${unlinked.map((path) => `<li><a href="/${esc(path)}" target="_blank" rel="noreferrer">${esc(path)}</a></li>`).join("")}</ul>`
-              : `<p class="mr-note">${esc(t("noFilesLinked"))}</p>`}
-          </details></div>
+        </header>
+        <div class="mr-drawer-body mr-float-body">
+          <div class="mr-inspector-body"></div>
+          <div class="mr-drawer-sections">
+            <div class="mr-task-map-status">${mapMetrics}${surfaceAccuracy}</div>
+            ${window.WebUI?.mapEncounters?.markup() || ""}
+            <details class="mr-technical-evidence">
+              <summary>${esc(t("evidence"))}</summary>
+              <p class="mr-note"><b>${state.backgrounds.length}</b> ${esc(surfaceLabel)}</p>
+              <p class="mr-note"><code>${esc(minimapBg.status || "unknown")}</code>${minimapBg.src
+                ? ` · ${t("minimapFrom")}: <b>${minimapBg.tileCount}</b> ${t("minimapTiles")} / ${t("minimapTier")} <b>${minimapBg.layer}</b>`
+                : ""}${esc(minimapBg.boundary || "")}</p>
+              <p class="mr-note"><code>${esc(bg.status || "unknown")}</code>${esc(renderBoundary)}</p>
+              ${sceneBlock}
+              ${bg.gridFit ? `<p class="mr-note">${esc(t("gridFit"))}: <b>${Math.round((bg.gridFit.coverage || 0) * 100)}%</b> ${esc(t("gridFitOf"))} ${bg.gridFit.samplePoints} ${esc(t("gridFitMarkers"))} — <code>origin ${bg.gridFit.originX}, ${bg.gridFit.originZ}</code> / <code>${bg.gridFit.baseCellSize}m</code></p>` : ""}
+              <p class="mr-note">${esc(data.npcCoverage?.boundary || "")}</p>
+              ${mapMarkEvidence}
+              ${unplaced.count
+                ? `<details><summary>${esc(`${t("unplacedStories")} (${unplaced.count})`)}</summary>
+                    <p class="mr-note">${esc(unplaced.boundary || "")}</p>
+                    ${Object.entries(unplaced.reasonCounts || {}).map(([reason, count]) => `
+                      <p class="mr-reason-head">${esc(t(`reason_${reason}`))} <b>${count}</b></p>
+                      <ul class="mr-file-list">${(unplaced.stories || []).filter((row) => row.reason === reason).map((row) => `<li><code>${esc(row.key)}</code> ${storyLink(row.path)}</li>`).join("")}</ul>`).join("")}
+                  </details>`
+                : ""}
+              ${unresolvedSlots.count
+                ? `<details><summary>${esc(`${t("unplacedTriggers")} (${unresolvedSlots.count})`)}</summary>
+                    <p class="mr-note">${esc(unresolvedSlots.boundary || "")}</p>
+                    <ul class="mr-file-list">${(unresolvedSlots.stories || []).map((row) => `<li><code>${esc(row.key)}</code> ${esc((row.triggerSlotIds || []).join(", "))}</li>`).join("")}</ul>
+                  </details>`
+                : ""}
+              ${unplacedActions.count
+                ? `<details><summary>${esc(`${t("unplacedActionTargets")} (${unplacedActions.count})`)}</summary>
+                    <p class="mr-note">${esc(unplacedActions.boundary || "")}</p>
+                    <ul class="mr-file-list">${(unplacedActions.targets || []).map((row) => {
+                      const source = String(row.sourceFile || "");
+                      const sourceLink = source
+                        ? `<a href="/${esc(source)}" target="_blank" rel="noreferrer">${esc(row.actionName || source)}</a>`
+                        : esc(row.actionName || "");
+                      return `<li><code>${esc(String(row.entityLogicId || ""))}</code> ${sourceLink} <small>${esc(row.fieldName || "")}</small></li>`;
+                    }).join("")}</ul>
+                  </details>`
+                : ""}
+              <details><summary>${esc(`${t("unlinkedFiles")} (${unlinked.length})`)}</summary>
+                ${unlinked.length
+                  ? `<ul class="mr-file-list">${unlinked.map((path) => `<li><a href="/${esc(path)}" target="_blank" rel="noreferrer">${esc(path)}</a></li>`).join("")}</ul>`
+                  : `<p class="mr-note">${esc(t("noFilesLinked"))}</p>`}
+              </details>
+            </details>
+          </div>
         </div>
       </aside>
-      `;
+    </div>`;
     bindMap(host, hiddenFloorIds);
     revealSelectedMap(host);
     host.querySelector("[data-map-locate]")?.addEventListener("click", () => {
-      const item = host.querySelector(".mr-map-item.is-active");
+      state.leftCollapsed = false;
+      state.mapPickerOpen = true;
+      render();
+      const item = root()?.querySelector(".mr-map-item.is-active");
       item?.closest("details")?.setAttribute("open", "");
-      revealSelectedMap(host);
+      revealSelectedMap(root());
       item?.focus({ preventScroll: true });
     });
     window.WebUI?.mapEncounters?.mount(host, selectEncounter);
     state.inspectorKey = "";
     renderInspector();
     applyTransform();
+    const reset3dCam = !!state._sync3dResetCamera;
+    state._sync3dResetCamera = false;
+    window.WebUI?.mapScene3d?.syncFromMap?.({
+      levelId: currentLevelId(),
+      missionId: state.mission || "",
+      resetCamera: reset3dCam,
+    });
+  }
+
+  function stopStoryTour() {
+    if (state.tourTimer) {
+      clearInterval(state.tourTimer);
+      state.tourTimer = 0;
+    }
+  }
+
+  function nodesByIdMap() {
+    const map = new Map();
+    for (const n of state.nodes || []) map.set(n.id, n);
+    return map;
+  }
+
+  function localTourStepIndices(steps) {
+    const curLevel = currentLevelId();
+    const nodesById = nodesByIdMap();
+    const out = [];
+    for (let i = 0; i < (steps || []).length; i += 1) {
+      const s = steps[i];
+      if (!s) continue;
+      if (s.placementTier === "cross_level") continue;
+      if (s.targetLevelId && curLevel && s.targetLevelId !== curLevel) continue;
+      const stopNode = s.stopId ? nodesById.get(s.stopId) : null;
+      if ((stopNode && stopNode.position) || s.directorCam) {
+        out.push(i);
+      }
+    }
+    return out;
+  }
+
+  function focus3dForStop(stopNode, step = null) {
+    if (step?.directorCam && (step.decorTransition || step.kind === "cutscene")) {
+      window.WebUI?.mapScene3d?.focusDirectorCam?.(step.directorCam);
+      return;
+    }
+    if (!stopNode?.position) {
+      if (step?.directorCam) window.WebUI?.mapScene3d?.focusDirectorCam?.(step.directorCam);
+      return;
+    }
+    const curPos = stopNode.position;
+    const dist2d = (a, b) => Math.hypot(Number(a.x) - Number(b.x), Number(a.z) - Number(b.z));
+    let prevPos = null;
+    let nextPos = null;
+    const steps = state.flowModel?.steps || [];
+    const nodesById = nodesByIdMap();
+    const curLevel = currentLevelId();
+    if (steps.length) {
+      let sIdx = step ? steps.indexOf(step) : -1;
+      if (sIdx < 0 && Number.isInteger(state.walkStepIndex) && steps[state.walkStepIndex]?.stopId === stopNode.id) {
+        sIdx = state.walkStepIndex;
+      }
+      if (sIdx < 0) sIdx = steps.findIndex((s) => s.stopId === stopNode.id);
+      if (sIdx >= 0) {
+        for (let i = sIdx - 1; i >= 0; i -= 1) {
+          const s = steps[i];
+          if (s.placementTier === "cross_level") continue;
+          if (s.targetLevelId && curLevel && s.targetLevelId !== curLevel) continue;
+          const n = s.stopId ? nodesById.get(s.stopId) : null;
+          if (n?.position && dist2d(n.position, curPos) > 1.5) { prevPos = n.position; break; }
+        }
+        for (let i = sIdx + 1; i < steps.length; i += 1) {
+          const s = steps[i];
+          if (s.placementTier === "cross_level") continue;
+          if (s.targetLevelId && curLevel && s.targetLevelId !== curLevel) continue;
+          const n = s.stopId ? nodesById.get(s.stopId) : null;
+          if (n?.position && dist2d(n.position, curPos) > 1.5) { nextPos = n.position; break; }
+        }
+      }
+    }
+    if (!prevPos && !nextPos) {
+      const fNodes = [...(state.flowNodes || [])]
+        .filter((n) => (!n.levelId || !curLevel || n.levelId === curLevel) && n.position)
+        .sort((a, b) => (a.stepStart ?? 0) - (b.stepStart ?? 0));
+      const idx = fNodes.findIndex((n) => n.id === stopNode.id);
+      for (let i = idx - 1; i >= 0; i -= 1) {
+        if (dist2d(fNodes[i].position, curPos) > 1.5) { prevPos = fNodes[i].position; break; }
+      }
+      for (let i = idx + 1; i < fNodes.length; i += 1) {
+        if (dist2d(fNodes[i].position, curPos) > 1.5) { nextPos = fNodes[i].position; break; }
+      }
+    }
+    window.WebUI?.mapScene3d?.focusStoryStep?.({
+      id: stopNode.id,
+      position: curPos,
+      prevPosition: prevPos,
+      nextPosition: nextPos,
+      triggerShape: stopNode.triggerShape || null,
+    });
+  }
+
+  function activateFlowStep(step) {
+    if (!step) return false;
+    if (state.rightCollapsed) {
+      state.rightCollapsed = false;
+      render();
+    }
+    if (step.stopId) {
+      state.selectedId = step.stopId;
+      state.filePath = "";
+      state.filePathLabel = "";
+      state.fileFocus = null;
+      syncSelection();
+      layoutLabelsSafely();
+      renderInspector();
+      if (step.convHref) openFile(step.convHref, step.convPath || "", null, false);
+      const stopNode = (state.nodes || []).find((row) => row.id === step.stopId);
+      if (stopNode) {
+        const nextScale = Math.max(state.transform.scale, 1.35);
+        animateTo(clamped({
+          scale: nextScale,
+          x: WIDTH / 2 + MAP_RAIL_OFFSET - nextScale * stopNode.plot.x,
+          y: HEIGHT / 2 - nextScale * stopNode.plot.y,
+        }));
+        focus3dForStop(stopNode, step);
+      } else if (step.directorCam) {
+        window.WebUI?.mapScene3d?.focusDirectorCam?.(step.directorCam);
+      }
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
+      return true;
+    }
+    if (step.placementTier === "cross_level" && step.targetLevelId) {
+      linkedMissionPending = state.mission || "";
+      void switchMap(step.targetLevelId);
+      return true;
+    }
+    if (step.convHref) {
+      state.selectedId = "";
+      syncSelection();
+      layoutLabelsSafely();
+      renderInspector();
+      openFile(step.convHref, step.convPath || "", null, false);
+      if (step.directorCam) window.WebUI?.mapScene3d?.focusDirectorCam?.(step.directorCam);
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
+      return true;
+    }
+    return false;
+  }
+
+  function syncProgressClasses(host, stepIdx) {
+    const steps = state.flowModel?.steps || [];
+    const stepObj = stepIdx >= 0 ? steps[stepIdx] : null;
+    const stepNum = stepObj ? stepObj.step : -1;
+    host?.querySelectorAll(".mr-flow-steps > .mr-flow-step").forEach((li, i) => {
+      li.classList.toggle("is-active", i === stepIdx);
+      li.classList.toggle("is-past", stepIdx >= 0 && i < stepIdx);
+      li.classList.toggle("is-upcoming", stepIdx >= 0 && i > stepIdx);
+    });
+    const timeline = state.flowModel?.sceneTimeline || [];
+    host?.querySelectorAll(".mr-scene-stage").forEach((btn, idx) => {
+      const stg = timeline[idx];
+      if (!stg) return;
+      const active = stepNum > 0 ? stepNum >= stg.stepStart && stepNum <= stg.stepEnd : idx === 0 && stg.isLocal;
+      btn.classList.toggle("is-active", active);
+    });
+    for (const fNode of state.flowNodes || []) {
+      if (!fNode.el) continue;
+      fNode.el.classList.toggle("is-past", stepNum > 0 && fNode.stepEnd < stepNum);
+      fNode.el.classList.toggle("is-current", stepNum > 0 && fNode.stepStart <= stepNum && stepNum <= fNode.stepEnd);
+      fNode.el.classList.toggle("is-upcoming", stepNum > 0 && fNode.stepStart > stepNum);
+    }
+  }
+
+  function stepMissionStory(delta = 1, opts = {}) {
+    const steps = state.flowModel?.steps || [];
+    if (!steps.length) return false;
+    let curIdx = Number.isInteger(state.walkStepIndex) && state.walkStepIndex >= 0 && state.walkStepIndex < steps.length
+      ? state.walkStepIndex
+      : steps.findIndex(
+          (s) =>
+            (s.stopId && s.stopId === state.selectedId) ||
+            (!s.stopId && s.convHref && s.convHref === state.filePath),
+        );
+    if (curIdx < 0) curIdx = defaultLevelStepIndex(steps);
+    let nextIdx;
+    const tourOnly = Boolean(opts.tourOnly);
+    const localIndices = tourOnly ? localTourStepIndices(steps) : null;
+    if (tourOnly && localIndices && localIndices.length) {
+      const posInLocal = localIndices.indexOf(curIdx);
+      if (delta === 0) {
+        nextIdx = (posInLocal >= 0 && posInLocal < localIndices.length - 1) ? localIndices[posInLocal] : localIndices[0];
+      } else if (posInLocal >= 0) {
+        const targetPos = Math.max(0, Math.min(localIndices.length - 1, posInLocal + delta));
+        nextIdx = localIndices[targetPos];
+      } else {
+        const after = localIndices.find((idx) => (delta > 0 ? idx > curIdx : idx < curIdx));
+        nextIdx = after !== undefined ? after : (delta >= 0 ? localIndices[0] : localIndices[localIndices.length - 1]);
+      }
+    } else {
+      nextIdx = curIdx < 0
+        ? (delta >= 0 ? 0 : steps.length - 1)
+        : Math.max(0, Math.min(steps.length - 1, curIdx + delta));
+    }
+    state.walkStepIndex = nextIdx;
+    const ok = activateFlowStep(steps[nextIdx]);
+    const host = root();
+    const statusEl = host?.querySelector(".mr-flow-walk-status");
+    if (statusEl && steps[nextIdx]) statusEl.textContent = `#${steps[nextIdx].step} / ${steps.length}`;
+    syncProgressClasses(host, nextIdx);
+    const activeRow = host?.querySelector(".mr-flow-step.is-active");
+    activeRow?.scrollIntoView?.({ block: "nearest" });
+    window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
+    const atTourEnd = localIndices && localIndices.length
+      ? nextIdx === localIndices[localIndices.length - 1]
+      : nextIdx >= steps.length - 1;
+    if (state.tourTimer && atTourEnd && delta > 0) {
+      stopStoryTour();
+      render();
+    }
+    return ok;
+  }
+
+  function setFlySpeed(rawVal) {
+    const v = String(rawVal ?? "1");
+    if (!FLY_SPEED_VALUES.includes(v)) return state.flySpeed;
+    state.flySpeed = v;
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem("webui.map.flySpeed", v);
+    } catch { /* ignore */ }
+    const sel = root()?.querySelector("[data-flow-fly-speed]");
+    if (sel && sel.value !== v) sel.value = v;
+    if (state.tourTimer) {
+      clearInterval(state.tourTimer);
+      state.tourTimer = setInterval(() => {
+        if (!state.flowModel?.steps?.length) {
+          stopStoryTour();
+          return;
+        }
+        stepMissionStory(1, { tourOnly: true });
+      }, tourIntervalMsForSpeed(state.flySpeed));
+    }
+    window.WebUI?.mapScene3d?.syncFlySpeed?.(v);
+    return state.flySpeed;
+  }
+
+  function getFlySpeed() {
+    return state.flySpeed || "1";
+  }
+
+  function toggleStoryTour() {
+    if (state.tourTimer) {
+      stopStoryTour();
+      render();
+      return false;
+    }
+    const steps = state.flowModel?.steps || [];
+    if (!steps.length) return false;
+    stepMissionStory(0, { tourOnly: true });
+    state.tourTimer = setInterval(() => {
+      if (!state.flowModel?.steps?.length) {
+        stopStoryTour();
+        return;
+      }
+      stepMissionStory(1, { tourOnly: true });
+    }, tourIntervalMsForSpeed(state.flySpeed));
+    render();
+    return true;
   }
 
   // ---------------------------------------------------------------- events
 
   function bindMap(host, hiddenFloorIds = []) {
+    // Keep the active single-mission selection intact when toggling world object layers!
     const clearExclusiveFilters = () => {
-      state.mission = "";
-      state.missionPhase = "";
       state.storyOnly = false;
       state.mapMarkOnly = false;
     };
@@ -2955,6 +3730,186 @@
       const empty = host.querySelector(".mr-type-empty");
       if (empty) empty.hidden = matches > 0;
     };
+    host.querySelector("[data-map-picker-toggle]")?.addEventListener("click", (event) => {
+      state.mapPickerOpen = !state.mapPickerOpen;
+      const btn = event.currentTarget;
+      btn.classList.toggle("is-open", state.mapPickerOpen);
+      btn.setAttribute("aria-expanded", state.mapPickerOpen ? "true" : "false");
+      const drawer = host.querySelector(".mr-map-picker-drawer");
+      if (drawer) drawer.hidden = !state.mapPickerOpen;
+      if (state.mapPickerOpen) revealSelectedMap(host);
+    });
+    host.querySelector("[data-map-tree-search]")?.addEventListener("input", (event) => {
+      state.mapSearch = event.currentTarget.value;
+      refreshMapTree();
+    });
+    host.querySelectorAll("[data-rail-collapse]").forEach((btn) => btn.addEventListener("click", () => {
+      if (btn.dataset.railCollapse === "left") state.leftCollapsed = true;
+      else if (btn.dataset.railCollapse === "right") state.rightCollapsed = true;
+      render();
+    }));
+    host.querySelectorAll("[data-rail-expand]").forEach((btn) => btn.addEventListener("click", () => {
+      if (btn.dataset.railExpand === "left") state.leftCollapsed = false;
+      else if (btn.dataset.railExpand === "right") state.rightCollapsed = false;
+      render();
+    }));
+    host.querySelector("[data-inspector-clear]")?.addEventListener("click", () => {
+      clearSelection();
+    });
+    host.querySelector("[data-map-mission-select]")?.addEventListener("change", (event) => {
+      const nextMission = event.currentTarget.value || "";
+      if (!nextMission || nextMission === state.mission) return;
+      stopStoryTour();
+      state.walkStepIndex = -1;
+      state.selectedId = "";
+      state.filePath = "";
+      state.mission = nextMission;
+      state.missionPhase = "";
+      state.mapMarkOnly = false;
+      state.showStoryFlow = isNamedMission(nextMission);
+      state.pendingFit = true;
+      state.pendingFitTarget = isNamedMission(nextMission) ? "nodes" : "map";
+      state._sync3dResetCamera = true;
+      render();
+    });
+    host.querySelectorAll("[data-map-lens]").forEach((btn) => btn.addEventListener("click", () => {
+      const nextLens = btn.dataset.mapLens || "atlas";
+      if (nextLens === state.lens) return;
+      state.lens = nextLens;
+      if (!state.mission) {
+        state.mission = pickPrimaryMission(state.map);
+      }
+      if (nextLens === "flow") {
+        state.showStoryFlow = true;
+        state.pendingFit = true;
+        state.pendingFitTarget = "nodes";
+      }
+      render();
+    }));
+    host.querySelectorAll("[data-atlas-group]").forEach((btn) => btn.addEventListener("click", () => {
+      clearExclusiveFilters();
+      window.WebUI?.mapAtlas?.toggleGroup?.(state.map, state, btn.dataset.atlasGroup);
+      scheduleRender();
+    }));
+    const bindDirectoryPane = (dirHost) => {
+      if (!dirHost || !window.WebUI?.mapAtlas?.buildDirectoryEntries) return;
+      const getEntries = () => {
+        const activeLevels = activeLevelsFor(state.map);
+        return window.WebUI.mapAtlas.buildDirectoryEntries(state.map, activeLevels, missionScopeIds(state.map, state.mission), state.mission);
+      };
+      const refreshDirectoryResultsOnly = () => {
+        const entries = getEntries();
+        const tmp = document.createElement("div");
+        tmp.innerHTML = window.WebUI.mapAtlas.directoryHtml(entries, state.dirState);
+        for (const sel of [".mr-dir-tabs", ".mr-dir-meta", ".mr-dir-list"]) {
+          const cur = dirHost.querySelector(sel);
+          const next = tmp.querySelector(sel);
+          if (cur && next) cur.replaceWith(next);
+        }
+        bindDirectoryActions();
+      };
+      const bindDirectoryActions = () => {
+        dirHost.querySelectorAll("[data-map-dir-tab]").forEach((btn) => btn.addEventListener("click", () => {
+          state.dirState.tab = btn.dataset.mapDirTab || "all";
+          state.dirState.limit = 120;
+          refreshDirectoryResultsOnly();
+        }));
+        dirHost.querySelector("[data-map-dir-more]")?.addEventListener("click", () => {
+          state.dirState.limit = (state.dirState.limit || 120) + 150;
+          refreshDirectoryResultsOnly();
+        });
+        dirHost.querySelectorAll("[data-dir-uid]").forEach((btn) => btn.addEventListener("click", () => {
+          const uid = btn.dataset.dirUid || "";
+          const nodeId = btn.dataset.dirNode || "";
+          const convHref = btn.dataset.dirConv || "";
+          state.dirState.activeUid = uid;
+          dirHost.querySelectorAll("[data-dir-uid]").forEach((el) => el.classList.toggle("is-active", el.dataset.dirUid === uid));
+          let needsRender = false;
+          if (state.rightCollapsed) {
+            state.rightCollapsed = false;
+            needsRender = true;
+          }
+          if (uid.startsWith("flowstep:") && nodeId) {
+            const parts = uid.split(":");
+            const missionId = parts[1] || "";
+            if (!state.showStoryFlow) { state.showStoryFlow = true; needsRender = true; }
+            if (missionId && state.mission !== missionId) { state.mission = missionId; needsRender = true; }
+          } else if (nodeId.startsWith("m:")) {
+            const existing = state.nodes.find((n) => n.id === nodeId);
+            if (!existing) {
+              const marker = (state.map?.markers || []).find((m) => (`m:${m.levelId || state.selected}:${m.identity}` === nodeId) || (`m:${m.identity}` === nodeId));
+              if (marker) {
+                state.kinds.add(marker.kind);
+                if (marker.subKind) state.subKinds.add(marker.subKind);
+                if (state.storyOnly && !(marker.storyCount > 0)) state.storyOnly = false;
+                if (state.mapMarkOnly && !marker.mapMark) state.mapMarkOnly = false;
+                if (state.mission && !(marker.missions || []).includes(state.mission)) state.mission = "";
+                if (state.mapLayers.size && Array.isArray(marker.mapLayerIds) && marker.mapLayerIds.length
+                    && !marker.mapLayerIds.some((lid) => state.mapLayers.has(String(lid)))) {
+                  state.mapLayers.add(String(marker.mapLayerIds[0]));
+                }
+                needsRender = true;
+              }
+            }
+          }
+          if (needsRender) render();
+          if (nodeId) {
+            state.selectedId = nodeId;
+            state.filePath = "";
+            state.filePathLabel = "";
+            state.fileFocus = null;
+            syncSelection();
+            layoutLabelsSafely();
+            renderInspector();
+            const target = state.nodes.find((n) => n.id === nodeId);
+            if (target?.plot) {
+              const keepScale = state.transform.scale;
+              animateTo(clamped({
+                scale: keepScale,
+                x: WIDTH / 2 - keepScale * target.plot.x,
+                y: HEIGHT / 2 - keepScale * target.plot.y,
+              }));
+            }
+            if (target?.position) {
+              window.WebUI?.mapScene3d?.centerOnTarget?.({
+                id: target.id,
+                position: target.position,
+                closeUp: target.type !== "quest",
+              });
+            }
+            if (convHref) {
+              openFile(convHref, convHref.replace(/^\//, "webui/"), null, false);
+            } else if (target) {
+              const pins = visibleFilePins(relatedFiles(target));
+              const storyPin = pins.find((p) => p.relation.startsWith("story"));
+              const atlasStory = target.atlas?.stories?.[0];
+              const atlasKey = atlasStory?.key || atlasStory?.convKey || "";
+              if (storyPin) openFile(storyPin.href, storyPin.path, storyPin.focus || null, false);
+              else if (atlasKey) openFile(`/data/lang/CN/conv/${encodeURIComponent(atlasKey)}.json`, `webui/data/lang/CN/conv/${atlasKey}.json`, null, false);
+              else {
+                const fb = pins.find((p) => p.strength !== "weak") || pins[0];
+                if (fb) openFile(fb.href, fb.path, fb.focus || null, false);
+                else renderViewer();
+              }
+            }
+          } else if (convHref) {
+            state.selectedId = "";
+            syncSelection();
+            layoutLabelsSafely();
+            renderInspector();
+            openFile(convHref, convHref.replace(/^\//, "webui/"), null, false);
+          }
+        }));
+      };
+      dirHost.querySelector("[data-map-dir-search]")?.addEventListener("input", (event) => {
+        state.dirState.query = event.currentTarget.value;
+        state.dirState.limit = 120;
+        refreshDirectoryResultsOnly();
+      });
+      bindDirectoryActions();
+    };
+    bindDirectoryPane(host.querySelector(".mr-lens-directory"));
+
     host.querySelector("[data-map-type-search]")?.addEventListener("input", (event) => {
       state.typeQuery = event.currentTarget.value;
       filterTypes();
@@ -3000,11 +3955,11 @@
       void switchMap(state.selected, state.selectedVariant);
     }));
     host.querySelectorAll("[data-map-mission]").forEach((button) => button.addEventListener("click", () => {
-      state.mission = button.dataset.mapMission || "";
+      const picked = button.dataset.mapMission || pickPrimaryMission(state.map);
+      state.mission = picked;
       state.missionPhase = "";
       state.mapMarkOnly = false;
-      // A selected mission always exposes its complete footprint, regardless
-      // of the ordinary marker and floor filters.
+      state.showStoryFlow = !!picked;
       state.pendingFit = true;
       state.pendingFitTarget = "nodes";
       render();
@@ -3027,6 +3982,16 @@
       state.showFlowOrderEdges = event.currentTarget.checked;
       render();
     });
+    host.querySelector("[data-flow-fly-speed]")?.addEventListener("change", (event) => {
+      setFlySpeed(event.currentTarget.value);
+    });
+    host.querySelector("[data-map-world-items]")?.addEventListener("change", (event) => {
+      state.showWorldItems = event.currentTarget.checked;
+      render();
+    });
+    host.querySelector("[data-map-bounds]")?.addEventListener("click", () => {
+      setShowBounds(!state.showBounds, true);
+    });
     host.querySelectorAll("[data-flow-portal-map]").forEach((portalEl) => {
       portalEl.addEventListener("pointerdown", (event) => event.stopPropagation());
       portalEl.addEventListener("click", (event) => {
@@ -3039,11 +4004,37 @@
         void switchMap(targetMap);
       });
     });
+    host.querySelectorAll("[data-flow-stage-step]").forEach((btn) => btn.addEventListener("click", () => {
+      stopStoryTour();
+      const idx = Number(btn.dataset.flowStageStep);
+      const steps = state.flowModel?.steps || [];
+      if (!Number.isInteger(idx) || idx < 0 || idx >= steps.length) return;
+      state.walkStepIndex = idx;
+      activateFlowStep(steps[idx]);
+      const statusEl = host.querySelector(".mr-flow-walk-status");
+      if (statusEl) statusEl.textContent = `#${steps[idx].step} / ${steps.length}`;
+      syncProgressClasses(host, idx);
+      host.querySelector(".mr-flow-step.is-active")?.scrollIntoView?.({ block: "nearest" });
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
+    }));
+    host.querySelectorAll("[data-flow-walk]").forEach((btn) => btn.addEventListener("click", () => {
+      const action = btn.dataset.flowWalk;
+      if (action === "prev") { stopStoryTour(); stepMissionStory(-1); }
+      else if (action === "next") { stopStoryTour(); stepMissionStory(1); }
+      else if (action === "tour") toggleStoryTour();
+    }));
     host.querySelectorAll("[data-flow-step-stop]").forEach((btn) => btn.addEventListener("click", () => {
+      stopStoryTour();
+      const idxAttr = Number(btn.dataset.flowStepIdx);
+      if (Number.isInteger(idxAttr) && idxAttr >= 0) state.walkStepIndex = idxAttr;
       const stopId = btn.dataset.flowStepStop || "";
       const convHref = btn.dataset.flowStepConv || "";
       const convPath = btn.dataset.flowStepPath || "";
       if (!stopId) return;
+      if (state.rightCollapsed) {
+        state.rightCollapsed = false;
+        render();
+      }
       state.selectedId = stopId;
       state.filePath = "";
       state.filePathLabel = "";
@@ -3053,6 +4044,8 @@
       renderInspector();
       if (convHref) openFile(convHref, convPath, null, false);
       const stopNode = state.nodes.find((row) => row.id === stopId);
+      const steps = state.flowModel?.steps || [];
+      const curStepObj = Number.isInteger(idxAttr) && idxAttr >= 0 && idxAttr < steps.length ? steps[idxAttr] : null;
       if (stopNode) {
         const nextScale = Math.max(state.transform.scale, 1.35);
         animateTo(clamped({
@@ -3060,9 +4053,19 @@
           x: WIDTH / 2 + MAP_RAIL_OFFSET - nextScale * stopNode.plot.x,
           y: HEIGHT / 2 - nextScale * stopNode.plot.y,
         }));
+        focus3dForStop(stopNode, curStepObj);
       }
+      if (curStepObj) {
+        const statusEl = host.querySelector(".mr-flow-walk-status");
+        if (statusEl) statusEl.textContent = `#${curStepObj.step} / ${steps.length}`;
+        syncProgressClasses(host, idxAttr);
+      }
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
     }));
     host.querySelectorAll("[data-flow-nonspatial-conv]").forEach((btn) => btn.addEventListener("click", () => {
+      stopStoryTour();
+      const idxAttr = Number(btn.dataset.flowStepIdx);
+      if (Number.isInteger(idxAttr) && idxAttr >= 0) state.walkStepIndex = idxAttr;
       const convHref = btn.dataset.flowNonspatialConv || "";
       const convPath = btn.dataset.flowNonspatialPath || "";
       if (!convHref) return;
@@ -3071,6 +4074,13 @@
       layoutLabelsSafely();
       renderInspector();
       openFile(convHref, convPath, null, false);
+      const steps = state.flowModel?.steps || [];
+      if (Number.isInteger(idxAttr) && idxAttr >= 0 && idxAttr < steps.length) {
+        const statusEl = host.querySelector(".mr-flow-walk-status");
+        if (statusEl) statusEl.textContent = `#${steps[idxAttr].step} / ${steps.length}`;
+        syncProgressClasses(host, idxAttr);
+      }
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
     }));
     host.querySelectorAll("[data-map-kind]").forEach((input) => {
       const kind = input.dataset.mapKind;
@@ -3156,6 +4166,15 @@
     });
     host.querySelectorAll("[data-map-layers]").forEach((button) => button.addEventListener("click", () => {
       const mode = button.dataset.mapLayers;
+      if (mode === "curated" && window.WebUI?.mapAtlas?.curatedDefaultSelection) {
+        clearExclusiveFilters();
+        const curated = window.WebUI.mapAtlas.curatedDefaultSelection(state.map);
+        state.kinds = curated.kinds;
+        state.subKinds = curated.subKinds;
+        state.showQuests = curated.showQuests;
+        render();
+        return;
+      }
       const kinds = state.map?.facets?.kinds || {};
       const markKinds = new Set((state.map?.markers || []).filter((row) => row.mapMark).map((row) => row.kind));
       const keep = ([kind, info]) => (mode === "all" ? true : mode === "facilities" ? ["device", "travel"].includes(kind) : mode === "story" ? info.storyCount > 0 : mode === "marks" ? markKinds.has(kind) : false);
@@ -3567,12 +4586,16 @@
       row,
     ])).values()];
     state.layerBackgrounds = layerBackgrounds;
+    const hydratedMarkers = window.WebUI?.mapAtlas?.hydrateMarkers
+      ? window.WebUI.mapAtlas.hydrateMarkers(markers, selectedId)
+      : markers;
     return {
       ...selected,
+      activeLevelIds: members.map((member) => member.id),
       mapLayers,
       locationLabels: [...locationLabels.values()],
       questPoints,
-      markers,
+      markers: hydratedMarkers,
       facets: { kinds, missions },
       missionDetails: Object.fromEntries(Object.entries(missionDetails).map(([missionId, detail]) => [missionId, {
         ...(missions[missionId] || { markers: 0, questPoints: 0, stories: 0 }),
@@ -3652,6 +4675,7 @@
     await Promise.all([
       window.WebUI?.mapEncounters?.load(memberIds),
       window.WebUI?.mapStoryFlow?.load(memberIds),
+      window.WebUI?.mapAtlas?.load?.(memberIds),
     ]);
     if (request !== state.mapLoadRequest) return false;
     // A few regions at most should stay resident; the rest are re-fetchable.
@@ -3670,18 +4694,22 @@
         if (cached !== selectedRow.id && regionKey(cached) === key) state.payloads.delete(cached);
       }
     }
-    // Start as a geographic map. A region can contain thousands of entities
-    // and quest points; the explicit layer controls opt those overlays in.
-    // Start with recovered geography only. Streaming instances are now drawn
-    // as static geometry in the background; their optional evidence nodes no
-    // longer need to cover that render with hundreds of location dots.
-    const markerCount = Object.values(state.map.facets?.kinds || {})
-      .reduce((sum, row) => sum + Number(row.count || 0), 0);
-    state.kinds = markerCount <= 250
-      ? new Set(Object.keys(state.map.facets?.kinds || {}).filter((kind) => !DEFAULT_HIDDEN_KINDS.has(kind)))
-      : new Set();
-    state.subKinds = allSubKinds(state.map);
-    state.showQuests = false;
+    if (window.WebUI?.mapAtlas?.curatedDefaultSelection) {
+      const curated = window.WebUI.mapAtlas.curatedDefaultSelection(state.map);
+      state.kinds = curated.kinds;
+      state.subKinds = curated.subKinds;
+      state.showQuests = curated.showQuests;
+    } else {
+      const markerCount = Object.values(state.map.facets?.kinds || {})
+        .reduce((sum, row) => sum + Number(row.count || 0), 0);
+      state.kinds = markerCount <= 250
+        ? new Set(Object.keys(state.map.facets?.kinds || {}).filter((kind) => !DEFAULT_HIDDEN_KINDS.has(kind)))
+        : new Set();
+      state.subKinds = allSubKinds(state.map);
+      state.showQuests = false;
+    }
+    state.dirState.activeUid = "";
+    state.dirState.limit = 120;
     // Multi-floor maps must not begin as a stack of every transparent tier.
     // Start on one authored floor and let the reader opt into comparisons.
     // Prefer the selected sub-map's first authored tier even though region
@@ -3704,12 +4732,17 @@
     state.storyOnly = false;
     state.mapMarkOnly = false;
     const linkedMission = consumeLinkedMission(state.map);
-    state.mission = linkedMission || state.map.defaultMission || (state.showStoryFlow ? (Object.keys(mergedMissionFacets(state.map))[0] || "") : "");
+    stopStoryTour();
+    const initialStepParam = !state._consumedUrlStep ? Number(urlQueryParam("step")) : 0;
+    state._consumedUrlStep = true;
+    state.walkStepIndex = Number.isInteger(initialStepParam) && initialStepParam >= 1 ? initialStepParam - 1 : -1;
+    state.mission = linkedMission || pickPrimaryMission(state.map);
+    state.showStoryFlow = !!state.mission;
     state.missionPhase = "";
     state.transform = { x: 0, y: 0, scale: 1 };
     state.pendingFit = true;
-    state.pendingFitTarget = "map";
-    if (linkedMission || (state.showStoryFlow && state.mission)) state.pendingFitTarget = "nodes";
+    state.pendingFitTarget = linkedMission ? "nodes" : "map";
+    state._sync3dResetCamera = true;
     state.selectedId = "";
     state.previewId = "";
     state.filePath = "";
@@ -3781,9 +4814,9 @@
       // `?map=<id>` (a map or variant id) opens that map once, for links from
       // other pages; later navigation keeps the user's own selection.
       if (!state.selected) {
-        linkedMissionPending ||= new URL(location.href).searchParams.get("mission") || "";
+        linkedMissionPending ||= urlQueryParam("mission");
       }
-      const linked = state.selected ? "" : new URL(location.href).searchParams.get("map") || "";
+      const linked = state.selected ? "" : (urlQueryParam("map") || urlQueryParam("scene3d"));
       const initialId = state.selected || linked || state.index.defaultMap;
       const loaded = await loadMap(initialId, { includeRegion: state.regionScope === "all" && stitchOnInitialOpen(initialId) });
       if (request !== state.loadRequest) return null;
@@ -3834,6 +4867,210 @@
     if (typeof ResizeObserver === "function") state.observer = new ResizeObserver(resync);
   }
 
+  const currentLevelId = () => state.selectedVariant || state.selected || "";
+  const currentMissionId = () => state.mission || "";
+  const currentMissionScope = () => missionScopeIds(state.map, state.mission);
+  const currentActiveSceneStates = () => currentActiveStep()?.activeSceneStates || [];
+  const active3dPins = (sceneOrLevelId) => {
+    if (!state.map) return [];
+    const curLevel = currentLevelId();
+    if (sceneOrLevelId && curLevel && sceneOrLevelId !== curLevel) return [];
+    const mapMissions = Array.isArray(state.map.missions) ? state.map.missions : [];
+    const missionMismatch = Boolean(
+      state.mission && state.mission !== WORLD_MISSION_ID && mapMissions.length && !mapMissions.includes(state.mission),
+    );
+    const out = [];
+    for (const node of state.nodes || []) {
+      const nodeLvl = node.levelId || state.map.levelId;
+      if (curLevel && nodeLvl && nodeLvl !== curLevel) continue;
+      if (missionMismatch && (node.type === "flow_stop" || node.type === "quest")) continue;
+      const p = node.position;
+      if (!p || !Number.isFinite(Number(p.x)) || !Number.isFinite(Number(p.z))) continue;
+      if (node.type === "flow_stop" || node.type === "quest" || (node.storyCount || 0) > 0 || node.atlas?.documents?.length) {
+        const firstStory = node.stories?.[0] || node.atlas?.stories?.[0] || null;
+        out.push({
+          id: node.id,
+          type: node.type,
+          badge: node.type === "flow_stop" ? `#${node.badgeText}` : node.type === "quest" ? "Q" : (node.atlas?.documents?.length ? "DOC" : "★"),
+          title: nodeTitle(node),
+          preview: firstStory?.preview || node.objective || "",
+          storyHref: firstStory?.storyHref || "",
+          convHref: firstStory?.convHref || "",
+          convPath: firstStory?.convPath || "",
+          x: Number(p.x),
+          y: Number.isFinite(Number(p.y)) ? Number(p.y) : null,
+          z: Number(p.z),
+          missionId: state.mission || "",
+          selected: node.id === state.selectedId,
+        });
+      }
+    }
+    return out;
+  };
+
+  const active3dStoryOverlay = () => {
+    if (!state.map) return null;
+    const curLevel = currentLevelId();
+    const mapMissions = Array.isArray(state.map.missions) ? state.map.missions : [];
+    if (state.mission && state.mission !== WORLD_MISSION_ID && mapMissions.length && !mapMissions.includes(state.mission)) {
+      return null;
+    }
+    const wb = state.map.mapConfig?.worldBounds || state.map.minimap?.worldBounds || null;
+    const steps = state.flowModel?.steps || [];
+    const curStepIdx = Number.isInteger(state.walkStepIndex) && state.walkStepIndex >= 0 && state.walkStepIndex < steps.length
+      ? state.walkStepIndex
+      : steps.findIndex(
+          (s) =>
+            (s.stopId && s.stopId === state.selectedId) ||
+            (!s.stopId && s.convHref && s.convHref === state.filePath),
+        );
+    const resolvedIdx = curStepIdx >= 0 ? curStepIdx : defaultLevelStepIndex(steps);
+    const activeStep = resolvedIdx >= 0 ? steps[resolvedIdx] : null;
+    const activeStepNum = activeStep?.step || -1;
+    const fNodes = (state.flowNodes || []).filter((n) => !n.levelId || n.levelId === curLevel);
+    const stops = fNodes
+      .filter((n) => n.position && Number.isFinite(Number(n.position.x)) && Number.isFinite(Number(n.position.z)))
+      .map((n) => ({
+        id: n.id,
+        badge: `#${n.badgeText}`,
+        title: n.label || n.labelText || "",
+        x: Number(n.position.x),
+        y: Number.isFinite(Number(n.position.y)) ? Number(n.position.y) : null,
+        z: Number(n.position.z),
+        bestTier: n.bestTier || "exact",
+        triggerShape: n.triggerShape || null,
+        stepStart: Number(n.stepStart || 0),
+        stepEnd: Number(n.stepEnd || 0),
+        progState:
+          activeStepNum > 0
+            ? (n.stepEnd || 0) < activeStepNum
+              ? "past"
+              : (n.stepStart || 0) <= activeStepNum && activeStepNum <= (n.stepEnd || 0)
+                ? "current"
+                : "upcoming"
+            : "upcoming",
+        selected: n.id === state.selectedId,
+      }));
+    const questEdges = (state.flowModel?.questEdges || [])
+      .filter((qe) => !qe.crossLevel && qe.fromPosition && qe.toPosition)
+      .map((qe) => ({
+        fromQuestId: qe.fromQuestId,
+        toQuestId: qe.toQuestId,
+        ax: Number(qe.fromPosition.x),
+        ay: Number.isFinite(Number(qe.fromPosition.y)) ? Number(qe.fromPosition.y) : null,
+        az: Number(qe.fromPosition.z),
+        bx: Number(qe.toPosition.x),
+        by: Number.isFinite(Number(qe.toPosition.y)) ? Number(qe.toPosition.y) : null,
+        bz: Number(qe.toPosition.z),
+      }));
+    const flowEdgeMap = {};
+    for (const fe of state.flowModel?.flowEdges || []) {
+      flowEdgeMap[`${fe.fromStopId}|${fe.toStopId}`] = fe.evidence || "presentation_order";
+    }
+    const rawStateNames = (activeStep?.activeSceneStates || []).map((s) => s.name);
+    const shownStateNames = window.WebUI?.mapStoryFlow?.primaryVisibleStateNames?.(rawStateNames) || rawStateNames;
+    const stateLabel = shownStateNames
+      .map((n) => window.WebUI?.mapStoryFlow?.formatStateBadge?.(n) || n)
+      .join("·");
+    const dt = activeStep?.decorTransition;
+    const decorTag = dt
+      ? (dt.tags?.length ? `🏛️ ${dt.tags[0]}` : `🏛️ ${dt.shown?.length ? `+${dt.shown.length}` : ""}${dt.hidden?.length ? `−${dt.hidden.length}` : ""}`)
+      : "";
+    const badgeParts = [stateLabel, decorTag].filter(Boolean).join(" · ");
+    return {
+      levelId: currentLevelId(),
+      missionId: state.mission || "",
+      worldBounds: wb,
+      stops,
+      questEdges,
+      flowEdgeMap,
+      totalSteps: steps.length,
+      stepIndex: resolvedIdx,
+      stepNum: activeStepNum,
+      tourPlaying: !!state.tourTimer,
+      flySpeed: state.flySpeed,
+      activeQuestId: activeStep?.activeQuestId || state.missionPhase || "",
+      completedQuestIds: activeStep?.completedQuestIds || [],
+      activeDecor: activeStep?.activeDecor || null,
+      postActiveDecor: activeStep?.postActiveDecor || null,
+      stepKey: activeStep?.key || "",
+      decorTransition: dt || null,
+      directorCam: activeStep?.directorCam || null,
+      activeSceneStates: activeStep?.activeSceneStates || [],
+      availableSceneStates: state.flowModel?.availableSceneStates || [],
+      stepSummary: activeStep
+        ? `#${activeStep.step}/${steps.length}${badgeParts ? ` [${badgeParts}]` : ""} · ${activeStep.preview || activeStep.title || activeStep.key}`
+        : "",
+    };
+  };
+
+  const selectNodeFrom3d = (nodeId, extra = {}) => {
+    stopStoryTour();
+    if (state.rightCollapsed) {
+      state.rightCollapsed = false;
+      render();
+    }
+    const found = (state.nodes || []).find((n) => n.id === nodeId);
+    if (found) {
+      state.selectedId = found.id;
+      state.filePath = "";
+      state.filePathLabel = "";
+      state.fileFocus = null;
+      syncSelection();
+      layoutLabelsSafely();
+      renderInspector();
+      const firstStory = found.stories?.[0] || found.atlas?.stories?.[0] || null;
+      const convHref = extra.convHref || firstStory?.convHref
+        || (firstStory?.key ? `/data/lang/CN/conv/${encodeURIComponent(firstStory.key)}.json` : "");
+      const convPath = extra.convPath || firstStory?.convPath || (convHref ? convHref.replace(/^\//, "webui/") : "");
+      if (convHref) openFile(convHref, convPath, null, false);
+      else {
+        const pins = visibleFilePins(relatedFiles(found));
+        const storyPin = pins.find((p) => p.relation.startsWith("story")) || pins.find((p) => p.strength !== "weak") || pins[0];
+        if (storyPin) openFile(storyPin.href, storyPin.path, storyPin.focus || null, false);
+      }
+      if (found.plot) {
+        const keepScale = state.transform.scale;
+        animateTo(clamped({
+          scale: keepScale,
+          x: WIDTH / 2 + MAP_RAIL_OFFSET - keepScale * found.plot.x,
+          y: HEIGHT / 2 - keepScale * found.plot.y,
+        }));
+      }
+      return true;
+    }
+    if (extra.convHref) {
+      state.selectedId = "";
+      syncSelection();
+      renderInspector();
+      openFile(extra.convHref, extra.convPath || extra.convHref.replace(/^\//, "webui/"), null, false);
+      return true;
+    }
+    return false;
+  };
+
+  const setShowBounds = (flag, notify3d = false) => {
+    const next = Boolean(flag);
+    if (state.showBounds === next) return;
+    state.showBounds = next;
+    if (notify3d) window.WebUI?.mapScene3d?.setShowBounds?.(next, false);
+    render();
+  };
+
   window.WebUI = window.WebUI || {};
   window.WebUI.mapRecovery = { init, load };
+  Object.assign(window.WebUI.mapRecovery, {
+    currentLevelId,
+    currentMissionId,
+    currentMissionScope,
+    currentActiveSceneStates,
+    active3dPins,
+    active3dStoryOverlay,
+    selectNodeFrom3d,
+    stepMissionStory,
+    toggleStoryTour,
+    setFlySpeed,
+    getFlySpeed,
+    setShowBounds,
+  });
 })();

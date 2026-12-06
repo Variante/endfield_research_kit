@@ -27,6 +27,196 @@ covers the carriers Story reads, not the whole LevelScript family.
   one-sided path adds no cross-Story edge.
 - Timeline track/clip ownership proves authored scheduling, not Director
   activation, selected option, or Wwise playback.
+- An Animation Track with an empty `m_Clips` array can carry authored motion
+  in `m_InfiniteClip` on either the root Timeline or a child Director. Resolve
+  that AnimationClip and the Director's binding for the track by serialized
+  file and path ID. For example, `cutscene_c27m3_cam_push` binds the recorded
+  transform curves to the camera's Animator. Its parent control clip supplies
+  the playback interval, and the track supplies the position and rotation
+  offsets. The AnimationClip's stored duration can extend beyond that interval.
+- For `cutscene_e1m1_sub_01`, the prefab enables the crystal VAT actor and disables the sibling postmodel. Read the serialized GameObject tail using its type tree (`m_Tag`, `m_ArtTag`, `m_IsActive`) and walk the Transform parents to establish initial visibility. The activation track supplies the VAT actor's later cutoff. Mesh-renderer material curves resolve relative to the director-bound object. The anchor light and smoke animate `_TintColorAlpha`, and the ring smoke animates `_DissolveScheduleOffset`. A binding whose relative path hash has no descendant match stays unresolved.
+- A Cinemachine shot with `UseLevelCamera` can overlap a shot bound to a
+  prefab virtual camera. The two clip intervals establish where that handoff
+  is scheduled. Replaying its image also requires the selected level camera's
+  pose and lens during the overlap. The outgoing prefab camera supplies only
+  its own contribution.
+- The post-battle gate view in `e11m1` comes from a LevelScript camera action.
+  `BlendToCameraTransformWithoutBack` supplies the pose, field of view and
+  blend duration. A parallel branch stops the looping gate-seal sequence,
+  waits, and fades the screen. The standalone `cutscene_e11m1_gatebattleend`
+  camera also faces this gate. The roof framing and positions of the two gate
+  lamps in the gameplay recording identify the LevelScript pose. Match the
+  action chain before assigning a recorded shot to a similarly named asset.
+- The bridge in `cutscene_e1m4_bridgedown` has a muted animation track.
+  Its dynamic ModelView supplies the opening clip through the `off2on`
+  state and the transition to `on`. The mission script plays the cutscene
+  alongside a server event. Binding this particular world instance and
+  timing its movement still require independent evidence.
+- A Big Logo clip can also supply a visual clock. Both `e1m8_1` branches
+  schedule `boss_name_rhodagn`. The BigLogo panel's default branch assigns
+  the selected sprite to `nameImg`. Localized sprites share the same key,
+  so retain the matched texture identity when reproducing a recorded title.
+- The Reaper pullback in `m_cutscene_e0m0_3` places four squad slots
+  through separate teleport clips. The Endministrator and Perlica have
+  individual start and loop animations. Both squad montage tracks in the
+  pullback are muted, so the visible poses of the outer two slots require
+  separate gameplay evidence. The Reaper's chest fissure is
+  visible on an animated effect mesh when its material's transformed mask
+  coordinates clamp at the texture edge. The physical sword meshes have a
+  separate emission map. A base-color render loses both effects.
+- In the `e0m0_8` core-growth scene, the tower countdown comes
+  from mesh particle systems on the effect director. Its control clips bind
+  different timer roots for different shots. Recover the digit atlas, UV
+  animation, emitter shape radius and the digit mesh's facing together.
+  The vines use a separate mechanism. Resolve the animation track against its
+  scene binding, sample the renderer's `_displayFrame` curve, and read the
+  material's `_PositionTexture` at the vertex's second UV. The original
+  RGBAHalf payload retains signed displacement values lost in an ordinary
+  PNG export. Both protagonist routes reference the same ten camera clips.
+  Actor animation and nearby particle placements depend on the branch.
+- Both protagonist routes in the `e0m0_5` boss outro bind the same eight
+  camera AnimationClips, including the fifth clip whose name contains
+  `_f_`. The eight sword instances have separate actor bindings. Use the
+  bound object and its track to select each sword animation. The countdown
+  projects from five particle emitter positions under `Daojishi`. Its
+  paired zeros, single zero and changing final digit resolve to separate
+  textures. The routes have distinct effect placements and Mandarin voice
+  events even with identical camera samples.
+- In `cutscene_e0m0_4`, read the lens from the camera binding. The first
+  shot stores a transform scale after the field of view. Reading the final
+  scalar would give a one-degree lens. The final shot starts an
+  `EnemyControlCastSkillAsset` with skill ID `eny_0080_reaper_skill_end`.
+  Its enemy performance therefore also depends on gameplay skill playback.
+  The skill's first enabled PlayAnimationAction selects the `SkillEnd`
+  montage. Resolve its `clipInfo` path hash through the installed
+  StringPathHash catalog to reach the FBX subasset
+  `A_monster_reaper_01_skill_end`. The montage's duration and frame rate
+  agree with that clip. EffectAction start and end frames use the skill
+  clock. Several sky effects start after the director has handed control
+  back to gameplay. In the third and fourth shots, the effect director
+  binds two different animation clips both named `Main`. Their transform
+  curves move the individual rock meshes.
+  In the second shot, the Fz01 and Fz02 materials rotate their
+  glyph-strip UVs by 90 degrees before applying the texture scale.
+  The later Words_small mesh particle uses its own glyph strip and
+  simulated transform. The rising ring crosses in front of the cloak.
+  Its exact projection and reveal timing require playback evidence.
+  The final Reaper skill uses the live enemy's WorldEntityRegistry transform.
+  The sky countdown belongs to a separate regional director. Its projected
+  emitters locate the digits and their particle materials provide the glyph
+  atlas. Atlas playback phase and the camera trajectory after the director
+  releases control require separate evidence. The recording's squad HUD can
+  identify the visible players for this run, but does not establish their
+  transforms, equipped weapons, or animation states for other playthroughs.
+  Each of the five lighting groups also has a custom character key light
+  with an explicit shadow tint and specular intensity. The first four groups
+  add Unity point or spot lights. Reading only Unity Light components misses
+  the final shot's key light.
+  For the pre-end skill, resolve attachment names through the Reaper's
+  EnemyRootComponentData mountPointData and then the rig hierarchy. Custom15
+  binds to Bip001_Spine2 and Foot binds to Root. The late bullet-casting
+  effects read named target groups populated by enabled FixedPointFinder
+  actions. Each finder supplies an offset and requests ground and navigation
+  sampling. The effect positions therefore depend on those groups as well
+  as the enemy transform. A one-frame cast trigger can start particles whose
+  lifetime continues after the action window when releaseByAction is false.
+  Effect prefabs can also name a startAnimationClip. Its GameObject curves
+  govern emitter activation and its RendererMaterial bindings animate
+  individual shader properties during the skill.
+- The black protocol stone pickup in `e0m0_7` shares its first three camera
+  AnimationClips across protagonist routes. The fourth shot has a separate
+  female camera. Both the stone and the protagonist have their own animation
+  clip for every shot on each route. The effects and music playables have
+  matching event keys, settings and start/end times. A recording of one
+  route can therefore establish shared shot timing and calibrate the mix.
+  Character framing during the final pullback needs the selected route's
+  camera as well as its rig and prop animation.
+- The E0M0 tombstone collapse spans two directors. The standalone
+  `cutscene_e0m0_tombstonecollapseCam` supplies the three cameras. The regional
+  `levelseq_e0m0_tombstonecollapse_Effect` supplies the monument, animated
+  effect materials, particle controls and collapse sound. Resolve each control's
+  exposed name through its director to identify the scene object. The display
+  name alone can select a light from the wrong shot. Camera activation ends
+  at 14 seconds. In the P1 prologue recording, the return to gameplay continues
+  through the end of the 16-second sequence. Its camera path can be estimated
+  from terrain landmarks in the recording.
+- The first-tower departure in `e0m0_2` has separate protagonist directors.
+  Resolve the Cinemachine animation and its animated parent for each
+  branch. The parent's infinite-clip offsets place the cameras in the same
+  level even when the local translations differ. The two elevator leaves
+  also have absolute animated local transforms. Adding the prefab's
+  preview pose a second time changes the opening gap. Character motions
+  and the localized voice have branch-specific bindings. The shared music
+  event sets Wwise states. Following the cutscene state through the main
+  music switch yields multiple media candidates. The sustained match in
+  the male prologue recording identifies the score and its onset there.
+  The departure particle clip resolves through its control asset's exposed
+  name and the director's exposed-reference table to the `xiaoshi` scene
+  object. Its two child mesh emitters share particle settings, seed and
+  material across the protagonist routes. Their simulated local samples
+  can be reused with each route's object transforms and camera.
+- The male and female `e0m0_3` directors use the same camera poses through
+  the last frame of the male camera clip. The female camera clip continues
+  to the end of the director. In the male recording the gameplay camera
+  takes over during the release. Keep the camera clip, character loop and
+  director end times separate when assembling either variant. Resolve the
+  depth-of-field clip independently for each branch. The landing (sc023)
+  and Reaper reveal (sc025) use different focus curves even where their
+  camera transforms and fields of view coincide.
+- The boss-intro music event in `e0m0_3` selects music through Wwise
+  states and a playlist. Its first segment continues underneath the next
+  segment after its exit marker. The direct effects and localized voice
+  tracks supply separate clocks for measuring the music onset and overlap.
+- Standalone narrative movies can have a separate FMV descriptor. Follow
+  its localized playable pointer to the audio, subtitle and Big Logo tracks.
+  The CN subtitle clip's text ID resolves through TextTable and the Chinese
+  I18n table. A shared picture can still select different voice tracks at
+  runtime through a narrative-gender condition on the parent track group.
+  The movie stream, playback events and presentation overlays are separate
+  inputs. In the `e3m5_1` boss introduction the localized title appears over
+  frames that are free of lettering in the installed movie.
+- The adjacent prologue zipline shots use different Cinemachine bindings.
+  In `e0m0_11` the virtual camera is parented to the animated player sphere
+  and aims at the separately animated look-at target. Its dolly body has a
+  null path. `e0m0_12` binds the path explicitly, drives normalized travel
+  and path offsets, and holds the shorter target clips through the longer
+  camera activation. The moving handrail belongs to the zipline interaction.
+  Replaying the cutscene directors alone recovers the stage and camera while
+  leaving the gameplay rider to be resolved from the character controller.
+- The prologue's regional LevelScript can start a second director asynchronously.
+  The second zipline hazards belong to the AllinOne level sequence. Their
+  display-frame curves reach renderer materials both directly and through
+  MonoBehaviour renderer lists. Preserve each mesh's own position/rotation
+  texture pair, bind pose, and world transform. The Patriot sequence also has
+  separate directors for the camera and falling statue. Their distinct Wwise
+  cues give independent clocks for the camera, moving arm and impact plume.
+- For gameplay comparisons, an event's waveform locates the audio cue.
+  Register moving frames separately against shared scene geometry. The bases
+  can differ across a fade or a gameplay transition. In `e1m1_sub_01`, the
+  crystal's ascent and arena landmarks establish the visual clock, while the
+  Wwise event identifies the same shot independently. Preserve the recorded
+  viewport aspect when comparing lens framing.
+- In the male `e0m0_3` reveal, Pelica's visibility comes from two EntityVFX
+  tracks bound to the same renderer helper. One changes the dissolve through
+  a masked emissive edge and the other carries the colour adjustment after
+  the reveal. The `ChuXian` control supplies a separate particle hierarchy.
+  Replaying only the particles leaves the character opaque before her entrance.
+- A virtual camera can bind its transform and its look-at target to separate
+  Animation Tracks. In `cutscene_lv007_bosscam_01`, the Composer aims at the
+  animated target and a noise component adds rotation. The Activation Track
+  bounds the camera's authored interval. A replay depends on the initial aim
+  state and the noise clock. The level and dungeon scripts compare both the
+  caster and the skill ID, then delay playback by half a second when Pale Core
+  casts `eny_0061_palecore_skill03`. Both registries place the caster at the
+  same transform. Recovering its pose at camera activation also requires the
+  combat animator state at that point in the skill.
+- For a camera moving through a streamed level, resolve the containing
+  environment volumes at each camera position. The paired Init and Streaming
+  chunks supply the volume shape, priority, load state, blend timing and
+  phase reference. Resolve the phase's asset path to its serialized object
+  and inherit inactive sections from lower-priority phases. The lakeside
+  camera in `cutscene_c27m3_cam_push` crosses a volume boundary during a
+  single shot, so the source fade continues after the camera leaves it.
 - Native evidence is locked to exact `GameAssembly.dll` and metadata hashes.
   Registration order and code addresses never imply Story order.
 
@@ -269,6 +459,12 @@ every file's content.
   These are JsonData source-path and typed-id joins; Unity CAB/PathID identity
   applies only when crossing into serialized Unity objects, and a filename
   resemblance alone is insufficient.
+- A cutscene can show effects scheduled by a level spawner. In the prologue
+  avalanche landing, the three ground flashes line up with the positions and
+  relative timestamps of a single group of `SpawnMonsterFromTemplateV2`
+  actions. Follow each action's `libraryKey` to the enemy entry for its
+  `enemyId` and `preWarnEffectKey`. The source supplies the group's internal
+  timing. Alignment to a recording supplies the shot-relative start time.
 - Mission name and description keys resolve directly in the byte-verified
   `TextTable`; matching Dialog prefixes are candidates until a typed
   mission-to-dialog field connects them. A level field, a mission name in a
@@ -1843,3 +2039,129 @@ unresolved and checks uniqueness in its selected Story registry. Stored trigger
 geometry and header/switch/action closure require their separate whole-owner
 reader and source/pool/native guards; the native/Lua bridge supplies none by
 itself and establishes no mission ownership or order.
+
+For recorded cutscene comparisons, a mission filename narrows the search. Dialogue and effects can locate the same movie in another recording, including one whose title names a child mission. Confirm the picture origin with decoded movie frames or multiple authored cuts. Measure the audio offset independently. Shared shots can identify the movie while leaving the recorded protagonist branch unresolved. In camera AnimationClips, resolve the field of view through its Camera binding. A clip can store constant translation after that binding, so its last scalar can be a position coordinate.
+
+For nested Unity Timeline particle controls, resolve the playable's exposed name against the owning director. A nonzero local GameObject binding identifies the root whose Transform children supply particle systems and renderers. Texture-sheet animation can put two atlas UV pairs on each baked vertex. Six-way smoke materials can carry opacity in the positive-axis lightmap alpha. The bound hierarchy, atlas and particle meshes establish replay inputs. Their presence alone does not establish the runtime random seed, shader blend or recording transition.
+
+An FMV can be the texture on an animated screen within a cutscene. In 重整旗鼓 the two parent FMV tracks identify the same video and start time. The plane Animation Tracks, infinite-clip offsets, mesh UVs and parent camera define its projection, and the enclosing timeline supplies audio and subtitles. Resolve the FMV ID from its track when the start clip itself contains no ID. Preserve clip asset pointers when resolving animation too, since a reused Timeline display name can differ from its actual AnimationClip.
+
+An embedded dialogue movie can end before the installed video ends. Resolve the FMV clip through the source file and PathID of its Beyond FMV Track, then read its enclosing timeline. Intersect the video interval with active Common Mask Track clips and dialogue trunks, including clips that start before the video. In 矿脉断章 this recovers both white transitions, the cut before the media tail and 詹娜’s narration already underway at the first frame. The recording can distinguish picture timing from the voice clock. When multiple music media fit the same passage, immediate Wwise state actions can identify the initial selection if the event graph resolves it. Delayed actions apply later.
+
+Dialogue sub-timelines can store the FMV under an Actor timeline and synchronized Wwise events in a separate Audio timeline for the same dialogue and sub-sequence. Look up the FMV track and playable by object identity, traverse to their timeline root, and check companion audio event media against the recording. A dialogue conversation sidecar can omit these placements. In 惊鸿一瞥 the nonlooping panorama ends at the start of a runtime jump inside the longer FMV slot. In 当时携手处 one FMV track has two separate short playable intervals. Preserve each activation and the intervening parent picture when reconstructing a full sequence.
+
+When measuring the gameplay viewport, distinguish a letterboxed movie from a centered crop at native pixel scale. In 挑战, scene features establish a centered crop of the wide source on the recorded 16:9 display. The two protagonist editions use the same framing and select separate voice files for the protagonist line. A dialogue line with no single audio source can still have gender-specific audio variants.
+
+A scheduled dialogue FMV can be invisible at an individual activation. In 当时携手处 the first short movie matches its first interval in the recording, while the second interval shows the actor. Compare decoded frames at each activation before covering the parent picture. For the intervening character shots, the named SkeletalMorph files under MorphAnimSO carry binary MemoryPack curves. The facial avatar maps their controls to bones. The animation clips separately carry humanoid body muscles in the ACL float stream and attachment transforms in the transform stream. Replaying only the transform stream omits the hand-to-chest gesture.
+
+Different FMV choices in one dialogue can use the same illustrated poses and protagonist while changing shot duration, pan and dialogue. For the two 挑战 fight edits, compare source time continuously through cuts and check the recording interval against the other choice before assigning a branch. A few matching stills or the visible protagonist establish neither the edit nor its playback clock.
+
+A dialogue FMV can carry voices on the actor director even when its interval contains no dialogue trunks. In 洞我执 the Dialog Voice Audio Track stores the voice key in _dialogVoiceAudioId on the playable. Resolve the matching localized voice for the active protagonist and preserve repeated placements of the same key. A similarly numbered dialogue line can point to a different recording. The companion audio director supplies separate effects and stop-at-clip-end settings.
+
+The Timeline clock and the encoded frame rate are independent. In 藏剑于谷 both protagonist movies use a 30 fps picture and the same dialogue clock. Use the media stream timestamps and intersect the individual source duration with its playable interval. The two branches can end at different frames. Confirm branch identity on samples where the two pictures differ, especially for paintings that share long pans.
+
+A full-screen Big Logo Track insert can inherit audio from its enclosing cutscene. In the prologue break room, both Actor timelines schedule the same illustrations and masks while their Audio timelines select a shared effects event and separate protagonist voice events. The music state resolves to a playlist with a one-second segment whose typed child list is empty. This particular state contributes no track media. The Audio timeline extends three 60 Hz ticks beyond the Actor timeline, so preserve their individual endpoints when assembling the scene.
+
+The break-room director binds some Animation Tracks to a GameObject and others to an Animator component. Resolve both paths to the actor transform. The camera and cast have a shared translated parent. Applying that transform to both registers them to the bed and partition in the base01_lv002 scene. The female director uses separate camera clip objects for its first two shots even when their internal clip name is simply Take 001. Use the playable's source-file and PathID reference to distinguish them.
+
+In the subsequent break-room return, the bound actor GameObject can retain the same displacement that a clip supplies on its root bone. Applying both displacements moves the actor out of the authored shot. The track's ApplyTransformOffsets settings, camera projection and recorded bed placement distinguish the two transforms. Clip encoding also varies within this director. One female food prop uses streamed and constant curves where its counterpart uses ACL transform samples. Inspect the selected clip's bindings and data before choosing the reader.
+
+In the prologue waking scene, resolve the camera clip from its playable reference and the director binding. Its first clip has a character name but supplies camera transforms and field of view. Perlica’s wrist effect has a follow component and a companion reference with a path from the actor root to her animated left forearm. The effect’s saved prefab transform alone puts it outside the camera view. Resolve each particle control through its own exposed key. Consecutive capsule clips repeat a display name even where one key has an empty target.
+
+The waking-scene capsule has a clipped lettering layer whose albedo and emission slots share a texture. Render its glow from the visible lettering independently of the capsule shell. On Perlica’s wrist, the triangle comes from a stretched particle renderer with a vertical pivot and negative length scale. Following the forearm recovers the display’s overall placement. Replaying this emitter as a centered quad puts its symbol below the recorded location. The Lab’s correction along the emitter’s local up axis is calibrated from footage. The client’s stretch calculation remains unresolved.
+
+In the prologue ship’s-bow sequence the Actor director nests camera and character animation tracks under groups. Walk active descendants when collecting clips. The main director keeps all five sub-directors alive past the final camera shot. A black Common Mask Track covers that tail. The translated actor and camera parent places the cast at the consoles on base01_lv001. For the planet through the bridge window, the level’s default sky volume supplies a ray-intersected sphere, four textures, tilt and atmosphere. Projecting that sky through the authored cameras reproduces the same cloud formations seen in the prologue recording. The purple feature comes from a separate level effect. The global chunk places the planetcorrode meshes in world coordinates. Projecting those transforms through the director cameras registers the bright band across the three planet views. The effect includes scrolling material layers and stationary emitters. Their runtime phase and the fine wisps above the horizon remain unresolved. Bridge personnel can be checked by projecting the level’s atmospheric NPC placements through those same cameras and following the selected template and montage tag.
+
+For the ship’s-bow ambient crew, use the atmospheric entry’s template ID for the outfit and its default montage tag for the idle clip. The modular NPC body can carry the hands and exposed skin while a separate cloth mesh in the same model bundle carries the torso and legs. Include both when skinning the figure. A head attachment’s generic Avatar may start its bone paths at the head. Rebase those local paths onto the corresponding joint in the body hierarchy before merging parts. The montage establishes the motion, while its runtime phase during the shot remains conditional.
+
+The two center bridge monitors in the ship’s-bow scene are layered MeshRenderers. The ship_monitor_07 prefab supplies the upper Chinese logo, frame and underlay. The ship_monitor_08 prefab supplies the lower status and gauge panels. Follow each renderer’s material pointer to its MainTex and preserve the child’s local transform. The logo carries its shape in alpha while the other five layers carry their strokes in RGB. The recorded close-ups register these prefabs to the scene. Their world placement and emissive intensity in the Lab remain calibrated from the male footage.
+
+The English ENDFIELD INDUSTRIES lettering in the final bridge view is a separate foreground layer. Its matching texture is bound to the logo_bd renderer in the dynamic ship_monitor_10_01 prefab. Its apparent displacement between views must be checked independently of the larger readouts behind it.
+
+For the bridge close-ups, stage normals alone omit the weave and narrow highlights on the visor and coat. The actors’ saved materials bind the normal and packed gloss textures to the skinned UVs. Replaying depth and UVs gives a tangent frame for the normal lookup. The bridge light response remains calibrated from P1. For the foreground English display, the local map chunk also carries the dynamic monitor’s placed mesh. Projecting its authored transform through the last bridge camera independently recovers the footprint measured from the recording to subpixel precision. Search local chunks alongside the global one when recovering bridge displays.
+
+E0M2_99 carries the explicit DCC export workflow test tag. Its actor and camera have paired Perlica demonstration clips. The root director keeps its child directors active beyond the actor activation. The installed test and its camera motions can be reconstructed independently of a gameplay recording. The mission-number prefix alone does not establish a campaign playback anchor.
+
+The E1M1_4 encounter with Andre establishes a useful camera check. Its Actor director binds seven ExternalCamera clips, and their six boundaries register to picture cuts in the P2 基地解围 recording. The focus track has an independent clip schedule. For the arena, consult the map instance's dynamic control and the mission state before including nearby geometry. A platform controlled by a later E1M3 quest otherwise obscures the swinging boss in the E1M1 replay. Use the local detailed mesh draws for this near camera. The shot-light hierarchy also carries environment volumes whose cubemap pointers can be followed to the exported reflection source. Its contribution to the final image still depends on the shader and exposure.
+
+The arena floor in the two low weapon shots binds a base-color map and a normal/roughness texture. At this grazing angle the visible grooves need the detail in the full-resolution textures. The placed floor mesh supplies the UVs and the stage depth and material ID establish which fragments the cast occludes.
+
+The E1M1 greenhouse transition uses one shared director. A null NPC target in its Actor prefab can still be resolved directly. Match the animation track's autoBindingPath to the descriptor's hierarchyParentPath and name, then load that entity's NPC PrefabInfo. This distinguishes the staff member carrying the gun from the officer carrying the sword. The weapon components identify each owner's wep_R attachment. A recorded transform clip on the NPC3 parent separately animates the spawned caster by the CRC of her hierarchy name. The position clips on the camera and enemies combine their playable asset offsets with the recorded local translation and Unity Euler rotation.
+
+The base map chunk omits the pair of cargo containers seen behind the greenhouse fight. They appear in the 001_damaged scene-state chunks, which also recover the foreground planter contents and crate. Compare the alternatives at the same registered camera position before deciding which map state to replay. The P2 pictures distinguish the two structural states here. The two weather overlays give identical geometry in the sampled views, so that comparison alone cannot establish the active weather.
+
+In E1M1 frontline battle the first fixed-camera animation ends at the start of a tracked dolly move. The camera position is continuous at this boundary, explaining the weak picture-cut signal in P2. The next camera changes abruptly and gives the stronger recording anchor. The dolly's position curve targets the child Cinemachine component, and its look-at target has a separate infinite clip. The final camera clip also animates the noise component's amplitude and frequency. Its activation ends before the root director. Camera animation duration alone therefore cannot identify the last visible authored camera frame.
+
+In the frontline battle, the second Elite activation track binds a separate GameObject named EliteRing. Its follow component points to the elite’s Bone10 and requests rotation following. The ring, inner glow and trails come from particle renderers on that object. Some emit once and use Unity’s looping ring buffer to remain visible beyond their initial particle lifetime. The attack pose itself uses a 30 Hz ACL stream inside the 60 Hz director. Sampling it once per director tick doubles the apparent attack speed and turns the boss sideways during the frontal close-up. Use the decoded clip’s sample rate, time scale and clip-in for each binding.
+
+The raised road in this sequence is a placed metal deck above the terrain heightfield. Its base and normal textures use the primary UVs with their material scale. Its blend and region masks use the mesh’s secondary UVs. The heightfield supplies the distant valley silhouette. The deck’s wet response and the battlefield weather still require calibration. P2 also records the camera blending back to the visible squad while the director continues to drive teleports, visibility and montages. The final framed camera pose can be estimated from independent map landmarks and the squad’s installed placements.
+
+The frontline director’s sound-effect clip covers the battle, while radio rows and mission music contribute separate playback. The two police calls share one radio conversation and Perlica’s opening and closing calls are separate conversations. Use the authored radio-to-voice references and independently register the sources against gameplay. The cutscene music state selects a playlist whose first segment can be checked against the stereo side signal. A single standalone sound-effect asset omits audible dialogue and score.
+
+Chen Qianyu’s introduction in the base rescue uses separate male and female director prefabs. The protagonist camera, activation windows, weapon parents, source effects, lights and voice selections can each vary by route. Resolve the bindings on the selected director before reusing a sampled pose or particle pass. The Wwise music segment in this scene is already playing at the first picture, while the voice and action effects enter together later. Register those media independently. Rhodagn’s transformation likewise uses two separately bound boss rigs across its cuts. Mesh identity and effect activation follow the hierarchy of the selected shot. The installed actor, effect, light and audio subdirectors under the respective E1M1_5 and E1M8_2 roots provide the source evidence for these distinctions.
+
+In the E1M3 control-room distress call both protagonist directors use the same cameras, movie start, subtitles and audio events. Each director still binds its own screen transform clips. Evaluate the projected quadrilaterals and cast from the selected route, including during the shared embedded movie. For particle reuse, compare the emitters reached by each control and check their seeds and placement. A control with a different seed can bind no rendered emitter.
+
+Wulfgard’s arrival in 西行入谷 gives a concrete check on particle control ownership. On the male E1M4_1 effect director, five unmuted hit controls have zero exposed GameObject targets and their playable assets have zero defaults. The female director resolves those same exposed names to five effect branches. The camera curves agree across the two routes. Recover each route’s effect assignments from its own PlayableDirector even when its cameras and control labels agree. The shot lighting prefab also carries the cloud panorama and its rotation, and the active light timeline animates both spotlight intensity and placement. These inputs can be recovered independently of the recorded sky and exposure. In this pistol sequence the muzzle control origin falls near the grip, while the principal fire emitter has its own offset. Its position and firing axis can be registered to the animated bore ring on the installed weapon mesh. That registration is a conditional reconstruction of the live attachment. The lighting prefab also references a BC6H reflection cubemap that can be combined with the normal and metallic/gloss maps on the firearm material to recover the changing barrel highlight.
+
+The E1M3 distress-call terminal contains display meshes in its Normal and NoSignal branches. The opening P4 view places the red crosses on the NoSignal glow_cha meshes, with the source UI mask on one material and an untextured red material on the other. Both branches can be disabled in the serialized initial state. The recording selects the visible contribution for this shot. Preserve the transparent layers in front of the opaque housing and evaluate the separate particle texture rotations. A nearest-surface render hides the metal frame, warning marks and dark areas behind the glass. Both protagonist director prefabs carry the same housing and display mesh placements and materials.
+
+The E1M1 motorcycle-crash fire reflects on the damaged road below the wreck. The installed emitter position, projected road depth and road mesh UVs locate that response. The road material supplies packed normal and roughness channels, and the bike and route-specific character buffers occlude it. The apparent flame intensity and the finest wet sparkle remain recording-dependent.
+
+A DialogueTransitionNode can carry a complete moving scene without a PlayableDirector. In the installed Valley Restart factory-hub introduction, the action groups provide camera transforms, duration and tween curves. Apply the dialogue graph's root transform to the cameras and private-actor placements before projecting the map. The effect start can fall later than the first picture, so register the authored cuts and the decoded sound independently. The installed factory building and its pedestal have separate mesh and material selections. The building config also supplies the hub effect names and local offsets. In this asset, pairs of native half-float texels hold rigid-joint rotations and translations. Consecutive clip endpoints and the looping idle independently establish which direction to read the atlas rows. P3 confirms the projected mechanism and its ring, while the precise open-state phase and distant dialogue idles remain conditional.
+
+The E0M0 Reaper portal burst uses the FaZhen02 control alongside the existing lettering. Its Huan emitters have distinct lifetimes, masks, rotations and texture tiling. Sample each particle at its own age, place it under its control transform, and project it through the active cutscene camera. The emitter center supplies a camera-relative anchor for the flash falloff. The Reaper body, wing and helmet materials use tangent-space normals and packed metallic/gloss channels. Their posed surface response changes across the pullback; exact environment probe and exposure require runtime lighting evidence. The E0M0_4 pullback also sees the map viewer's independently placed Reaper prop. The mission world placement resolves its own posed boss template. Its head triangles intersect the same camera rays as the false silhouette in the original stage depth. Exclude that placement when compositing the animated director cast. Other world geometry remains valid behind it.
+
+The E1M10_1 ship sequence has separate male and female director routes. Each binds five consecutive protagonist clips to five camera clips. In the protagonist root-motion stream the translation and rotation blocks recur. Their offsets differ between the two route layouts. On both routes the generic bone named Root carries that same moving translation and rotation throughout all five shots. Skinning the generic track already applies it. Applying the separate root-motion stream again displaces the hand and boots from their authored close-ups. Both reconstructed prefab hierarchies provide the world transform directly through Actor/offset, the shared parent of the protagonist and camera. The separately authored effect-camera positions agree with this placement. The gender-change interactable identifies the same room. Its permanent map housing and the ShiGuan effect mesh share their surface geometry. During its two control windows the director draws a slightly larger machine over the static housing. The second female control assigns an additional material slot.
+
+DialogueTree trunk actions can reference humanoid gestures by a montage tag. The installed MontageNew records contain eight-byte keys that resolve through the NPC montage path map to the actual animation clips. Use the graph's private-actor template and root transform alongside these clips. For the E1M2 rescued miner, the NPC prefab info selects modular renderers and materials; the ear asset bundle also carries a separate antler mesh. The modular head parts share body-space mesh placement but can encode different head-bone axes in their inverse binds. Preserve the original part basis when retargeting to the assembled body. The nearby fire meshes and their placements also carry a quest-state dynamic control. Dialogue action times establish relative ordering, while the original voices and recorded picture cuts independently constrain the presentation clock.
+
+The E1M8_3 outro combines streamed, dense and constant Unity curves in four of its eleven camera animations. Read all three curve regions in binding order. Resolve the fifth camera through its playable reference even though the animation name is generic. The shared cast and camera offset places both in the arena. Independent picture cuts and audio waveform matches have different offsets in the gameplay recording, so retain both anchors.
+
+An E1M2 DialogueTree cinematic launches a nested actor timeline whose common section contains both Cinemachine shot selection and a separate animation track bound to the offset parent. Compose each playable's position and Euler offset with the recorded parent curves, then evaluate the active virtual camera's path-bound transform and lens. The per-camera property hash can also occur on the parent at a different value. Compare the authored Runtime Loop windows with recorded cuts when restoring player-controlled presentation time. Twelve skeletal-morph clips in the raider-camp conversation have matching named MemoryPack payloads. Their sampled control weights join the selected party member's face-avatar mappings and base-bone poses. This recovers shot-specific facial movement without inventing paths for the optimized clip's anonymous controller nodes. In the same scene, showing the pre-demolition camp needs both the previous mission's completed quest and the current mission's pending demolition quest. The recorded cutaway and the map control independently identify the visible scenery.
+
+For the E0M0_7 pickup, the generic actor and stone tracks already place the fingers on the protocol stone. The male visor uses the shared endminf cloth material. Its bump and metallic/gloss maps and both ramp maps resolve through the material bindings. Evaluate its skinned normal in camera space to follow the highlight onto the tilted visor. The four male focus tracks end before the final camera stops. The white-fogwall material supplies moving texture layers in indie_dg004; exact in-game texture phase remains unresolved. The tower garden has separate rough foliage, tower and flower meshes, allowing their responses to be fitted independently. Ambient rabbits in the garden pullback have separate level placements. Camera parallax and the skinned silhouettes identify two candidate placements. The recording supplies pose phase and travel timing. Test their projected geometry against the same garden foliage and route-specific cast depth used for the background and character passes.
+
+In the E1M5 patrol conversation, both Endministrator routes bind under a single Dialog Timeline director. Select the matching placed actor and avatar for the route while reusing the camera and background. Distinct instances of the same Landbreaker mesh have independent actor tracks. World enemy markers can occupy the same space as this director's cast, so displaying both can introduce duplicate enemies. The three facial assets for Perlica, Chen and Wulfgard use their optimized AnimationClip object names to identify installed SkeletalMorph files. The Timeline display names are editorial labels. The exit mask, audio and last moving camera have separately verifiable clocks in the recording. During the opening camera blend, the incoming camera has a recorded transform clip starting partway through the blend. Its pre-extrapolation hold supplies the initial pose from the start of the director. Substituting the prefab transform produces a discontinuity when the recorded clip begins. The Map01 terrain control and layer-height channels locate the wet camp ground at the installed camera coordinates. Reflection strength and the light entering from outside the camera view remain approximate. The hound director descriptor selects its animation avatar while the NPC PrefabInfo selects its visible postmodel. The avatar FBX and postmodel carry two meshes with the same object name. Following the enabled renderer?s mesh and material references recovers the muzzle and harness on the compatible skeleton. The actor-parent Activation Tracks independently control the first Landbreaker?s entrance and Chen?s visibility through the exit. The shot light parents select directional key and rim components with their own controls. Each Endministrator branch binds a separate LookAtTarget transform and a MonoBehaviour weight animated by its own recorded clips. In the exit shot the target lies to the side and its weight releases before the battle stance. Evaluate actor animation and look weight on the director clock even when the moving camera needs a separate presentation-time registration. Distribution of the turn across the chest, neck and head and the shared visor?s lighting response are calibrated against the recorded male route.
+
+The two short bedside directors inside E0M2_1 illustrate how the parent bounds nested dialogue playables. Their child actor tracks reuse longer idle, activation and mask sections. The root Actor clip and the observed cuts establish which part plays. Each director selects a different transform of a same-named virtual camera. Perlica's facial SkeletalMorph track and her separate ear track resolve through different source avatars. The ear controls map to four joints outside the facial avatar. For the seated mask gesture, preserve the outgoing clip trim and the short authored overlap with the incoming idle. The actor hierarchy and camera bindings determine their native placement. The exact runtime look-at response still requires independent evidence.
+
+The E1M7 fog-nest Dialog Timeline stores several virtual-camera clips that animate component properties without transform keys. Preserve the virtual camera’s prefab position and rotation when evaluating those clips. Resetting the transform can move both the apparition and Wulfgard’s close-up off the stage. Use the underlying bound AnimationClip object to identify a facial-performance payload: multiple expression slots share the same display label. The large nest sculpture, smoke hulls, their flow textures, and nearby sprite emitters have installed map placements. The small interactive nest has a separate placed mesh. Rendering a related smoke family there remains conditional until its runtime effect binding is established.
+
+The ship crew reaction in E0M2_4 resolves repeated private NPC types through the graph's initial actor-placement override and the director's bound prefab parents. The engineer template also identifies the glasses accessory. The upper-deck canvas behind the engineer belongs to the under-construction map state. Its silhouette provides a camera-space check of that state independently of cast appearance. The continuing music is observable across the cut into spoken dialogue even though the short director's audio child has no clips. Keep the first line with the following dialogue when reconstructing this boundary.
+
+In the E2M6 mine-anchor destruction sequence the score changes between adjacent shots. A stable waveform match on either side establishes the cue and its playback phase in that interval. To place an entry inside the intervening director, check the expected phase there against shifted controls after accounting for the independently matched destruction effect. The strong effect can mask a quieter score entry.
+
+The mine-anchor negative-smoke prefab's blackfire01 particle renderer provides a recoverable material binding for the dark part of the effect. Resolve the material's mask, main and disturbance slots separately. The ParticleSystem UV module selects four horizontal mask cells, while the material scrolls the other textures. Keep the choice of runtime prefab variant and the initial particle state conditional when only the camera and an observed smoke silhouette establish placement.
+
+The outer E0M2_4 dialogue resumes camera and actor control when the crew subdirector completes. Its grouped camera actions can combine an initial pose with a timed Hermite interpolation to a second stored pose. The two character walk tags resolve to separate actor montages, with root displacement inside the original clips. Account for it when applying the graph's movement. The node's linked extra config independently names ship machinery and exterior ambience. Their waveform starts register the corresponding camera transitions. Rendering the ship equipment additionally uses the local streaming chunks and the active construction state alongside the global base map.
+
+In the E1M5 shelter treatment, `dlgtl_e1m5_5_sub_1` has separate shots for the two Endministrator routes. Some recorded camera clips end before their Cinemachine shot. Their authored post-extrapolation holds the final animated camera pose, including its focal length. The medical kit and its stored syringe have separate scene transforms. A second syringe follows Perlica's right hand through the director's binding offset and activation windows. The child switches between two modular NPC identifiers at the same story placement. Their `PrefabInfo` records select the artist parts, and each head's mesh bind poses establish how the face and ears attach to the posed body Avatar. The preplaced shelter NPCs on the exploration map duplicate the director's cast when both are enabled in a replay. A recording of the male path confirms its camera timings and the score's wrap during the treatment. The route-specific female cameras remain installed-only evidence.
+
+The mine-anchor core prefab has a separate dust02 particle renderer with a three-by-three dust atlas in its main texture. The smoke renderer and dust renderer each declare their own tile layout in the ParticleSystem UV module. An observed moving highlight can support a screen-space trajectory, while its runtime particle identity, atlas cell and random seed remain conditional.
+
+In the first E2M6 mine-anchor destruction director, the persistent luminous rim follows the center UV row of the installed circle mesh. The source transform projects it as a horizontal world-space ring, with its far side occluded by the crystal. Short foreground ribbons cross that ring on different paths. Their observed paths support a visual reconstruction, while the emitter identity remains unresolved.
+
+In the prologue's second zipline crossing, the mission LevelScript selects the four-second A director and then B. A longer numbered director shares camera and handrail object names with A. The named LevelScript transition and bound clip timings distinguish the two. A separate regional effects timeline supplies the avalanche and moving meteor transforms. Two original sound waveforms independently recover the authored spacing of its first two triggers in the recording. The numbered sound-event suffix alone cannot identify the visual director.
+
+The first mine-anchor shot begins in the active gameplay party before the authored camera takes over. Match the HUD portrait slots to the installed character icons, then check clothing and silhouette to locate the operators in the shot. For Ember and Alesh the character postmodels bind optimized skinned mesh assets that can differ from the same-named mesh in the source rig FBX. Resolve the renderer's mesh and material identities separately from the Avatar used for the pose. The recorded party establishes who is visible, while exact gameplay pose phase and equipment state require additional evidence.
+
+The E1M2 Landbreaker scouting cutaway demonstrates why binding paths alone cannot identify a speaker or player route. The `edminf`, `pelica` and `chen` placeholder paths in `dlgtl_e1m2_9d7_sub_1` resolve through the actor descriptors to one enemy shaman and two independent instances of the same enemy soldier. Use the placement path as the instance key when two actors share a template. The overlapping Cinemachine slots make a continuous camera blend. The two activation tracks select the daylight planet volume and the reverse angle's darker, planet-disabled volume. The quest-controlled electric tower adds a skinned Animator whose open-idle clip moves the blades. Static map geometry alone leaves that moving part in its serialized rest shape.
+
+The E1M2 signal activation dialogue calls its private director through DialogCinematicActData. Its common Cinemachine track yields to route-specific virtual cameras during the wrist close-up. Body poses, world travel and the final upward camera tilt have separate animation carriers. The infinite Transform tracks carry their own translation and Euler offsets even when the regular clip list is empty. Two ground-guidance prefabs switch at one world anchor. The wrist display combines textured MeshRenderers with additional particle meshes for its dial and marks. The two sound events register independently of the picture cuts.
+
+The P8 mine-anchor gameplay handoff requires the map terrain heightfield alongside the placed mine meshes. The ore props extend below the sampled surface. A mesh-only silhouette exposes their buried faces and fits an incorrect camera height. Project labeled ore edges with terrain occlusion first, then use the exposed ground and rocks for motion tracking. Treat that trajectory as recording-calibrated until the director takes over.
+
+In the P8 mine-anchor handoff, the small red ore uses a lit two-basemap material. Its source roughness is the blue channel of the packed normal map, and metallic is encoded in base alpha. The visible white flashes depend on the view-dependent half vector of the exposed facets. Retain terrain occlusion and the UV tangent basis when evaluating their reflected sunlight. The terrain diffuse layers also contain heights which support a conditional estimate of small-scale sun visibility across gravel. Recording-calibrated light position and strength remain distinct from the authored lighting profile.
+
+At the E1M2 scouting tower, the rotor prefab and several static building meshes share one transform. The skinned mesh supplies the animated blades. The static mesh group supplies the mast faces. Retain those static draws when replacing the inactive rotor, and depth-test the blades against both the mast and performing cast. Map placement alone does not distinguish these overlapping parts.
+
+## Dijiang observatory conversation
+
+The E1M10 story location appears inside the early P2 repair-progress recording. The two Mandarin Perlica cues of `dlgtl_e1m10_6_sub_1`, its shot sequence and its player-response hold identify the passage together. The male and female camera tracks resolve their shots against the PlayableDirector exposed-reference table. Each actor's authored look target has its own animated component weight. Project the posed cast into the base01 observatory independently of the planet. The planet's violet glow uses the map's placed planetcorrode geometry and emitters. They remain visible even though this particular director's Effect child is empty. The default environment's Unity sun direction also predicts the long shadow across the opening deck. The recording establishes timing and response for the male route. The female route uses the other installed actor and camera bindings. The two spoken lines and shared score match the recording acoustically, while the central player response is a subtitle hold.
+
+The first two scout shots expose enough of the Talos storm atlas to register the texture directly. Match the red storm and the smaller eddies across the visible disc, exclude the cast and tower, and solve the apparent disc projection and texture orientation together. Matching only the limb leaves the rotation ambiguous. Repeat the projection with each virtual camera and check interior gradients on separate views. The resulting surface registration is specific to the observed volume and camera sequence.
+
+The spires behind the E1M2 tower are distant 3D source-rock meshes in the map's global chunk. Test the projected triangles across the virtual-camera cuts to identify them. Their distances exceed the range of the near-scene quantized depth buffer. Preserve a separate sky sentinel and compute far-mesh depths from the placements to recover the skyline while retaining the nearer tower, city and actors.
+
+The E1M10 observatory follow-up reuses the underlying character Avatars across nearby directors. Its own facial morph clips, camera components and decision holds remain scene-specific. Rest-space retargeting of Perlica’s eyelids preserves authored closures visible in the recording. Carrying a reduced eye weight from the preceding conversation suppresses those blinks. Resolve the focus component from each active Cinemachine exposed reference and apply its far range against scene depth. The recording clock can extend the director at dialogue decisions, and route-specific Endministrator voice files follow the chosen actor.

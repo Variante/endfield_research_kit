@@ -417,6 +417,7 @@ webui/data/map_recovery/maps/<levelId>.json
 webui/data/map_recovery/encounters/{index,<levelId>,unplaced}.json
 webui/data/map_recovery/render/*.{json,png}
 webui/data/map_recovery/scene3d/{index.json,<levelId>/index.json,<levelId>/chunks/<x_z|global>.json,<levelId>/terrain/<tier>_<x>_<z>{.json,.png,_n.png}}
+webui/data/map_recovery/npc3d/{index.json,<levelId>.json}
 webui/data/assets/{index,relations,gameplay_refs,story_media,table_owners,activity_media,videos}.json
 webui/data/data_inspector/index.json
 webui/data/data_inspector/datasets/<datasetId>/{index,records.*}.json
@@ -938,8 +939,14 @@ UI locale and data language follow the shared controls.
 
 ### Map
 
-The floating control panel keeps its dragged position, resized dimensions,
-collapsed state and scroll position when switching maps or changing filters.
+Map uses a 3-Zone workspace (`.mr-shell`): a collapsible left navigator rail
+(`.mr-rail`) with quick map selection, searchable map tree, and three
+exploration lenses (**World Atlas**, **Story Flow**, and **Map Index**); a
+center 2D/3D canvas (`.mr-map` / `scene3d.js`); and a collapsible right context
+and reader drawer (`.mr-drawer`) that renders trigger rules, character cards,
+world documents, item yields, and inline Story dialogue transcripts with
+per-line voice playback (`lang/CN/audio/conv/<key>.json`). Panel scroll and
+collapse states persist across filter renders within the page.
 
 Map plots authored Unity X/Z and draws a background only when the image and its
 world bounds share an explicit transform. Generated contract:
@@ -947,10 +954,53 @@ world bounds share an explicit transform. Generated contract:
 - `data/map_recovery/index.json` lists maps, their exact `regionKey`, the
   default map, and compact counts; `maps/<levelId>.json` owns markers, quest
   points, facets, mission/file evidence, minimap metadata, `mapMark`
-  annotations with `mapMarkCoverage`, and one render manifest; `story_flow/`
-  owns the opt-in Mission Story Flow sidecar (`index.json` and `<levelId>.json`);
-  `render/` owns generated minimap composites, Terrain byte previews, elevation,
-  surface, point, height-mask, and water PNGs plus manifests.
+  annotations with `mapMarkCoverage`, and one render manifest; `atlas/` owns
+  the semantic enrichment sidecar (`index.json` and `<levelId>.json`, schema
+  `endfield.webui.map-atlas.v1`: trigger-volume footprints and Event →
+  Condition → Action summaries, world documents and reading popups, localized
+  NPC/character joins, device/chest/doodad item drops and icons, and rope
+  polylines); `story_flow/` owns the Mission Story Flow sidecar (`index.json`
+  and `<levelId>.json`); `render/` owns generated minimap composites, Terrain
+  byte previews, elevation, surface, point, height-mask, and water PNGs plus
+  manifests.
+- **Strict single-mission isolation, dynamic scene states & 3D Story callback**:
+  When a map hosts missions, an always-visible Mission Selector in the left rail
+  selects one active mission at a time and strictly isolates Story stops, quest
+  routes, Story triggers, 3D mission NPCs, and mission file lists to that
+  mission (plus its unnamed `<id>d<N>` runtime sub-stages) so other missions
+  never leak; an on-by-default **Show World Objects & Items** toggle
+  (`[data-map-world-items]`) displays persistent world chests, collectibles,
+  gathering nodes, ore veins, devices, ziplines, world documents, and enemies
+  alongside the active mission (or standalone via `World Free-Roam` `__world__`).
+  Missions with `MapConfig.sceneStateConditions` or `LevelScript` dynamic scene
+  actions expose a clickable **Scene Progression Timeline**
+  (`.mr-scene-timeline`), inline state-transition banners, per-step dynamic
+  mutation tags, and structured `radioTrigger` badges/cards detailing how each
+  `radio_*` beat is triggered and queued. In `3D` mode (`scene3d.js`), the left
+  navigator rail and right dialogue reader drawer stay active beside the center
+  WebGL2 viewport (collapsible to full-bleed 3D): `scene3d/index.json`'s
+  `levelMap` resolves every gameplay level (including regional zones sharing
+  `map01` / `map02` and shared-art dungeons) to its 3D Streaming scene; stepping
+  through Story Flow (`◀ Prev / Next ▶ / ▶ Replay` in either the rail or the 3D
+  tour bar) smoothly flies the 3D camera along the mission's stops, streams and
+  swaps conditional `sceneStates` 3D chunk overlays (`states/<idx>/chunks/`,
+  with manual override in `.ms3d-state`) alongside matched weather/time-of-day
+  `Env_*` phases, renders WebGL 3D progression paths, 3D zipline cables, and
+  oriented 3D trigger volumes (`box` / `sphere`), instanced multi-LOD 3D world
+  objects/chests/ores/plants/devices/enemies and floating item icon badges from
+  `prop3d/` (`.ms3d-props-mode`), performance-budgeted multi-LOD 3D NPCs from
+  `npc3d/` (`NPC: Mission / Nearby / Off`), and opens the inline voiced dialogue
+  transcript in the right drawer alongside camera/fly-over speed and `LOD 0.5× /
+  1.0× / 2.0×` controls.
+- **World Atlas** opens with curated high-signal layers enabled (Story points,
+  triggers, narrative documents, NPCs, travel anchors, devices, chests, and
+  bosses) while leaving dense scenery doodads, patrols, and empty script slots
+  opt-in through the 6-category Atlas quick pills or fine-grained layer tree.
+  **Map Index** searches Stories, world documents, NPCs, item/resource drops,
+  and devices strictly within the active mission scope (or missionless world
+  entities in `World Free-Roam` mode) on the active map (or stitched region) and
+  pans/zooms to placed markers while opening inline transcripts in the right
+  drawer.
 - Deep links: `?map=<map or variant id>` opens that map once; an optional
   `?mission=<id>` selects that mission when the map's facets or Story Flow
   sidecar list it (or its unnamed `<id>d<N>` runtime stage when the parent

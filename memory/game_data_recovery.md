@@ -825,11 +825,29 @@ runtime question may improve understanding without decoding another file.
   scope. Name the missing state transition or observation before requesting
   further evidence, and diagnose failed admission before repeating a recording.
 
-1. **BuffData.** First move the remaining prior-build child gates (attribute
+The published JsonData registry records all files in its selected cohort as
+`schema_decoded`, including BuffData, SkillData and AnimationConfig. Use the
+per-file route and its family receipt to determine the scope of that claim.
+Exact framing and named stored values leave consumer selection, scheduling
+and effects to independent proofs. Start a format batch by checking the
+current receipts before reopening the historical refusal lists below.
+
+The VFS boundary audit verifies extraction boundaries for available logical
+files across payload families. Its exclusions include absent optional audio
+and language blocks. For payload understanding beyond JsonData, prioritize
+named gaps inside available files. An example inside the registry is
+Interactive ModelViewStateControllerData, whose selected-build wire receipt
+admits the frame while leaving its runtime mapping open. Outside the registry,
+IrradianceVolume payload field meanings and Streaming slot-7 descriptor
+ownership are separate open joins. For combat, favor an open join with a
+direct effect on a prediction, such as mapping a selected collision shape
+to the actor that receives damage.
+
+1. **BuffData.** For remaining prior-build child gates (attribute
    modifier, stacking, datapair, global modifier, event maps, damage receipts)
-   onto the pin-free derived line (`derived_values` + `wrapper_body_audit`,
-   read kinds by claims) instead of re-pinning windows; until then the gate
-   and residual census refuse as `mismatched`. Then rank residual recursive fields
+   that still refuse on the selected build, prefer the build-derived line
+   (`derived_values` + `wrapper_body_audit`, read kinds by claims) over
+   re-pinning windows. Rank residual recursive fields
    after excluding every admitted root. Reuse shared DataPair, AttributeModifierData, action and finder
    grammars only through independently proved parent typed calls. Ability and
    Buff event maps have different stored read orders despite sharing their

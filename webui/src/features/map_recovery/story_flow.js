@@ -166,7 +166,7 @@
    */
   function resolveMissionFlow(missionId, scopeIds, levelIds) {
     const activeMission = String(missionId || "").trim();
-    if (!activeMission) return null;
+    if (!activeMission || activeMission === "__world__") return null;
     if (store.error || !store.index) {
       return {
         available: false,
@@ -227,6 +227,9 @@
         flowEdges: (only.data.flowEdges || []).map((e) => ({ ...e, fromLevelId: only.levelId, toLevelId: only.levelId })),
         questEdges: (only.data.questEdges || []).map((e) => ({ ...e, levelId: only.levelId })),
         steps: only.data.steps || [],
+        ambientSteps: only.data.ambientSteps || [],
+        sceneTimeline: only.data.sceneTimeline || [],
+        availableSceneStates: only.data.availableSceneStates || [],
         unusedCandidates: only.data.unusedCandidates || [],
         otherLevels: only.data.otherLevels || [],
         counts: only.data.counts || {},
@@ -236,10 +239,12 @@
     // Multi-level / sub-mission stitched merge (e.g. All zones on map01/map02)
     const loadedSet = new Set(levels);
     const stepByKey = new Map();
+    const ambientMap = new Map();
     const stopList = [];
     const questEdges = [];
     const unusedMap = new Map();
     const otherLevelMap = new Map();
+    const availStatesMap = new Map();
 
     for (const blk of blocks) {
       for (const st of blk.data.stops || []) {
@@ -250,6 +255,9 @@
           questEdges.push({ ...qe, levelId: blk.levelId });
         }
       }
+      for (const am of blk.data.ambientSteps || []) {
+        if (!ambientMap.has(am.key)) ambientMap.set(am.key, { ...am, levelId: blk.levelId });
+      }
       for (const u of blk.data.unusedCandidates || []) {
         if (!unusedMap.has(u.key)) unusedMap.set(u.key, u);
       }
@@ -257,6 +265,9 @@
         if (!loadedSet.has(ol.levelId) && !otherLevelMap.has(ol.levelId)) {
           otherLevelMap.set(ol.levelId, ol);
         }
+      }
+      for (const ast of blk.data.availableSceneStates || []) {
+        if (!availStatesMap.has(ast.name)) availStatesMap.set(ast.name, ast);
       }
       for (const step of blk.data.steps || []) {
         const existing = stepByKey.get(step.key);
@@ -326,6 +337,9 @@
       flowEdges,
       questEdges,
       steps,
+      ambientSteps: [...ambientMap.values()],
+      sceneTimeline: blocks[0].data.sceneTimeline || [],
+      availableSceneStates: [...availStatesMap.values()],
       unusedCandidates: [...unusedMap.values()],
       otherLevels: [...otherLevelMap.values()],
       counts,
@@ -341,12 +355,29 @@
     if (!flow?.available || flow.empty) return [];
     const tiersAllowed = (st) =>
       showEnvelopes || st.bestTier !== "script_envelope";
-    return (flow.stops || [])
-      .filter((st) => st.position && tiersAllowed(st))
+    // Attach chronological non_spatial HUD/Radio/SNS steps to their nearest spatial stop
+    // (steps before Stop #1 attach to Stop #1 so opening cutscenes/SNS are never orphaned)
+    const attachedByStop = new Map();
+    const visibleStops = (flow.stops || []).filter((st) => st.position && tiersAllowed(st));
+    const firstStopId = visibleStops[0]?.id || "";
+    let lastStopId = "";
+    for (const step of flow.steps || []) {
+      if (step.stopId && visibleStops.some((vs) => vs.id === step.stopId)) {
+        lastStopId = step.stopId;
+      } else if (step.placementTier === "non_spatial") {
+        const hostId = lastStopId || firstStopId;
+        if (hostId) {
+          if (!attachedByStop.has(hostId)) attachedByStop.set(hostId, []);
+          attachedByStop.get(hostId).push(step);
+        }
+      }
+    }
+    return visibleStops
       .map((st) => {
         const plot = plotForLevel(st.position, st.levelId);
         const relatedFiles = [];
-        for (const s of st.stories || []) {
+        const attachedNonSpatial = attachedByStop.get(st.id) || [];
+        for (const s of [...(st.stories || []), ...attachedNonSpatial]) {
           relatedFiles.push({
             path: s.convPath,
             href: s.convHref,
@@ -386,7 +417,8 @@
           position: st.position,
           triggerShape: st.shape || null,
           portals: st.portals || [],
-          stories: st.stories || [],
+          stories: [...(st.stories || []), ...attachedNonSpatial],
+          attachedNonSpatial,
           sceneKeys: (st.stories || []).map((s) => s.key),
           evidence: (st.stories?.[0]?.evidence) || tierLabel(st.bestTier),
           label: `${badgeText} · ${st.primaryPreview || st.primaryKey}`,
@@ -428,7 +460,9 @@
           const c = proj(center);
           const rxPt = proj({ ...center, x: Number(center.x) + Number(shape.radius) });
           const ryPt = proj({ ...center, z: Number(center.z) + Number(shape.radius) });
-          geom = `<ellipse class="mr-flow-envelope-shape" cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" rx="${Math.abs(rxPt.x - c.x).toFixed(2)}" ry="${Math.abs(ryPt.y - c.y).toFixed(2)}"/>`;
+          const rx = Math.hypot(rxPt.x - c.x, rxPt.y - c.y);
+          const ry = Math.hypot(ryPt.x - c.x, ryPt.y - c.y);
+          geom = `<ellipse class="mr-flow-envelope-shape" cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" rx="${rx.toFixed(2)}" ry="${ry.toFixed(2)}"/>`;
         } else if (shape.type === "box" && Number(shape.size?.x) > 0 && Number(shape.size?.z) > 0) {
           const sx = Number(shape.size.x);
           const sz = Number(shape.size.z);
@@ -473,14 +507,16 @@
     const questSvg = (flow.questEdges || [])
       .filter((qe) => !qe.crossLevel && qe.fromPosition && qe.toPosition)
       .map((qe) => {
-        const a = plotForLevel(qe.fromPosition, qe.levelId);
-        const b = plotForLevel(qe.toPosition, qe.levelId);
+        const edgeLevel = qe.levelId || flow.levelId;
+        const a = plotForLevel(qe.fromPosition, edgeLevel);
+        const b = plotForLevel(qe.toPosition, edgeLevel);
         if (Math.hypot(b.x - a.x, b.y - a.y) < 1.5) return "";
         return `<line class="mr-quest-dag-edge" x1="${a.x.toFixed(2)}" y1="${a.y.toFixed(2)}" x2="${b.x.toFixed(2)}" y2="${b.y.toFixed(2)}" vector-effect="non-scaling-stroke" marker-end="url(#mr-quest-dag-arrow)"><title>${esc(`${qe.fromQuestId} → ${qe.toQuestId}`)}</title></line>`;
       })
       .join("");
 
     // Directed Story Flow edges between visible stops
+    const effectiveShowOrder = showOrderEdges || !(flow.questEdges || []).some((qe) => !qe.crossLevel && qe.fromPosition && qe.toPosition);
     const visibleStops = flowNodes;
     const rawEdges = [];
     const edgeLookup = new Map(
@@ -491,7 +527,7 @@
       const stB = visibleStops[i + 1];
       const direct = edgeLookup.get(`${stA.id}|${stB.id}`);
       const evidence = direct?.evidence || "presentation_order";
-      if (evidence === "presentation_order" && !showOrderEdges) continue;
+      if (evidence === "presentation_order" && !effectiveShowOrder) continue;
       if (!visibleIds.has(stA.id) || !visibleIds.has(stB.id)) continue;
       rawEdges.push({
         from: nodeById.get(stA.id),
@@ -540,12 +576,137 @@
     return `${questSvg}${flowSvg}`;
   }
 
-  function renderStopNodeSvg(node, isSelected) {
+  function formatStateBadge(rawName) {
+    const s = String(rawName || "");
+    if (!s) return "";
+    // Hide auxiliary cross-dungeon hide flags when primary scene states exist
+    const mapZh = {
+      under_construction: "建造中",
+      default: "常规态",
+      Default: "默认",
+      "001_damaged": "基地受损",
+      "001_normal": "基地修复",
+      "001_overcast_rainy": "阴雨",
+      "001_sunny": "放晴",
+      Map02_lv002_State_001_damaged: "受损态",
+      Map02_lv002_overcast_rainy: "阴雨",
+      Map02_lv002_sunny: "放晴",
+      Map02_lv002_State_red: "警戒红",
+      Map02_lv002_State_green: "常态绿",
+      Map02_lv005_fields_unrise: "田垄未升",
+      Map02_lv005_fields_rise: "田垄升起",
+      Map02_lv005_flower_close: "花苞闭合",
+      Map02_lv005_flower_open: "花朵盛开",
+      Map02_lv009_day: "白昼",
+      Map02_lv009_night: "夜晚",
+      Map02_lv011_BossExist: "首领在场",
+      Map02_lv011_BossDead: "首领击败",
+      Map02_lv011_SecretBase: "秘密据点",
+      Morning: "清晨",
+      Afternoon: "午后",
+      Evening: "傍晚",
+      Rain: "降雨",
+      Dusk: "黄昏",
+      dung02_rdg010_war: "战时交火",
+      dung02_rdg010_after: "战后余波",
+      Nefarp_human_green: "人形绿境",
+      Nefarp_dragon_red: "龙化赤境",
+      tower001_default: "常态",
+      tower001_battle: "战斗态",
+      Babel: "巴别塔态",
+    };
+    if (zh() && mapZh[s]) return mapZh[s];
+    return s.replace(/^(?:Map0\d_lv\d+_|001_|dung0\d_rdg\d+_)/, "");
+  }
+
+  function primaryVisibleStateNames(names) {
+    const list = (names || []).filter(Boolean);
+    const primary = list.filter((n) => !/_hide(?:Billboard)?$/i.test(n));
+    return primary.length ? primary : list;
+  }
+
+  function formatRadioTriggerTag(rt) {
+    if (!rt || !rt.badge) return "";
+    const badgeTxt = zh() ? rt.badge.zh || rt.badge.en : rt.badge.en || rt.badge.zh;
+    if (!badgeTxt) return "";
+    const pb = rt.playback || {};
+    const extras = [];
+    if (pb.is3D) extras.push("3D");
+    if (Number.isFinite(pb.priority) && pb.priority !== 3) extras.push(`P${pb.priority}`);
+    if (pb.continueAfterDialog) extras.push(tr("Resume/Dlg", "对话后续播"));
+    else if (pb.continueAfterRadio) extras.push(tr("Queued", "排队续播"));
+    if (pb.onlyOnce) extras.push(tr("Once", "仅一次"));
+    const detailTxt = zh() ? rt.detail?.zh || rt.detail?.en || "" : rt.detail?.en || rt.detail?.zh || "";
+    const extraStr = extras.length ? ` · ${extras.join(" · ")}` : "";
+    return `<span class="mr-step-mut is-radio" title="${esc(detailTxt)}">📻 ${esc(badgeTxt + extraStr)}</span>`;
+  }
+
+  function radioTriggerCardHtml(node, activeStep) {
+    const radios = [];
+    if (node?.type === "flow_stop" && Array.isArray(node.stories)) {
+      for (const st of node.stories) {
+        if (st?.radioTrigger) radios.push(st);
+      }
+    }
+    if (!radios.length && activeStep?.radioTrigger) {
+      radios.push(activeStep);
+    }
+    if (!radios.length) return "";
+    const itemsHtml = radios
+      .map((r) => {
+        const rt = r.radioTrigger || {};
+        const badgeTxt = zh() ? rt.badge?.zh || rt.badge?.en : rt.badge?.en || rt.badge?.zh;
+        const detailTxt = zh() ? rt.detail?.zh || rt.detail?.en : rt.detail?.en || rt.detail?.zh;
+        const pb = rt.playback || {};
+        const chips = [];
+        chips.push(
+          `<span class="mr-trig-pill">${esc(tr("Priority", "打断优先级"))} ${pb.priority ?? 3}</span>`,
+        );
+        chips.push(
+          `<span class="mr-trig-pill">${esc(pb.is3D ? tr("3D World Emitter", "3D 空间音源") : tr("2D Wireless HUD", "2D 无线电界面"))}</span>`,
+        );
+        if (pb.continueAfterDialog) {
+          chips.push(`<span class="mr-trig-pill">${esc(tr("Resumes after Dialog (≤90%)", "对话打断后续播 (≤90%)"))}</span>`);
+        }
+        if (pb.continueAfterRadio) {
+          chips.push(`<span class="mr-trig-pill">${esc(tr("Queues on preemption", "同/高优抢占后排队"))}</span>`);
+        }
+        if (pb.onlyOnce) {
+          chips.push(`<span class="mr-trig-pill">${esc(tr("Trigger Once", "仅触发一次"))}</span>`);
+        }
+        const condHtml = (rt.conditions || []).length
+          ? `<div class="mr-radio-conds">${rt.conditions.map((c) => `<code>${esc(c)}</code>`).join(" ")}</div>`
+          : "";
+        return `<div class="mr-radio-trig-item">
+          <div class="mr-radio-trig-head"><code>${esc(r.key)}</code> <b>📻 ${esc(badgeTxt || rt.mechanism || "")}</b></div>
+          ${detailTxt ? `<p class="mr-radio-trig-detail">${esc(detailTxt)}</p>` : ""}
+          ${condHtml}
+          <div class="mr-radio-trig-chips">${chips.join(" ")}</div>
+        </div>`;
+      })
+      .join("");
+    return `<section class="mr-rich-card mr-rich-radio">
+      <div class="mr-rich-head">
+        <span class="mr-rich-kicker">${esc(tr("Radio Trigger & Playback Rules", "通讯触发机制与播控规则"))}</span>
+      </div>
+      ${itemsHtml}
+    </section>`;
+  }
+
+  function renderStopNodeSvg(node, isSelected, currentStepNum = -1) {
     const color = TIER_COLORS[node.bestTier] || TIER_COLORS.exact;
     const text = String(node.badgeText || node.stopIndex || "");
     const w = Math.max(20, text.length * 6.4 + 10);
     const halfW = w / 2;
     const isConditional = node.bestTier !== "exact";
+    const progClass =
+      currentStepNum > 0
+        ? node.stepEnd < currentStepNum
+          ? " is-past"
+          : node.stepStart <= currentStepNum && currentStepNum <= node.stepEnd
+            ? " is-current"
+            : " is-upcoming"
+        : "";
     const portalsHtml = (node.portals || [])
       .map((portal, idx) => {
         const pLabel = `↗ ${portal.targetLevelName || portal.targetLevelId} (${portal.storyCount})`;
@@ -559,11 +720,21 @@
       })
       .join("");
 
-    return `<g class="mr-node mr-flow-stop tier-${esc(node.bestTier)}${isSelected ? " is-selected" : ""}" data-node="${esc(node.id)}" data-kind="story" role="button" tabindex="0" aria-pressed="${isSelected ? "true" : "false"}" aria-label="${esc(`${node.label} (${tierLabel(node.bestTier)})`)}">
+    const hudCount = (node.attachedNonSpatial || []).length;
+    const hudChipHtml = hudCount
+      ? `<g class="mr-flow-hud-chip" transform="translate(0 18.5)">
+          <rect x="-22" y="-6.5" width="44" height="13" rx="6.5"/>
+          <text x="0" y="2.8" text-anchor="middle">${esc(`+${hudCount} ${tr("HUD", "通讯")}`)}</text>
+          <title>${esc(tr(`Followed by ${hudCount} HUD/Radio/SNS scene(s): ${node.attachedNonSpatial.map((s) => s.key).join(", ")}`, `随后触发 ${hudCount} 段界面/通讯剧情：${node.attachedNonSpatial.map((s) => s.key).join(", ")}`))}</title>
+        </g>`
+      : "";
+
+    return `<g class="mr-node mr-flow-stop tier-${esc(node.bestTier)}${isSelected ? " is-selected" : ""}${progClass}" data-node="${esc(node.id)}" data-kind="story" role="button" tabindex="0" aria-pressed="${isSelected ? "true" : "false"}" aria-label="${esc(`${node.label} (${tierLabel(node.bestTier)})`)}">
       <circle class="mr-hit" r="16" fill="none" pointer-events="all"/>
       <rect class="mr-flow-pill${isConditional ? " is-conditional" : ""}" x="${(-halfW).toFixed(1)}" y="-9.5" width="${w.toFixed(1)}" height="19" rx="9.5" style="--flow-color:${esc(color)}"/>
       <text class="mr-flow-num" x="0" y="3.8" text-anchor="middle">${esc(text)}</text>
       ${portalsHtml}
+      ${hudChipHtml}
       <text class="mr-label" x="${(halfW + 5).toFixed(1)}" y="-4">${esc(node.labelText)}</text>
     </g>`;
   }
@@ -572,10 +743,13 @@
     const {
       enabled = false,
       showEnvelopes = true,
-      showOrderEdges = true,
+      showOrderEdges = false,
       selectedNodeId = "",
       activeFileHref = "",
+      walkStepIndex = -1,
       hasMission = false,
+      tourPlaying = false,
+      flySpeed = "1",
     } = options;
 
     const headBtn = `<div class="mr-flow-bar">
@@ -642,33 +816,187 @@
           .join("")}</div>`
       : "";
 
-    const stepRows = (flow.steps || [])
-      .map((s) => {
+    const steps = flow.steps || [];
+    const activeStepIdx =
+      Number.isInteger(walkStepIndex) && walkStepIndex >= 0 && walkStepIndex < steps.length
+        ? walkStepIndex
+        : steps.findIndex(
+            (s) =>
+              (s.stopId && s.stopId === selectedNodeId) ||
+              (!s.stopId && s.convHref && s.convHref === activeFileHref),
+          );
+    const activeStepNum = activeStepIdx >= 0 ? steps[activeStepIdx].step : -1;
+    const walkStatusText =
+      activeStepIdx >= 0
+        ? `#${steps[activeStepIdx].step} / ${steps.length}`
+        : `1–${steps.length}`;
+    const flySpeedOpts = [
+      ["0.5", tr("0.5× Slow", "0.5× 慢速")],
+      ["1", tr("1× Normal", "1× 标准")],
+      ["2", tr("2× Fast", "2× 快速")],
+      ["4", tr("4× Turbo", "4× 极速")],
+      ["0", tr("⚡ Instant", "⚡ 瞬移")],
+    ]
+      .map(([v, lbl]) => `<option value="${v}" ${String(flySpeed) === v ? "selected" : ""}>${esc(lbl)}</option>`)
+      .join("");
+
+    const walkthroughBar = steps.length
+      ? `<div class="mr-flow-walkthrough" role="group" aria-label="${esc(tr("Story gameplay walkthrough", "剧情流程回放巡礼"))}">
+          <button type="button" class="mr-flow-walk-btn" data-flow-walk="prev" title="${esc(tr("Previous story step ([)", "上一步剧情 ([)"))}">◀</button>
+          <span class="mr-flow-walk-status">${esc(walkStatusText)}</span>
+          <button type="button" class="mr-flow-walk-btn" data-flow-walk="next" title="${esc(tr("Next story step (])", "下一步剧情 (])"))}">▶</button>
+          <button type="button" class="mr-flow-walk-btn${tourPlaying ? " is-playing" : ""}" data-flow-walk="tour" aria-pressed="${tourPlaying ? "true" : "false"}" title="${esc(tr("Auto-step through the mission's 3D/2D gameplay callback", "按游戏原始剧情顺序自动推进镜头与对话"))}">${esc(tourPlaying ? tr("⏸ Pause", "⏸ 暂停") : tr("▶ Replay", "▶ 巡礼"))}</button>
+          <select class="mr-flow-speed-select" data-flow-fly-speed aria-label="${esc(tr("Fly-over speed", "镜头飞行与巡礼速度"))}" title="${esc(tr("Adjust camera fly-over & auto-replay speed", "调节镜头飞行过渡与自动巡礼速度"))}">${flySpeedOpts}</select>
+        </div>`
+      : "";
+
+    const lineKeyBar = `<div class="mr-line-key-bar" role="note" aria-label="${esc(tr("Scene line color legend", "场景线条颜色图例"))}">
+      <span class="mr-lk-item"><i class="mr-lk-swatch is-quest"></i>${esc(tr("Teal: Authored Quest Route", "青绿线：任务目标路线"))}</span>
+      <span class="mr-lk-item"><i class="mr-lk-swatch is-story"></i>${esc(tr("Orange: Story Trigger / Box", "橙线/框：剧情推进与触发区"))}</span>
+      <span class="mr-lk-item"><i class="mr-lk-swatch is-active"></i>${esc(tr("Yellow: Direction & Active Stop", "黄箭头/光柱：方向与当前步"))}</span>
+    </div>`;
+
+    const timeline = flow.sceneTimeline || [];
+    const showTimeline =
+      timeline.length > 1 ||
+      (timeline.length === 1 && primaryVisibleStateNames(timeline[0].sceneStates).length > 0);
+    const sceneTimelineHtml = showTimeline
+      ? `<div class="mr-scene-timeline" aria-label="${esc(tr("Mission scene & state progression", "任务场景与动态状态推进轴"))}">
+          <div class="mr-scene-timeline-head">
+            <span>⚡ ${esc(tr("Scene Progression", "场景状态演进"))}</span>
+            <small>${esc(tr(`${timeline.length} stage(s)`, `共 ${timeline.length} 个阶段`))}</small>
+          </div>
+          <div class="mr-scene-timeline-track">
+            ${timeline
+              .map((stg, idx) => {
+                const stNames = primaryVisibleStateNames(stg.sceneStates);
+                const stateTxt = stNames.map(formatStateBadge).join(" · ");
+                const mapShort = stg.levelName ? `${stg.levelName}` : stg.levelId;
+                const stepSpan = stg.stepStart === stg.stepEnd ? `#${stg.stepStart}` : `#${stg.stepStart}–${stg.stepEnd}`;
+                const isStageActive =
+                  activeStepNum > 0
+                    ? activeStepNum >= stg.stepStart && activeStepNum <= stg.stepEnd
+                    : idx === 0 && stg.isLocal;
+                const stageAttrs = stg.isLocal
+                  ? `data-flow-stage-step="${stg.firstStepIndex}"`
+                  : `data-flow-portal-map="${esc(stg.levelId)}" data-flow-portal-mission="${esc(flow.missionId)}"`;
+                return `${idx > 0 ? `<span class="mr-scene-timeline-arrow" aria-hidden="true">→</span>` : ""}<button type="button" class="mr-scene-stage${isStageActive ? " is-active" : ""}${stg.isLocal ? "" : " is-remote"}${stg.transition ? " has-shift" : ""}" ${stageAttrs} title="${esc(`${stg.levelId}${stNames.length ? ` [${stNames.join(", ")}]` : ""} (${stepSpan})`)}">
+                  <span class="mr-scene-stage-top"><b>${esc(mapShort)}</b><small>${esc(stepSpan)}</small></span>
+                  ${stateTxt ? `<span class="mr-scene-stage-state">${stg.transition ? "⚡ " : ""}${esc(stateTxt)}</span>` : (!stg.isLocal ? `<span class="mr-scene-stage-state">↗ ${esc(tr("Switch scene", "跨场景跳转"))}</span>` : "")}
+                </button>`;
+              })
+              .join("")}
+          </div>
+        </div>`
+      : "";
+
+    const formatMutationTag = (mut) => {
+      if (!mut) return "";
+      if (mut.kind === "override_scene_state") {
+        return `<span class="mr-step-mut is-state" title="${esc(`${mut.stateName}: ${mut.enable ? "ON" : "OFF"}`)}">⚡ ${esc(formatStateBadge(mut.stateName))} ${mut.enable ? "ON" : "OFF"}</span>`;
+      }
+      if (mut.kind === "scene_decoration") {
+        const parts = [];
+        if (mut.showCount) parts.push(`+${mut.showCount}`);
+        if (mut.hideCount) parts.push(`−${mut.hideCount}`);
+        return `<span class="mr-step-mut is-decor" title="${esc(tr("Dynamic scene decorations toggled by LevelScript", "关卡脚本动态显隐场景装饰物件"))}">🎭 ${esc(tr("Props", "场景物件"))} ${esc(parts.join("/"))}</span>`;
+      }
+      if (mut.kind === "environment_volume") {
+        return `<span class="mr-step-mut is-env" title="${esc(tr("Environment lighting/weather volume switched", "切换场景环境光照/天气体积"))}">🌦 ${esc(tr("Atmosphere", "环境氛围"))}</span>`;
+      }
+      if (mut.kind === "npc_reposition") {
+        return `<span class="mr-step-mut is-npc" title="${esc((mut.npcs || []).join(", "))}">🧭 ${esc(tr("NPC Move", "NPC 移位"))} ×${mut.count || 1}</span>`;
+      }
+      if (mut.kind === "scene_objects") {
+        return `<span class="mr-step-mut is-decor">🎬 ${esc(tr("Scene Ctrl", "物件演出"))}</span>`;
+      }
+      return "";
+    };
+
+    let prevCrossLvl = "";
+    const stepRows = steps
+      .map((s, stepIdx) => {
         const isSpatial = !!s.stopId;
         const isCross = s.placementTier === "cross_level";
         const active =
-          (isSpatial && s.stopId === selectedNodeId) ||
-          (!isSpatial && s.convHref && s.convHref === activeFileHref);
+          activeStepIdx >= 0
+            ? stepIdx === activeStepIdx
+            : (isSpatial && s.stopId === selectedNodeId) ||
+              (!isSpatial && s.convHref && s.convHref === activeFileHref);
+        const progCls =
+          activeStepIdx >= 0
+            ? stepIdx < activeStepIdx
+              ? " is-past"
+              : stepIdx > activeStepIdx
+                ? " is-upcoming"
+                : ""
+            : "";
         const actionAttrs = isSpatial
-          ? `data-flow-step-stop="${esc(s.stopId)}" data-flow-step-conv="${esc(s.convHref)}" data-flow-step-path="${esc(s.convPath)}"`
+          ? `data-flow-step-idx="${stepIdx}" data-flow-step-stop="${esc(s.stopId)}" data-flow-step-conv="${esc(s.convHref)}" data-flow-step-path="${esc(s.convPath)}"`
           : isCross
-            ? `data-flow-portal-map="${esc(s.targetLevelId)}" data-flow-portal-mission="${esc(flow.missionId)}"`
-            : `data-flow-nonspatial-conv="${esc(s.convHref)}" data-flow-nonspatial-path="${esc(s.convPath)}"`;
+            ? `data-flow-step-idx="${stepIdx}" data-flow-portal-map="${esc(s.targetLevelId)}" data-flow-portal-mission="${esc(flow.missionId)}"`
+            : `data-flow-step-idx="${stepIdx}" data-flow-nonspatial-conv="${esc(s.convHref)}" data-flow-nonspatial-path="${esc(s.convPath)}"`;
         const subtitle = isCross
           ? `↗ ${s.targetLevelName || s.targetLevelId}`
           : s.preview || s.title || s.key;
-        return `<li class="mr-flow-step tier-${esc(s.placementTier)}${active ? " is-active" : ""}">
+
+        let dividerHtml = "";
+        if (s.sceneTransition) {
+          const addedTxt = (s.sceneTransition.added || []).map(formatStateBadge).join(" / ");
+          const remTxt = (s.sceneTransition.removed || []).map(formatStateBadge).join(" / ");
+          const shiftDesc = remTxt && addedTxt ? `${remTxt} → ${addedTxt}` : addedTxt || `−${remTxt}`;
+          dividerHtml += `<li class="mr-flow-scene-shift" role="note"><span>⚡ ${esc(tr("Scene State Shift", "场景状态切换"))}: <b>${esc(shiftDesc)}</b>${s.sceneTransition.questId ? ` <code>${esc(s.sceneTransition.questId)}</code>` : ""}</span></li>`;
+        }
+        if (s.decorTransition) {
+          const shownCnt = (s.decorTransition.shown || []).length;
+          const hidCnt = (s.decorTransition.hidden || []).length;
+          const cntParts = [];
+          if (shownCnt) cntParts.push(`+${shownCnt}`);
+          if (hidCnt) cntParts.push(`−${hidCnt}`);
+          const tagTitle = (s.decorTransition.tags || []).join(" · ");
+          const uidHint = [...(s.decorTransition.shown || []), ...(s.decorTransition.hidden || [])].slice(0, 3).join(", ");
+          dividerHtml += `<li class="mr-flow-scene-shift is-decor-shift" role="note" title="${esc(`DynamicStreaming UID: ${uidHint}`)}"><span>🏛️ ${esc(tr("Mid-Journey Scene Change", "途中场景变化"))}: <b>${esc(tagTitle || cntParts.join("/"))}</b>${tagTitle && cntParts.length ? ` <small>(${esc(cntParts.join("/"))})</small>` : ""}</span></li>`;
+        }
+        if (isCross && s.targetLevelId !== prevCrossLvl) {
+          dividerHtml += `<li class="mr-flow-scene-shift is-cross" role="note"><span>🗺 ${esc(tr("Scene Transition", "切换场景关卡"))} → <b>${esc(s.targetLevelName || s.targetLevelId)}</b></span></li>`;
+        }
+        prevCrossLvl = isCross ? s.targetLevelId : "";
+
+        const radioTag = formatRadioTriggerTag(s.radioTrigger);
+        const camTag = s.directorCam
+          ? `<span class="mr-step-mut is-cam" title="${esc(`${s.directorCam.seqId} (${s.directorCam.pos.join(", ")})`)}">🎥 ${esc(s.directorCam.label || tr("Director Cam", "演出机位"))}</span>`
+          : "";
+        const mutTags = [camTag, radioTag, ...(s.sceneChanges || []).map(formatMutationTag)].filter(Boolean).join("");
+        return `${dividerHtml}<li class="mr-flow-step tier-${esc(s.placementTier)}${active ? " is-active" : ""}${progCls}">
           <button type="button" class="mr-flow-step-btn" ${actionAttrs} title="${esc(`${s.key} · ${s.evidence || ""}`)}">
             <span class="mr-flow-step-num">#${s.step}</span>
             <span class="mr-flow-step-main">
               <b><code>${esc(s.key)}</code> <i>${esc(kindBadge(s.kind))}</i> <em class="mr-flow-tier-tag tier-${esc(s.placementTier)}">${esc(shortTierBadge(s.placementTier))}</em></b>
               <small>${esc(subtitle)}</small>
+              ${mutTags ? `<span class="mr-step-muts">${mutTags}</span>` : ""}
             </span>
           </button>
           <a class="mr-story-link" href="${esc(s.storyHref)}" title="${esc(tr("Open in Story", "在剧情页打开"))}">${esc(tr("story", "剧情"))}</a>
         </li>`;
       })
       .join("");
+
+    const ambientList = flow.ambientSteps || [];
+    const ambientHtml = ambientList.length
+      ? `<details class="mr-flow-unused mr-flow-ambient"><summary>${esc(tr("Ambient NPC chatter & world documents", "环境闲聊与场内文献（不计入主线路径）"))} (${ambientList.length})</summary>
+          <ul class="mr-flow-steps">${ambientList
+            .map(
+              (a) => `<li class="mr-flow-step tier-${esc(a.placementTier || "non_spatial")}">
+                <button type="button" class="mr-flow-step-btn" data-flow-nonspatial-conv="${esc(a.convHref)}" data-flow-nonspatial-path="${esc(a.convPath || `webui${a.convHref}`)}">
+                  <span class="mr-flow-step-num">💬</span>
+                  <span class="mr-flow-step-main"><b><code>${esc(a.key)}</code> <i>${esc(kindBadge(a.kind))}</i></b><small>${esc(a.preview || a.title)}</small></span>
+                </button>
+                <a class="mr-story-link" href="${esc(a.storyHref)}">${esc(tr("story", "剧情"))}</a>
+              </li>`,
+            )
+            .join("")}</ul>
+        </details>`
+      : "";
 
     const unusedHtml = (flow.unusedCandidates || []).length
       ? `<details class="mr-flow-unused"><summary>${esc(tr("Unreferenced / unused candidates", "未引用 / 候选废案定义"))} (${flow.unusedCandidates.length})</summary>
@@ -689,12 +1017,16 @@
     return `<section class="mr-flow-panel is-open">
       ${headBtn}
       ${diagnosticsHtml}
+      ${walkthroughBar}
+      ${lineKeyBar}
+      ${sceneTimelineHtml}
       ${subControls}
       ${summaryBadges}
       ${portalsBar}
       <ol class="mr-flow-steps">${stepRows}</ol>
+      ${ambientHtml}
       ${unusedHtml}
-      <p class="mr-note mr-flow-boundary">${esc(tr("Solid arrows: source-backed quest/script edges. Dashed arrows: Story presentation order. Dashed pill: conditional LevelScript envelope.", "实线箭头：源数据任务/脚本直接连线；虚线箭头：剧情展示顺序补全；虚线胶囊：关卡脚本激活范围（条件定位，非精确触发点）。"))}</p>
+      <p class="mr-note mr-flow-boundary">${esc(tr("Teal path: authored Quest objective chain. Orange/yellow: Story triggers & travel direction. Scene state shifts follow stored MapConfig conditions (conditional).", "青绿实线：游戏任务目标链；橙线与黄箭头：剧情触发点与推进方向；场景状态演进依据 MapConfig 条件与脚本动作恢复（条件证据）。"))}</p>
     </section>`;
   }
 
@@ -710,5 +1042,8 @@
     renderStopNodeSvg,
     panelHtml,
     tierLabel,
+    formatStateBadge,
+    primaryVisibleStateNames,
+    radioTriggerCardHtml,
   };
 })();

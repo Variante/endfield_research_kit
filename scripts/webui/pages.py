@@ -196,7 +196,7 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
             ),
             module("scripts.webui.map.build_map_recovery_data", "--jobs", jobs),
         ),
-        after=("story", "data_inspector"),
+        after=("story", "data_inspector", "assets", "characters"),
         reads=of(("table", "json-data")),
         # Height grids feed the elevation underlay; Texture2D the minimap
         # chunks; Mesh the unplaced-model links.
@@ -235,14 +235,24 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
 
     # Joins InitChunkData draw refs through the StringPathHash catalog to the
     # exported Mesh/Material/Texture2D for the 3D scene viewer; rebuilds the
-    # levels it already published (one default dungeon on a first run).
+    # levels it already published (one default dungeon on a first run) plus 3D
+    # NPC placements and LOD model tables.
     scene3d_args = ["--published-levels"]
+    npc3d_args: list[str] = []
+    prop3d_args: list[str] = []
     if options.export_root:
         scene3d_args += ["--export-root", str(options.export_root)]
+        npc3d_args += ["--export-root", str(options.export_root)]
+        prop3d_args += ["--export-root", str(options.export_root)]
     tasks.append(TaskSpec(
         "map_scene3d",
-        (module("scripts.webui.map.build_map_scene3d", *scene3d_args),),
-        reads=of(("streaming", "extend-data"), ("Material",), ("Texture2D", "Mesh")),
+        (
+            module("scripts.webui.map.build_map_scene3d", *scene3d_args),
+            module("scripts.webui.map.build_map_npc3d", *npc3d_args),
+            module("scripts.webui.map.build_map_prop3d", *prop3d_args),
+        ),
+        after=("map_recovery", "characters", "data_inspector"),
+        reads=of(("streaming", "extend-data", "table", "json-data"), ("Material",), ("Texture2D", "Mesh")),
     ))
 
     # ---- Story media --------------------------------------------------------

@@ -59,7 +59,6 @@ import struct
 import subprocess
 import sys
 import zlib
-from array import array
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

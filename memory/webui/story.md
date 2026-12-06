@@ -79,6 +79,22 @@ appearances, including opening collapsed branch ancestors.
 
 ## Evidence boundary
 
+For remote calls, preserve the array order of
+`RemoteCommonTable.remoteCommSingleDataList` when recovering the spoken
+sequence. In 潮涌汹汹 and 归途之始, the Mandarin voice onsets in the mission
+recordings follow that order even where the numeric `index` decreases.
+Resolve each center movie from `middleId`. Its playback clock can start
+before the first voice, and the panel can hold the last movie frame while
+dialogue continues. Voice duration plus the auto-advance delay estimates the
+line schedule. Use the recorded panel transition to establish a playback cut.
+
+The center of a call can also show an image path or an actor ID. For
+谷地重启, the table selects `RemoteComm/BG/remotecomm_image_e1m3_1` followed by
+speaker portraits. The center portrait and the participant list use different
+textures for the same actor. Preserve the order of each line's `actorList`
+when the speaker changes. The similarly named `remotecomm_e1m2_2` and
+`remotecomm_e1m2_3` movie files do not establish a slot in this call.
+
 - Case-insensitive resource matching is accepted only when unique; authored
   spelling remains visible.
 - A cutscene definition is "unused" only after a complete, current carrier

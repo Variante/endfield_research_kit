@@ -126,6 +126,14 @@ gates (conclusions in the `world_chunk_*.md` files):
 | StringPool | `string_pool` | every `USPC` page exact: one LZ4 block to EOF, offset table, length-prefixed UTF-8; global index = page x shared page size + slot; `StringPool0` carries a last-page prefix | `StringPoolHashIndex` (`SHPI`) and `StringPoolCounting.json` unread |
 | LevelConfig, NavMesh, TeleportValidation, DialogId, AetherEnergyLock, MatrixShockWave, BambooRaft, MissionArea, SubGame, WorldEntityRegistry | `levelconfig_binary`, `navmesh_binary`, `teleport_validation_binary`, `memorypack.tables`, `aether_energy_lock_binary`, `matrix_shockwave_binary`, `gameplay_compact_binary` | exact | consumers |
 
+The atmospheric NPC dictionary can supply a visible cutscene actor independently
+of the director tracks. In the `indie_dg004` prologue garden, its
+`npc_obj_rabbit_light_01` entries carry placed transforms and a rabbit
+random-walk configuration. The NPC prefab info resolves the light-rabbit
+avatar mesh. Projecting the stored transforms through the shot camera narrows
+the candidate visible in the recording. Its runtime position and idle phase
+still require a separate observation.
+
 Since the StringPool build, LevelConfig stores every string member as an
 `i32` global pool index (`-1` empty, `-2` null; `direct` by corpus
 correspondence with the previous build). Current consumers supply the owning

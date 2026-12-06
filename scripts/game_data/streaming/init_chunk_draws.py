@@ -146,15 +146,18 @@ def _element(data: bytes, vector: int, index: int) -> int:
     return _target(data, vector + index * 4)
 
 
-def iter_entity_draws(data: bytes) -> Iterator[EntityDraws]:
-    """Yield every matrix-bearing entity that carries draw-ref columns."""
-    root = _u32(data, 0)
-    ids_vector, id_groups = _vector(data, root, 6)
-    data_vector, data_groups = _vector(data, root, 7)
+def _iter_entity_draws_from_roots(
+    ids_buf: bytes,
+    ids_vector: int,
+    id_groups: int,
+    data: bytes,
+    data_vector: int,
+    data_groups: int,
+) -> Iterator[EntityDraws]:
     if id_groups != data_groups:
         raise InitChunkDrawError(f"parallel group count mismatch {id_groups}/{data_groups}")
     for group_index in range(data_groups):
-        ids_data, id_count = _vector(data, _element(data, ids_vector, group_index), 0)
+        ids_data, id_count = _vector(ids_buf, _element(ids_buf, ids_vector, group_index), 0)
         group = _element(data, data_vector, group_index)
         count_address = _field(data, group, 1)
         if count_address is None or _u32(data, count_address) != id_count:
@@ -235,7 +238,7 @@ def iter_entity_draws(data: bytes) -> Iterator[EntityDraws]:
             yield EntityDraws(
                 group=group_index,
                 index=entity_index,
-                entity_id=_u32(data, ids_data + entity_index * 4),
+                entity_id=_u32(ids_buf, ids_data + entity_index * 4),
                 name=name,
                 matrix=matrix,
                 lod_count=lod_count,
@@ -246,6 +249,28 @@ def iter_entity_draws(data: bytes) -> Iterator[EntityDraws]:
                 bounds=bounds,
                 distance_lod=DISTANCE_LOD_COMPONENT in columns,
             )
+
+
+def iter_entity_draws(data: bytes) -> Iterator[EntityDraws]:
+    """Yield every matrix-bearing entity that carries draw-ref columns."""
+    root = _u32(data, 0)
+    ids_vector, id_groups = _vector(data, root, 6)
+    data_vector, data_groups = _vector(data, root, 7)
+    return _iter_entity_draws_from_roots(data, ids_vector, id_groups, data, data_vector, data_groups)
+
+
+def iter_paired_entity_draws(init_data: bytes, streaming_data: bytes) -> Iterator[EntityDraws]:
+    """Yield static renderer draws from a paired DynamicStreaming ``(fb_init, fb_streaming)`` root pair.
+
+    As proved in ``dynamic_aux_bridge_native.json``, the consumer pairs ``fb_init``
+    root field 7 (column descriptors + blob) with ``fb_streaming`` root field 6
+    (entity ID vectors).
+    """
+    init_root = _u32(init_data, 0)
+    stream_root = _u32(streaming_data, 0)
+    ids_vector, id_groups = _vector(streaming_data, stream_root, 6)
+    data_vector, data_groups = _vector(init_data, init_root, 7)
+    return _iter_entity_draws_from_roots(streaming_data, ids_vector, id_groups, init_data, data_vector, data_groups)
 
 
 _ASSET_ROW = re.compile(
@@ -260,9 +285,11 @@ def split_mesh_path(path: str) -> tuple[str, str | None]:
     return container.casefold(), sub_asset or None
 
 
-def scan_asset_map(path, containers: set[str]) -> dict[tuple[str, str], dict[str, set[int]]]:
+def scan_asset_map(path, containers: set[str] | None = None) -> dict[tuple[str, str], dict[str, set[int]]]:
     """Collect Mesh/Material rows of an AnimeStudio asset map for ``containers``.
 
+    When ``containers`` is ``None``, collects every Mesh/Material row in one
+    pass so multi-scene builds do not re-scan the asset map per level.
     Returns ``{(type, container): {casefolded Name: {PathID, ...}}}``. The map
     is streamed through one regex pass; rows of other types are skipped.
     """
@@ -270,13 +297,23 @@ def scan_asset_map(path, containers: set[str]) -> dict[tuple[str, str], dict[str
     import mmap
 
     out: dict[tuple[str, str], dict[str, set[int]]] = {}
-    wanted = {value.casefold() for value in containers}
+    wanted = {value.casefold() for value in containers} if containers is not None else None
     with open(path, "rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as view:
         for match in _ASSET_ROW.finditer(view):
-            container = json.loads(b'"' + match.group(2) + b'"').casefold()
-            if container not in wanted:
+            raw_container = match.group(2)
+            container = (
+                raw_container.decode("ascii").casefold()
+                if b"\\" not in raw_container and raw_container.isascii()
+                else json.loads(b'"' + raw_container + b'"').casefold()
+            )
+            if wanted is not None and container not in wanted:
                 continue
-            name = json.loads(b'"' + match.group(1) + b'"').casefold()
+            raw_name = match.group(1)
+            name = (
+                raw_name.decode("ascii").casefold()
+                if b"\\" not in raw_name and raw_name.isascii()
+                else json.loads(b'"' + raw_name + b'"').casefold()
+            )
             type_name = match.group(4).decode()
             out.setdefault((type_name, container), {}).setdefault(name, set()).add(int(match.group(3)))
     return out

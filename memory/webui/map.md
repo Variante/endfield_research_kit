@@ -59,18 +59,69 @@ scene at all, stops the streaming-instance step with the failing map named.
 `webui/data/map_recovery/{index.json,maps/<levelId>.json,render/**}`; the
 payload contract is in [`../../webui/README.md`](../../webui/README.md) and the
 panel, layer, and inspector behavior in the header comment of
-`webui/src/features/map_recovery/index.js`. A 2D / 3D switch on the page
-keeps the 2D map as the default; the 3D scene viewer (`scene3d.js`,
-`?scene3d=<level>#map`, the URL form of the 3D state) reads
+`webui/src/features/map_recovery/index.js`. A 2D / 3D switch on the page keeps the 2D map as the default while keeping the
+left navigator rail and right dialogue reader drawer mounted beside the center
+3D WebGL2 viewport (`scene3d.js`, `?scene3d=<level>#map`, the URL form of the
+3D state). `scene3d/index.json` publishes `levelMap` aliases from
+`authored_streaming_scene` (`LevelConfig.defaultState.exportedSceneConfigPath`),
+so regional gameplay maps (`map01_lv*`, `map02_lv*`) and shared-art standalone
+dungeons open their shared Streaming 3D scene without duplicating scene files on
+disk, spawning the camera at the selected gameplay level's active mission start
+or authored `worldBounds`. Stepping through Mission Story Flow flies the 3D
+camera between stops, draws 3D progression polylines and oriented trigger-volume
+wireframes, and streams distance- and mission-gated 3D NPCs from
+`webui/data/map_recovery/npc3d/{index.json,<levelId>.json}` (`build_map_npc3d.py`,
+exact placement from `NpcProxyTable` / `WorldEntityRegistry`, `NpcInfoTable` /
+`NpcTemplateGroupTable` / `NpcTable` -> `Json/NPC/PrefabInfo` template joins, and
+`conditional` stem-matched `S_npc_*` / `S_actor_*` LOD0–LOD3 static bind-pose
+meshes with `CharacterNPR` `_CUSTOMIZE_AVATAR` channel-mask palette decoding
+and stylized pawn fallbacks when no mesh is exported) plus instanced
+multi-LOD 3D world objects, chests, collectibles, gathering nodes, devices,
+zipline cables, authored `LevelData.airWalls` + `worldBounds` map boundaries,
+and enemies from `webui/data/map_recovery/prop3d/{index.json,<levelId>.json}`
+(`build_map_prop3d.py`: exact `WorldEntityRegistry` + `LevelData` transforms,
+including transforming each zipline pylon's local pulley ring `(0, 6.05, 0)`
+through its exact 4x4 world matrix so ceiling-mounted upside-down and tilted
+pylons place the cable trajectory at the true pulley ring; `exact` `ModelTable`
++ `ASSET_MAPS` prefab container Mesh/Material joins with
+VFX helper filtering and multi-submesh emission; `conditional` art-stem
+LOD0–LOD3 meshes for FBX-hosted chests/ores/crops/devices/tombstones/monsters —
+preferring the most complete mesh per stem+LOD so interactive chests select the
+closed-lid mesh over post-looted shells and skipping zero-model quest beacons
+such as `int_mission_beacon` — with `_PARALLAX_MAP` Originium glow, opaque
+override for dissolve-only `HGRP/LitEffect` / `_TWO_BASEMAP` surfaces, priority
+prop/NPC streaming, non-metallic pending-texture fallbacks on `uLayout == 1`,
+and a hemisphere ambient floor for roof-occluded rooms lacking local lights, plus
+`structuralOnly` procedural 3D shapes + item sprite badges for VFX-only
+collectibles; and `boundaries` carrying authored `LevelData.airWalls` polylines
+and `worldBounds` toggled via the 2D/3D `地图边界 / Map Bounds` button).
+In addition to static `InitChunkData_*_0_0.bytes`, `build_map_scene3d` merges
+paired `DynamicStreaming/PC/Scene/<level>/fb_init_*` + `fb_streaming_*` ECS
+draws (`iter_paired_entity_draws`, following the `dynamic_aux_bridge_native`
+slot-18 / slot-16 pairing) and `fb_main_*` `FBDynamicSceneModel` (grid field 7,
+`dynamic_main_vector_native` stride) prefab placements (`exact` exported Unity
+prefab `GameObject` / `Transform` / `MeshFilter` / `MeshRenderer` /
+`SkinnedMeshRenderer` / `LODGroup` hierarchy extraction via
+[`unity_prefab_acl.py`](../../scripts/game_data/unity_prefab_acl.py) cached in
+`webui/data/_build/dyn_prefab_hierarchies.json`, routing far-horizon monuments
+such as `indie_dg002` `P_igroup_indie_pyramid+1_001_01..03` into `global.json`
+with `exclusiveWith` across pyramid stages and co-located mutually exclusive
+`mission:*` variants, and falling back to `conditional` art-stem LOD mesh +
+submesh material joins when prefab object graphs are absent). The viewer reads
 `webui/data/map_recovery/scene3d/{index.json,<level>/index.json,<level>/chunks/<x_z|global>.json}`
-and streams 128 m cells with per-renderer LOD bands, HLOD clusters swapped
+plus optional dynamic scene-state overlays under
+`<level>/states/<sceneStateIndex>/chunks/<x_z|global>.json` (`conditional`:
+`Json/MapConfig/<level>.json` `sceneStates` index `s` joined to
+`InitChunkData_*_<s+1>_0.bytes`, witnessed by index range and `vlb_*_<state>`
+entity names, while live `CalculateSceneStateMask` / `SyncSceneStates` execution
+remains unobserved) and streams 128 m cells with per-renderer LOD bands, HLOD clusters swapped
 by the level's HLODInfo links (StreamingChunkData key `0xff000000` coded
 Int4, `chunk_properties.hlod_links`, after noclip `hlodLink`; instance keys
 `hp` parent cluster id, `hc` published child count; dung02 31895 links,
 1132 clusters; a cluster hides once every child is loaded and a child hides
 while its parent is loaded and a sibling is not, with the viewer's cell
 streaming plus an HLOD0 ring standing in for the game's HLOD streaming), shader
-families, a 128 m terrain heightfield tier plus the 64 m leaf tier swapped in within 256 m of the camera, each with baked linear albedo and the baked `N` page (world normal, roughness, occlusion)
+families, a 128 m terrain heightfield tier plus the 64 m leaf tier swapped in within 384 m of the camera, each with baked linear albedo and the baked `N` page (world normal, roughness, occlusion)
 (`<level>/terrain/`, `scene3d_terrain.py` over `terrain/pages.py`); leaf tiles
 also carry the close-up material layers after noclip terrain.wgsl
 `detail_surface`: `_S` control and `_T` tint cores (`<key>_s.png`, `<key>_t.png`),
@@ -78,7 +129,7 @@ per-8 m-cell layer ordinals from `terrain/splatindexmap.tga` (row `cells`; the
 exported PNG is vertically flipped, checked against `sectorSplatInfo`, 244/256
 tiles), and the `Layers/LAYER_{D,N}_<t>` BC7 mip chains (512 down,
 `terrain/layers/*.bin.gz`, uploaded raw through `EXT_texture_compression_bptc`;
-triplanar, height-blended, tint, puddles, faded out 96-144 m; no deformation).
+triplanar, height-blended, tint, puddles, faded out 220-310 m; no deformation).
 Leaf tile JSON `cliff` carries the `_C` cliff-index core (noclip
 `_CliffIndexAtlas`, 34 x 34 R8G8 with a 1-texel border, unpacked by noclip;
 32 x 32 layer ordinals x 4 over 2 m texels, rows +Z, in 99.7 % of dung02
@@ -110,8 +161,61 @@ the export has no Texture2DArray class), evidence
 `waterWaves` conditional) and an
 endfield-noclip-style environment (details in the
 `build_map_scene3d.py`, `scene3d_materials.py` and `scene3d.js` headers);
-shader names, families, LOD bands and HLOD tiers are `conditional`. The sun
-is noclip's default profile; diffuse ambient is the level's baked irradiance
+shader names, families, LOD bands and HLOD tiers are `conditional`. The active
+`HGEnvironmentPhase` supplies sun direction + pre-exposed illuminance
+(`sun.ts`), spherical-shell Rayleigh + Mie + Ozone physical atmosphere + nebula
++ cloud panorama + sun disc + `HGRP/SkydomeStar` celestial planets
+(`atmosphere-shader.ts`, `celestial-look.ts`, including planet rings,
+procedural `starConfig` starfields, and `HGRP/Planet/PlanetBillboard`
+ray-traced planets), `HGAutoExposureConfig` 16-bin log2-luminance histogram
+metering (`exposure.ts`, `auto-exposure-shader.ts`, async `PIXEL_PACK_BUFFER`
+readback), `HGLightShaftConfig` radial sun bloom, 5-level HDRP bloom over a
+WebGL2 `RGBA16F` scene target (`bloom-shader.ts`), and `HGColorGradingConfig`
+LMS white balance + midgrey contrast + Shadows-Midtones-Highlights +
+Lift-Gamma-Gain + `acesModified` highlight hue preservation (`color-grading.ts`,
+`tonemap-shader.ts`), `shadowConfig` (`csmIntensity`, `disableCsmBlendFactor`
+cave sun-off override, `csmSimulatedAttenuation`), and `cloudShadowConfig`
+projected cloud-shadow attenuation, falling back to noclip's default profile when no phase is
+active; opaque geometry writes a second MRT `RGBA8` G-buffer (octahedral
+view-space normal, roughness, `f0` weight), blits opaque depth and mipmapped
+opaque HDR color before transparents, and evaluates half-res XeGTAO + 8-step
+screen-space contact shadows (depth-bilaterally upsampled to full resolution)
+plus half-res cone-mip screen-space reflections (`SSR`) composited through
+`envBrdf` and Lagarde specular occlusion; `<level>/lights.json`
+([`chunk_lights.py`](../../scripts/game_data/streaming/chunk_lights.py))
+publishes `InitChunkData` and `DynamicStreaming` ECS local point, spot, tube,
+and OBB-boxed lights (gated by `sceneStates`, `dynamicControls`, squared
+`distanceFade`, and frustum spheres, shading up to 20 active lights per pixel
+plus volumetric-fog local inscattering; local-light shadow maps remain undrawn)
+alongside `0x400` architectural shadow-only blockers (`shadowCasters`) fed into
+the sun shadow cascades; `HGRP/CharacterNPR` surfaces bind `_MetallicGlossMap` (`layout = 4`,
+`R * _Metallic`, `G` AO, `1 - A * _Smoothness` roughness, BC5 normal decode) and
+`_EmissionMap` (`_EmissionColor * _EmissionBrightness`), `HGRP/Lit*` surfaces
+support multi-channel `_EmissiveMap` (`_EmissiveType != 0`) and
+`_IgnorePostExposure` (`1 / postExposure` cancel in HDR),
+`HGRP/LitTransparent` evaluates `_USE_FRESNEL` and `_SUBSURFACE`, `HGRP/Lit*`
+layered snow/moss overlays (`_LAYERBLEND_TOP` and `_LAYERBLEND_MASK`, falling
+back to UV0 on unwrapped 0..1 meshes while skipping repeating trim-sheet UV0s,
+with Unity Linear `"grey"` (`0.21404114`) `_BaseHeightMap` default) and `_TERRAIN_BLEND` height
+integration (`_TerrainBlendFactor`, `_TerrainBlendFallOff`,
+`_TerrainBlendHeightOffset` sampled per vertex from a camera-centred 256×256 R32F
+terrain heightfield texture with per-instance planar fallback) blend
+scenery and tombstones into surrounding snow/ground, `HGRP/Effect/{VFXBaseV2,VFXAdvance,VFXDitherAlpha}`
+(`look: "vfx"` 7-slot texture stack with `disturb1/2`, `weight`, `mask`,
+`blend`, `dissolve`, `_[cC]_` clamp wrapping, polar/screen UVs, Fresnel,
+near-camera `fadeRange`, breathing, and soft depth fade, sRGB decode matching
+installed `Texture2D.m_ColorSpace` for VFX textures with linear decode only for
+`_N` / normal-disturb maps, plus opaque VFX-stack solid `VFXDitherAlpha`
+rock/crystal variants honoring `_USE_FOG` and `_IgnorePostExposure`) render dynamic scene effects from both `FBDynamicSceneModel` (slot 7)
+and `FBDynamicSceneEffect` (slot 8), `<level>/particles.json` publishes
+prefab `ParticleSystem` + `ParticleSystemRenderer` emitters (evaluated in
+deterministic closed form with 5-stop curve/gradient LUTs, looping vs non-looping
+`PauseUntilReplaced` ring buffers, 6000 m cull distance for model-prefab emitters,
+billboard/stretched/horizontal/vertical quads, View/Local-aligned 3D mesh particles,
+and instanced flipbook sheets coexisting with `CustomData`), and
+`Hidden/VLB_*` (`volumetricBeam`, `look: "beam"`) deforms unit-cone meshes in
+the vertex shader and evaluates inside/outside Fresnel, glare, clipping planes,
+and `VLB_DEPTH_BLEND` against blitted opaque scene depth; diffuse ambient is the level's baked irradiance
 volume (`scene3d_irradiance.py` + `scripts/game_data/irradiance_cells.py`:
 `raw/IrradianceVolume/PC/<level>/v3` cells and L1 probes read after noclip
 `irradiance.md`; the coarsest level, 8 m probes, as one static grid
@@ -137,15 +241,28 @@ the camera view still cast, at the LOD the camera would pick; off-screen
 casters follow noclip mesh-selection.ts: culled below 16 px as if on screen
 or beyond the layer's caster distance (160 m sharp, 800 m far), and only
 those still 16 px after the 0.1 caster priority start a mesh download, so a
-top-down view loads ~1500 meshes instead of ~2300); fog comes from the level's
-name-matched `Env_<level>_*` phases (`scene3d_environment.py`, atmosphere
-plus two-layer height fog as noclip packs them, with the volumetric medium's
-first `volumetricFogDistance` metres integrated analytically in place of
-froxels, so the phase's raw inscatter colour only tints the ray beyond it;
-`conditional`, the HUD picks the phase or the default fog). FogSimple /
+top-down view loads ~1500 meshes instead of ~2300); environment phases are
+selected spatially from decoded chunk-streamed `InitChunkData` +
+`StreamingChunkData` tag-1 `HGEnvironmentVolume` (`0x4000`) records
+([`environment_volumes.py`](../../scripts/game_data/streaming/environment_volumes.py),
+`exact` framing for Global/Box/Sphere/PolyArea/Cylinder shapes, priority, and
+`sceneStates`) plus `DynamicStreaming` `FBDynamicSceneModel` `_envvolume` prefab
+placements (`exact` `AssetBundle.m_PreloadTable` slice to `HGEnvironmentVolume`,
+active `GameObject` / `Transform` local matrix composed with placement TRS via
+[`unity_prefab_acl.py`](../../scripts/game_data/unity_prefab_acl.py), and
+`dynamicControls` `dc` link; `conditional` sphere bounds from
+`FBDynamicSceneVisibilityInfo` only when a prefab bundle lacks a serialized
+`Transform`), composing all unconditional Global volumes in ascending priority
+order so migrated `Env_Migrated_gvp_*` post/exposure/grading sections survive,
+blending containing volumes in ascending priority by `activeKeys` and
+`insideDistance / blendDistance`, and evaluating atmosphere + two-layer height
+fog (with start/cutoff transitions and directional inscattering) + 3-tap
+shadow-occluded `volumetricFogDistance` (`scene3d_environment.py`; auto-evaluated
+per frame or manually overridden in the HUD). FogSimple /
 CloudCard mist cards follow noclip `fs_mist_card` (material `mistCard`:
 `_NoiseTex` break-up and wind gust, sun-lit `_LightFactor` / `_IndirectColor`,
-Fresnel; wind frozen at time 0, no soft depth blend). HGRP/CloudCard skybox cards
+Fresnel, and `_USE_SOFTBLEND` `SoftDistance` fade against blitted opaque scene
+depth; wind frozen at time 0). HGRP/CloudCard skybox cards
 (dung01's cloud cylinder; its `Buttom` card is the only "ground" under the
 floating platform, which has no Terrain folder) draw `_CloudMap`: alpha is
 coverage, red ramps `_ShadowsColor` -> `_HighlightsColor` times `_BaseColor`
@@ -478,6 +595,32 @@ an assumed transform. Coordinates, timestamps, counts, raw modes, comparison
 codes and variable defaults describe configuration; they establish neither live
 activation, current condition results, visible NPCs nor traversable paths.
 
+## Atlas enrichment sidecar
+
+[`build_map_atlas_enrichment.py`](../../scripts/webui/map/build_map_atlas_enrichment.py)
+publishes Map-owned semantic sidecars under
+`webui/data/map_recovery/atlas/{index.json,<levelId>.json}` (`endfield.webui.map-atlas.v1`)
+after `story_flow/`, keeping `maps/<levelId>.json` strict while supplying the
+3-Zone Map UI (`atlas.js` + `index.js`) with:
+
+- **Trigger shapes & rules**: exact `box`, `sphere`, and `polyline` footprints
+  from `native_receiver_activation_frontier.json`, `MissionAreaTable`, and
+  `LevelScriptData`, plus compact `Event → Condition → Action` summaries.
+- **World documents & narrative components**: exact joins from
+  `LevelData` `interactiveEntities[].componentProperties` (`type_id`) and
+  marker `detailId` values to `PrtsDocument`, `PrtsReading`,
+  `ReadingPopUpTable`, and `NarrativeNoteEntryTable` localized titles/text, and
+  `Story` conversation keys (including voice availability from
+  `lang/CN/audio/conv/`).
+- **Item, chest, and harvestable resource yields**: exact joins from
+  `CollectionTable`, `DoodadGeneralTable` (`int_doodad_*` → `picks_*`), and
+  `RewardDropTable` to `ItemTable` names, rarities, `#gameplay` links, and
+  exported icons from `assets/index.json`, plus `SceneCollectableItemTable`
+  level summaries and `rope` polylines.
+- **Localized NPC/character identities**: exact joins from `NpcProxyTable`
+  (`overrideNpcNameId`, `envTalkIds`), `actors.json`, and `characters/index.json`
+  for `#characters` deep links.
+
 ## Mission Story Flow sidecar
 
 [`build_map_story_flow.py`](../../scripts/webui/map/build_map_story_flow.py)
@@ -498,15 +641,190 @@ Each mission Story file on a map is projected into one explicit placement tier:
   group when the Story's trigger event is non-spatial; lifecycle preload/unload
   and stop actions are excluded.
 - `quest_anchor` and `chained_anchor` — conditional grouping onto an authored
-  quest tracking point or an upstream/downstream scene-graph continuation.
+  quest tracking point (including `flow.scenePins`, `*d<N>` variant runtime
+  mission quests, and Quest-DAG neighbor walks) or an upstream/downstream
+  scene-graph / `attachedTo` / speaker-NPC / `MissionRuntimeAsset` continuation.
 - `cross_level` and `non_spatial` — cross-map portal targets and HUD/SNS or
-  unplaced Story steps (`position: null`), with unreferenced `possiblyUnused`
-  cutscene definitions separated into `unusedCandidates`.
+  unplaced Story steps (`position: null`). Manual `story_order.json` ordering
+  and `possiblyUnused` discards are intentionally ignored so no Story file is
+  dropped or reordered by manual overrides; step order comes strictly from
+  topological sort over game-data edges (`questOrder`, `sourceBackedSceneEdges`,
+  `sceneGraph`, `attachedTo`) and natural source order.
 
 Directed flow edges keep source-backed quest/scene-graph edges (`source`),
 cross-level excursions (`cross_level_bridge`), and Story presentation sequence
 (`presentation_order`) visually and structurally distinct; manual
 `story_order.json` ordering is never promoted to causal runtime evidence.
+Each mission also publishes `sceneTimeline`, per-step `activeSceneStates` /
+`sceneTransition`, and `sceneChanges` (`conditional`: static evaluation of
+`MapConfig.sceneStateConditions` over `questOrder` / mission completion using
+native-validated `ConditionRuntimeBase` / `TableUtils.DoCompare` enums from
+`dynamic_visibility_runtime_claims.json`, combined with decoded `LevelScript`
+`SetOverrideSceneState`, `ShowSceneDecoration*`, `EnvironmentEnable`,
+`TeleportNpcProxy`, and `SetEntitiesVisibility` actions; live runtime mask
+execution remains unobserved). `radio_triggers.py` joins `RadioTable` playback
+properties (`priority`, `continueAfterDialog`, `continueAfterRadio`, `is3D`),
+`LevelScriptData` / `LevelScriptTemplateData` `headerList -> getterList -> actionList`
+reachability (including `Play3DRadio` 3D emitters, exact `triggerVolumes[slotId]`,
+patrol checkpoints, entity/spawner targets, and dynamic `levelScriptBriefDataDict`
+property bindings), `MissionRuntimeAsset` `clientActionMapKey` quest lifecycle
+hooks, and `LevelData` spatial carriers (`functionArea` `RadioTriggerZoneData`,
+`airWalls.pushBackRadioId`, `PatrolSubAction.radioId`, interactive
+`componentProperties`), while routing unreferenced `RadioTable`-only rows to
+`unusedCandidates` rather than fabricating speaker-NPC or stem-number anchors.
+
+[`build_map_prop3d.py`](../../scripts/webui/map/build_map_prop3d.py) publishes
+`webui/data/map_recovery/prop3d/{index.json,<levelId>.json}` for 3D placed
+interactives, chests, gathering nodes, devices, turrets, travel infrastructure,
+and enemies:
+
+- `InteractiveModelComponentData` (`$type` / `$value`) joins interactive
+  templates to `ModelTable` prefabs and ECS postmodel containers; multi-state
+  doodads (`_1.._4_postmodel`, `_shell_1_postmodel`) and `Animator` (`P_*` ->
+  `s_*`) sub-objects recover multi-stage ores, ecological plant patches, and
+  Valley IV mechanical rope winches (`int_rope_port*` `ver1`) separately from
+  Wuling coiled rope posts (`ver2`).
+- Factory buildings, turrets, pedestals, and zipline pylons resolve through
+  `FacBuildingRendererMono.buildingRenderTemplateId`,
+  `InteractiveFacWrapperTable`, `FactoryBuildingTable`, and
+  `FactoryBuildingRendererTemplateTable` into recursive `FactoryUnitConfigAsset`
+  `subAssets` hierarchies (`exact` mesh/material PathIDs per LOD plus child
+  `localTransform` matrices for elevated turret barrels and multi-part pylon
+  towers). Cliff climbing ropes (`ropes`) and pylon-to-pylon pulley cables
+  (`ziplines`) are published and drawn as separate 3D cable sets.
+- `HGRP/Factory/LitFactory*` dithered solid surfaces render opaque rather than
+  alpha-clipped, while `HGRP/Foliage/*` and `HGRP/Factory/FactoryLeaf` `_M` /
+  `_NRO` packed tangent-normal + roughness + translucency maps use `layout = 2`
+  with `OcclusionStrength = 0` so translucency alpha (`A = 0`) neither bends
+  foliage normals sideways as DXT5nm nor crushes ambient occlusion.
+- Before starting 3D scene, material, or map recovery work every time, check
+  `tools/endfield-kitchensink` remote updates (`fetch` + fast-forward pull when
+  clean) and reuse its binary-proven layouts and shader models while anchoring
+  every claim to the installed binary and repository evidence boundaries.
+- Scattered small vegetation and instanced trees in `InitChunkData` +
+  `StreamingChunkData` kind-3 proxies (`ProxyEntityType` `7` = `GrassGrid_*`,
+  `9` = `TreeGrid_*`) decode through
+  [`foliage_grids.py`](../../scripts/game_data/streaming/foliage_grids.py)
+  (`exact` framing) and publish binary cell-streamed `EFOL` cluster/matrix files
+  under `scene3d/<level>/foliage/`, streamed by distance in `scene3d.js` with
+  `GrassRendererInfo.sparsity` and `HGRP/Foliage/Grass` + `Leaf` root-to-tip
+  occlusion, upward normal bend, sun mask, and `_BLEND_COLOR` petal tinting.
+- Rock, cliff, modular floor, and blight surfaces extract binary-exact HGRP Lit
+  and Erosion inputs in
+  [`scene3d_materials.py`](../../scripts/webui/map/scene3d_materials.py) and
+  [`build_map_scene3d.py`](../../scripts/webui/map/build_map_scene3d.py):
+  separate `_BaseColorMap` (`uST`), `_NormalMap`/`_MROMap` shared `uvPbr`
+  (`_NormalMap_ST`, ignoring stale `_MROMap_ST`), and `_EmissiveMap` (`uDetailST`)
+  UV scales, unscaled tangent-normal `Z` reconstruction before `_NormalScale` /
+  `_Layer1BumpScale` / terrain `normalScale` with `0.012` deadzone, per-slot
+  `UV1` tagging across `LIT_UV_SET_FAMILIES` (`_BaseUVSet`, `_BasePbrMapUVSet`,
+  `_EmissiveUVSet`, `_MaskUVSet`, `_DetailUVSet`). Meshes whose OBJ carries the
+  AnimeStudio `#@uv1` stream bind it as vertex attribute 8 and sample those
+  UV1-tagged detail / layer-mask / `triMask` / emissive slots with the real UV1
+  (`uUv1Mask`); older UV0-only OBJs keep suppressing missing-UV1 `triMask` /
+  `emissive` / untiled `detail` overlays on repeating trim-sheet
+  meshes (`uvTiled`), untextured
+  `base == null` `tintCover = 1`, `_TRI_CHANNEL_MASK` (`_MaskMap` in B -> G -> R
+  order), `_LAYERBLEND_TOP` and `_LAYERBLEND_MASK` (excluding unported
+  `_LAYERBLEND_NOISEBLEND` / `_LAYERBLEND_MASK_PARALLAX_PBR` on mask layers;
+  `_LayerBlendUVType` `0 = UV0`, `1 = worldXZ`, `2 = UV2 -> UV0` fallback;
+  unbound `_LayerBlendMaskMap` defaulting to Unity `"white"` `source = 5`;
+  `_BaseHeightMap` sampled at `lUv` when bound and defaulting to Unity `"grey"`
+  in linear space `0.21586` rather than `0.5` so `_LayerBlendHeight` snow/moss
+  floors do not slice binary holes through mid-alpha snow maps; `_LayerAOType`
+  restricted to `litForward`; height transition on non-tangent meshes,
+  reoriented bump, and `_LAYERBLEND_MOSS`), `_DETAIL_MAP` (reoriented close-up
+  normal, overlay, PBR blend), phase `sun.specular` (`m_SpecScale`) scaling
+  direct sun GGX specular, `GL_CLAMP_TO_EDGE` + `GL_LINEAR` terrain pages with
+  `p.occlusion` remap (`uLayerD`) and `dot(hts, w4)` puddle height, and
+  `HGRP/Erosion` + `HGRP/ErosionDynamic` (`_BaseNormalMap`, `_MetalMixMap`,
+  `_DetailNormalMap`, `_NoisePatternMap`, `_FlowRampMap`, plus `_ColorLUTMap` on
+  `ErosionDynamic` and HDR linear `_BaseColor * _ColorAlbedoPercent` on
+  `HGRP/SludgeV2`), staying within WebGL2's 16 fragment sampler units.
+- Corpus-wide shader color & visibility rules across all 113 published 3D scenes:
+  - Deferred depth-projected decal volume shaders (`HGRP/Effect/VFXDecal`,
+    `HGRP/DecalLit`, `HGRP/WetnessDecal`, placed on `Cube.fbx` bounding boxes and
+    often binding channel-packed R/G/B masks) stay `look = "hidden"`, whereas
+    surface-hugging mesh decals (`M_mdecal_*` on `HGRP/Lit`) render as `lit`.
+  - `HGRP/LitHLOD` ignores `_BaseColor` (`tint = [1, 1, 1]`) and omits
+    non-tangent `_NormalMap`; `HGRP/LitEffect` linearizes `[HDR][Gamma]`
+    `_EmissiveColor` (`GammaToLinearSpace`) and scales `_EMISSIVE_ANIM_SWEEP`
+    resting emission by `1 - a`; `HGRP/Foliage/Glow` and
+    `HGRP/Foliage/MushroomAnimation` emit via `base.a` / `_NoMapEmissiveColor`;
+    `HGRP/MattePainting` applies linearized `_TintColor * _TintColorIntensity`,
+    highlight threshold/intensity, and aerial fog; `HGRP/FogSimple` requires a
+    bound `_MainTex`, `premultiplied`/`additive` blend, and supported keywords
+    (`_USE_FOG`, `_USE_SOFTBLEND`, `_USE_LIGHTING`), discarding while `_MainTex`
+    streams in.
+  - `DynamicStreaming/PC/Scene/<level>/` paired `fb_init_*` + `fb_streaming_*`
+    ECS draws (`iter_paired_entity_draws`) and `fb_main_*` `FBDynamicSceneModel`
+    prefab placements (`--dynamic-and-materials-only` / `build_level`) are
+    published across all scenes that carry `DynamicStreaming` payloads, while
+    [`dynamic_scene_controls.py`](../../scripts/game_data/dynamic_scene_controls.py)
+    decodes all `fb_main_*.bytes` `RootComp` control entities across pooled
+    quadtree grids (`IdComp` `uid`, `ScriptControlComp.defaultLoad`,
+    `MissionControlComp` + `MissionCondition`, `GlobalVarControlComp`,
+    `MapVarControlComp`, `SettlementControlComp`, `FactoryRegionControlComp`,
+    `PoiControlComp`, `ErosionRootComp`, `SludgeComp`, `ResourceComp` +
+    `LodGridResource` + `ResourceGroupWithStateDesc`, `exact` FlatBuffers framing),
+    skips `lod > 0` coarse stand-in ECS groups so distant proxy geometry never
+    overlaps `lod == 0` meshes, tags dynamic ECS and prefab draws with per-level
+    `dc` control indices, and publishes `dynamicControls` in
+    `scene3d/<level>/index.json`.
+  - Mid-journey scene progression in
+    [`build_map_story_flow.py`](../../scripts/webui/map/build_map_story_flow.py)
+    evaluates `LevelScript` `OnScriptActive` / `OnQuestStateChanged` quest-state
+    getter ASTs (`GetQuestState` / `CompareQuestState` / `IfElse` / `CheckBool`)
+    plus per-header-chain (`Split` `idList` + `nextActionId`) event-driven
+    `ShowSceneDecoration*` / `PlayLevelSequence` effects along the ordered
+    mission steps (`storyChainEffects` scopes each header chain's decorations
+    and sequences to the story key triggered on that chain rather than pooling
+    across the whole script, scopes `OnScriptActive` constant defaults to the
+    hosting script's first step before applying quest rules so downstream arena
+    scripts do not clobber global quest reconcilers such as `indie_dg002`
+    `8700000016` Sky Pyramids `8700000003..005`, bounds quest-gated sub-levels
+    such as `indie_dg004` (`e0m0_q#13 == 3`) after their prerequisite quest, and
+    publishes both pre-sequence `activeDecor` and post-sequence `postActiveDecor`
+    on `LoadLevelSequence` steps so the 3D tour bar's `🏛 坍塌前 / 🏛 坍塌后`
+    toggle switches structures like the Patriot statue between intact standing
+    pose and collapsed fallen-arm bridge pose before latching collapsed state on
+    subsequent steps; `conditional` step progression), while indexing
+    `Unity/TextAsset` `cutscene_*.txt`, `{m,f}_cutscene_*.txt`, and
+    `levelseq_*.txt` `cutsceneDebugCamDatas` quaternion viewpoints + dynamic FOV
+    + multi-shot `shots` (`directorCam`), authored `tagGroup.tags` (`exact`
+    TextAsset framing), and `Unity/Animator` `levelseq_*_Actor.fbx` pre-sequence
+    stand-in hierarchies
+    ([`fbx_binary.py`](../../scripts/game_data/fbx_binary.py), `exact` binary FBX
+    7.x `Model` / `Geometry` / `Material` / `AnimationCurveNode` framing and
+    linear-blend `Deformer::Skin` + `SubDeformer::Cluster` skinning at `t = 0`,
+    emitted to `scene3d/<level>/posed/*.obj` under `seq:<levelseq_id>` controls
+    with `defaultOn: 1` and `exclusiveWith` / `replaces` / `pairedWith` links to
+    their post-sequence `script:<uid>` counterparts, so structures like the
+    prologue Patriot statue switch mutually exclusively between their intact
+    raised-halberd `t = 0` pose and their post-collapse fallen-arm bridge pose
+    plus cliff debris across both automatic Story progression and manual
+    `机关/动态` toggles).
+  - World `NarrativeComponent` (`componentTypeRaw == 76`) bindings in
+    [`build_map_recovery_data.py`](../../scripts/webui/map/build_map_recovery_data.py)
+    and [`build_map_atlas_enrichment.py`](../../scripts/webui/map/build_map_atlas_enrichment.py)
+    join validated `level-data` narrative components (`narrativeId` ->
+    `ReadingPopUpTable` -> `webuiStoryKey`, including `misc_dlg_*` / `misc_*`
+    world investigation entries) directly onto their owning `world:<typeId>`
+    entity markers (`exact`), keeping separate world tombstones/notes bound to
+    their individual world entities rather than collapsing onto a nearby
+    `LevelScript` trigger envelope.
+  - `prop3d` excludes non-model invisible helper/collider/checkpoint interactives,
+    clamps real-mesh templates to their coarsest LOD within draw range instead of
+    falling back to procedural colored boxes, and resolves multi-mesh enemy
+    hierarchies from exported `Unity/Animator` `eny_*_postmodel_*.fbx` scene
+    graphs (`exact` FBX `Model::Mesh` -> `Material` bindings matched by exact
+    vertex count and Z-bounds to exported `Unity/Mesh` LOD `.obj` files, deformed
+    directly into Y-up FBX root space (`zUp: false`) using `t = 0` bone QVV
+    poses decoded from exported `A_monster_*_{idle,fightidle}` ACL
+    `AnimationClip`s via [`unity_prefab_acl.py`](../../scripts/game_data/unity_prefab_acl.py)
+    into `prop3d/posed/*.obj`, excluding `M_fx_*` / `_plane_` VFX
+    cards, and assigning dielectric `CharacterNPR` fallback roughness/metallic
+    when no MRO texture is bound).
 
 ## Highest-value remaining gaps
 
@@ -517,11 +835,11 @@ cross-level excursions (`cross_level_bridge`), and Story presentation sequence
   two cells of the detail ring and HLOD1 always), terrain cliff native weighting and `LAYER_C_*` cone-map parallax, shadow-map streaks on steep terrain, the game's water shading (authored wave
   normal array (stand-in texture used) and sector flow tiles not exported, caustics on the ground under the water, animation,
   absorption depth, refraction; `plane.fbx` paddy pools have no exported mesh
-  and are drawn as the 0.1 m water quad), join the level's environment volumes
-  to their `EnvParse/Env_*` phases (only name-matched phase candidates exist;
-  the volume -> phase refs sit in undecoded StreamingChunkData, so the viewer
-  applies a name-matched phase's fog; the basin pink past the volumetric range
-  follows from that phase choice), froxel shadowing/local lights/directional inscatter, irradiance-volume scene-state bakes and lookup jitter, local reflection probes and the phase sky reflection cubemap (noclip `releasedata/reflectionprobedata/reflectionprobe-*.exr`; neither the dung02 asset-map rows nor the `skyConfig.reflectionMap` PathID resolve in this export; covered stone stays darker than a probe-lit view would show), an HDR target so mist cards composite
+  and are drawn as the 0.1 m water quad), smooth spatial cross-fading across
+  `HGEnvironmentVolume.blendDistance` (currently highest-priority containing
+  volume wins without boundary interpolation, and Box/Cylinder DynamicStreaming
+  `_envvolume` prefabs use `FBDynamicSceneVisibilityInfo` bounds because prefab
+  `Transform` components are not exported), froxel shadowing/local lights/directional inscatter, irradiance-volume scene-state bakes and lookup jitter, local reflection probes and the phase sky reflection cubemap (noclip `releasedata/reflectionprobedata/reflectionprobe-*.exr`; neither the dung02 asset-map rows nor the `skyConfig.reflectionMap` PathID resolve in this export; covered stone stays darker than a probe-lit view would show), an HDR target so mist cards composite
   before tonemapping, noclip's three sharp
   cascades, mist-card wind animation (frozen at time 0) and the soft blend
   against scene depth (the viewer has no depth texture), and

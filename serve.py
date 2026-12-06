@@ -30,7 +30,9 @@ store answers 500.
 """
 from __future__ import annotations
 
+import collections
 import email.utils
+import gzip
 import http.server
 import io
 import json
@@ -39,6 +41,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -72,6 +75,47 @@ SPRITE_TYPE_DIR = "Sprite"
 SPRITE_IMAGE_STORE_FILE = "Sprite.sqlite"
 SPRITE_IMAGE_STORE_SCHEMA = "endfield.sprite-image-store.v1"
 SPRITE_CROP_CONTENT_TYPE = "application/vnd.endfield.sprite-crop+json; charset=utf-8"
+GZIP_COMPRESSIBLE_EXTS = frozenset({".json", ".obj", ".js", ".css", ".html", ".svg", ".anim", ".txt"})
+GZIP_MIN_BYTES = 4096
+GZIP_MAX_BYTES = 64 * 1024 * 1024
+GZIP_CACHE_MAX_ENTRIES = 48
+GZIP_CACHE_MAX_BYTES = 32 * 1024 * 1024
+
+
+class _GzipCache:
+    """Thread-safe bounded LRU cache for fast level-1 gzipped static responses."""
+
+    def __init__(self, max_entries: int = GZIP_CACHE_MAX_ENTRIES, max_bytes: int = GZIP_CACHE_MAX_BYTES) -> None:
+        self._lock = threading.Lock()
+        self._entries: collections.OrderedDict[tuple[str, int, int], bytes] = collections.OrderedDict()
+        self._total_bytes = 0
+        self._max_entries = max_entries
+        self._max_bytes = max_bytes
+
+    def get_or_compress(self, path: str, st: os.stat_result) -> bytes:
+        key = (path, st.st_mtime_ns, st.st_size)
+        with self._lock:
+            cached = self._entries.get(key)
+            if cached is not None:
+                self._entries.move_to_end(key)
+                return cached
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        compressed = gzip.compress(raw, compresslevel=1)
+        if len(compressed) <= self._max_bytes // 2:
+            with self._lock:
+                old = self._entries.pop(key, None)
+                if old is not None:
+                    self._total_bytes -= len(old)
+                self._entries[key] = compressed
+                self._total_bytes += len(compressed)
+                while len(self._entries) > self._max_entries or self._total_bytes > self._max_bytes:
+                    _, evicted = self._entries.popitem(last=False)
+                    self._total_bytes -= len(evicted)
+        return compressed
+
+
+_GZIP_CACHE = _GzipCache()
 
 
 def read_paths_bat_value(name: str) -> str:
@@ -83,7 +127,7 @@ def read_paths_bat_value(name: str) -> str:
     except OSError:
         return ""
     match = re.search(
-        rf'^\s*(?:@\s*)?set\s+"{re.escape(name)}=([^"\r\n]*)"\s*$',
+        rf'^\s*(?:@\s*)?(?:if\s+not\s+defined\s+{re.escape(name)}\s+)?set\s+"{re.escape(name)}=([^"\r\n]*)"\s*$',
         text,
         flags=re.IGNORECASE | re.MULTILINE,
     )
@@ -377,6 +421,7 @@ ERROR_PAGE_TEMPLATE = """<!doctype html>
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     _range_remaining: int | None = None
     error_message_format = ERROR_PAGE_TEMPLATE
     error_content_type = "text/html; charset=utf-8"
@@ -652,6 +697,48 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         return True, io.BytesIO(data)
 
+    def _client_accepts_gzip(self) -> bool:
+        enc = self.headers.get("Accept-Encoding") or ""
+        return "gzip" in enc.lower()
+
+    def _send_gzip_file_head(self, path: str):
+        """Serve compressible static files with fast level-1 gzip + LRU cache."""
+        if self.command != "GET" or not self._client_accepts_gzip():
+            return None
+        if os.path.splitext(path)[1].lower() not in GZIP_COMPRESSIBLE_EXTS:
+            return None
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        if not os.path.isfile(path) or st.st_size < GZIP_MIN_BYTES or st.st_size > GZIP_MAX_BYTES:
+            return None
+        modified = int(st.st_mtime)
+        since = self.headers.get("If-Modified-Since")
+        if since:
+            try:
+                since_time = email.utils.parsedate_to_datetime(since).timestamp()
+            except (TypeError, ValueError, IndexError, OverflowError):
+                since_time = None
+            if since_time is not None and modified <= since_time:
+                self.send_response(304)
+                self.send_header("Vary", "Accept-Encoding")
+                self.end_headers()
+                return io.BytesIO(b"")
+        try:
+            compressed = _GZIP_CACHE.get_or_compress(path, st)
+        except OSError:
+            return None
+        ctype = self.guess_type(path)
+        self.send_response(200)
+        self.send_header("Content-type", ctype)
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(compressed)))
+        self.send_header("Last-Modified", self.date_time_string(modified))
+        self.end_headers()
+        return io.BytesIO(compressed)
+
     def send_head(self):
         handled, body = self.send_store_head()
         if handled:
@@ -659,6 +746,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
         range_header = self.headers.get("Range")
         if not range_header:
+            path = self.translate_path(self.path)
+            gz_body = self._send_gzip_file_head(path)
+            if gz_body is not None:
+                return gz_body
             return super().send_head()
 
         path = self.translate_path(self.path)

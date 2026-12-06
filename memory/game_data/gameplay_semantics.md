@@ -595,6 +595,49 @@ does not establish hit multiplicity or the parameter consumed by an individual
 DamageAction. This lane can advance offline while SkillData timeline decoding
 and runtime factor evidence remain unresolved.
 
+## Stored kit inputs and encounter evidence
+
+The battle simulator's binary kit extraction independently demonstrates a
+consumer path from operator SkillData, through the selected export StringPool,
+to DamageUnit, hit-shape, and AnimationConfig montage inputs. Skill identity
+must include referenced projectile skills: a launch action can delegate damage
+and target selection to the projectile's own skill. Preserve the
+`atkCalculation` subtype and its operands, the distinct Poise calculation
+fields, and the main-character conditions before compiling damage stages.
+Flattening a timeline to its damage actions loses which branches can actually
+run. HitBoxFinder's Box, Capsule and Sphere are authored query shapes.
+AnimationConfig's X/Z root-motion curves are authored motion inputs. Live
+pose, collision filtering and final displacement require their own evidence.
+
+The simulator's admitted party and Boss Rush recordings supply independent
+runtime evidence about several consumers:
+
+- Global gameplay time dilation uses one priority slot in the observed Boss
+  Rush cohort. A strictly higher existing priority keeps the slot. Equal or
+  higher incoming priority replaces the old instance. Entity hit-stop and
+  local dodge clocks have separate instances that can opt out of global
+  scaling. Track clock ownership before comparing action or Buff durations.
+- Selected Rodin part colliders resolve through collider proxies to the main
+  AbilitySystem. Preserve the collider identity and the resolved combat actor
+  as separate inputs to hit selection and settlement.
+- Tactical item use has a per-target cast cooldown in the observed party
+  paths. Equipped item definitions and the live target-selection and cast
+  decisions are separate. The Boss Rush capture also observes a KO-to-auto
+  switch from the controlled Endmin to Chen.
+
+Weekly Raid and Boss Rush require separate encounter inputs. The admitted
+Boss Rush session followed a grounded Phase 2 route and observed no hound
+spawns. That observation applies to the recorded route. Simulator victory
+tapes and exploration establish behavior of the implemented model on its
+supported profiles. Use a separate admitted recording to validate predicted
+cast order, target identity, HP and Poise changes, interruption and clock
+ownership together.
+
+These findings are scoped to the battle simulator's binary-kit, party and
+Boss Rush evidence (simulator commits `45fa6d0`, `a57e60b` and `5c065ea`).
+The main project's stored-format authority remains its selected-export family
+and registry receipts.
+
 ## Shared combat model and completion boundary
 
 The existing configuration, native-consumer and retained-runtime evidence is

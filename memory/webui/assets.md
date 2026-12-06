@@ -84,7 +84,10 @@ scans print progress and persistent-cache hits.
 
 OBJ and FBX previews share background presets and custom background/model
 color controls in both WebGL and the software fallback. Model color is a
-preview tint, not recovered material appearance.
+preview tint, while game-shader mode (`build_assets --publish material-appearance`)
+also projects `HGRP/Lit*` `_LAYERBLEND_TOP` and `_LAYERBLEND_MASK` snow/moss
+overlays (`_Layer1BaseMap`, `_Layer1BumpMap`, `_LayerBlendMaskMap`, height
+transition, and `_LAYERBLEND_MOSS` fuzz) onto matched 3D model previews.
 
 Cooked collision previews are a separate Assets-owned projection from an
 authenticated selected-corpus receipt. The broad builder checks its audited
@@ -347,15 +350,28 @@ appearance from the selected Unity store without rescanning media or collision
 evidence. It retains texture/model joins and aborts on missing documents or a
 concurrently changed publication; adding new links needs the broad index build.
 
-WebGL material appearance also applies opaque base tints, keyword-enabled
-CharacterNPR avatar colors, and enabled emission color/brightness/map. NPC ear
-materials share palettes across boy/girl meshes: `_CUSTOMIZE_AVATAR` base maps
-encode red intensity and green/blue palette masks, so displaying their raw RGB
-produces false neon colors. The preview mixes the three saved customization
-colors before lighting. Angel halos use `_EMISSION`; dropping it makes the
-halo gray. Unavailable emission maps and UV-less ranges stay non-emissive.
-These static approximations do not reproduce game lighting, bloom, animation,
-or runtime avatar overrides, and material-name links remain preview candidates.
+WebGL material appearance also applies linear-space HGRP PBR (`_PBRMap` /
+`_MROMap`, `_Metallic`, `_RoughnessMin` / `_RoughnessMax`, `_OcclusionStrength`,
+`_BaseColorBrighterScale`, `_BaseColorTintCover`, multi-bounce AO, Smith-GGX
+direct specular, and Karis analytic `envBrdf`), `HGRP/CharacterNPR` shading
+(`_CUSTOMIZE_AVATAR` channel-mask palette mixing, `_DiffRampMap` half-Lambert
+cel ramp, and `_MetallicGlossMap` / `_Smoothness` boss/character metals),
+screen-space cotangent normal mapping (`_NormalMap` / `_BumpMap` with BC5/DXT5nm
+vs RG decode and `_NormalScale` / `_BumpScale`), and enabled HGRP
+`_EMISSIVE_MAP` / `_EMISSIVE_MASK` or NPR `_EMISSION` (scaling resting
+`_EMISSIVE_ANIM_SWEEP` materials). On WebGL2, `Game shading` renders into a 4x
+MSAA `RGBA16F` target with soft-knee HDRP bloom when `Show emission` is active
+and `acesModified` highlight-hue-preserving tonemapping, compositing over exact
+theme `previewBackgroundRgb` on uncovered pixels while keeping raw `[0..1]`
+channels in stored-texture inspection and retaining the WebGL1 shader fallback.
+NPC ear materials share palettes across boy/girl meshes: `_CUSTOMIZE_AVATAR`
+base maps encode red intensity and green/blue palette masks, so displaying their
+raw RGB produces false neon colors; mixing the three saved customization colors
+before lighting and keeping `_EMISSION` on angel halos avoids false neon or gray
+surfaces. Unavailable maps and UV-less ranges fall back cleanly. Illumination
+uses a viewer-local key/rim/hemisphere rig rather than world environment
+volumes, local reflection probes, or runtime animation/avatar overrides, and
+material-name links remain preview candidates.
 
 Houdini VAT effects can have nearly collapsed triangles in their stored mesh.
 For `P_fxbat_endminf_relax_sp_03`, the source MeshFilter points to the idle-rock

@@ -34,6 +34,7 @@ next coarser level there, as noclip does; stored probes keep G alpha 255
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 from pathlib import Path
 from typing import Any
@@ -91,7 +92,7 @@ def build_irradiance(export_root: Path, level: str, level_out: Path) -> dict[str
             b[4 * j : 4 * j + 4] = raw[4 + 4 * c : 8 + 4 * c]
     level_out.mkdir(parents=True, exist_ok=True)
     fine = _publish_fine(folder, index, level_out / "iv")
-    (level_out / "irradiance.bin.gz").write_bytes(gzip.compress(bytes(a) + bytes(b), 6, mtime=0))
+    (level_out / "irradiance.bin.gz").write_bytes(gzip.compress(bytes(a) + bytes(b), 1, mtime=0))
     return {
         "frame": "Unity world (viewer negates X like the OBJ frame)",
         "file": "irradiance.bin.gz",
@@ -106,6 +107,11 @@ def build_irradiance(export_root: Path, level: str, level_out: Path) -> dict[str
     }
 
 
+def _write_gzip_cell(item: tuple[Path, bytes]) -> None:
+    target, payload = item
+    target.write_bytes(gzip.compress(payload, 1, mtime=0))
+
+
 def _publish_fine(folder: Path, index, out: Path) -> list[dict[str, Any]]:
     """Write one dense probe block per fine-level cell; return the level rows."""
     out.mkdir(parents=True, exist_ok=True)
@@ -114,42 +120,51 @@ def _publish_fine(folder: Path, index, out: Path) -> list[dict[str, Any]]:
     rows = []
     cache: dict = {}
     try:
-        for lvl in FINE_LEVELS:
-            n = 64 >> lvl
-            cells = []
-            for rec in index.records:
-                if rec.level != lvl:
-                    continue
-                cell = read_cell(folder, index, rec, cache)
-                a = bytearray(4 * n ** 3)
-                b = bytearray(b"\x80\x80\x80\x00" * (3 * n ** 3))
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for lvl in FINE_LEVELS:
+                n = 64 >> lvl
+                cells = []
+                batch: list[tuple[Path, bytes]] = []
+                spacing = probe_spacing(lvl)
                 vol = n ** 3
-                stored = 0
-                for (x, y, z), at in iter_cell_probes(cell, probe_spacing(lvl)):
-                    if x >= n or y >= n or z >= n:
+                empty_b = b"\x80\x80\x80\x00" * (3 * vol)
+                for rec in index.records:
+                    if rec.level != lvl:
                         continue
-                    i = (z * n + y) * n + x
-                    a[4 * i : 4 * i + 4] = cell[at : at + 4]
-                    for c in range(3):
-                        j = c * vol + i
-                        b[4 * j : 4 * j + 4] = cell[at + 4 + 4 * c : at + 8 + 4 * c]
-                    b[4 * (vol + i) + 3] = 255
-                    stored += 1
-                if not stored:
-                    continue
-                key = [((rec.key >> s) & 255) - index.key_origin for s in (0, 8, 16)]
-                name = f"{lvl}_{key[0]}_{key[1]}_{key[2]}.bin.gz"
-                (out / name).write_bytes(gzip.compress(bytes(a) + bytes(b), 6, mtime=0))
-                cells.append(key)
-            if cells:
-                rows.append({
-                    "ivLevel": lvl,
-                    "spacing": probe_spacing(lvl),
-                    "cellSize": 32.0 * (1 << lvl),
-                    "probesPerCell": n,
-                    "dir": "iv",
-                    "cells": sorted(cells),
-                })
+                    cell = read_cell(folder, index, rec, cache)
+                    a = bytearray(4 * vol)
+                    b = bytearray(empty_b)
+                    stored = 0
+                    for (x, y, z), at in iter_cell_probes(cell, spacing):
+                        if x >= n or y >= n or z >= n:
+                            continue
+                        i = (z * n + y) * n + x
+                        a[4 * i : 4 * i + 4] = cell[at : at + 4]
+                        for c in range(3):
+                            j = c * vol + i
+                            b[4 * j : 4 * j + 4] = cell[at + 4 + 4 * c : at + 8 + 4 * c]
+                        b[4 * (vol + i) + 3] = 255
+                        stored += 1
+                    if not stored:
+                        continue
+                    key = [((rec.key >> s) & 255) - index.key_origin for s in (0, 8, 16)]
+                    name = f"{lvl}_{key[0]}_{key[1]}_{key[2]}.bin.gz"
+                    batch.append((out / name, bytes(a) + bytes(b)))
+                    cells.append(key)
+                    if len(batch) >= 128:
+                        list(pool.map(_write_gzip_cell, batch))
+                        batch.clear()
+                if batch:
+                    list(pool.map(_write_gzip_cell, batch))
+                if cells:
+                    rows.append({
+                        "ivLevel": lvl,
+                        "spacing": spacing,
+                        "cellSize": 32.0 * (1 << lvl),
+                        "probesPerCell": n,
+                        "dir": "iv",
+                        "cells": sorted(cells),
+                    })
     finally:
         for fh in cache.values():
             fh.close()

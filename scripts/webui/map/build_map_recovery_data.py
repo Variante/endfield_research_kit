@@ -75,14 +75,10 @@ from scripts.webui.story.level_bindings import (
     prime_levelscript_binding_sources,
     registered_action_target_operation,
 )
-from scripts.game_data.levelscript_binary import decode_levelscript_binary_summary
 from scripts.game_data.map_mark_relations import (
     DEFAULT_CORPUS as MAP_MARK_CORPUS,
     DEFAULT_FILES as MAP_MARK_CORPUS_FILES,
     audit as audit_map_mark_relations,
-)
-from scripts.game_data.cutscene_case_resolution_native import (
-    load_cutscene_case_resolution_contract,
 )
 from scripts.webui.map.map_recovery_sources import authored_streaming_scene, isolated_art_source
 from scripts.webui.map.interactive_catalog import enrich_markers, load_catalog
@@ -2015,10 +2011,11 @@ def _exact_atmospheric_env_talk_markers(level_id: str, language: str) -> list[di
 def _world_narrative_bindings(language: str) -> dict[str, list[dict]]:
     """Index exact LevelData world-entity-to-Story narrative records.
 
-    LevelData stores the world entity's ``embeddedLogicId`` and its
-    NarrativeComponent ``typeId`` in the same counted interactive record. The
-    Story builder exposes the original ``dlg_*`` id, while generated WebUI
-    conversations use ``misc_dlg_*`` for these otherwise unowned dialogs.
+    LevelData stores the world entity's ``embeddedLogicId`` (``levelLogicId``)
+    and its ``NarrativeComponent`` (``componentTypeRaw == 76``) ``type_id`` in
+    the same counted interactive record. The Story builder exposes the original
+    ``dlg_*`` id, while generated WebUI conversations use ``misc_dlg_*`` for
+    these otherwise unowned dialogs.
     """
     lang = language.upper()
     cached = _WORLD_NARRATIVE_BINDINGS.get(lang)
@@ -2026,23 +2023,135 @@ def _world_narrative_bindings(language: str) -> dict[str, list[dict]]:
         return cached
     conv_root = ROOT / f"webui/data/lang/{lang}/conv"
     published = {path.stem for path in conv_root.glob("*.json")} if conv_root.is_dir() else set()
+    published_lower = {key.lower(): key for key in published}
     original_keys = {
         key.removeprefix("misc_") if key.startswith("misc_dlg_") else key
         for key in published
     }
-    rows = build_leveldata_interactive_narrative_story_contexts(original_keys)
+
+    def _resolve_webui_story_key(raw_key: str) -> str:
+        cand = str(raw_key or "").strip()
+        if not cand:
+            return ""
+        if cand in published:
+            return cand
+        if f"misc_{cand}" in published:
+            return f"misc_{cand}"
+        low = cand.lower()
+        if low in published_lower:
+            return published_lower[low]
+        for pref in ("misc_", "dlg_", "text_", "radio_", "cutscene_", "env_", "black_", "sns_"):
+            if f"{pref}{low}" in published_lower:
+                return published_lower[f"{pref}{low}"]
+        return ""
+
+    rows = list(build_leveldata_interactive_narrative_story_contexts(original_keys))
     index: dict[str, list[dict]] = {}
+    seen_pairs: set[tuple[str, str, str]] = set()
     for row in rows:
         logic_id = str(row.get("embeddedLogicId") or "")
         level_id = str(row.get("levelId") or "")
         original_key = str(row.get("storyKey") or "")
-        webui_key = f"misc_{original_key}" if f"misc_{original_key}" in published else original_key
-        if not logic_id or not level_id or webui_key not in published:
+        webui_key = _resolve_webui_story_key(original_key)
+        if not logic_id or not level_id or not webui_key:
             continue
+        pair = (level_id, logic_id, webui_key)
+        if pair in seen_pairs:
+            continue
+        seen_pairs.add(pair)
         enriched = dict(row)
         enriched["originalStoryKey"] = original_key
         enriched["webuiStoryKey"] = webui_key
         index.setdefault(f"{level_id}:{logic_id}", []).append(enriched)
+
+    # Supplement with validated Data Inspector level-data NarrativeComponent (componentTypeRaw == 76)
+    # records so enum renumbering from legacy 94 -> 76 never drops world narrative bindings.
+    from scripts.webui.map.build_map_story_flow import load_publication, selected_native_signature
+
+    reading_popups = _load_json(EXPORT_LAYOUT.table_dir / "ReadingPopUpTable.json", {})
+    if not isinstance(reading_popups, dict):
+        reading_popups = {}
+    native_sig = selected_native_signature(EXPORT_LAYOUT.root, None)
+    ld_records, _ld_audit = load_publication(
+        ROOT / "webui/data/data_inspector",
+        EXPORT_LAYOUT.root,
+        "level-data",
+        native_sig,
+    )
+    level_id_re = re.compile(r"(?:^|/)([a-z0-9]+_[a-z0-9_]+?)_lv_data", re.IGNORECASE)
+    for rec in ld_records:
+        if rec.get("status") not in {"named_exact", "bounded_partial", "exact"}:
+            continue
+        fields = (rec.get("payload") or {}).get("fields") or {}
+        scene_raw = fields.get("sceneId")
+        src_rel = str((rec.get("source") or {}).get("path") or rec.get("id") or "")
+        level_id = str(scene_raw.get("value") if isinstance(scene_raw, dict) else scene_raw or "").strip()
+        if not level_id:
+            m_lvl = level_id_re.search(src_rel)
+            level_id = m_lvl.group(1).lower() if m_lvl else ""
+        if not level_id:
+            continue
+        asset_stem = Path(src_rel).stem if src_rel else ""
+        try:
+            source_file = str((EXPORT_LAYOUT.root / src_rel).relative_to(ROOT)).replace("\\", "/") if src_rel else ""
+        except ValueError:
+            source_file = src_rel
+        ents = (fields.get("interactives") or {}).get("values") or []
+        if not ents and isinstance((fields.get("interactives") or {}).get("value"), dict):
+            ents = ((fields.get("interactives") or {}).get("value") or {}).get("rows") or []
+        for rec_idx, ent in enumerate(ents):
+            if not isinstance(ent, dict) or ent.get("levelLogicId") is None:
+                continue
+            logic_id = str(ent["levelLogicId"]).strip()
+            detail_id = str(ent.get("entityDataIdKey") or "").strip()
+            if not logic_id:
+                continue
+            for comp in (ent.get("componentProperties") or {}).get("entries") or []:
+                if not isinstance(comp, dict) or comp.get("componentTypeRaw") != 76:
+                    continue
+                raw_type_id = ""
+                for pv in ((comp.get("properties") or {}).get("values") or []):
+                    if isinstance(pv, dict) and str(pv.get("key") or "").strip() == "type_id":
+                        val_arr = ((pv.get("value") or {}).get("valueArray") or {}).get("values") or []
+                        for v_atom in val_arr:
+                            if isinstance(v_atom, dict) and isinstance(v_atom.get("valueString"), str) and v_atom["valueString"].strip():
+                                raw_type_id = v_atom["valueString"].strip()
+                                break
+                        break
+                if not raw_type_id:
+                    continue
+                cand_story = raw_type_id
+                for rp_cand in (raw_type_id, f"rp_{raw_type_id}"):
+                    rp_row = reading_popups.get(rp_cand)
+                    if isinstance(rp_row, dict) and str(rp_row.get("contentId") or "").strip():
+                        cand_story = str(rp_row["contentId"]).strip()
+                        break
+                webui_key = _resolve_webui_story_key(cand_story)
+                if not webui_key:
+                    continue
+                pair = (level_id, logic_id, webui_key)
+                if pair in seen_pairs:
+                    continue
+                seen_pairs.add(pair)
+                index.setdefault(f"{level_id}:{logic_id}", []).append({
+                    "levelId": level_id,
+                    "embeddedLogicId": logic_id,
+                    "entityDetailId": detail_id,
+                    "storyKey": cand_story,
+                    "originalStoryKey": cand_story,
+                    "webuiStoryKey": webui_key,
+                    "rawTypeId": raw_type_id,
+                    "levelDataAsset": asset_stem,
+                    "recordIndex": rec_idx,
+                    "recordOffset": ent.get("startOffset"),
+                    "sourceFile": source_file,
+                    "nativeConsumer": (
+                        "NarrativeComponent.ClientCollectNarrative -> "
+                        "_CollectNarrative -> dialog/reading-popup dispatch"
+                    ),
+                    "nativeMappingId": "leveldata-interactive-narrative-component-76",
+                })
+
     for bindings in index.values():
         bindings.sort(key=lambda row: str(row.get("webuiStoryKey") or ""))
     _WORLD_NARRATIVE_BINDINGS[lang] = index
@@ -6074,6 +6183,22 @@ def main() -> int:
     encounters = build_encounters(data_root=ROOT / "webui/data/data_inspector",
                                   export_root=EXPORT_LAYOUT.root, map_root=OUT)
     print(f"map encounters: {encounters['recordCount']} authored records")
+    from scripts.webui.map.build_map_atlas_enrichment import build as build_atlas_enrichment
+    atlas_summary = build_atlas_enrichment(
+        map_root=OUT,
+        lang_root=ROOT / f"webui/data/lang/{language}",
+        data_root=ROOT / "webui/data/data_inspector",
+        frontier_path=ROOT / NATIVE_TRIGGER_FRONTIER_REL,
+        export_root=EXPORT_LAYOUT.root,
+        assets_index_path=ROOT / "webui/data/assets/index.json",
+        language=language,
+        levels=set(args.level) if args.level else None,
+    )
+    print(
+        f"map atlas: {atlas_summary['totals'].get('triggerShapes', 0)} trigger shapes, "
+        f"{atlas_summary['totals'].get('documents', 0)} documents, "
+        f"{atlas_summary['totals'].get('items', 0)} item joins"
+    )
     from scripts.webui.map.build_map_story_flow import build as build_story_flow
     story_flow = build_story_flow(
         map_root=OUT,

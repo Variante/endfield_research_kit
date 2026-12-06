@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>&#21095;&#24773;&#23545;&#35805; &middot; &#32456;&#26411;&#22320;&#30740;&#31350;&#24037;&#20855;</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=20261130-update-lang1">
+<link rel="stylesheet" href="style.css?v=20261202-bounds1">
   <link rel="stylesheet" href="src/features/characters/style.css?v=20261130-update-lang1">
   <link rel="stylesheet" href="src/features/gameplay/items.css?v=20261010-record-audio-materials">
   <link rel="stylesheet" href="src/features/story/branches.css?v=20261002-expansion1">
-  <link rel="stylesheet" href="src/features/map_recovery/style.css?v=20261130-flow1">
+  <link rel="stylesheet" href="src/features/map_recovery/style.css?v=20261206-tour1">
   <link rel="stylesheet" href="src/features/audio/style.css?v=20261011-audio-perf">
   <link rel="stylesheet" href="src/features/data_inspector/style.css?v=20261010-continuous1">
   <link rel="stylesheet" href="src/features/recovery/style.css?v=20261010-continuous1">
@@ -37,15 +37,15 @@
     </div>
     <nav id="view-tabs" role="tablist" aria-label="Primary views" aria-describedby="view-tabs-hint" aria-orientation="horizontal">
       <span id="view-tabs-hint" class="sr-only">Use the left and right arrow keys to move between views.</span>
-      <button id="story-tab" class="view-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="story-view" tabindex="0" data-view="story" data-i18n="storyTab">剧情</button>
-      <button id="gameplay-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="gameplay-view" tabindex="-1" data-view="gameplay" data-i18n="gameplayTab">玩法</button>
-      <button id="map-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="map-view" tabindex="-1" data-view="map" data-i18n="mapRecoveryTab">地图</button>
-      <button id="characters-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="characters-view" tabindex="-1" data-view="characters" data-i18n="charactersTab">人物</button>
-      <button id="reference-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="reference-view" tabindex="-1" data-view="reference" data-i18n="referenceTab">文本</button>
+      <button id="story-tab" class="view-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="story-view" tabindex="0" data-view="story" data-i18n="storyTab">鍓ф儏</button>
+      <button id="gameplay-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="gameplay-view" tabindex="-1" data-view="gameplay" data-i18n="gameplayTab">鐜╂硶</button>
+      <button id="map-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="map-view" tabindex="-1" data-view="map" data-i18n="mapRecoveryTab">鍦板浘</button>
+      <button id="characters-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="characters-view" tabindex="-1" data-view="characters" data-i18n="charactersTab">浜虹墿</button>
+      <button id="reference-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="reference-view" tabindex="-1" data-view="reference" data-i18n="referenceTab">鏂囨湰</button>
       <button id="audio-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="audio-view" tabindex="-1" data-view="audio" data-i18n="audioTab">&#38899;&#39057;</button>
-      <button id="assets-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="assets-view" tabindex="-1" data-view="assets" data-i18n="assetsTab">资产</button>
-      <button id="data-inspector-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="data-inspector-view" tabindex="-1" data-view="data-inspector" data-i18n="dataInspectorTab">解码</button>
-      <button id="updates-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="updates-view" tabindex="-1" data-view="updates" data-i18n="updatesTab">更新</button>
+      <button id="assets-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="assets-view" tabindex="-1" data-view="assets" data-i18n="assetsTab">璧勪骇</button>
+      <button id="data-inspector-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="data-inspector-view" tabindex="-1" data-view="data-inspector" data-i18n="dataInspectorTab">瑙ｇ爜</button>
+      <button id="updates-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="updates-view" tabindex="-1" data-view="updates" data-i18n="updatesTab">鏇存柊</button>
       <button id="recovery-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="recovery-view" tabindex="-1" data-view="recovery" data-debug-view="1" data-i18n="recoveryTab" hidden>&#36827;&#24230;</button>
     </nav>
     <div class="topbar-actions">
@@ -84,12 +84,12 @@
               <button id="filter-toggle" class="panel-toggle" type="button" aria-controls="filter-panel" aria-expanded="true">&#38544;&#34255;&#31579;&#36873;</button>
               <button id="reset" type="button">&#37325;&#32622;&#31579;&#36873;</button>
               <div id="gender-variant" class="story-gender-variant-control">
-                <span id="gender-variant-label" class="story-gender-variant-heading">管理员性别版本</span>
+                <span id="gender-variant-label" class="story-gender-variant-heading">绠＄悊鍛樻€у埆鐗堟湰</span>
                 <div class="gender-variant-buttons" role="group" aria-labelledby="gender-variant-label">
-                  <button class="gender-variant-button is-selected" type="button" data-story-gender-variant="f" aria-pressed="true"><span id="gender-variant-female-label">女</span></button>
-                  <button class="gender-variant-button" type="button" data-story-gender-variant="m" aria-pressed="false"><span id="gender-variant-male-label">男</span></button>
+                  <button class="gender-variant-button is-selected" type="button" data-story-gender-variant="f" aria-pressed="true"><span id="gender-variant-female-label">濂?/span></button>
+                  <button class="gender-variant-button" type="button" data-story-gender-variant="m" aria-pressed="false"><span id="gender-variant-male-label">鐢?/span></button>
                 </div>
-                <p id="gender-variant-note">对话文本、语音、图片、视频与性别限定过场跟随此选择，并与玩法页保持同步。</p>
+                <p id="gender-variant-note">瀵硅瘽鏂囨湰銆佽闊炽€佸浘鐗囥€佽棰戜笌鎬у埆闄愬畾杩囧満璺熼殢姝ら€夋嫨锛屽苟涓庣帺娉曢〉淇濇寔鍚屾銆?/p>
               </div>
             </div>
           </header>
@@ -283,7 +283,7 @@
                 <div id="reference-detail-title"></div>
                 <div id="reference-detail-meta"></div>
               </div>
-              <button id="reference-locate-current" class="locate-current-button" type="button" disabled>定位当前文件</button>
+              <button id="reference-locate-current" class="locate-current-button" type="button" disabled>瀹氫綅褰撳墠鏂囦欢</button>
             </header>
             <div id="reference-detail-body">
               <section class="reference-detail-pane reference-rendered-pane">
@@ -355,7 +355,7 @@
               <h2 id="activities-detail-title"></h2>
               <div id="activities-detail-meta"></div>
             </div>
-            <button id="activities-locate-current" class="locate-current-button" type="button" disabled>定位当前文件</button>
+            <button id="activities-locate-current" class="locate-current-button" type="button" disabled>瀹氫綅褰撳墠鏂囦欢</button>
           </header>
           <div id="activities-detail" class="gameplay-reading-view gameplay-catalog-reading-view"></div>
         </main>
@@ -646,7 +646,7 @@
                 <div id="updates-detail-title"></div>
                 <div id="updates-detail-meta"></div>
               </div>
-              <button id="updates-locate-current" class="locate-current-button" type="button" disabled>定位当前文件</button>
+              <button id="updates-locate-current" class="locate-current-button" type="button" disabled>瀹氫綅褰撳墠鏂囦欢</button>
             </header>
             <div id="updates-detail-facts"></div>
           </div>
@@ -744,7 +744,7 @@
                 <div id="asset-detail-title"></div>
                 <div id="asset-detail-meta"></div>
               </div>
-              <button id="asset-locate-current" class="locate-current-button" type="button" disabled>定位当前文件</button>
+              <button id="asset-locate-current" class="locate-current-button" type="button" disabled>瀹氫綅褰撳墠鏂囦欢</button>
             </header>
 
             <div class="asset-detail-toolbar">
@@ -852,7 +852,7 @@
 <script src="src/features/story/branches.js?v=20261009-review1"></script>
 <script src="app.js?v=20261130-update-lang1"></script>
 <script src="src/core/png.js?v=20261017-rgb-preview"></script>
-<script src="assets.js?v=20261130-update-lang1"></script>
+<script src="assets.js?v=20261203-vfx1"></script>
 <script src="src/features/characters/appearances.js?v=20261009-activities"></script>
   <script src="src/features/characters/index.js?v=20261130-update-lang1"></script>
   <script src="src/ui/story_links.js?v=20261010-activity-missions"></script>
@@ -865,9 +865,10 @@
 <script src="src/features/gameplay/index.js?v=20261130-update-lang1"></script>
 <script src="src/features/audio/index.js?v=20261130-update-lang1"></script>
 <script src="src/features/map_recovery/encounters.js?v=20261002-expansion1"></script>
-  <script src="src/features/map_recovery/story_flow.js?v=20261130-flow1"></script>
-  <script src="src/features/map_recovery/index.js?v=20261130-update-lang1"></script>
-  <script src="src/features/map_recovery/scene3d.js?v=20261125-cliff1"></script>
+  <script src="src/features/map_recovery/atlas.js?v=20261203-keepview2"></script>
+  <script src="src/features/map_recovery/story_flow.js?v=20261205-ui10"></script>
+  <script src="src/features/map_recovery/index.js?v=20261206-clean1"></script>
+  <script src="src/features/map_recovery/scene3d.js?v=20261206-clean1"></script>
 <script src="src/features/next_views.js?v=20261010-refactor1"></script>
 <script src="src/features/reference/files.js?v=20261009-review1"></script>
 <script src="src/features/reference/index.js?v=20261130-update-lang1"></script>

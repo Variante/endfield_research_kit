@@ -658,6 +658,18 @@ admission, independent reads and exclusions; generated inventories stay local.
   exact owner-archive ranges and supported channels/mips. UV0/UV1 stay distinct;
   [UV1 projection](../../scripts/webui/assets/mesh_uv.py) first reproduces published
   UV0 bytes. Stored channels/samplers do not establish executed shader roles.
+- AnimeStudio Mesh `.obj` exports carry every decoded vertex stream. Plain OBJ
+  lines (`v`/`vt`/`vn`/`g`/`f`) keep the earlier byte layout: X negated, faces
+  reversed, UV0 only. Namespaced `#@` comment records, which standard OBJ
+  readers skip, follow the `vn` block in `v` order: an `#@endfield-obj-streams 1
+  vertices=N` header, then `#@channel <name> <dim>` plus one `#@<name>` record
+  per vertex for `uv1`..`uv7`, `color` and `tangent` (mirrored: X and W
+  negated), `#@skin` (4 bone indices + 4 weights), `#@bindpose unity` (row-major,
+  Unity space), `#@bonehash`, `#@submesh` ranges and `#@shapechannel` /
+  `#@shapeframe` / `#@shapevertex` blend-shape deltas (X negated). Exports made
+  before this writer change have no `#@` records; consumers must keep their
+  UV0-only fallback for them. The records are the decoder's arrays verbatim:
+  they establish stored streams, not which stream a shader samples.
 - [Resource joins](../../scripts/game_data/unity_render_resources.py) use actual
   external tables and unique physical targets; CABMaps locate candidates only.
   LODGroup PPtrs prove stored membership, not camera-selected LOD. Unproved

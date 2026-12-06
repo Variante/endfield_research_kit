@@ -381,6 +381,130 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
             blend["emission"] = {"color": rgb}
             if resolved_map:
                 blend["emission"]["textureRel"] = resolved_map
+    elif ("_EMISSIVE_MAP" in keywords or "_EMISSIVE_MASK" in keywords) and isinstance(colors.get("_EmissiveColor"), dict):
+        em_col = colors["_EmissiveColor"]
+        sweep_scale = (
+            1.0 - min(max(float(em_col.get("a", 0.0)), 0.0), 1.0)
+            if "_EMISSIVE_ANIM_SWEEP" in keywords
+            else 1.0
+        )
+        rgb = [round(float(em_col.get(c, 0.0)) * sweep_scale, 4) for c in "rgb"]
+        if "_EMISSIVE_MAP" in keywords:
+            em_map = (saved.get("m_TexEnvs") or {}).get("_EmissiveMap") or {}
+            texture = em_map.get("m_Texture") or {}
+            has_map = not texture.get("IsNull", False) and bool(
+                texture.get("Name") or _normalize_path_id_hex(texture.get("m_PathID", texture.get("PathID")))
+            )
+            resolved_map = next((ref.get("rel") for ref in texture_refs or [] if ref.get("slot") == "_EmissiveMap"), None)
+            if any(rgb) and has_map and (resolved_map or texture_refs is None):
+                em_entry: dict = {"color": rgb, "hgrp": 1}
+                if resolved_map:
+                    em_entry["textureRel"] = resolved_map
+                affect = float(floats.get("_AlbedoAffectEmissive", 1.0))
+                if abs(affect - 1.0) > 1e-4:
+                    em_entry["albedoAffect"] = round(affect, 4)
+                blend["emission"] = em_entry
+        else:
+            mask_ch = int(floats.get("_EmissiveMaskChannel", 0) or 0)
+            if any(rgb) and mask_ch > 0:
+                em_entry = {"color": rgb, "hgrp": 1, "maskCh": mask_ch}
+                affect = float(floats.get("_AlbedoAffectEmissive", 1.0))
+                if abs(affect - 1.0) > 1e-4:
+                    em_entry["albedoAffect"] = round(affect, 4)
+                blend["emission"] = em_entry
+
+    tex_envs = saved.get("m_TexEnvs") or {}
+    has_pbr_tex = any(
+        slot in tex_envs
+        for slot in ("_MROMap", "_MetallicGlossMap", "_DiffRampMap", "_NormalMap", "_BumpMap", "_BaseColorMap")
+    ) or any(
+        (ref.get("slot") in {"_MROMap", "_MetallicGlossMap", "_DiffRampMap", "_NormalMap", "_BumpMap", "_BaseColorMap"})
+        for ref in (texture_refs or [])
+    )
+    if has_pbr_tex:
+        pbr: dict = {}
+        for key, prop, default in (
+            ("m", "_Metallic", None),
+            ("s", "_Smoothness", None),
+            ("r0", "_RoughnessMin", 0.0),
+            ("r1", "_RoughnessMax", 1.0),
+            ("ao", "_OcclusionStrength", 1.0),
+            ("br", "_BaseColorBrighterScale", 1.0),
+            ("tc", "_BaseColorTintCover", 0.0),
+        ):
+            if prop in floats:
+                val = round(float(floats[prop]), 4)
+                if default is None or abs(val - default) > 1e-4:
+                    pbr[key] = val
+        ns_raw = floats.get("_NormalScale", floats.get("_BumpScale"))
+        if ns_raw is not None:
+            ns = round(float(ns_raw), 4)
+            if abs(ns - 1.0) > 1e-4:
+                pbr["ns"] = ns
+        if "_BaseTextureMapCount" in floats:
+            pbr["cnt"] = int(floats["_BaseTextureMapCount"])
+        if pbr:
+            blend["pbr"] = pbr
+
+    if "_PARALLAX_MAP" not in keywords:
+        l_src = -1
+        if "_LAYERBLEND_TOP" in keywords:
+            l_src = 0
+        elif (
+            "_LAYERBLEND_MASK" in keywords
+            and "_LAYERBLEND_NOISEBLEND" not in keywords
+            and "_LAYERBLEND_MASK_PARALLAX_PBR" not in keywords
+        ):
+            mtype = float(floats.get("_LayerBlendMaskType", 0.0) or 0.0)
+            if mtype < 0.5:
+                m_env = (tex_envs.get("_LayerBlendMaskMap") or {}).get("m_Texture") or {}
+                has_m = not m_env.get("IsNull", False) and bool(
+                    m_env.get("Name") or _normalize_path_id_hex(m_env.get("m_PathID", m_env.get("PathID")))
+                )
+                l_src = 1 if has_m else 5
+            else:
+                l_src = min(max(int(round(mtype)), 1), 4) + 1
+        if l_src >= 0:
+            l_base_rel = next((ref.get("rel") for ref in texture_refs or [] if ref.get("slot") == "_Layer1BaseMap"), None)
+            l_bump_rel = next((ref.get("rel") for ref in texture_refs or [] if ref.get("slot") == "_Layer1BumpMap"), None)
+            l_mask_rel = next((ref.get("rel") for ref in texture_refs or [] if ref.get("slot") == "_LayerBlendMaskMap"), None)
+            if (l_base_rel and l_bump_rel and (l_src != 1 or l_mask_rel)) or (
+                texture_refs is None and "_Layer1BaseMap" in tex_envs and "_Layer1BumpMap" in tex_envs
+            ):
+                lt = colors.get("_Layer1TintColor") if isinstance(colors.get("_Layer1TintColor"), dict) else {}
+                lbr = float(floats.get("_Layer1ColorBrighterScale", 1.0) or 1.0)
+                loff = colors.get("_Layer1Offset") if isinstance(colors.get("_Layer1Offset"), dict) else {}
+                til = float(floats.get("_Layer1Tilling", 1.0) or 1.0)
+                ht_on = float(floats.get("_LayerBlendHeight", 0.0) or 0.0) != 0.0
+                lay_entry: dict = {
+                    "src": l_src,
+                    "st": [
+                        round(til, 4),
+                        round(til, 4),
+                        round(float(loff.get("r", 0.0)), 4),
+                        round(float(loff.get("g", 0.0)), 4),
+                    ],
+                    "top": [
+                        round(float(floats.get("_TopBlendWithBumpMap", 0.0) or 0.0), 4),
+                        round(float(floats.get("_TopBlendThreshold", 0.5) if "_TopBlendThreshold" in floats else 0.5), 4),
+                        round(max(float(floats.get("_TopBlendSmoothness", 0.5) if "_TopBlendSmoothness" in floats else 0.5), 1e-4), 4),
+                    ],
+                    "ht": round(float(floats.get("_LayerBlendHeightTransition", 1.0) if "_LayerBlendHeightTransition" in floats else 1.0), 4) if ht_on else 0.0,
+                    "tint": [
+                        round(float(lt.get("r", 1.0)), 4),
+                        round(float(lt.get("g", 1.0)), 4),
+                        round(float(lt.get("b", 1.0)), 4),
+                        round(lbr, 4),
+                    ],
+                    "ns": round(float(floats.get("_Layer1BumpScale", 1.0) if "_Layer1BumpScale" in floats else 1.0), 4),
+                }
+                if l_base_rel:
+                    lay_entry["baseRel"] = l_base_rel
+                if l_bump_rel:
+                    lay_entry["bumpRel"] = l_bump_rel
+                if l_src == 1 and l_mask_rel:
+                    lay_entry["maskRel"] = l_mask_rel
+                blend["layer"] = lay_entry
 
     if not transparent and clip is None and len(blend) == 1:
         return None
