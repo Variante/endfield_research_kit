@@ -325,7 +325,7 @@
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "GetPhysicalResistanceFromAgiAttribute",
       "byteCount": 213,
-      "sha256": "c5d91f0c8427c4fd878db286bdf2f185d209aac9f9c1403765128a0d2668e276",
+      "sha256": "89e7032cb9915694176e1f5f86f86e6a9aac812771c94070171aa750e1780a38",
       "float64Literals": [
         {
           "instructionOffset": 129,
@@ -341,7 +341,7 @@
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "GetEnergyResistanceFromWisdAttribute",
       "byteCount": 213,
-      "sha256": "2b9e2afd0ff4e5c7577de82de7901f506925cc3d8dec4a410787080405e99cd2",
+      "sha256": "97b2f0ac8bcb96606a8804da43fa6c4d82e6f7b2b95e173b654292ba2d51b827",
       "float64Literals": [
         {
           "instructionOffset": 129,
@@ -357,28 +357,28 @@
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "GetHealScalarFromWill",
       "byteCount": 168,
-      "sha256": "519cc2aa98eded1d54613108b01c6cacbaeea279d7f17eab6a2d0771fd05aecc",
+      "sha256": "8d5d58cf9ffa60e678b1c1ce5ccccd6d2f47bf5d6db74b28a5b347573294b524",
       "float64Literals": []
     },
     {
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "GetHealTakenScalarFromWill",
       "byteCount": 168,
-      "sha256": "4fe6fdeffc66505d2dae961dd076b239ece1c8312b045ce2ae7668feece635ff",
+      "sha256": "4f840414b628d18ca181e4da58e92b3adc3865a9d72a8c88e5abfbb2a720f74b",
       "float64Literals": []
     },
     {
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "_GetOtherAttributeBaseAdd",
       "byteCount": 250,
-      "sha256": "d3bf006282d14b294f9634609f35ccf690c0c1bab49443b65e96c0590c21946c",
+      "sha256": "2177d849eea7694e2ece3e8fab2a9c0caeb1a865cb5b422781dd2a8e0ae33d1d",
       "float64Literals": []
     },
     {
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "_GetOtherAttributeBaseFinalScalar",
       "byteCount": 78,
-      "sha256": "b19156fb82847369eac81802bc84f0e4a5287e51aa0467bf9dbe356254957e34",
+      "sha256": "c2b0760146efe83bea64c6d621cf8da84848291a1a28a38d94e1951134902240",
       "float64Literals": [
         {
           "instructionOffset": 32,
@@ -394,7 +394,7 @@
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "_GetOtherAttributeFinalScalar",
       "byteCount": 396,
-      "sha256": "7e40aef9b5378b6ad59ee526c07f6d7d4db542c21aad4d9af3174a35b053340e",
+      "sha256": "d97d3eaffc640d3e86facb1de0d6181cc22241adedddf600fd10adb7eb742ede",
       "float64Literals": [
         {
           "instructionOffset": 52,
@@ -409,11 +409,11 @@
     {
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "_CalculateBaseAttributeValue",
-      "byteCount": 2332,
-      "sha256": "b9380e4ce828a0c454ec8e39b9eb7f3c5009fc7aa8dbfa0db6584453bddbaa88",
+      "byteCount": 2248,
+      "sha256": "d7f964c6b939999324781c44fd9c5b668b6d7c57126c40cf0e06abeba259e079",
       "float64Literals": [
         {
-          "instructionOffset": 451,
+          "instructionOffset": 375,
           "value": 1.0
         }
       ]
@@ -421,15 +421,15 @@
     {
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "_CalculateArmedAttributeValue",
-      "byteCount": 2608,
-      "sha256": "eede89a8ff3c3aedec24a2934efedd69387db16bc1456257561cad24b8091fdb",
+      "byteCount": 2508,
+      "sha256": "9907877e759665b10975f8d57efe5da2000ddde346e81c390faaac696f0797b1",
       "float64Literals": [
         {
-          "instructionOffset": 276,
+          "instructionOffset": 272,
           "value": 1.0
         },
         {
-          "instructionOffset": 2147,
+          "instructionOffset": 2055,
           "value": 1.0
         }
       ]
@@ -438,7 +438,7 @@
       "type": "Beyond.Gameplay.Core.Attributes",
       "method": "_CalculateFinalAttributeValue",
       "byteCount": 2540,
-      "sha256": "d5a90dd82e5200f3bd39e951c0ea6526e59903dfe9c731c3a3db70fdd284624d",
+      "sha256": "6b238cdd60426deffabcc909b93f72877044e84940dc5c5c1a30e344982a627e",
       "float64Literals": [
         {
           "instructionOffset": 303,
