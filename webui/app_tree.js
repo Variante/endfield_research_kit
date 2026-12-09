@@ -828,7 +828,9 @@ function bindEvents() {
   if (showDebug) {
     showDebug.addEventListener("click", () => {
       const next = showDebug.getAttribute("aria-pressed") !== "true";
-      showDebug.setAttribute("aria-pressed", next ? "true" : "false");
+      const stateStr = next ? "true" : "false";
+      showDebug.setAttribute("aria-pressed", stateStr);
+      showDebug.setAttribute("aria-checked", stateStr);
       STATE.showDebug = next;
       document.body.classList.toggle("show-debug", next);
       window.dispatchEvent(new CustomEvent("webui:debug-changed", {

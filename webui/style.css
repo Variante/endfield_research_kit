@@ -285,10 +285,18 @@ html, body {
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
   margin-left: auto;
+}
+
+.topbar-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--border);
+  flex: 0 0 auto;
 }
 
 .topbar-debug-toggle {
@@ -297,25 +305,61 @@ html, body {
 }
 
 .topbar-control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: inline-flex;
+  align-items: stretch;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-3);
   color: var(--muted);
   font-size: 12px;
+  line-height: 1;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.topbar-control:hover {
+  border-color: var(--muted);
+}
+
+.topbar-control:focus-within {
+  border-color: var(--muted);
+}
+
+.topbar-control-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  background: rgba(var(--fg-rgb), 0.045);
+  border-right: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) - 1px) 0 0 calc(var(--radius-control) - 1px);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  user-select: none;
 }
 
 .topbar-control select {
-  padding: 6px 8px;
+  align-self: center;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  border-radius: 0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.topbar-control select option {
   background: var(--bg-3);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  font-size: 12px;
 }
 
 .topbar-control select:focus {
   outline: none;
-  border-color: var(--accent);
 }
 
 .ui-language-control {
@@ -323,67 +367,45 @@ html, body {
 }
 
 .ui-language-switch {
-  display: inline-grid;
-  grid-template-columns: minmax(34px, auto) 34px minmax(24px, auto);
-  align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-3);
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 100%;
+  padding: 2px;
+  border: 0;
+  border-radius: 0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0;
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
-  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
-}
-
-.ui-language-switch:hover {
-  border-color: rgba(var(--accent-rgb), 0.42);
-  background: rgba(var(--accent-rgb), 0.06);
-}
-
-.ui-language-switch:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.35);
-  outline-offset: 2px;
 }
 
 .ui-language-option {
-  min-width: 0;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 0 7px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.ui-language-switch:hover .ui-language-option {
+  color: var(--text);
 }
 
 .ui-language-switch[data-locale="zh"] .ui-language-option-zh,
 .ui-language-switch[data-locale="en"] .ui-language-option-en {
-  color: var(--text);
-}
-
-.ui-language-track {
-  position: relative;
-  width: 34px;
-  height: 18px;
-  border-radius: 999px;
-  background: rgba(var(--fg-rgb), 0.13);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.08);
-}
-
-.ui-language-thumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
   background: var(--accent);
-  box-shadow: 0 1px 3px rgba(var(--accent-rgb), 0.32);
-  transition: transform 140ms ease;
-}
-
-.ui-language-switch[data-locale="en"] .ui-language-thumb {
-  transform: translateX(16px);
+  color: var(--on-accent);
+  font-weight: 700;
 }
 
 .view-tab {
@@ -7794,8 +7816,13 @@ details.gameplay-sfx-event[open] > summary.gameplay-sfx-event-summary {
 
   .topbar-actions {
     width: 100%;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    gap: 6px;
     margin-left: 0;
+  }
+
+  .topbar-divider {
+    display: none;
   }
 
   #view-tabs {
@@ -8565,10 +8592,11 @@ body:not(.show-debug) .story-order-remove-from-mission {
   color: var(--text);
 }
 
-/* Give the nav its own full-width row below 1280px, where it cannot sit
-   comfortably beside the brand and the language/debug controls. Debug mode
-   must not otherwise reposition the navigation rail. */
-@media (max-width: 1280px) {
+/* Give the nav its own full-width row below 1600px, where it cannot sit
+   comfortably beside the brand and the language/debug controls without
+   wrapping either the tabs or the action bar. Debug mode must not otherwise
+   reposition the navigation rail. */
+@media (max-width: 1600px) {
   #topbar {
     flex-wrap: wrap;
     row-gap: 8px;
@@ -9168,61 +9196,65 @@ table {
 .version-update-file-marker { display: inline-block; margin-inline: 4px; vertical-align: middle; }
 .asset-info-panel > .version-update-files { margin: 0 0 12px; }
 
-/* Topbar update-highlight switch next to Show debug info */
+/* Topbar boolean switches (Update highlights, Show debug info) */
 .topbar-switch-toggle.header-toggle-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 32px;
-  padding: 5px 10px;
+  height: 30px;
+  padding: 0 10px 0 8px;
   background: var(--bg-3);
   color: var(--muted);
   border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
   transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
 }
 .topbar-switch-toggle.header-toggle-button:hover {
-  border-color: rgba(var(--accent-rgb), 0.42);
-  background: rgba(var(--accent-rgb), 0.06);
+  border-color: var(--muted);
+  background: var(--bg-3);
   color: var(--text);
 }
 .topbar-switch-toggle.header-toggle-button[aria-pressed="true"] {
   background: var(--bg-3);
-  border-color: rgba(var(--accent-rgb), 0.4);
+  border-color: rgba(var(--fg-rgb), 0.28);
   color: var(--text);
 }
 .topbar-switch-toggle.header-toggle-button[aria-pressed="true"]:hover {
-  border-color: var(--accent);
+  border-color: var(--muted);
   color: var(--text);
   filter: none;
 }
 .topbar-switch-track {
   position: relative;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 16px;
-  border-radius: 999px;
-  background: rgba(var(--fg-rgb), 0.16);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.1);
-  transition: background 140ms ease;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 14px;
+  border-radius: var(--radius-xs);
+  background: rgba(var(--fg-rgb), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.16);
+  transition: background 140ms ease, box-shadow 140ms ease;
 }
 .topbar-switch-thumb {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-xs);
   background: var(--muted);
   transition: transform 140ms ease, background 140ms ease;
 }
 .topbar-switch-toggle[aria-pressed="true"] .topbar-switch-track {
-  background: rgba(var(--accent-rgb), 0.25);
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.45);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.22);
 }
 .topbar-switch-toggle[aria-pressed="true"] .topbar-switch-thumb {
-  transform: translateX(12px);
-  background: var(--accent);
-  box-shadow: 0 1px 3px rgba(var(--accent-rgb), 0.35);
+  transform: translateX(10px);
+  background: var(--on-accent);
+  box-shadow: none;
 }
 
 /* Text Tables refactored change display */

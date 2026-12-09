@@ -1761,7 +1761,8 @@
 }
 .ms3d-pin.type-quest { background: rgba(47, 125, 79, 0.9); }
 .ms3d-pin.is-selected { border-color: #fde68a; transform-origin: center bottom; }
-.ms3d-pin.is-mid .ms3d-pin-label { display: none; }
+.ms3d-pin.is-mid .ms3d-pin-label,
+.ms3d-pin.is-mid .ms3d-pin-prompt { display: none; }
 .ms3d-pin.is-far {
   padding: 0;
   width: 10px;
@@ -1769,7 +1770,45 @@
   opacity: 0.78;
 }
 .ms3d-pin.is-far .ms3d-pin-badge,
-.ms3d-pin.is-far .ms3d-pin-label { display: none; }
+.ms3d-pin.is-far .ms3d-pin-label,
+.ms3d-pin.is-far .ms3d-pin-prompt,
+.ms3d-pin-prompt[hidden] { display: none; }
+.ms3d-pin-prompt {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(254, 240, 138, 0.55);
+  color: #fef08a;
+  font: 700 9.5px/1.15 var(--sans);
+  letter-spacing: 0.01em;
+}
+.ms3d-pin-card-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(var(--accent-rgb, 200, 65, 15), 0.12);
+  border: 1px solid rgba(var(--accent-rgb, 200, 65, 15), 0.3);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ms3d-pin-card-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--bg);
+  font: 700 10px/1 var(--mono);
+}
 .ms3d-pin-card {
   position: absolute;
   top: 52px;
@@ -2942,8 +2981,14 @@ body.show-debug .ms3d-host > .ms3d-evidence,
   font: 650 9.5px/1.25 var(--sans);
 }
 .mr-step-mut.is-state {
-  background: color-mix(in srgb, #f59e0b 18%, var(--bg));
-  color: #fbbf24;
+  background: color-mix(in srgb, #d97706 14%, var(--bg-3, #fff));
+  color: color-mix(in srgb, #92400e 85%, var(--text));
+  border: 1px solid color-mix(in srgb, #d97706 38%, var(--border));
+}
+[data-theme="talos"] .mr-step-mut.is-state {
+  background: color-mix(in srgb, #f59e0b 18%, var(--bg-3, #181a1f));
+  color: #fcd34d;
+  border-color: color-mix(in srgb, #f59e0b 45%, var(--border));
 }
 .mr-flow-step.is-past {
   opacity: 0.68;
@@ -3041,117 +3086,149 @@ body.show-debug .ms3d-host > .ms3d-evidence,
   background: color-mix(in srgb, #ea580c 14%, var(--bg));
 }
 .mr-step-mut.is-cam {
-  background: color-mix(in srgb, #7c3aed 18%, var(--bg));
-  color: #c4b5fd;
-  border: 1px solid color-mix(in srgb, #a78bfa 38%, transparent);
+  background: color-mix(in srgb, #6d28d9 12%, var(--bg-3, #fff));
+  color: color-mix(in srgb, #5b21b6 88%, var(--text));
+  border: 1px solid color-mix(in srgb, #7c3aed 38%, var(--border));
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 6px;
+}
+[data-theme="talos"] .mr-step-mut.is-cam {
+  background: color-mix(in srgb, #7c3aed 22%, var(--bg-3, #181a1f));
+  color: #ddd6fe;
+  border-color: color-mix(in srgb, #a78bfa 45%, var(--border));
 }
 .ms3d-cam-btn {
-  border-color: color-mix(in srgb, #a78bfa 55%, var(--border)) !important;
-  background: color-mix(in srgb, #7c3aed 22%, var(--bg)) !important;
-  color: #ede9fe !important;
+  border-color: color-mix(in srgb, #7c3aed 48%, var(--border)) !important;
+  background: color-mix(in srgb, #6d28d9 14%, var(--bg-3, #fff)) !important;
+  color: color-mix(in srgb, #5b21b6 90%, var(--text)) !important;
 }
 .ms3d-cam-btn:hover {
+  border-color: #7c3aed !important;
+  background: color-mix(in srgb, #6d28d9 22%, var(--bg-3, #fff)) !important;
+}
+[data-theme="talos"] .ms3d-cam-btn {
+  background: color-mix(in srgb, #7c3aed 26%, var(--bg-3, #181a1f)) !important;
+  color: #ede9fe !important;
+}
+[data-theme="talos"] .ms3d-cam-btn:hover {
   border-color: #c4b5fd !important;
-  background: color-mix(in srgb, #7c3aed 36%, var(--bg)) !important;
+  background: color-mix(in srgb, #7c3aed 38%, var(--bg-3, #181a1f)) !important;
 }
 .ms3d-dyn-drawer[hidden], .ms3d-dyn-btn[hidden], .ms3d-cam-btn[hidden] {
   display: none !important;
 }
 .ms3d-dyn-drawer {
   position: absolute;
-  top: 52px;
+  top: 60px;
   left: 12px;
-  z-index: 16;
-  width: min(368px, calc(100% - 24px));
-  max-height: min(410px, calc(100% - 118px));
+  z-index: 19;
+  width: min(376px, calc(100% - 24px));
+  max-height: min(440px, calc(100% - 126px));
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 9px 10px;
+  gap: 8px;
+  padding: 0 0 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: rgba(var(--bg-rgb), 0.94);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--mr-radius, var(--radius-lg));
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.94));
+  backdrop-filter: blur(7px);
+  box-shadow: var(--mr-shadow, var(--shadow-md));
   color: var(--text);
   font: 12px/1.35 var(--sans);
+  overflow: hidden;
 }
 .ms3d-dyn-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(rgba(var(--fg-rgb), 0.055), rgba(var(--fg-rgb), 0.025));
 }
 .ms3d-dyn-head strong {
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 .ms3d-dyn-close {
+  min-width: 22px;
+  height: 22px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-2, transparent);
+  border-radius: var(--mr-radius-xs, var(--radius-sm));
+  background: var(--bg-3, #fff);
   color: var(--muted);
-  padding: 1px 6px;
+  padding: 0 6px;
+  font: 700 11px/1 var(--mono);
   cursor: pointer;
 }
 .ms3d-dyn-close:hover {
   color: var(--text);
-  border-color: var(--accent, var(--border));
+  border-color: var(--muted);
 }
 .ms3d-dyn-modes {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+  padding: 0 12px;
 }
 .ms3d-dyn-mode-btn {
-  padding: 3px 8px;
+  padding: 4px 9px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-2, transparent);
+  border-radius: var(--mr-radius-xs, var(--radius-sm));
+  background: var(--bg-3, #fff);
   color: var(--muted);
-  font: 650 10.5px/1.2 var(--sans);
+  font: 600 11px/1.2 var(--sans);
   cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+.ms3d-dyn-mode-btn:hover {
+  border-color: var(--muted);
+  color: var(--text);
 }
 .ms3d-dyn-mode-btn.is-active {
   border-color: var(--accent, #d97706);
-  background: color-mix(in srgb, var(--accent, #d97706) 18%, var(--bg-3, transparent));
-  color: var(--text);
+  background: color-mix(in srgb, var(--accent, #d97706) 14%, var(--bg-3, #fff));
+  color: var(--accent-text, var(--text));
 }
 .ms3d-dyn-mode-btn.is-reset {
-  border-color: #dc2626;
+  border-color: color-mix(in srgb, #dc2626 55%, var(--border));
   color: #dc2626;
 }
 .ms3d-dyn-search {
-  width: 100%;
+  width: calc(100% - 24px);
+  margin: 0 12px;
   box-sizing: border-box;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-3, var(--bg-2, transparent));
+  border-radius: var(--mr-radius-xs, var(--radius-sm));
+  background: var(--bg-3, #fff);
   color: var(--text);
-  font: 11.5px/1.3 var(--sans);
+  font: 12px/1.3 var(--sans);
 }
 .ms3d-dyn-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 2px;
+  padding: 0 12px;
 }
 .ms3d-dyn-row {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
-  padding: 4px 6px;
+  padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-2, transparent);
+  border-radius: var(--mr-radius-xs, var(--radius-sm));
+  background: var(--bg-3, #fff);
 }
 .ms3d-dyn-row.is-active {
   border-color: color-mix(in srgb, #10b981 48%, var(--border));
-  background: color-mix(in srgb, #10b981 10%, var(--bg-2, transparent));
+  background: color-mix(in srgb, #10b981 10%, var(--bg-3, #fff));
 }
 .ms3d-dyn-pill {
   padding: 2px 0;
@@ -3280,4 +3357,348 @@ body.show-debug .ms3d-host > .ms3d-evidence,
 }
 .ms3d-dyn-seg-btn.is-overridden {
   box-shadow: 0 0 0 1px var(--accent, #d97706);
+}
+.ms3d-load-hud {
+  position: static;
+  transform: none;
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: none;
+  margin-top: 2px;
+  padding: 4px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.ms3d-load-hud[hidden] {
+  display: none;
+}
+.ms3d-load-text {
+  flex: 0 0 auto;
+  font: 600 11px/1.25 var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ms3d-load-track {
+  flex: 1 1 auto;
+  min-width: 80px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg-2, rgba(128, 128, 128, 0.22));
+  overflow: hidden;
+}
+.ms3d-load-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--accent, #d97706);
+  transition: width 140ms ease-out;
+}
+
+/* Unified floating glass chrome for 3D scene top bar & overlays (matches .mr-float) */
+.ms3d-bar {
+  top: 12px;
+  left: 12px;
+  right: 168px;
+  z-index: 18;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--mr-radius, var(--radius-lg));
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.93));
+  backdrop-filter: blur(7px);
+  color: var(--text);
+  box-shadow: var(--mr-shadow, var(--shadow-md));
+  font-size: 12px;
+}
+.ms3d-bar button,
+.ms3d-bar select {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--mr-radius-xs, var(--radius-sm));
+  background: var(--bg-3, #fff);
+  color: var(--text);
+  font: 600 12px/1 var(--sans);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+.ms3d-bar button:hover,
+.ms3d-bar select:hover {
+  border-color: var(--muted);
+  background: var(--bg-2, var(--bg-3));
+}
+.ms3d-bar button.is-active,
+.ms3d-bar button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-3, #fff));
+  color: var(--accent-text, var(--text));
+}
+.ms3d-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mr-control-ink, var(--text));
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ms3d-bar input[type="checkbox"],
+.ms3d-bar input[type="range"] {
+  accent-color: var(--mr-control-accent, var(--accent-2-text));
+  cursor: pointer;
+}
+.ms3d-stats {
+  color: var(--muted);
+  font: 500 11.5px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  flex: 1;
+  min-width: 180px;
+}
+.ms3d-help,
+.ms3d-legend,
+.ms3d-evidence {
+  border: 1px solid var(--border);
+  border-radius: var(--mr-radius-sm, var(--radius-md));
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.93));
+  backdrop-filter: blur(7px);
+  box-shadow: var(--mr-shadow-sm, var(--shadow-sm));
+}
+.ms3d-tour-bar {
+  border: 1px solid var(--border);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.93));
+  backdrop-filter: blur(7px);
+}
+
+/* Unified Overlay & Label Toggle Hub in Left Sidebar */
+.mr-overlay-hub {
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--mr-radius-sm, var(--radius-md));
+  background: color-mix(in srgb, var(--bg-2, #f5f5f5) 55%, var(--bg-3, #fff));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.mr-overlay-hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.mr-overlay-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-3, #fff);
+  border: 1px solid var(--border);
+}
+.mr-overlay-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.mr-overlay-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--mr-radius-xs, var(--radius-sm));
+  background: var(--bg-3, #fff);
+  color: var(--muted);
+  font: 600 11.5px/1.15 var(--sans);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+.mr-overlay-chip:hover {
+  border-color: var(--muted);
+  color: var(--text);
+}
+.mr-overlay-chip .mr-ov-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background-color 0.12s ease;
+}
+.mr-overlay-chip.is-on {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-3, #fff));
+  color: var(--text);
+}
+.mr-overlay-chip.is-on .mr-ov-dot {
+  background: var(--accent, #d97706);
+}
+.mr-overlay-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.mr-overlay-mode-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.mr-overlay-mode-field select {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--mr-radius-xs, var(--radius-sm));
+  background: var(--bg-3, #fff);
+  color: var(--text);
+  font: 600 11px/1 var(--sans);
+  cursor: pointer;
+}
+
+/* Unified Endfield/Talos glass chrome for 3D in-map pins & pin detail card */
+.ms3d-pin {
+  --pin-accent: var(--mr-story, #c8410f);
+  gap: 5px;
+  padding: 3px 7px 3px 6px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--pin-accent);
+  border-radius: var(--mr-radius-xs, 4px);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+  backdrop-filter: blur(6px);
+  color: var(--text);
+  font: 600 11px/1.2 var(--sans);
+  box-shadow: var(--mr-shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.14));
+  transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+.ms3d-pin:hover {
+  border-color: var(--pin-accent);
+  background: var(--mr-glass-solid, rgba(var(--bg-3-rgb, 255, 255, 255), 0.98));
+}
+.ms3d-pin.type-quest {
+  --pin-accent: var(--mr-quest, #2f7d4f);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+}
+.ms3d-pin.type-npc {
+  --pin-accent: var(--mr-npc, #4d8a1f);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+}
+.ms3d-pin.type-npc_mission {
+  --pin-accent: var(--mr-story, #c8410f);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+}
+.ms3d-pin.type-prop {
+  --pin-accent: var(--mr-device, #a2660a);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+}
+.ms3d-pin.prop-resource {
+  --pin-accent: var(--mr-spawn, #2b7f86);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+}
+.ms3d-pin.prop-device_travel {
+  --pin-accent: var(--mr-travel, #2b6cb0);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+}
+.ms3d-pin.prop-enemy {
+  --pin-accent: var(--mr-enemy, #b0342c);
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+}
+.ms3d-pin.is-selected {
+  border-color: var(--pin-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pin-accent) 28%, transparent), var(--mr-shadow-sm);
+}
+.ms3d-pin.is-mid {
+  padding: 3px 5px;
+}
+.ms3d-pin.is-far {
+  padding: 0;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--bg-3, #fff);
+  border-radius: 999px;
+  background: var(--pin-accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  opacity: 0.88;
+}
+.ms3d-pin-prompt {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--pin-accent) 13%, var(--bg-3, #fff));
+  border: 1px solid color-mix(in srgb, var(--pin-accent) 36%, var(--border));
+  color: var(--text);
+  font: 650 10px/1.15 var(--mono);
+  letter-spacing: 0.01em;
+}
+.ms3d-pin-card {
+  top: 60px;
+  right: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--mr-radius, var(--radius-lg));
+  background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.94));
+  backdrop-filter: blur(7px);
+  box-shadow: var(--mr-shadow, var(--shadow-md));
+}
+/* Keep collapsed left/right rail expand buttons clear of the 3D top bar */
+.mr-rail-expand--left,
+.mr-rail-expand--right {
+  top: 120px;
+}
+
+.ms3d-pin-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+.ms3d-pin-card-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.04);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.ms3d-pin-card-item:hover,
+.ms3d-pin-card-item.is-selected {
+  background: rgba(217, 119, 6, 0.16);
+  border-color: rgba(217, 119, 6, 0.55);
+}
+.ms3d-pin-card-item-badge {
+  flex: none;
+  font: 700 10px/1.2 var(--mono);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(217, 119, 6, 0.16);
+  color: #92400e;
+}
+.ms3d-pin-card-item-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

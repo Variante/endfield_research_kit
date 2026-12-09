@@ -304,8 +304,8 @@
     ? (FLOW_TIER_COLORS[node.bestTier] || KIND_COLORS.story)
     : node?.type === "quest" ? QUEST_COLOR : KIND_COLORS[node?.kind] || "#8b9298");
   const KIND_LABELS = {
-    en: { story: "Story", travel: "Travel", device: "Device", scenery: "Scenery", trigger: "Trigger zone", enemy: "Enemy", npc: "NPC", spawn: "Spawn", narrative: "Narrative", collectible: "Collectible", waypoint: "Waypoint", quest: "Quest", campfire_teleport: "Campfire teleport", spaceship_visit_portal: "Spaceship visit portal", teleport_point: "Teleport point" },
-    zh: { story: "剧情", travel: "移动设施", device: "交互装置", scenery: "场景物件", trigger: "触发区域", enemy: "敌人", npc: "NPC", spawn: "出生点", narrative: "叙事锚点", collectible: "收集物", waypoint: "任务坐标", quest: "任务点", campfire_teleport: "营火传送点", spaceship_visit_portal: "访问传送门", teleport_point: "传送点" },
+    en: { story: "Story", travel: "Travel", device: "Device", scenery: "Scenery", trigger: "Trigger zone", enemy: "Enemy", npc: "NPC", spawn: "Spawn", narrative: "Narrative", collectible: "Collectible", waypoint: "Waypoint", quest: "Quest", campfire_teleport: "TP Point", spaceship_visit_portal: "Spaceship visit portal", teleport_point: "Teleport point" },
+    zh: { story: "剧情", travel: "移动设施", device: "交互装置", scenery: "场景物件", trigger: "触发区域", enemy: "敌人", npc: "NPC", spawn: "出生点", narrative: "叙事锚点", collectible: "收集物", waypoint: "任务坐标", quest: "任务点", campfire_teleport: "协议传送点", spaceship_visit_portal: "访问传送门", teleport_point: "传送点" },
   };
   const kindLabel = (kind) => (isZh() ? KIND_LABELS.zh : KIND_LABELS.en)[kind] || kind;
   const GENERIC_SUBTYPES = {
@@ -646,16 +646,10 @@
     const options = missions.length && worldOpt
       ? `<optgroup label="${esc(isZh() ? "单任务视图（每次仅显示一个任务）" : "Single Mission (1 mission at a time)")}">${missionOpts}</optgroup><optgroup label="${esc(isZh() ? "无任务世界探索" : "Missionless Exploration")}">${worldOpt}</optgroup>`
       : `${missionOpts}${worldOpt}`;
-    const worldToggleHtml = isNamedMission(state.mission) && worldCount > 0
-      ? `<label class="mr-world-items-toggle" title="${esc(isZh() ? "开启后在查看当前单任务的同时，保留地图上的全部宝箱、采集物、矿脉、机关、滑索与敌人（不混入其他任务的剧情与文件）" : "Show all persistent chests, gathering nodes, ore veins, devices, ziplines, and enemies alongside the active mission without mixing other missions' stories or files")}">
-          <input type="checkbox" data-map-world-items ${state.showWorldItems ? "checked" : ""}>
-          <span>📦 ${esc(isZh() ? `同屏显示场景物件与采集物 (${worldCount})` : `Show World Objects & Items (${worldCount})`)}</span>
-        </label>`
-      : "";
     return `<div class="mr-rail-mission-row">
       <span class="mr-rail-mission-label">${esc(isZh() ? "当前任务" : "Mission")}</span>
       <select class="mr-mission-quick-select" data-map-mission-select aria-label="${esc(isZh() ? "选择当前显示的任务（每次仅显示一个任务）" : "Select active mission (one mission shown at a time)")}">${options}</select>
-    </div>${worldToggleHtml}`;
+    </div>`;
   };
 
   // Show strictly the active mission's files when a single mission is selected so
@@ -1922,24 +1916,8 @@
       const collectablesHtml = collectables.length
         ? `<section class="mr-rich-card mr-rich-items"><div class="mr-rich-head"><span class="mr-rich-kicker">${esc(isZh() ? "本图可收集要素" : "Scene Collectibles")}</span></div><div class="mr-item-chips">${collectables.map((it) => `<span class="mr-item-chip">${it.iconHref ? `<img src="${esc(it.iconHref)}" alt="" loading="lazy">` : ""}<span><b>${esc(window.WebUI.mapAtlas.locText(it.label))}</b></span></span>`).join("")}</div></section>`
         : "";
-      let missionSummaryCard = "";
-      if (namedMission) {
-        const mInfo = state.map?.missionDetails?.[state.mission] || {};
-        const stRaw = (activeStep?.activeSceneStates || []).map((s) => s.name);
-        const stShown = window.WebUI?.mapStoryFlow?.primaryVisibleStateNames?.(stRaw) || stRaw;
-        const stBadges = stShown
-          .map((n) => `<span class="mr-trig-pill">⚡ ${esc(window.WebUI?.mapStoryFlow?.formatStateBadge?.(n) || n)}</span>`)
-          .join(" ");
-        missionSummaryCard = `<section class="mr-rich-card mr-rich-stories">
-          <div class="mr-rich-head">
-            <span class="mr-rich-kicker">${esc(isZh() ? "当前显示任务（单任务纯净视图）" : "Active Mission (Single-Mission View)")}</span>
-          </div>
-          <div class="mr-char-row"><b>${esc(missionTitle(state.mission, mInfo, state.map))}</b> ${stBadges}</div>
-        </section>`;
-      }
-      head.innerHTML = `<p class="mr-role">${esc(namedMission ? (isZh() ? "任务专属文件与阅读器" : "Mission Files & Reader") : (isZh() ? "地图总览与阅读器" : "Map Overview & Reader"))}</p><h2>${esc(mapTitle(state.map || {}))} ${window.WebUI.updateBadges.html("map", state.selectedVariant || state.selected)}</h2>`;
+      head.innerHTML = `<p class="mr-role">${esc(namedMission ? (isZh() ? "任务文件与剧情阅读" : "Mission Files & Reader") : (isZh() ? "地图总览与阅读器" : "Map Overview & Reader"))}</p><h2>${esc(mapTitle(state.map || {}))} ${window.WebUI.updateBadges.html("map", state.selectedVariant || state.selected)}</h2>`;
       body.innerHTML = `${radioCard}<div class="mr-viewer-slot"></div>
-        ${missionSummaryCard}
         ${collectablesHtml}
         ${window.WebUI.updateBadges.panel("map", mapUpdateIds())}
         <p class="mr-placeholder">${esc(t("inspectorHint"))}</p>
@@ -1954,11 +1932,20 @@
     const subTxt = window.WebUI?.mapAtlas?.locText?.(node.atlas?.subtitle) || "";
     const p = node.position;
     const coordsBadge = p ? `X ${Number(p.x).toFixed(1)}${p.y != null ? ` · Y ${Number(p.y).toFixed(1)}` : ""} · Z ${Number(p.z).toFixed(1)}` : "";
+    const meta3d = window.WebUI?.mapScene3d?.getNodeMeta?.(node.id) || null;
+    const rawTitle = nodeTitle(node);
+    const refinedTitle = (meta3d?.name && (rawTitle === "场景物件" || rawTitle === "可交互物" || rawTitle === "宝箱"))
+      ? (isZh() ? (meta3d.name.zh || rawTitle) : (meta3d.name.en || meta3d.name.zh || rawTitle))
+      : rawTitle;
+    const promptTxt = meta3d?.interactPrompt
+      ? (isZh() ? (meta3d.interactPrompt.zh || "") : (meta3d.interactPrompt.en || meta3d.interactPrompt.zh || ""))
+      : "";
     head.innerHTML = `<div class="mr-insp-node-top">
         ${iconHref ? `<img class="mr-insp-node-icon" src="${esc(iconHref)}" alt="">` : `<span class="mr-insp-node-swatch" style="background:${esc(kindColor(node))}"></span>`}
         <div class="mr-insp-node-titles">
           <p class="mr-role" style="color:${esc(kindColor(node))}">${esc(nodeRole(node))}${node.kind ? ` · ${esc(kindLabel(node.kind))}` : ""}${state.selectedId === node.id ? ` · <b>${esc(isZh() ? "已固定" : "Pinned")}</b>` : ""}</p>
-          <h2>${esc(nodeTitle(node))}</h2>
+          <h2>${esc(refinedTitle)}</h2>
+          ${promptTxt ? `<div class="ms3d-pin-card-prompt"><span class="ms3d-pin-card-key">F</span><span>${esc(promptTxt)}</span></div>` : ""}
           ${subTxt || coordsBadge ? `<p class="mr-insp-sub">${esc([subTxt, coordsBadge].filter(Boolean).join(" · "))}</p>` : ""}
         </div>
       </div>`;
@@ -2510,24 +2497,33 @@
     // no mission of its own remains independently selectable level art; it
     // is never attributed to the selected mission.
     const activeMissions = missionScopeIds(data, state.mission);
-    const matchesMission = (row) => activeMissions.size > 0 && (
-      (row.missions || []).some((id) => activeMissions.has(id))
-      || (row.missionContexts || []).some((id) => activeMissions.has(id))
-    );
-    const hasMissionScope = (row) => (row.missions || []).length || (row.missionContexts || []).length;
+    const rowMissionIds = (row) => {
+      const ids = [];
+      for (const id of row.missions || []) if (id) ids.push(id);
+      for (const id of row.missionContexts || []) if (id) ids.push(id);
+      for (const s of row.stories || []) if (s?.missionId) ids.push(s.missionId);
+      for (const s of row.atlas?.stories || []) if (s?.missionId) ids.push(s.missionId);
+      return ids;
+    };
+    const matchesMission = (row) => activeMissions.size > 0 && rowMissionIds(row).some((id) => activeMissions.has(id));
+    const hasMissionScope = (row) => rowMissionIds(row).length > 0;
     const isWorldFreeRoam = state.mission === WORLD_MISSION_ID;
     const missionSelected = isNamedMission(state.mission);
     // Strict single-mission Story/File isolation: unrelated missions NEVER appear.
     // When `state.showWorldItems` is enabled (default), missionless persistent world
-    // objects/items/chests/ores/devices/enemies are displayed alongside the active mission!
-    const isPersistentWorldProp = (row) => !hasMissionScope(row) && !["story", "trigger", "waypoint"].includes(row.kind);
+    // objects/items/chests/ores/devices/enemies are displayed alongside the active mission,
+    // while unrelated story/trigger/waypoint/narrative dialogues stay isolated!
+    const isPersistentWorldProp = (row) => !hasMissionScope(row)
+      && !["story", "trigger", "waypoint", "narrative"].includes(row.kind)
+      && Number(row.storyCount || 0) === 0
+      && !(row.atlas?.stories?.length);
     const inMission = (row) => !state.mission
-      ? true
+      ? !hasMissionScope(row)
       : isWorldFreeRoam
         ? !hasMissionScope(row)
         : (matchesMission(row) || (state.showWorldItems && isPersistentWorldProp(row)));
     const questInMission = (row) => !state.mission
-      ? true
+      ? false
       : isWorldFreeRoam
         ? false
         : matchesMission(row);
@@ -2538,15 +2534,15 @@
       const ids = row.mapLayerIds || [];
       return ids.length ? ids.some((id) => state.mapLayers.has(id)) : true;
     };
-    const eligibleQuests = ((state.showQuests || missionSelected) ? (data.questPoints || []) : [])
+    const eligibleQuests = (state.showQuests ? (data.questPoints || []) : [])
       .filter(questInMission)
       .map((row) => ({ ...row, type: "quest", position: finitePosition(row.position) }))
       .filter((row) => row.position);
     const eligibleMarkers = (data.markers || [])
       .filter((row) => inMission(row))
       .filter((row) => inNpcPhase(row))
-      .filter((row) => matchesMission(row) || (state.kinds.has(row.kind) && state.subKinds.has(row.subKind || row.kind)))
-      .filter((row) => matchesMission(row) || !state.storyOnly || Number(row.storyCount || 0) > 0)
+      .filter((row) => state.kinds.has(row.kind) && state.subKinds.has(row.subKind || row.kind))
+      .filter((row) => !state.storyOnly || Number(row.storyCount || 0) > 0)
       .filter((row) => !state.mapMarkOnly || !!row.mapMark)
       .map((row) => ({
         ...row,
@@ -2632,10 +2628,11 @@
       : backgroundSource?.worldBounds;
     const hasDeclaredBounds = ["minX", "maxX", "minZ", "maxZ"].every((key) => Number.isFinite(Number(declaredBounds?.[key])));
     const activeLevels = activeLevelsFor(data);
-    const flowModel = state.mission && window.WebUI?.mapStoryFlow
+    const storyLayerOn = state.kinds.has("story");
+    const flowModel = isNamedMission(state.mission) && window.WebUI?.mapStoryFlow
       ? window.WebUI.mapStoryFlow.resolveMissionFlow(state.mission, missionScopeIds(data, state.mission), activeLevels)
       : null;
-    const flowStopPositions = state.showStoryFlow && flowModel?.available && !flowModel.empty
+    const flowStopPositions = storyLayerOn && state.showStoryFlow && flowModel?.available && !flowModel.empty
       ? (flowModel.stops || []).map((st) => finitePosition(st.position)).filter(Boolean)
       : [];
     const positions = [...questRows, ...markerRows].map((row) => row.position).concat(flowStopPositions);
@@ -2674,10 +2671,10 @@
       return plot(oriented(pos, { mapInverted }));
     };
 
-    const flowNodes = (state.showStoryFlow && flowModel?.available && !flowModel.empty
+    const flowNodes = (storyLayerOn && state.showStoryFlow && flowModel?.available && !flowModel.empty
       ? window.WebUI.mapStoryFlow.buildFlowNodes(flowModel, {
         plotForLevel,
-        showEnvelopes: state.showFlowEnvelopes,
+        showEnvelopes: state.showFlowEnvelopes && state.kinds.has("trigger"),
       })
       : []).map((node) => {
       const pillW = Math.max(20, String(node.badgeText || "").length * 6.4 + 10);
@@ -3034,7 +3031,7 @@
         if (!rec) {
           rec = { state: "pending", boundaries: null };
           state.propBoundaries.set(lid, rec);
-          fetch(`data/map_recovery/prop3d/${encodeURIComponent(lid)}.json?v=20261202-propfix7`)
+          fetch(`data/map_recovery/prop3d/${encodeURIComponent(lid)}.json?v=20261206-label1`)
             .then((r) => (r.ok ? r.json() : null))
             .then((doc) => {
               rec.boundaries = (doc && doc.boundaries) || null;
@@ -3115,7 +3112,7 @@
         + `<text class="mr-label" x="${node.labelOffset.x}" y="${node.labelOffset.y}">${esc(node.labelText)}</text></g>`;
     }).join("");
 
-    const flowActive = !!(state.showStoryFlow && window.WebUI?.mapStoryFlow && flowModel?.available && !flowModel.empty);
+    const flowActive = !!(storyLayerOn && state.showStoryFlow && window.WebUI?.mapStoryFlow && flowModel?.available && !flowModel.empty);
     const flowDefsSvg = flowActive ? window.WebUI.mapStoryFlow.defsSvg() : "";
     const flowZoneSvg = flowActive
       ? window.WebUI.mapStoryFlow.renderZonesSvg(flowNodes, { plotForLevel, showEnvelopes: state.showFlowEnvelopes })
@@ -3133,7 +3130,7 @@
       : "";
     const effectiveRouteSvg = flowActive && (flowModel?.questEdges || []).length ? "" : routeSvg;
     const flowPanelHtml = window.WebUI?.mapStoryFlow?.panelHtml(flowModel, {
-      enabled: state.showStoryFlow && isNamedMission(state.mission),
+      enabled: storyLayerOn && state.showStoryFlow && isNamedMission(state.mission),
       showEnvelopes: state.showFlowEnvelopes,
       showOrderEdges: state.showFlowOrderEdges,
       selectedNodeId: state.selectedId,
@@ -3177,28 +3174,55 @@
       : state.mission === WORLD_MISSION_ID
         ? `· <b>${esc(isZh() ? "世界常驻" : "World")}</b>`
         : `(${missionCountTotal})`;
+    const ov3d = window.WebUI?.mapScene3d?.getOverlayState?.() || { showPins: true, showBounds: state.showBounds, npcMode: "mission", propMode: "all" };
+    const storyFlowOn = Boolean(storyLayerOn && state.showStoryFlow && isNamedMission(state.mission));
+    const overlayHubHtml = `<section class="mr-overlay-hub" aria-label="${esc(isZh() ? "叠加与标签开关" : "Overlays & Labels")}">
+      <div class="mr-overlay-hub-head">
+        <span>${esc(isZh() ? "叠加与标签" : "Overlays & Labels")}</span>
+        <span class="mr-overlay-count">${state.nodes.length}${floorHidden ? `/${state.nodes.length + floorHidden}` : ""}</span>
+      </div>
+      <div class="mr-overlay-grid">
+        <button type="button" class="mr-overlay-chip${ov3d.showPins ? " is-on" : ""}" data-overlay-pins aria-pressed="${ov3d.showPins ? "true" : "false"}"><span class="mr-ov-dot"></span>${esc(isZh() ? "标签叠加" : "Labels")}</button>
+        <button type="button" class="mr-overlay-chip${storyFlowOn ? " is-on" : ""}" data-map-story-flow-toggle aria-pressed="${storyFlowOn ? "true" : "false"}"><span class="mr-ov-dot"></span>${esc(isZh() ? "剧情流程" : "Story Flow")}</button>
+        <button type="button" class="mr-overlay-chip${state.showQuests ? " is-on" : ""}" data-overlay-quests aria-pressed="${state.showQuests ? "true" : "false"}"><span class="mr-ov-dot"></span>${esc(isZh() ? "任务目标" : "Quests")}</button>
+        <button type="button" class="mr-overlay-chip${state.showWorldItems ? " is-on" : ""}" data-overlay-world-items aria-pressed="${state.showWorldItems ? "true" : "false"}"><span class="mr-ov-dot"></span>${esc(isZh() ? "常驻物件" : "World Items")}</button>
+        <button type="button" class="mr-overlay-chip${state.showBounds ? " is-on" : ""}" data-map-bounds aria-pressed="${state.showBounds ? "true" : "false"}"><span class="mr-ov-dot"></span>${esc(isZh() ? "地图边界" : "Map Bounds")}</button>
+      </div>
+      <div class="mr-overlay-modes">
+        <label class="mr-overlay-mode-field">
+          <span>${esc(isZh() ? "3D NPC" : "3D NPCs")}</span>
+          <select data-overlay-npc-mode>
+            <option value="mission"${ov3d.npcMode === "mission" ? " selected" : ""}>${esc(isZh() ? "任务+环境" : "Mission+Env")}</option>
+            <option value="all"${ov3d.npcMode === "all" ? " selected" : ""}>${esc(isZh() ? "全部附近" : "All Nearby")}</option>
+            <option value="off"${ov3d.npcMode === "off" ? " selected" : ""}>${esc(isZh() ? "关闭" : "Off")}</option>
+          </select>
+        </label>
+        <label class="mr-overlay-mode-field">
+          <span>${esc(isZh() ? "3D 物件" : "3D Props")}</span>
+          <select data-overlay-prop-mode>
+            <option value="all"${ov3d.propMode === "all" ? " selected" : ""}>${esc(isZh() ? "全部物件" : "All Props")}</option>
+            <option value="key"${ov3d.propMode === "key" ? " selected" : ""}>${esc(isZh() ? "仅核心" : "Key Only")}</option>
+            <option value="off"${ov3d.propMode === "off" ? " selected" : ""}>${esc(isZh() ? "关闭" : "Off")}</option>
+          </select>
+        </label>
+      </div>
+    </section>`;
     const objectFilters = `<section class="mr-object-filters" aria-label="${esc(t("objectFilters"))}">
+      ${overlayHubHtml}
       ${groupPills}
       <div class="mr-layer-actions">
-        <button type="button" data-map-layers="curated">${isZh() ? "精选图层" : "Curated"}</button>
+        <button type="button" data-map-layers="curated">${isZh() ? "精选" : "Curated"}</button>
         <button type="button" data-map-layers="all">${esc(t("layersAll"))}</button>
         <button type="button" data-map-layers="none">${esc(t("layersNone"))}</button>
-        <button type="button" data-map-layers="facilities">${isZh() ? "设施与机关" : "Facilities"}</button>
         <button type="button" data-map-layers="story" aria-pressed="${state.storyOnly}">${esc(t("layersStory"))}</button>
         ${(data.markers || []).some((row) => row.mapMark) ? `<button type="button" data-map-layers="marks" aria-pressed="${state.mapMarkOnly}">${esc(t("layersMapMarks"))}</button>` : ""}
       </div>
-      <div class="mr-filter-summary" role="status"><span>${isZh() ? "画布已显示" : "Plotted"} <b>${state.nodes.length}${floorHidden ? ` / ${state.nodes.length + floorHidden}` : ""}</b> ${isZh() ? "个点位" : "points"}</span>
-        ${floorHidden ? `<button type="button" data-map-matched-floors>${isZh() ? `${floorHidden} 个点位被楼层隐藏 · 显示所在楼层` : `${floorHidden} hidden by floor · Show their floors`}</button>` : ""}
-      </div>
+      ${floorHidden ? `<div class="mr-filter-summary" role="status"><button type="button" data-map-matched-floors>${isZh() ? `${floorHidden} 个点位被楼层隐藏 · 显示所在楼层` : `${floorHidden} hidden by floor · Show their floors`}</button></div>` : ""}
       <details class="mr-fine-layers" ${state.typeQuery ? "open" : ""}>
         <summary>${isZh() ? "按原始类型细分筛选" : "Fine-grained layer tree"}</summary>
         <input class="mr-type-search" type="search" data-map-type-search value="${esc(state.typeQuery)}" placeholder="${isZh() ? "查找类型，如：供电、开关、宝箱…" : "Find a type: power, switch, chest…"}" aria-label="${isZh() ? "查找设施与对象类型" : "Find facility and object types"}">
         <p class="mr-note mr-type-empty" hidden>${isZh() ? "没有匹配的类型" : "No matching types"}</p>
         <div class="mr-layers">${(data.questPoints || []).length ? `<label class="mr-layer" style="--mr-chip:${QUEST_COLOR}"><input type="checkbox" data-map-quests ${state.showQuests ? "checked" : ""}><span class="mr-swatch" style="background:${QUEST_COLOR}"></span>${esc(kindLabel("quest"))}<span class="mr-layer-count">${questRows.length}/${data.questPoints.length}</span></label>` : ""}${layerControls}</div>
-      </details>
-      <details class="mr-atlas-missions" ${isNamedMission(state.mission) ? "open" : ""}>
-        <summary>${isZh() ? "当前任务关联文件" : "Active mission files"} ${activeMissionBadge}</summary>
-        ${missionControls}
       </details>
     </section>`;
     const allowedMissionFiles = isNamedMission(state.mission)
@@ -3276,10 +3300,10 @@
       <span class="mr-tool-sep" aria-hidden="true"></span>` : "";
 
     const lensBodyHtml = state.lens === "flow"
-      ? `<div class="mr-lens-pane mr-lens-flow">${variantControls}${flowPanelHtml}<div class="mr-flow-mission-picker"><h3>${esc(isZh() ? "选择任务查看剧情动线" : "Choose a Mission")}</h3>${missionControls}</div></div>`
+      ? `<div class="mr-lens-pane mr-lens-flow">${variantControls}${flowPanelHtml}</div>`
       : state.lens === "directory"
         ? `<div class="mr-lens-pane mr-lens-directory">${window.WebUI?.mapAtlas?.directoryHtml?.(directoryEntries, state.dirState) || ""}</div>`
-        : `<div class="mr-lens-pane mr-lens-atlas">${variantControls}${objectFilters}<p class="mr-floor-help">${esc(t("help"))}</p></div>`;
+        : `<div class="mr-lens-pane mr-lens-atlas">${variantControls}${objectFilters}</div>`;
 
     host.querySelectorAll(".mr-float").forEach((panel) => {
       const key = panel.dataset.panel;
@@ -3336,8 +3360,6 @@
         <div class="mr-coordinate-tip" hidden aria-hidden="true"></div>
         <div class="mr-tools" role="toolbar" aria-label="${esc(t("mapSurface"))}">
           ${regionScopeTools}
-          <button type="button" class="mr-bounds-btn${state.showBounds ? " is-on" : ""}" data-map-bounds aria-pressed="${state.showBounds ? "true" : "false"}" title="${esc(isZh() ? "显示/隐藏地图边界与空气墙（非法区域）" : "Show/hide map boundaries & out-of-bounds airWalls")}">${esc(isZh() ? "地图边界" : "Map Bounds")}</button>
-          <span class="mr-tool-sep" aria-hidden="true"></span>
           ${(modelLayerControls || heightControl) ? `<details class="mr-display-menu" ${state.displayMenuOpen ? "open" : ""}>
             <summary>${esc(t("modelLayers"))}</summary>
             <div class="mr-display-menu-popover">${modelLayerControls}${heightControl}</div>
@@ -3375,10 +3397,10 @@
         <div class="mr-drawer-body mr-float-body">
           <div class="mr-inspector-body"></div>
           <div class="mr-drawer-sections">
-            <div class="mr-task-map-status">${mapMetrics}${surfaceAccuracy}</div>
             ${window.WebUI?.mapEncounters?.markup() || ""}
             <details class="mr-technical-evidence">
-              <summary>${esc(t("evidence"))}</summary>
+              <summary>${esc(isZh() ? "地图信息与技术数据" : "Map Info & Technical Evidence")}</summary>
+              <div class="mr-task-map-status">${mapMetrics}${surfaceAccuracy}</div>
               <p class="mr-note"><b>${state.backgrounds.length}</b> ${esc(surfaceLabel)}</p>
               <p class="mr-note"><code>${esc(minimapBg.status || "unknown")}</code>${minimapBg.src
                 ? ` · ${t("minimapFrom")}: <b>${minimapBg.tileCount}</b> ${t("minimapTiles")} / ${t("minimapTier")} <b>${minimapBg.layer}</b>`
@@ -3767,6 +3789,7 @@
       state.missionPhase = "";
       state.mapMarkOnly = false;
       state.showStoryFlow = isNamedMission(nextMission);
+      if (isNamedMission(nextMission)) state.showQuests = true;
       state.pendingFit = true;
       state.pendingFitTarget = isNamedMission(nextMission) ? "nodes" : "map";
       state._sync3dResetCamera = true;
@@ -3780,11 +3803,17 @@
         state.mission = pickPrimaryMission(state.map);
       }
       if (nextLens === "flow") {
+        if (!isNamedMission(state.mission)) {
+          const fallbackMission = pickPrimaryMission(state.map);
+          if (fallbackMission) state.mission = fallbackMission;
+        }
+        state.kinds.add("story");
         state.showStoryFlow = true;
         state.pendingFit = true;
         state.pendingFitTarget = "nodes";
       }
       render();
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
     }));
     host.querySelectorAll("[data-atlas-group]").forEach((btn) => btn.addEventListener("click", () => {
       clearExclusiveFilters();
@@ -3959,20 +3988,26 @@
       state.mission = picked;
       state.missionPhase = "";
       state.mapMarkOnly = false;
-      state.showStoryFlow = !!picked;
+      state.showStoryFlow = isNamedMission(picked);
+      if (isNamedMission(picked)) state.showQuests = true;
       state.pendingFit = true;
       state.pendingFitTarget = "nodes";
       render();
     }));
     host.querySelectorAll("[data-map-story-flow-toggle]").forEach((button) => button.addEventListener("click", () => {
-      state.showStoryFlow = !state.showStoryFlow;
-      if (state.showStoryFlow && !state.mission) {
-        const defaultMission = state.map?.defaultMission || Object.keys(mergedMissionFacets(state.map))[0] || "";
-        if (defaultMission) state.mission = defaultMission;
+      const wasActive = Boolean(state.kinds.has("story") && state.showStoryFlow && isNamedMission(state.mission));
+      state.showStoryFlow = !wasActive;
+      if (state.showStoryFlow) {
+        state.kinds.add("story");
+        if (!isNamedMission(state.mission)) {
+          const defaultMission = pickPrimaryMission(state.map) || state.map?.defaultMission || Object.keys(mergedMissionFacets(state.map))[0] || "";
+          if (defaultMission) state.mission = defaultMission;
+        }
       }
       state.pendingFit = true;
       state.pendingFitTarget = state.showStoryFlow ? "nodes" : "map";
       render();
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
     }));
     host.querySelector("[data-map-flow-envelopes]")?.addEventListener("change", (event) => {
       state.showFlowEnvelopes = event.currentTarget.checked;
@@ -3988,10 +4023,32 @@
     host.querySelector("[data-map-world-items]")?.addEventListener("change", (event) => {
       state.showWorldItems = event.currentTarget.checked;
       render();
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
     });
-    host.querySelector("[data-map-bounds]")?.addEventListener("click", () => {
+    host.querySelectorAll("[data-overlay-world-items]").forEach((btn) => btn.addEventListener("click", () => {
+      state.showWorldItems = !state.showWorldItems;
+      render();
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
+    }));
+    host.querySelectorAll("[data-overlay-quests]").forEach((btn) => btn.addEventListener("click", () => {
+      state.showQuests = !state.showQuests;
+      render();
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
+    }));
+    host.querySelectorAll("[data-overlay-pins]").forEach((btn) => btn.addEventListener("click", () => {
+      const cur = window.WebUI?.mapScene3d?.getOverlayState?.()?.showPins ?? true;
+      window.WebUI?.mapScene3d?.setOverlayState?.({ showPins: !cur });
+      syncOverlayUi();
+    }));
+    host.querySelector("[data-overlay-npc-mode]")?.addEventListener("change", (event) => {
+      window.WebUI?.mapScene3d?.setOverlayState?.({ npcMode: event.currentTarget.value });
+    });
+    host.querySelector("[data-overlay-prop-mode]")?.addEventListener("change", (event) => {
+      window.WebUI?.mapScene3d?.setOverlayState?.({ propMode: event.currentTarget.value });
+    });
+    host.querySelectorAll("[data-map-bounds]").forEach((btn) => btn.addEventListener("click", () => {
       setShowBounds(!state.showBounds, true);
-    });
+    }));
     host.querySelectorAll("[data-flow-portal-map]").forEach((portalEl) => {
       portalEl.addEventListener("pointerdown", (event) => event.stopPropagation());
       portalEl.addEventListener("click", (event) => {
@@ -4094,6 +4151,7 @@
           for (const sub of subs) state.subKinds.add(sub);
         } else state.kinds.delete(kind);
         scheduleRender();
+        window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
       });
     });
     host.querySelectorAll("[data-map-subkind]").forEach((input) => input.addEventListener("change", () => {
@@ -4111,6 +4169,7 @@
         if (!subs.some((sub) => state.subKinds.has(sub))) state.kinds.delete(kind);
       }
       scheduleRender();
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
     }));
     host.querySelectorAll("[data-map-layer-opacity]").forEach((input) => input.addEventListener("input", (event) => {
       const id = event.currentTarget.dataset.mapLayerOpacity;
@@ -4193,6 +4252,7 @@
     host.querySelector("[data-map-quests]")?.addEventListener("change", (event) => {
       state.showQuests = event.currentTarget.checked;
       render();
+      window.WebUI?.mapScene3d?.syncFromMap?.({ levelId: currentLevelId(), missionId: state.mission || "", resetCamera: false });
     });
 
     const map = host.querySelector(".mr-map");
@@ -4737,7 +4797,8 @@
     state._consumedUrlStep = true;
     state.walkStepIndex = Number.isInteger(initialStepParam) && initialStepParam >= 1 ? initialStepParam - 1 : -1;
     state.mission = linkedMission || pickPrimaryMission(state.map);
-    state.showStoryFlow = !!state.mission;
+    state.showStoryFlow = isNamedMission(state.mission);
+    if (isNamedMission(state.mission)) state.showQuests = true;
     state.missionPhase = "";
     state.transform = { x: 0, y: 0, scale: 1 };
     state.pendingFit = true;
@@ -4868,6 +4929,7 @@
   }
 
   const currentLevelId = () => state.selectedVariant || state.selected || "";
+  const isKindVisible = (kind) => state.kinds.has(kind);
   const currentMissionId = () => state.mission || "";
   const currentMissionScope = () => missionScopeIds(state.map, state.mission);
   const currentActiveSceneStates = () => currentActiveStep()?.activeSceneStates || [];
@@ -4879,15 +4941,30 @@
     const missionMismatch = Boolean(
       state.mission && state.mission !== WORLD_MISSION_ID && mapMissions.length && !mapMissions.includes(state.mission),
     );
+    const storyOn = state.kinds.has("story");
+    const activeMissions = missionScopeIds(state.map, state.mission);
+    const namedMission = isNamedMission(state.mission);
     const out = [];
     for (const node of state.nodes || []) {
       const nodeLvl = node.levelId || state.map.levelId;
       if (curLevel && nodeLvl && nodeLvl !== curLevel) continue;
       if (missionMismatch && (node.type === "flow_stop" || node.type === "quest")) continue;
+      if (node.type === "flow_stop" && (!storyOn || !state.showStoryFlow)) continue;
+      if (node.type === "quest" && !state.showQuests) continue;
+      if (node.type === "marker" && node.kind && !state.kinds.has(node.kind)) continue;
       const p = node.position;
       if (!p || !Number.isFinite(Number(p.x)) || !Number.isFinite(Number(p.z))) continue;
-      if (node.type === "flow_stop" || node.type === "quest" || (node.storyCount || 0) > 0 || node.atlas?.documents?.length) {
-        const firstStory = node.stories?.[0] || node.atlas?.stories?.[0] || null;
+      const nodeStories = [...(node.stories || []), ...(node.atlas?.stories || [])];
+      const scopedStories = namedMission
+        ? nodeStories.filter((s) => !s?.missionId || activeMissions.has(s.missionId))
+        : nodeStories.filter((s) => !s?.missionId);
+      const hasScopedStory = scopedStories.length > 0 || (
+        (node.storyCount || 0) > 0 && nodeStories.length === 0 && (
+          !namedMission || (node.missions || []).some((m) => activeMissions.has(m))
+        )
+      );
+      if (node.type === "flow_stop" || node.type === "quest" || (storyOn && hasScopedStory) || (state.kinds.has("narrative") && node.atlas?.documents?.length)) {
+        const firstStory = scopedStories[0] || null;
         out.push({
           id: node.id,
           type: node.type,
@@ -4897,6 +4974,8 @@
           storyHref: firstStory?.storyHref || "",
           convHref: firstStory?.convHref || "",
           convPath: firstStory?.convPath || "",
+          storyKeys: scopedStories.map((s) => s?.key).filter(Boolean),
+          stepStart: Number(node.stepStart || 0),
           x: Number(p.x),
           y: Number.isFinite(Number(p.y)) ? Number(p.y) : null,
           z: Number(p.z),
@@ -4905,16 +4984,112 @@
         });
       }
     }
-    return out;
+    // Merge co-located pins (within 2.0m XZ and 3.0m Y) so stacked story stops, triggers,
+    // and quests at the exact same spot never occlude each other in 3D view.
+    const groups = [];
+    for (const pin of out) {
+      let hit = null;
+      for (const g of groups) {
+        const dx = pin.x - g.x;
+        const dz = pin.z - g.z;
+        const dy = (pin.y !== null && g.y !== null) ? Math.abs(pin.y - g.y) : 0;
+        if (dx * dx + dz * dz <= 4.0 && dy <= 3.0) {
+          hit = g;
+          break;
+        }
+      }
+      if (hit) hit.items.push(pin);
+      else groups.push({ x: pin.x, y: pin.y, z: pin.z, items: [pin] });
+    }
+    const typePrio = { flow_stop: 0, quest: 1, marker: 2 };
+    const merged = [];
+    for (const g of groups) {
+      if (g.items.length === 1) {
+        merged.push(g.items[0]);
+        continue;
+      }
+      g.items.sort((a, b) =>
+        (typePrio[a.type] ?? 3) - (typePrio[b.type] ?? 3)
+        || (a.stepStart || 999999) - (b.stepStart || 999999)
+        || a.id.localeCompare(b.id),
+      );
+      // Drop redundant marker pins whose stories are already covered by a co-located flow_stop
+      const flowKeys = new Set();
+      let hasFlow = false;
+      for (const it of g.items) {
+        if (it.type === "flow_stop") {
+          hasFlow = true;
+          for (const k of it.storyKeys || []) flowKeys.add(k);
+        }
+      }
+      const kept = g.items.filter((it) => {
+        if (it.type !== "marker" || !hasFlow) return true;
+        if (!it.storyKeys?.length) return false;
+        return it.storyKeys.some((k) => !flowKeys.has(k));
+      });
+      const members = kept.length ? kept : [g.items[0]];
+      const primary = members[0];
+      if (members.length === 1) {
+        merged.push({
+          ...primary,
+          selected: g.items.some((m) => m.selected),
+        });
+        continue;
+      }
+      // Combine step badges cleanly (e.g. "#29–35" + "#37–39" -> "#29–35, 37–39")
+      const flowBadges = [];
+      const otherBadges = [];
+      for (const m of members) {
+        const b = String(m.badge || "").trim();
+        if (!b) continue;
+        if (b.startsWith("#")) {
+          const raw = b.slice(1);
+          if (!flowBadges.includes(raw)) flowBadges.push(raw);
+        } else if (!otherBadges.includes(b)) {
+          otherBadges.push(b);
+        }
+      }
+      const combinedBadge = flowBadges.length
+        ? `#${flowBadges.join(", ")}`
+        : otherBadges.join("·") || primary.badge;
+      const baseTitle = primary.title || "";
+      const combinedTitle = `${baseTitle} (${members.length})`;
+      const selMember = members.find((m) => m.selected) || primary;
+      merged.push({
+        ...selMember,
+        id: `merged:${members.map((m) => m.id).join("|")}`,
+        nodeId: selMember.id,
+        type: primary.type,
+        badge: combinedBadge,
+        title: combinedTitle,
+        selected: g.items.some((m) => m.selected),
+        mergedItems: members.map((m) => ({
+          id: m.id,
+          type: m.type,
+          badge: m.badge,
+          title: m.title,
+          preview: m.preview,
+          storyHref: m.storyHref,
+          convHref: m.convHref,
+          convPath: m.convPath,
+          selected: m.selected,
+        })),
+      });
+    }
+    return merged;
   };
 
   const active3dStoryOverlay = () => {
     if (!state.map) return null;
+    if (!state.showStoryFlow || !state.kinds.has("story") || !isNamedMission(state.mission)) {
+      return null;
+    }
     const curLevel = currentLevelId();
     const mapMissions = Array.isArray(state.map.missions) ? state.map.missions : [];
     if (state.mission && state.mission !== WORLD_MISSION_ID && mapMissions.length && !mapMissions.includes(state.mission)) {
       return null;
     }
+    const triggerVisible = state.kinds.has("trigger");
     const wb = state.map.mapConfig?.worldBounds || state.map.minimap?.worldBounds || null;
     const steps = state.flowModel?.steps || [];
     const curStepIdx = Number.isInteger(state.walkStepIndex) && state.walkStepIndex >= 0 && state.walkStepIndex < steps.length
@@ -4938,7 +5113,7 @@
         y: Number.isFinite(Number(n.position.y)) ? Number(n.position.y) : null,
         z: Number(n.position.z),
         bestTier: n.bestTier || "exact",
-        triggerShape: n.triggerShape || null,
+        triggerShape: triggerVisible ? (n.triggerShape || null) : null,
         stepStart: Number(n.stepStart || 0),
         stepEnd: Number(n.stepEnd || 0),
         progState:
@@ -4951,18 +5126,20 @@
             : "upcoming",
         selected: n.id === state.selectedId,
       }));
-    const questEdges = (state.flowModel?.questEdges || [])
-      .filter((qe) => !qe.crossLevel && qe.fromPosition && qe.toPosition)
-      .map((qe) => ({
-        fromQuestId: qe.fromQuestId,
-        toQuestId: qe.toQuestId,
-        ax: Number(qe.fromPosition.x),
-        ay: Number.isFinite(Number(qe.fromPosition.y)) ? Number(qe.fromPosition.y) : null,
-        az: Number(qe.fromPosition.z),
-        bx: Number(qe.toPosition.x),
-        by: Number.isFinite(Number(qe.toPosition.y)) ? Number(qe.toPosition.y) : null,
-        bz: Number(qe.toPosition.z),
-      }));
+    const questEdges = state.showQuests
+      ? (state.flowModel?.questEdges || [])
+          .filter((qe) => !qe.crossLevel && qe.fromPosition && qe.toPosition)
+          .map((qe) => ({
+            fromQuestId: qe.fromQuestId,
+            toQuestId: qe.toQuestId,
+            ax: Number(qe.fromPosition.x),
+            ay: Number.isFinite(Number(qe.fromPosition.y)) ? Number(qe.fromPosition.y) : null,
+            az: Number(qe.fromPosition.z),
+            bx: Number(qe.toPosition.x),
+            by: Number.isFinite(Number(qe.toPosition.y)) ? Number(qe.toPosition.y) : null,
+            bz: Number(qe.toPosition.z),
+          }))
+      : [];
     const flowEdgeMap = {};
     for (const fe of state.flowModel?.flowEdges || []) {
       flowEdgeMap[`${fe.fromStopId}|${fe.toStopId}`] = fe.evidence || "presentation_order";
@@ -5058,11 +5235,32 @@
   };
 
   window.WebUI = window.WebUI || {};
+  function syncOverlayUi() {
+    const host = root();
+    if (!host) return;
+    const ov = window.WebUI?.mapScene3d?.getOverlayState?.();
+    if (!ov) return;
+    host.querySelectorAll("[data-overlay-pins]").forEach((btn) => {
+      btn.classList.toggle("is-on", Boolean(ov.showPins));
+      btn.setAttribute("aria-pressed", String(Boolean(ov.showPins)));
+    });
+    host.querySelectorAll("[data-map-bounds]").forEach((btn) => {
+      btn.classList.toggle("is-on", Boolean(state.showBounds));
+      btn.setAttribute("aria-pressed", String(Boolean(state.showBounds)));
+    });
+    const npcSel = host.querySelector("[data-overlay-npc-mode]");
+    if (npcSel && ov.npcMode) npcSel.value = ov.npcMode;
+    const propSel = host.querySelector("[data-overlay-prop-mode]");
+    if (propSel && ov.propMode) propSel.value = ov.propMode;
+  }
+
   window.WebUI.mapRecovery = { init, load };
   Object.assign(window.WebUI.mapRecovery, {
     currentLevelId,
+    currentLevelIdNum: () => Number(state.map?.idNum || 0),
     currentMissionId,
     currentMissionScope,
+    isKindVisible,
     currentActiveSceneStates,
     active3dPins,
     active3dStoryOverlay,
@@ -5072,5 +5270,6 @@
     setFlySpeed,
     getFlySpeed,
     setShowBounds,
+    syncOverlayUi,
   });
 })();

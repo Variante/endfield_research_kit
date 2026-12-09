@@ -4075,6 +4075,7 @@
     uniform vec4 uLayerSt;
     uniform vec3 uLayerTop; // x: bumpedWeight, y: threshold, z: smoothness
     uniform vec4 uLayerTint; // rgb: sRGB tint, w: brighterScale
+    uniform vec4 uVfxCfg; // x: unlitVfx, y: mainRedAlpha, z: maskMode (0 none, 1 rgba, 2 redAlpha), w: maskClamp
     out vec4 outColor;
 
     vec3 srgbToLinear(vec3 c) {
@@ -4315,7 +4316,29 @@
       vec3 albedoForEmissive = vec3(1.0);
       float alpha = uTint.a;
 
-      if (uHasTexture > 0.5) {
+      if (uVfxCfg.x > 0.5) {
+        vec4 vfxMain = uHasTexture > 0.5 ? texel : vec4(1.0);
+        if (uHasTexture > 0.5 && uVfxCfg.y > 0.5) {
+          vfxMain = vec4(1.0, 1.0, 1.0, vfxMain.r);
+        }
+        vec4 vfxMask = vec4(1.0);
+        if (uVfxCfg.z > 0.5) {
+          vec2 mUv = uVfxCfg.w > 0.5 ? clamp(uv, vec2(0.002), vec2(0.998)) : uv;
+          vfxMask = texture(uLayerMaskTex, mUv);
+          if (uVfxCfg.z > 1.5) {
+            vfxMask = vec4(1.0, 1.0, 1.0, vfxMask.r);
+          }
+        }
+        vec4 vfxTex = vfxMain * vfxMask;
+        alpha = clamp(vfxTex.a * uTint.a, 0.0, 1.0);
+        if (alpha < max(uAlphaClip, 0.001)) discard;
+        vec3 baseLin = srgbToLinear(vfxTex.rgb);
+        // Unity HDR _TintColor (>1.0) is already linear radiance; standard <=1.0 colors convert from sRGB.
+        float maxTint = max(uTint.r, max(uTint.g, uTint.b));
+        vec3 tintLin = maxTint > 1.001 ? clamp(uTint.rgb, vec3(0.0), vec3(32.0)) : srgbToLinear(uTint.rgb);
+        color = linearPipe ? (baseLin * tintLin) : (vfxTex.rgb * clamp(uTint.rgb, vec3(0.0), vec3(4.0)));
+        albedoForEmissive = baseLin * tintLin;
+      } else if (uHasTexture > 0.5) {
         alpha = texel.a * uTint.a;
         if (alpha < uAlphaClip) discard;
         if (linearPipe) {
@@ -4390,11 +4413,13 @@
       }
       if (uPbrC.y > 0.5) {
         // Offscreen HDR target uses Porter-Duff premultiplied linear radiance + foreground coverage.
+        // Both additive (uEffect > 0.5, src=ONE dst=ONE) and transparent alpha-over multiply by alpha
+        // so additive flares/particles with RGB=white + Alpha=shape never draw solid square cards.
         float outAlpha = uPremultiply < -0.5 ? 1.0 : (uEffect > 0.5 ? 0.0 : alpha);
-        vec3 outRgb = uPremultiply < -0.5 ? color : (uPremultiply > 0.5 || uEffect > 0.5 ? color : color * alpha);
+        vec3 outRgb = uPremultiply < -0.5 ? color : color * alpha;
         outColor = vec4(outRgb, outAlpha);
       } else {
-        if (uPremultiply > 0.5) color *= alpha;
+        if (uPremultiply > 0.5 || uEffect > 0.5) color *= alpha;
         outColor = vec4(color, alpha);
       }
     }
@@ -4838,6 +4863,7 @@
         uLayerSt: isWebGl2 ? gl.getUniformLocation(program, "uLayerSt") : null,
         uLayerTop: isWebGl2 ? gl.getUniformLocation(program, "uLayerTop") : null,
         uLayerTint: isWebGl2 ? gl.getUniformLocation(program, "uLayerTint") : null,
+        uVfxCfg: isWebGl2 ? gl.getUniformLocation(program, "uVfxCfg") : null,
         textures: new Map(),
         uploaded: null,
         buffers: null,
@@ -4931,6 +4957,44 @@
       if (!byName.has(name) || base === chosen.get(name)) byName.set(name, entry);
     }
     ASSET_STATE.materialShading = { source: ASSET_STATE.relations, byName };
+    return byName;
+  }
+
+  function isVfxRedAlphaTexture(rel) {
+    if (!rel) return false;
+    return /(?:^|[_/])t_fx_.*_m_p[0-9a-f]{16}\.png$/i.test(rel)
+      || /(?:^|[_/])t_fx_(?:mask|flow|noise|smoke)_.*_p[0-9a-f]{16}\.png$/i.test(rel) && !/_(?:d|sub|ui)_p[0-9a-f]{16}\.png$/i.test(rel);
+  }
+
+  const VFX_MAT_NAME_RE = /(?:^|_)(?:v?fx|fxmap|fxfac|light|glow|beam|laser|halo|flare|spark|smoke|fire|flame|particle|trail|aura|hologram)(?:_|\d|$)/i;
+
+  function materialVfxIndex() {
+    if (ASSET_STATE.materialVfx?.source === ASSET_STATE.relations) return ASSET_STATE.materialVfx.byName;
+    const chosen = materialBaseTextureIndex();
+    const byName = new Map();
+    for (const [rel, relation] of Object.entries(ASSET_STATE.relations || {})) {
+      const match = rel.match(/^Unity\/Material\/(.+)_p[0-9A-F]{16}\.json$/i);
+      if (!match) continue;
+      const blend = relation?.blend;
+      if (!blend || blend.src === undefined) continue;
+      const name = match[1].toLowerCase();
+      const textures = relation.textures || [];
+      const slot = (key) => textures.find((texture) => texture.slot === key && texture.rel)?.rel || "";
+      const base = MODEL_BASE_TEXTURE_SLOTS.map((key) => slot(key)).find(Boolean) || "";
+      const maskRel = slot("_MaskTex") || slot("_AlphaMask") || slot("_MaskMap") || "";
+      const isAdditive = blend.dst === 1;
+      const isPremulVfx = blend.src === 1 && blend.dst === 10;
+      const isVfx = isAdditive || isPremulVfx || Boolean(maskRel) || VFX_MAT_NAME_RE.test(name);
+      if (!isVfx) continue;
+      const entry = {
+        mainRedAlpha: isVfxRedAlphaTexture(base) ? 1 : 0,
+        maskRel,
+        maskRedAlpha: isVfxRedAlphaTexture(maskRel) ? 1 : 0,
+        maskClamp: maskRel && /_[cC](?:_|\.)/.test(maskRel) ? 1 : 0,
+      };
+      if (!byName.has(name) || base === chosen.get(name)) byName.set(name, entry);
+    }
+    ASSET_STATE.materialVfx = { source: ASSET_STATE.relations, byName };
     return byName;
   }
 
@@ -5050,6 +5114,7 @@
     const buffers = state.buffers;
     const background = previewBackgroundRgb();
     const blends = materialBlendIndex();
+    const vfxIndex = !modelOnly ? materialVfxIndex() : null;
     const modelOnly = ASSET_STATE.modelOnly;
     const visible = buffers.groups
       .filter((group) => !modelGroupHidden(model, group))
@@ -5170,8 +5235,16 @@
         gl.uniform4f(state.uPbrB, pbr?.ao ?? 1, pbr?.ns ?? 1, pbr?.br ?? 1, pbr?.tc ?? 0);
         gl.uniform2f(state.uPbrC, pbr?.cnt ?? 0, useHdr ? 1 : 0);
       }
+      const vfxInfo = isTrans && !inspection && vfxIndex
+        ? vfxIndex.get(String(group.material || "").toLowerCase()) || null
+        : null;
+      const vfxMaskTex = vfxInfo?.maskRel && buffers.uv && group.hasUvs !== false
+        ? modelGroupTexture(state, "", vfxInfo.maskRel)
+        : null;
+      // Wait for an authored VFX mask texture to finish loading so masked effects never flash as solid cards.
+      if (vfxInfo?.maskRel && !vfxMaskTex) return;
       if (state.uLayerCfg != null) {
-        const lay = ready && shading.mode === 2 && buffers.uv && group.hasUvs !== false ? blend?.layer : null;
+        const lay = !vfxInfo && ready && shading.mode === 2 && buffers.uv && group.hasUvs !== false ? blend?.layer : null;
         const layBase = lay?.baseRel ? modelGroupTexture(state, "", lay.baseRel) : null;
         const layBump = lay?.bumpRel ? modelGroupTexture(state, "", lay.bumpRel) : null;
         const layMask = lay?.src === 1 && lay.maskRel ? modelGroupTexture(state, "", lay.maskRel) : null;
@@ -5181,7 +5254,7 @@
         gl.activeTexture(gl.TEXTURE6);
         gl.bindTexture(gl.TEXTURE_2D, layReady ? layBump : null);
         gl.activeTexture(gl.TEXTURE7);
-        gl.bindTexture(gl.TEXTURE_2D, layReady ? layMask : null);
+        gl.bindTexture(gl.TEXTURE_2D, vfxMaskTex || (layReady ? layMask : null));
         if (layReady) {
           gl.uniform4f(state.uLayerCfg, 1, lay.src ?? 0, lay.ht ?? 0, lay.ns ?? 1);
           gl.uniform4f(state.uLayerSt, ...(lay.st || [1, 1, 0, 0]));
@@ -5191,12 +5264,27 @@
           gl.uniform4f(state.uLayerCfg, 0, 0, 0, 1);
         }
       }
+      if (state.uVfxCfg != null) {
+        if (vfxInfo) {
+          const maskMode = vfxMaskTex ? (vfxInfo.maskRedAlpha ? 2 : 1) : 0;
+          gl.uniform4f(state.uVfxCfg, 1, vfxInfo.mainRedAlpha, maskMode, vfxInfo.maskClamp);
+        } else {
+          gl.uniform4f(state.uVfxCfg, 0, 0, 0, 0);
+        }
+      }
       const additive = isTrans && blend.dst === 1;
       gl.uniform1f(state.uEffect, additive ? 1 : 0);
       if (useHdr && !isTrans) {
         gl.uniform1f(state.uPremultiply, -1);
       } else {
         gl.uniform1f(state.uPremultiply, isTrans && blend.src === 1 && !additive ? 1 : 0);
+      }
+      const cull = blend?.cull;
+      if (cull === 1 || cull === 2) {
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(cull === 1 ? gl.FRONT : gl.BACK);
+      } else {
+        gl.disable(gl.CULL_FACE);
       }
       if (isTrans && !blend.zw && blend.dst !== 1) {
         // Without depth writes, rear faces must blend before front faces.
@@ -5234,13 +5322,15 @@
           const dstRgb = additive ? gl.ONE : modelBlendFactor(gl, item.blend.dst);
           gl.blendFuncSeparate(gl.ONE, dstRgb, additive ? gl.ZERO : gl.ONE, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
         } else {
-          gl.blendFunc(modelBlendFactor(gl, item.blend.src), modelBlendFactor(gl, item.blend.dst));
+          const additive = item.blend.dst === 1;
+          gl.blendFunc(additive ? gl.ONE : modelBlendFactor(gl, item.blend.src), additive ? gl.ONE : modelBlendFactor(gl, item.blend.dst));
         }
         gl.depthMask(Boolean(item.blend.zw));
         draw(item);
       }
       gl.depthMask(true);
       gl.disable(gl.BLEND);
+      gl.disable(gl.CULL_FACE);
     }
     if (useHdr) state.hdr.end(background);
   }

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>&#21095;&#24773;&#23545;&#35805; &middot; &#32456;&#26411;&#22320;&#30740;&#31350;&#24037;&#20855;</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=20261202-bounds1">
+<link rel="stylesheet" href="style.css?v=20261206-topbar3">
   <link rel="stylesheet" href="src/features/characters/style.css?v=20261130-update-lang1">
   <link rel="stylesheet" href="src/features/gameplay/items.css?v=20261010-record-audio-materials">
   <link rel="stylesheet" href="src/features/story/branches.css?v=20261002-expansion1">
-  <link rel="stylesheet" href="src/features/map_recovery/style.css?v=20261206-tour1">
+  <link rel="stylesheet" href="src/features/map_recovery/style.css?v=20261208-all1">
   <link rel="stylesheet" href="src/features/audio/style.css?v=20261011-audio-perf">
   <link rel="stylesheet" href="src/features/data_inspector/style.css?v=20261010-continuous1">
   <link rel="stylesheet" href="src/features/recovery/style.css?v=20261010-continuous1">
@@ -49,27 +49,27 @@
       <button id="recovery-tab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="recovery-view" tabindex="-1" data-view="recovery" data-debug-view="1" data-i18n="recoveryTab" hidden>&#36827;&#24230;</button>
     </nav>
     <div class="topbar-actions">
-      <label class="topbar-control" for="language">
-        <span id="language-label">&#35821;&#35328;</span>
+      <label class="topbar-control topbar-select-control" for="language">
+        <span id="language-label" class="topbar-control-label">&#35821;&#35328;</span>
         <select id="language"></select>
       </label>
       <div class="topbar-control ui-language-control" aria-labelledby="ui-language-label">
-        <span id="ui-language-label">&#30028;&#38754;</span>
+        <span id="ui-language-label" class="topbar-control-label">&#30028;&#38754;</span>
         <button id="ui-language" class="ui-language-switch" type="button" role="switch" aria-checked="false" data-locale="zh" value="zh" aria-label="&#20999;&#25442;&#30028;&#38754;&#35821;&#35328; / Switch UI language" title="&#20999;&#25442;&#30028;&#38754;&#35821;&#35328; / Switch UI language">
           <span class="ui-language-option ui-language-option-zh" data-locale-label="zh">&#20013;&#25991;</span>
-          <span class="ui-language-track" aria-hidden="true"><span class="ui-language-thumb"></span></span>
           <span class="ui-language-option ui-language-option-en" data-locale-label="en">EN</span>
         </button>
       </div>
-      <label class="topbar-control" for="theme">
-        <span id="theme-label">&#20027;&#39064;</span>
+      <label class="topbar-control topbar-select-control" for="theme">
+        <span id="theme-label" class="topbar-control-label">&#20027;&#39064;</span>
         <select id="theme">
           <option value="endfield">Endfield</option>
           <option value="talos">Talos Night</option>
         </select>
       </label>
+      <span class="topbar-divider" aria-hidden="true"></span>
       <button id="show-update-highlight" class="header-toggle-button topbar-debug-toggle topbar-switch-toggle" type="button" role="switch" aria-checked="true" aria-pressed="true"><span class="topbar-switch-track" aria-hidden="true"><span class="topbar-switch-thumb"></span></span><span id="show-update-highlight-label">&#26356;&#26032;&#39640;&#20142;</span></button>
-      <button id="show-debug" class="header-toggle-button topbar-debug-toggle" type="button" aria-pressed="false"><span id="show-debug-label">&#26174;&#31034;&#35843;&#35797;&#20449;&#24687;</span></button>
+      <button id="show-debug" class="header-toggle-button topbar-debug-toggle topbar-switch-toggle" type="button" role="switch" aria-checked="false" aria-pressed="false"><span class="topbar-switch-track" aria-hidden="true"><span class="topbar-switch-thumb"></span></span><span id="show-debug-label">&#26174;&#31034;&#35843;&#35797;&#20449;&#24687;</span></button>
     </div>
   </header>
   <div id="shell-status" class="shell-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>
@@ -852,7 +852,7 @@
 <script src="src/features/story/branches.js?v=20261009-review1"></script>
 <script src="app.js?v=20261130-update-lang1"></script>
 <script src="src/core/png.js?v=20261017-rgb-preview"></script>
-<script src="assets.js?v=20261203-vfx1"></script>
+<script src="assets.js?v=20261206-vfx2"></script>
 <script src="src/features/characters/appearances.js?v=20261009-activities"></script>
   <script src="src/features/characters/index.js?v=20261130-update-lang1"></script>
   <script src="src/ui/story_links.js?v=20261010-activity-missions"></script>
@@ -867,8 +867,8 @@
 <script src="src/features/map_recovery/encounters.js?v=20261002-expansion1"></script>
   <script src="src/features/map_recovery/atlas.js?v=20261203-keepview2"></script>
   <script src="src/features/map_recovery/story_flow.js?v=20261205-ui10"></script>
-  <script src="src/features/map_recovery/index.js?v=20261206-clean1"></script>
-  <script src="src/features/map_recovery/scene3d.js?v=20261206-clean1"></script>
+  <script src="src/features/map_recovery/index.js?v=20261208-all1"></script>
+  <script src="src/features/map_recovery/scene3d.js?v=20261208-all1"></script>
 <script src="src/features/next_views.js?v=20261010-refactor1"></script>
 <script src="src/features/reference/files.js?v=20261009-review1"></script>
 <script src="src/features/reference/index.js?v=20261130-update-lang1"></script>
