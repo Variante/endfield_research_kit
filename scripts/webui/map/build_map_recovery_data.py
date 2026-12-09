@@ -355,7 +355,7 @@ def _classify_entity(detail_id: str, entity_type: object) -> tuple[str, str, str
     if detail.startswith("int_fac_battle_cannon"):
         return "device", "grenade_tower", "榴弹塔", "authored_combat_device"
     if detail in CAMPFIRE_TELEPORT_DETAIL_IDS:
-        return "travel", "campfire_teleport", "营火传送点", "teleport_related_map_mark"
+        return "travel", "campfire_teleport", "协议传送点", "teleport_related_map_mark"
     for needle, kind, sub_kind, label, interaction in DETAIL_KIND_RULES:
         if needle in detail:
             return kind, sub_kind, label, interaction

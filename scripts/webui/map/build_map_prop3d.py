@@ -1020,7 +1020,19 @@ class _PropAssetCatalog:
             family in CUTOUT_FAMILIES
             or any(tok in low_lbl for tok in ("cardmesh", "foliage", "grass", "crop", "bush", "flower", "gather_", "vine", "leaf", "hair", "fur"))
         )
-        if out.get("blend") == "alphaTest" and not is_cutout_card:
+        # Preserve genuine AlphaTest cutout cards on HGRP/LitEffect (e.g. TP Point
+        # floating characters M_interactive_campfire+1_003_03, leaf cards M_igreen_*)
+        # where layout == 0 (RGBA _BaseColorMap), _EnableAlphaTest == 1, queue == 2450,
+        # and _UseDissolve == 0 (not a runtime chest dissolve).
+        is_genuine_lit_cutout = (
+            out.get("layout", 0) == 0
+            and float(floats.get("_EnableAlphaTest") or 0.0) >= 0.5
+            and int(payload.get("m_CustomRenderQueue") or 0) == 2450
+            and float(floats.get("_UseDissolve") or 0.0) < 0.5
+            and "treasurechest" not in low_lbl
+            and not is_char_npr
+        )
+        if out.get("blend") == "alphaTest" and not is_cutout_card and not is_genuine_lit_cutout:
             if (
                 family == "litEffect"
                 or floats.get("_DitherTransparentAlpha") == 1
@@ -1953,6 +1965,58 @@ class _PropAssetCatalog:
                     mat_idx = sub_mat_indices[min(sub_i, len(sub_mat_indices) - 1)]
                     draws.append([mesh_idx, sub_i, mat_idx, lod, max_sq, min_sq])
 
+        # Binary-exact rotating VFX rings from int_campfire_postmodel_v2.prefab ->
+        # P_interactive_campfire_effect/shouquan (A_campfire_working: shouquan1/shouquan2
+        # at pos=(0,1.22,0), euler=(-90,0,0->-360) and (-90,0,90->-270) over 40s,
+        # scales (3.9823, 3.9823, 2.5) and (3.9823, 3.9823, 1.5473)).
+        # The pillar, characters (_003_02), and console screen (_003_03) stay static.
+        if draws and detail_id.lower().startswith("int_campfire"):
+            tp_vfx_specs = (
+                (
+                    "Plane016_pCE56C8D76E3E4095.obj",
+                    "M_fx_campfire_116",
+                    "T_fx_UI_119_UI_p4FED2749307B63AC.png",
+                    [2.0, 1.0, -0.5, 0.0],
+                    [1.0, 0.864, 0.391, 0.55],
+                    3100,
+                    [3.9823, 0.0, 0.0, 0.0, 0.0, 0.0, -3.9823, 0.0, 0.0, 2.5, 0.0, 0.0, 0.0, 1.22, 0.0, 1.0],
+                ),
+                (
+                    "Plane021_p967B8FD4FC4651A6.obj",
+                    "M_fx_campfire_115",
+                    "T_fx_flow_150_M_pEB928D5F629F6AF8.png",
+                    [30.0, 0.7, 0.0, 0.11],
+                    [1.0, 0.836, 0.443, 0.50],
+                    3101,
+                    [0.0, 0.0, 3.9823, 0.0, 3.9823, 0.0, 0.0, 0.0, 0.0, 1.5473, 0.0, 0.0, 0.0, 1.22, 0.0, 1.0],
+                ),
+            )
+            for vmesh_name, vmat_name, vtex_name, vst, vcol, vqueue, vlm in tp_vfx_specs:
+                if not (self.mesh_dir / vmesh_name).is_file():
+                    continue
+                vm_idx, _, _, _ = self.intern_mesh(vmesh_name, "exact")
+                vmat_key = f"tp_vfx:{vmat_name}"
+                vmat_idx = self._mat_idx.get(vmat_key)
+                if vmat_idx is None:
+                    vmat_idx = len(self.materials)
+                    self._mat_idx[vmat_key] = vmat_idx
+                    vmat_doc: dict[str, Any] = {
+                        "name": vmat_name,
+                        "tier": "exact",
+                        "look": "unlit",
+                        "layout": 0,
+                        "blend": "additive",
+                        "cull": 0,
+                        "queue": vqueue,
+                        "baseColor": vcol,
+                    }
+                    if (self.layout.unity_type_dir("Texture2D") / vtex_name).is_file():
+                        vmat_doc["textures"] = {
+                            "base": {"slot": "_MainTex", "rel": f"Unity/Texture2D/{vtex_name}", "tier": "exact", "st": vst},
+                        }
+                    self.materials.append(vmat_doc)
+                draws.append([vm_idx, 0, vmat_idx, 0, -1.0, PROP_LOD_BANDS[3][1], vlm])
+
         self.templates[tpl_key] = {
             "detailId": detail_id,
             "modelId": model_id,
@@ -2118,12 +2182,145 @@ def _load_leveldata_extras(
     return scales_by_logic, mines_by_level, airwalls_by_level
 
 
-def _load_item_lookup(layout: ExportLayout) -> tuple[dict[str, dict[str, str]], dict[str, str]]:
+_GENERIC_PROP_LABELS = frozenset({
+    "场景物件",
+    "可交互物",
+    "宝箱",
+    "Scenery",
+    "Interactable",
+    "Treasure Chest",
+    "Chest",
+})
+
+_NON_ACTION_PROMPT_TOKENS = (
+    "_toast",
+    "_disconnected",
+    "_cooldown",
+    "_resist",
+    "_fail",
+    "_error",
+    "_poweroff",
+    "_locked",
+    "_lock",
+    "selectable_floor",
+    "_hint",
+    "_desc",
+    "_title",
+    "_tips",
+    "_tip",
+)
+
+# Exact DoodadGeneralTable key aliases for `int_doodad_*` detailIds whose naming
+# differs slightly from `picks_<suffix>` (e.g. `int_doodad_flower_1` -> `picks_moss_1`).
+_DOODAD_TABLE_ALIASES: dict[str, str] = {
+    "int_doodad_ore_cluster_originium": "picks_originium_ore_cluster_1",
+    "int_doodad_ore_cluster_iron": "picks_iron_ore_cluster_1",
+    "int_doodad_ore_cluster_copper": "picks_copper_ore_cluster_1",
+    "int_doodad_ore_cluster_quartz": "picks_quartz_sand_cluster_1",
+    "int_doodad_ore_cluster_sp_metal": "picks_sp_metal_ore_cluster_1",
+    "int_doodad_flower_1": "picks_moss_1",
+    "int_doodad_flower_2": "picks_moss_2",
+    "int_doodad_flower_3": "picks_moss_3",
+    "int_doodad_flower_spc_1": "picks_moss_spc_1",
+    "int_doodad_flower_spc_2": "picks_moss_spc_2",
+    "int_doodad_supplybox_corp": "picks_food_corp_1",
+    "int_doodad_supplybox_meat": "picks_food_meat_1",
+    "int_doodad_supplybox_drink": "picks_food_drink_1",
+    "int_doodad_core_recycle": "picks_recycle_1",
+    "int_doodad_tundra_tree": "picks_tundra_tree_1",
+}
+
+# Structural bilingual refinements for generic `场景物件` / `可交互物` / `宝箱` families
+# (prefix or exact detailId match, ordered most-specific first).
+_PROP_LABEL_REFINEMENTS: tuple[tuple[str, str, str], ...] = (
+    # Chest tiers
+    ("int_trchest_common_gorgeous", "珍贵储藏箱", "Luxurious Chest"),
+    ("int_trchest_common_high", "高级储藏箱", "Advanced Chest"),
+    ("int_trchest_common_normal", "中级储藏箱", "Standard Chest"),
+    ("int_trchest_common_low", "普通储藏箱", "Common Chest"),
+    ("int_trchest_common_quest", "任务储藏箱", "Mission Chest"),
+    ("int_trchest_bubble", "泡泡储藏箱", "Bubble Chest"),
+    ("int_trchest_lock", "上锁储藏箱", "Locked Chest"),
+    ("int_trchest_equip", "装备补给箱", "Equipment Supply Box"),
+    ("int_trchest_supplybox", "物资补给箱", "Supply Box"),
+    ("int_trchest_wrdg", "周常补给箱", "Weekly Supply Chest"),
+    ("int_trchest_gold", "高级储藏箱", "Gold Chest"),
+    ("int_trchest_advanced", "高级储藏箱", "Advanced Chest"),
+    ("int_trchest_common", "普通储藏箱", "Common Chest"),
+    # Doodad families not directly named in DoodadGeneralTable
+    ("int_doodad_core_mine_originium", "源石核心矿脉", "Originium Core Vein"),
+    ("int_doodad_core_mine_iron", "蓝铁核心矿脉", "Ferrium Core Vein"),
+    ("int_doodad_core_mine_copper", "赤铜核心矿脉", "Copper Core Vein"),
+    ("int_doodad_core_mine_quartz", "紫晶核心矿脉", "Amethyst Core Vein"),
+    ("int_doodad_core_mine", "核心矿脉", "Core Ore Vein"),
+    ("int_doodad_spcstone", "稀有矿簇", "Rare Ore Cluster"),
+    ("int_doodad_grade", "品质采集点", "Graded Gathering Node"),
+    ("int_doodad_artificial", "可击碎物资箱", "Breakable Crate"),
+    ("int_doodad_food", "食材补给箱", "Food Supply Crate"),
+    ("int_doodad_plant_mission", "任务采集点", "Mission Gathering Node"),
+    # Generic interactable mechanisms & puzzles
+    ("int_weekraid_oil_container", "易燃油桶", "Flammable Oil Barrel"),
+    ("int_weekraid_ore", "周常矿脉", "Weekly Raid Ore Vein"),
+    ("int_destructible_flammable", "易燃障碍物", "Flammable Destructible"),
+    ("int_dung02_floor", "机关移动地板", "Moving Floor Platform"),
+    ("int_stageboard_waypoint", "巡航移动踏板", "Moving Waypoint Platform"),
+    ("int_movingplat", "移动平台", "Moving Platform"),
+    ("int_unstable_platform", "不稳定平台", "Unstable Platform"),
+    ("int_kite_platform", "风筝滑翔平台", "Kite Platform"),
+    ("int_breakfloor", "易碎地板", "Fragile Floor"),
+    ("int_challenge_anim_floor", "挑战机关地板", "Challenge Floor"),
+    ("int_jump_mushroom", "弹跳蘑菇", "Bounce Mushroom"),
+    ("int_spore_mushroom_flame", "烈焰孢子菇", "Flame Spore Mushroom"),
+    ("int_dungeon_exit", "协议空间出口", "Protocol Space Exit"),
+    ("int_blackbox_entry", "黑盒模拟入口", "Blackbox Simulation Entry"),
+    ("int_blight_miasma_safe_zone", "瘴气安全区", "Miasma Safe Zone"),
+    ("int_portal_", "传送门", "Portal"),
+    ("int_box_for_box_game", "机关推箱", "Puzzle Box"),
+    ("int_painting_scroll", "画卷机关", "Scroll Mechanism"),
+    ("int_seesaw", "跷跷板机关", "Seesaw Mechanism"),
+    ("int_telescopic", "伸缩机关", "Telescopic Platform"),
+    ("int_pressure_switch", "压力开关", "Pressure Switch"),
+    ("int_lsm_controlled_swich", "联动开关", "Linked Switch"),
+    ("int_swordlightcube", "剑光方块机关", "Swordlight Cube"),
+    ("int_matrix_element", "矩阵机关模块", "Matrix Element"),
+    ("int_maze_cube", "迷宫方块", "Maze Cube"),
+    ("int_mazemarker", "迷宫标记", "Maze Marker"),
+    ("int_sweet_pie_illusion_wall", "幻象墙壁", "Illusion Wall"),
+    ("int_kickable_ball_receiver", "球体接收器", "Ball Receiver"),
+    ("int_new_e_virtual_node", "电力虚拟节点", "Virtual Power Node"),
+    ("int_balloon_", "气球靶标", "Balloon Target"),
+    ("int_activity_snap_shot", "活动拍照点", "Activity Photo Point"),
+    ("int_rock_map02_ice", "冰岩障碍", "Ice Rock Barrier"),
+)
+
+
+def _load_item_lookup(
+    layout: ExportLayout,
+) -> tuple[
+    dict[str, dict[str, str]],
+    dict[str, str],
+    dict[str, dict[str, str]],
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, str]],
+]:
     hotfixes = read_json(layout.table_dir / HOTFIX_TABLE) or {}
     cn_raw = read_json(layout.table_dir / "I18nTextTable_CN.json") or {}
     en_raw = read_json(layout.table_dir / "I18nTextTable_EN.json") or {}
     cn = {str(k): _clean_text(v) for k, v in (localize(cn_raw, hotfixes, "CN") or {}).items() if v}
     en = {str(k): _clean_text(v) for k, v in (localize(en_raw, hotfixes, "EN") or {}).items() if v}
+
+    text_tbl = read_json(layout.table_dir / "TextTable.json") or {}
+
+    def _resolve_text_key(tkey: str) -> dict[str, str]:
+        row = text_tbl.get(tkey) if isinstance(text_tbl, dict) else None
+        if not isinstance(row, dict):
+            return {}
+        tid = str(row.get("id") or "")
+        zh_t = cn.get(tid) or _clean_text(row.get("text") or "")
+        en_t = en.get(tid) or zh_t
+        if not zh_t and not en_t:
+            return {}
+        return {"zh": zh_t or en_t, "en": en_t or zh_t}
 
     tex_dir = layout.unity_type_dir("Texture2D")
     icon_by_stem: dict[str, str] = {}
@@ -2148,14 +2345,160 @@ def _load_item_lookup(layout: ExportLayout) -> tuple[dict[str, dict[str, str]], 
         icon_id = str(row.get("iconId") or "").strip().lower()
         if icon_id and icon_id in icon_by_stem:
             icons[str(iid)] = icon_by_stem[icon_id]
-    return names, icons
+
+    # Exact DoodadGeneralTable labels + pickable/breakable flags
+    doodad_info: dict[str, dict[str, Any]] = {}
+    doodad_tbl = read_json(layout.table_dir / "DoodadGeneralTable.json") or {}
+    if isinstance(doodad_tbl, dict):
+        for did, row in doodad_tbl.items():
+            if not isinstance(row, dict):
+                continue
+            lnode = row.get("label") or {}
+            lid = str(lnode.get("id") or "") if isinstance(lnode, dict) else ""
+            zh_t = cn.get(lid) or _clean_text(lnode.get("text") if isinstance(lnode, dict) else "")
+            en_t = en.get(lid) or zh_t
+            if zh_t or en_t:
+                doodad_info[str(did).lower()] = {
+                    "name": {"zh": zh_t or en_t, "en": en_t or zh_t},
+                    "pickable": bool(row.get("isPickable")),
+                    "breakable": bool(row.get("isBreakable")),
+                }
+
+    # Exact per-template interaction prompts from decoded interactive-data ClickTrigger components
+    template_prompts: dict[str, dict[str, str]] = {}
+
+    def _walk_lang_keys(obj: Any, out: list[str]) -> None:
+        if isinstance(obj, str):
+            if obj.startswith("lang_") and isinstance(text_tbl, dict) and obj in text_tbl:
+                out.append(obj)
+        elif isinstance(obj, dict):
+            for v in obj.values():
+                _walk_lang_keys(v, out)
+        elif isinstance(obj, list):
+            for v in obj:
+                _walk_lang_keys(v, out)
+
+    idata_dir = DATASETS_DIR / "interactive-data"
+    if idata_dir.is_dir():
+        for shard in sorted(idata_dir.glob("records.*.json")):
+            doc = read_json(shard) or {}
+            recs = doc.get("records", doc)
+            it = recs.values() if isinstance(recs, dict) else recs
+            for rec in it:
+                fields = (rec.get("payload") or {}).get("fields") or {}
+                tid = str(fields.get("id") or fields.get("name") or "").strip()
+                if not tid:
+                    continue
+                keys: list[str] = []
+                for comp in fields.get("componentList") or []:
+                    ctype = str(comp.get("$type") or comp.get("typeName") or "")
+                    if "ClickTrigger" in ctype:
+                        _walk_lang_keys(comp.get("$value") or comp.get("fields"), keys)
+                if not keys:
+                    _walk_lang_keys(fields, keys)
+                if not keys:
+                    continue
+                zh_opts: list[str] = []
+                en_opts: list[str] = []
+                for k in dict.fromkeys(keys):
+                    kl = k.lower()
+                    if any(tok in kl for tok in _NON_ACTION_PROMPT_TOKENS):
+                        continue
+                    loc = _resolve_text_key(k)
+                    if not loc:
+                        continue
+                    zt, et = loc["zh"].strip(), loc["en"].strip()
+                    if not zt or "{0}" in zt or len(zt) > 18 or zt in {"？？？", "???"}:
+                        continue
+                    if zt not in zh_opts:
+                        zh_opts.append(zt)
+                    if et and et not in en_opts:
+                        en_opts.append(et)
+                    if len(zh_opts) >= 3:
+                        break
+                if zh_opts:
+                    template_prompts[tid] = {
+                        "zh": " / ".join(zh_opts),
+                        "en": " / ".join(en_opts[:3]) if en_opts else " / ".join(zh_opts),
+                    }
+
+    common_prompts: dict[str, dict[str, str]] = {
+        "gather": _resolve_text_key("lang_int_collection_common_option") or {"zh": "采集", "en": "Gather"},
+        "open": _resolve_text_key("lang_int_trchest_common_option") or {"zh": "打开", "en": "Open"},
+        "check": _resolve_text_key("lang_int_interact_general_check") or {"zh": "查看", "en": "Examine"},
+        "use": _resolve_text_key("lang_int_collection_eswitch_option") or {"zh": "使用", "en": "Use"},
+        "mine": {"zh": "开采", "en": "Mine"},
+        "break": {"zh": "击碎", "en": "Break"},
+    }
+    return names, icons, template_prompts, doodad_info, common_prompts
+
+
+def _resolve_doodad_entry(detail_id: str, doodad_info: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    dl = detail_id.lower()
+    alias = _DOODAD_TABLE_ALIASES.get(dl)
+    if alias and alias in doodad_info:
+        return doodad_info[alias]
+    if dl.startswith("int_doodad_"):
+        suffix = dl[len("int_doodad_"):]
+        for cand in (f"picks_{suffix}", f"pick_{suffix}", f"picks_{suffix}_1"):
+            if cand in doodad_info:
+                return doodad_info[cand]
+    return None
+
+
+def _refine_prop_label_and_prompt(
+    detail_id: str,
+    template_id: str,
+    zh_lbl: str,
+    en_lbl: str,
+    has_narrative_payload: bool,
+    template_prompts: dict[str, dict[str, str]],
+    doodad_info: dict[str, dict[str, Any]],
+    common_prompts: dict[str, dict[str, str]],
+) -> tuple[str, str, dict[str, str] | None]:
+    dl = detail_id.lower()
+    if zh_lbl == "营火传送点" or dl.startswith("int_campfire"):
+        zh_lbl = "协议传送点"
+        en_lbl = "TP Point"
+    is_generic = (not zh_lbl) or (zh_lbl in _GENERIC_PROP_LABELS) or (zh_lbl == detail_id)
+
+    # 1. Exact DoodadGeneralTable label & interaction action (pickable / breakable)
+    doodad = _resolve_doodad_entry(detail_id, doodad_info)
+    prompt: dict[str, str] | None = None
+    if doodad:
+        if is_generic:
+            zh_lbl = doodad["name"]["zh"]
+            en_lbl = doodad["name"]["en"]
+            is_generic = False
+        if doodad.get("pickable"):
+            prompt = common_prompts["gather"]
+        elif doodad.get("breakable"):
+            prompt = common_prompts["mine"] if "ore" in dl or "mine" in dl or "stone" in dl else common_prompts["break"]
+
+    # 2. Structural bilingual refinement for remaining generic labels (chest tiers, doodads, devices)
+    if is_generic:
+        for prefix, r_zh, r_en in _PROP_LABEL_REFINEMENTS:
+            if dl == prefix or dl.startswith(prefix):
+                zh_lbl = r_zh
+                en_lbl = r_en
+                break
+
+    # 3. Exact template interaction prompt from decoded interactive-data ClickTrigger components
+    if prompt is None:
+        prompt = template_prompts.get(detail_id) or (template_prompts.get(template_id) if template_id else None)
+    if prompt is None and dl.startswith("int_trchest"):
+        prompt = common_prompts["open"]
+    elif prompt is None and has_narrative_payload:
+        prompt = common_prompts["check"]
+
+    return zh_lbl, en_lbl, prompt
 
 
 def build_prop3d(layout: ExportLayout, out_dir: Path) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     catalog = _PropAssetCatalog(layout, out_dir)
     world_rot, script_rot = _load_registry_transforms(layout)
-    item_names, item_icons = _load_item_lookup(layout)
+    item_names, item_icons, template_prompts, doodad_info, common_prompts = _load_item_lookup(layout)
     scales_by_logic, mines_by_level, airwalls_by_level = _load_leveldata_extras(item_names, item_icons)
 
     levels_summary: dict[str, dict[str, Any]] = {}
@@ -2277,7 +2620,7 @@ def build_prop3d(layout: ExportLayout, out_dir: Path) -> dict[str, Any]:
                         round(float(mat[5]), 4),
                     ))
 
-            # Localized display label + item/mark icon sprite
+            # Localized display label + exact/refined interaction prompt + item/mark icon sprite
             zh_lbl = (
                 (atlas_info.get("title") or {}).get("zh")
                 or ((mk.get("interactive") or {}).get("labels") or {}).get("zh")
@@ -2287,6 +2630,17 @@ def build_prop3d(layout: ExportLayout, out_dir: Path) -> dict[str, Any]:
                 (atlas_info.get("title") or {}).get("en")
                 or ((mk.get("interactive") or {}).get("labels") or {}).get("en")
                 or zh_lbl
+            )
+            tpl_id_meta = str((mk.get("interactive") or {}).get("templateId") or "")
+            zh_lbl, en_lbl, interact_prompt = _refine_prop_label_and_prompt(
+                detail_id,
+                tpl_id_meta,
+                zh_lbl,
+                en_lbl,
+                has_narrative_payload,
+                template_prompts,
+                doodad_info,
+                common_prompts,
             )
             icon_href = str(atlas_info.get("iconHref") or "")
             if not icon_href:
@@ -2315,6 +2669,8 @@ def build_prop3d(layout: ExportLayout, out_dir: Path) -> dict[str, Any]:
                 "m": mat,
                 "name": {"zh": zh_lbl, "en": en_lbl},
             }
+            if interact_prompt:
+                prop_row["interactPrompt"] = interact_prompt
             if icon_href:
                 prop_row["icon"] = icon_href
             if missions:

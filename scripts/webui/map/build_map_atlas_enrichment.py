@@ -95,7 +95,7 @@ REFINED_INTERACTIVE_STEMS: tuple[tuple[str, str, str, str], ...] = (
     ("int_hidden_mark", "lore_doc", "隐藏线索 / 涂鸦", "Hidden clue"),
     ("int_scannable_trace", "lore_doc", "扫描痕迹", "Scannable trace"),
     ("int_blackbox_entry", "travel_facility", "模拟空间 / 黑盒入口", "Simulation entrance"),
-    ("int_campfire", "travel_facility", "营火传送点", "Campfire teleport"),
+    ("int_campfire", "travel_facility", "协议传送点", "TP Point"),
 )
 
 LST_GRAPH_LABELS: tuple[tuple[str, str, str], ...] = (

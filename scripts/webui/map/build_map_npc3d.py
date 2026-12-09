@@ -182,6 +182,7 @@ class _NpcAssetCatalog:
         self.lod_meshes: dict[str, dict[int, str]] = defaultdict(dict)
         self.lod_mesh_cands: dict[str, dict[int, list[str]]] = defaultdict(lambda: defaultdict(list))
         self._obj_vcount_cache: dict[str, int] = {}
+        self._obj_pose_cache: dict[str, tuple[int, float, float, float]] = {}
         self.actor_parts: dict[str, dict[str, dict[int, str]]] = defaultdict(lambda: defaultdict(dict))
         self.actor_part_prefix: dict[tuple[str, str], str] = {}
         self.animal_parts: dict[str, dict[str, dict[int, str]]] = defaultdict(lambda: defaultdict(dict))
@@ -250,21 +251,35 @@ class _NpcAssetCatalog:
                 self.tex_by_pid.setdefault(m.group(2).upper(), path.name)
                 self.tex_by_stem.setdefault(m.group(1).lower(), path.name)
 
-        # Index NPC/Actor Material names in Unity.sqlite via public prefix globs
+        # Index NPC/Actor Material names in Unity.sqlite via public prefix globs.
+        # Non-GPU materials take priority; GPU-only materials (e.g. M_npc_gentleman_cloth_efscholar_a_01_GPU_...)
+        # are registered in a second pass under their stripped base name so authored cloths/hairs are not lost.
         self.mat_docs_by_name: dict[str, str] = {}
         self.mat_family_index: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        gpu_mat_rows: list[tuple[str, str]] = []
         for glob_pat in ("M_npc_*", "M_actor_*", "MI_npc_*", "M_monster_*"):
             for row in self.store.rows("Material", glob_pat):
                 obj_name = str(row.object_name)
-                if "_GPU_" in obj_name:
-                    continue
                 low = obj_name.lower()
+                if "_gpu_" in low:
+                    base_low = re.sub(r"_gpu_[0-9a-f]+$", "", low)
+                    gpu_mat_rows.append((base_low, str(row.name)))
+                    continue
                 self.mat_docs_by_name.setdefault(low, str(row.name))
                 toks = [t for t in low.split("_") if t not in {"m", "mi", "npc", "actor", "lod"}]
                 if len(toks) >= 2:
                     self.mat_family_index[f"{toks[0]}_{toks[1]}"].append((low, str(row.name)))
                     if len(toks) >= 3:
                         self.mat_family_index[f"{toks[0]}_{toks[2]}"].append((low, str(row.name)))
+        for base_low, doc_name_g in gpu_mat_rows:
+            if base_low in self.mat_docs_by_name:
+                continue
+            self.mat_docs_by_name[base_low] = doc_name_g
+            toks = [t for t in base_low.split("_") if t not in {"m", "mi", "npc", "actor", "lod"}]
+            if len(toks) >= 2:
+                self.mat_family_index[f"{toks[0]}_{toks[1]}"].append((base_low, doc_name_g))
+                if len(toks) >= 3:
+                    self.mat_family_index[f"{toks[0]}_{toks[2]}"].append((base_low, doc_name_g))
 
         self.meshes: list[dict[str, Any]] = []
         self._mesh_idx: dict[str, int] = {}
@@ -333,9 +348,11 @@ class _NpcAssetCatalog:
             else [1.0, 1.0, 1.0, 1.0]
         )
         low_lbl = label.lower()
-        is_card_or_double = any(t in low_lbl for t in ("hair", "lash", "brow", "fur", "cloth"))
+        is_card_or_double = any(t in low_lbl for t in ("hair", "lash", "brow", "fur", "cloth", "ear", "tail", "beard"))
+        has_alpha_blend = "_ALPHABLEND_ON" in keywords
         has_alpha_clip = (
             "_ALPHATEST_ON" in keywords
+            or has_alpha_blend
             or any(float(floats.get(f) or 0.0) >= 0.5 for f in ("_AlphaClip", "_AlphaTest", "_EnableAlphaTest"))
         )
         has_mg_tex = "mro" in textures
@@ -396,15 +413,41 @@ class _NpcAssetCatalog:
                     out["emission"] = "map"
                     out["emissiveColor"] = [round(er, 5), round(eg, 5), round(eb, 5), 1.0]
         if out["blend"] == "alphaTest":
-            out["clip"] = round(float(floats.get("_AlphaClipThreshold", floats.get("_Cutoff", 0.35))), 4)
+            default_clip = 0.22 if has_alpha_blend and "_ALPHATEST_ON" not in keywords else 0.35
+            out["clip"] = round(float(floats.get("_AlphaClipThreshold", floats.get("_Cutoff", default_clip))), 4)
         if isinstance(floats.get("_NormalScale"), (int, float)):
             out["NormalScale"] = round(float(floats["_NormalScale"]), 4)
         avatar_colors = [colors.get(s) for s in ("_CustomizeBaseColor", "_CustomizeBaseTintColor", "_CustomizeAddTintColor")]
-        if "_CUSTOMIZE_AVATAR" in keywords and all(isinstance(c, dict) for c in avatar_colors):
+        has_avatar_kw = "_CUSTOMIZE_AVATAR" in keywords or float(floats.get("_AvatarCustomizeEnable") or 0.0) >= 0.5
+        if has_avatar_kw and all(isinstance(c, dict) for c in avatar_colors):
             out["avatar"] = [[round(float(c.get(ch, 1.0)), 4) for ch in "rgb"] for c in avatar_colors]
+        elif has_avatar_kw and is_hair and isinstance(colors.get("_HairBaseTintColor"), dict):
+            hbc = colors["_HairBaseTintColor"]
+            hac = colors.get("_HairAddTintColor") if isinstance(colors.get("_HairAddTintColor"), dict) else hbc
+            h_base = [round(float(hbc.get(ch, 0.64)), 4) for ch in "rgb"]
+            h_add = [round(float(hac.get(ch, 0.48)), 4) for ch in "rgb"]
+            # Route _CUSTOMIZE_AVATAR hair through the exact same uAvatar linear-lift path as ears/tails
+            # so hair shading and animal ear outer fur match seamlessly in color & brightness.
+            out["avatar"] = [h_base, h_base, h_add]
         if textures:
             out["textures"] = textures
         return out
+
+    def _has_companion_cloth(self, low_stem: str) -> bool:
+        m = re.match(r"^s_npc_([a-z0-9]+)_body_(.+)$", low_stem)
+        if not m:
+            return False
+        bt, outfit = m.group(1), m.group(2)
+        bt_alts = [bt]
+        if bt == "genteleman":
+            bt_alts.append("gentleman")
+        elif bt == "gentleman":
+            bt_alts.append("genteleman")
+        for b in bt_alts:
+            for ck in ("cloth", "colth"):
+                if f"s_npc_{b}_{ck}_{outfit}" in self.lod_meshes:
+                    return True
+        return False
 
     def resolve_part_material(self, part_stem: str) -> int:
         low = part_stem.lower()
@@ -415,12 +458,48 @@ class _NpcAssetCatalog:
 
         doc_name: str | None = None
         mat_tier = "conditional"
-        cands = [
+        norm_core = key_Core.replace("_colth_", "_cloth_").replace("npc_genteleman_", "npc_gentleman_")
+        is_skin_body = "_body_" in low and self._has_companion_cloth(low)
+        cands: list[str] = [
             f"m_{key_Core}",
-            f"m_{key_Core.replace('_body_', '_cloth_')}",
-            re.sub(r"_[0-9]{2}$", "_01", f"m_{key_Core}"),
-            re.sub(r"_[0-9]{2}$", "_01", f"m_{key_Core.replace('_body_', '_cloth_')}"),
+            f"m_{norm_core}",
+            re.sub(r"_[0-9]{2}$", "_01", f"m_{norm_core}"),
         ]
+        if is_skin_body:
+            # Exposed skin mesh paired with a separate cloth mesh: use skin material, never cloth texture.
+            # Body types without their own `common_a_01` share gendered skin materials (lady -> girl,
+            # fatty/strong -> commonm, grand/kids -> commonf/commonm).
+            m_bt = re.match(r"^npc_([a-z0-9]+)_body_(.+)$", norm_core)
+            if m_bt:
+                bt_s, out_s = m_bt.group(1), m_bt.group(2)
+                bt_norm = {"grandm": "grand", "grandf": "grand", "fattym": "fatty", "strongm": "strong", "kidm": "kids", "kidf": "kids"}.get(bt_s, bt_s)
+                if "ink" in out_s:
+                    cands.extend([f"m_npc_{bt_s}_body_ink_a_01", f"m_npc_{bt_norm}_body_ink_a_01"])
+                skin_map: dict[str, tuple[str, ...]] = {
+                    "lady": ("m_npc_girl_body_common_a_01",),
+                    "fatty": ("m_npc_fatty_body_commonm_a_01", "m_npc_gentleman_body_common_a_01"),
+                    "fattym": ("m_npc_fatty_body_commonm_a_01", "m_npc_gentleman_body_common_a_01"),
+                    "strong": ("m_npc_strong_body_commonm_a_01", "m_npc_gentleman_body_common_a_01"),
+                    "strongm": ("m_npc_strong_body_commonm_a_01", "m_npc_gentleman_body_common_a_01"),
+                    "grandm": ("m_npc_grand_body_commonm_a_01", "m_npc_gentleman_body_common_a_01"),
+                    "grandf": ("m_npc_grand_body_commonf_a_01", "m_npc_girl_body_common_a_01"),
+                    "grand": ("m_npc_grand_body_commonm_a_01", "m_npc_grand_body_commonf_a_01"),
+                    "kidm": ("m_npc_kids_body_commonm_a_01", "m_npc_boy_body_common_a_01"),
+                    "kidf": ("m_npc_kids_body_commonf_a_01", "m_npc_girl_body_common_a_01"),
+                    "kids": ("m_npc_kids_body_commonf_a_01", "m_npc_kids_body_commonm_a_01"),
+                }
+                cands.extend([
+                    f"m_npc_{bt_s}_body_common_a_01",
+                    f"m_npc_{bt_norm}_body_common_a_01",
+                    *skin_map.get(bt_s, ()),
+                    *skin_map.get(bt_norm, ()),
+                    "m_npc_girl_body_common_a_01" if bt_s in {"girl", "lady", "grandf", "kidf"} else "m_npc_gentleman_body_common_a_01",
+                ])
+        else:
+            cands.extend([
+                f"m_{norm_core.replace('_body_', '_cloth_')}",
+                re.sub(r"_[0-9]{2}$", "_01", f"m_{norm_core.replace('_body_', '_cloth_')}"),
+            ])
         if key_Core.startswith("actor_") or key_Core.startswith("npc_major_"):
             # Map eyebrow_l_01 / eyebrow_r_01 / eyebrow_01 -> brow_01 / face_01; fur/furcard/clothshadowless -> fur_01 / cloth_01 / hair_01
             pfx_a = "m_actor_" if key_Core.startswith("actor_") else "m_npc_major_"
@@ -439,47 +518,186 @@ class _NpcAssetCatalog:
                     cands.extend([f"{pfx_a}{slug_a}_iris_01", f"{pfx_a}{slug_a}_face_01"])
                 if pfx_a == "m_npc_major_":
                     cands.extend([f"m_npc_{slug_a}_{rest_a}", f"m_actor_{slug_a}_{rest_a}"])
+        if norm_core.startswith("npc_"):
+            m_xbt = re.match(r"^npc_([a-z0-9]+)_([a-z0-9]+)_(.+)$", norm_core)
+            if m_xbt:
+                bt_x, pk_x, rest_x = m_xbt.groups()
+                rest_parts = rest_x.split("_", 1)
+                tok0 = rest_parts[0]
+                tail_x = rest_parts[1] if len(rest_parts) > 1 else ""
+                # kids/strong/fatty/grand append 'f'/'m' gender suffixes onto species/career tokens
+                # (e.g. foxf -> fox, hsfarmerf -> hsfarmer, unionminerf -> unionminer, dogm -> dog).
+                rest_variants: list[tuple[str, str]] = [(rest_x, "")]
+                if len(tok0) >= 4 and tok0[-1] in {"f", "m"} and tok0 not in {"wolf", "calf", "chef", "staff", "efstaff", "common"}:
+                    stripped_tok0 = tok0[:-1]
+                    stripped_rest = f"{stripped_tok0}_{tail_x}" if tail_x else stripped_tok0
+                    rest_variants.append((stripped_rest, tok0[-1]))
+                if pk_x in {"ear", "tail", "hair", "horn", "face", "iris", "beard"}:
+                    for rv, ghint in rest_variants:
+                        alt_bts = ("girl", "lady", "gentleman", "boy") if ghint != "m" else ("girl", "gentleman", "lady", "boy")
+                        for abt in (bt_x, *alt_bts):
+                            cands.append(f"m_npc_{abt}_{pk_x}_{rv}")
+                            cands.append(f"m_npc_{abt}_{pk_x}_{rv}_01")
+                            cands.append(re.sub(r"_[0-9]{2}$", "_01", f"m_npc_{abt}_{pk_x}_{rv}"))
+                elif pk_x == "cloth":
+                    for rv, ghint in rest_variants:
+                        rp = rv.split("_", 1)
+                        career_x = rp[0]
+                        rtail_x = rp[1] if len(rp) > 1 else ""
+                        if rtail_x:
+                            cands.append(f"m_npc_{bt_x}_{career_x}_cloth_{rtail_x}")
+                        prefer_female = (ghint == "f") or (ghint == "" and bt_x in {"girl", "lady", "grandf", "kidf"})
+                        cloth_alt_bts = (
+                            ("girl", "lady", "gentleman", "boy")
+                            if prefer_female
+                            else ("gentleman", "boy", "girl", "lady")
+                        )
+                        for abt in (bt_x, *cloth_alt_bts):
+                            cands.append(f"m_npc_{abt}_cloth_{rv}")
+                            cands.append(re.sub(r"_[0-9]{2}$", "_01", f"m_npc_{abt}_cloth_{rv}"))
+                            if rtail_x:
+                                cands.append(f"m_npc_{abt}_{career_x}_cloth_{rtail_x}")
+                                cands.append(re.sub(r"_[0-9]{2}$", "_01", f"m_npc_{abt}_{career_x}_cloth_{rtail_x}"))
+        if "_iris" in norm_core and not norm_core.startswith("actor_"):
+            cands.extend(["m_npc_girl_iris_common_a_01", "m_npc_gentleman_iris_common_a_01"])
         for cand in cands:
             if cand in self.mat_docs_by_name:
                 doc_name = self.mat_docs_by_name[cand]
                 break
 
-        if doc_name is None and key_Core.startswith("npc_"):
+        if doc_name is None and key_Core.startswith("npc_") and not is_skin_body:
             toks = key_Core.split("_")
-            # e.g. npc_boy_body_efengineer_a_01 -> boy + efengineer, or boy + hair
+            # e.g. npc_boy_body_efengineer_a_01 -> boy + efengineer, strictly matching part_kind
+            # so iris/beard/hair/face never inherit backpack or cloth materials.
             if len(toks) >= 4:
                 gender, part_kind, career = toks[1], toks[2], toks[3]
-                fam_cands = self.mat_family_index.get(f"{gender}_{career}", [])
-                if not fam_cands and part_kind in {"hair", "face", "iris", "body"}:
+                if part_kind == "body":
+                    allowed_parts = ("_cloth_", "_body_")
+                else:
+                    allowed_parts = (f"_{part_kind}_",)
+                fam_cands = [
+                    row for row in self.mat_family_index.get(f"{gender}_{career}", [])
+                    if any(ap in row[0] for ap in allowed_parts)
+                ]
+                if not fam_cands and part_kind in {"hair", "face", "iris", "beard"}:
                     fam_cands = [
                         row for row in self.mat_family_index.get(f"{gender}_{part_kind}", [])
-                        if "common" in row[0]
+                        if "common" in row[0] and f"_{part_kind}_" in row[0]
+                    ]
+                if not fam_cands and part_kind in {"iris", "face", "beard"}:
+                    fb_gender = "girl" if gender in {"girl", "lady", "grandf", "kidf"} else "gentleman"
+                    fam_cands = [
+                        row for row in self.mat_family_index.get(f"{fb_gender}_{part_kind}", [])
+                        if "common" in row[0] and f"_{part_kind}_" in row[0]
                     ]
                 if fam_cands:
                     doc_name = fam_cands[0][1]
 
+        def _find_fallback_diffuse_tex(core_str: str) -> str | None:
+            norm_c = core_str.replace("_colth_", "_cloth_").replace("npc_genteleman_", "npc_gentleman_")
+            bases = [core_str, norm_c]
+            if "_body_" in norm_c and not is_skin_body:
+                bases.append(norm_c.replace("_body_", "_cloth_"))
+            m_bt = re.match(r"^npc_([a-z0-9]+)_([a-z0-9]+)_(.+)$", norm_c)
+            if m_bt:
+                bt_cur, pk_cur, rest_cur = m_bt.groups()
+                if is_skin_body:
+                    bases.extend([f"npc_{bt_cur}_body_common_a_01", "npc_gentleman_body_common_a_01", "npc_girl_body_common_a_01"])
+                swap_map = {
+                    "lady": ("girl", "gentleman"),
+                    "girl": ("lady", "gentleman"),
+                    "gentleman": ("girl", "lady"),
+                    "grand": ("gentleman", "girl"),
+                    "grandm": ("gentleman", "girl"),
+                    "grandf": ("lady", "girl"),
+                    "fatty": ("gentleman", "girl"),
+                    "fattym": ("gentleman", "girl"),
+                    "strong": ("gentleman", "girl"),
+                    "strongm": ("gentleman", "girl"),
+                    "boy": ("gentleman", "girl"),
+                    "kids": ("girl", "gentleman"),
+                    "kidm": ("girl", "gentleman"),
+                    "kidf": ("girl", "gentleman"),
+                }
+                # Animal ears/tails are mostly authored under `girl`; also strip trailing 'f'/'m' gender suffixes
+                rest_opts = [rest_cur]
+                rp_c = rest_cur.split("_", 1)
+                if len(rp_c[0]) >= 4 and rp_c[0][-1] in {"f", "m"} and rp_c[0] not in {"wolf", "calf", "chef", "staff", "efstaff", "common"}:
+                    rest_opts.append(f"{rp_c[0][:-1]}_{rp_c[1]}" if len(rp_c) > 1 else rp_c[0][:-1])
+                alt_bts = ("girl", "gentleman", "lady") if pk_cur in {"ear", "tail"} else swap_map.get(bt_cur, ("girl", "gentleman"))
+                for ro in rest_opts:
+                    for abt in (bt_cur, *alt_bts):
+                        bases.append(f"npc_{abt}_{pk_cur}_{ro}")
+                        bases.append(f"npc_{abt}_{pk_cur}_{ro}_01")
+                        if pk_cur == "body" and not is_skin_body:
+                            bases.append(f"npc_{abt}_cloth_{ro}")
+                if pk_cur in {"face", "iris", "hair"}:
+                    for abt in (bt_cur, *alt_bts):
+                        bases.append(f"npc_{abt}_{pk_cur}_common_a_01")
+            seen_tc: set[str] = set()
+            for b in bases:
+                for cand in (
+                    f"t_{b}_d",
+                    f"t_{b}_01_d",
+                    f"t_{re.sub(r'_[0-9]{2}$', '_01', b)}_d",
+                    f"t_{re.sub(r'_[a-z]_[0-9]{2}$', '_a_01', b)}_d",
+                ):
+                    if cand in seen_tc:
+                        continue
+                    seen_tc.add(cand)
+                    if cand in self.tex_by_stem:
+                        return self.tex_by_stem[cand]
+            return None
+
         if doc_name is not None:
             mat_row = self._read_mat_appearance(doc_name, f"M_{key_Core}", mat_tier)
+            if "base" not in (mat_row.get("textures") or {}):
+                fb_tex = _find_fallback_diffuse_tex(key_Core)
+                if fb_tex:
+                    mat_row.setdefault("textures", {})["base"] = {
+                        "slot": "_BaseMap",
+                        "rel": f"Unity/Texture2D/{fb_tex}",
+                        "tier": "conditional",
+                    }
+                    mat_row["baseColor"] = [1.0, 1.0, 1.0, 1.0]
+                else:
+                    bc = mat_row.get("baseColor") or [0.78, 0.76, 0.73, 1.0]
+                    if max(bc[0], bc[1], bc[2]) < 0.25:
+                        mat_row["baseColor"] = [0.76, 0.74, 0.71, 1.0]
         else:
-            # Direct diffuse texture fallback
-            tex_cands = [
-                f"t_{key_Core}_d",
-                f"t_{key_Core.replace('_body_', '_cloth_')}_d",
-            ]
-            tex_file = next((self.tex_by_stem[tc] for tc in tex_cands if tc in self.tex_by_stem), None)
+            # Direct diffuse texture fallback (including cross-body-type lady/girl/ear/tail sharing)
+            tex_file = _find_fallback_diffuse_tex(key_Core)
+            fb_low = key_Core.lower()
+            fb_is_iris = "iris" in fb_low or ("eye" in fb_low and "eyebrow" not in fb_low and "eyelid" not in fb_low)
+            fb_is_face_or_skin = any(t in fb_low for t in ("face", "body", "skin", "brow", "eyelid")) and not fb_is_iris
+            fb_is_hair = "hair" in fb_low and not fb_is_face_or_skin
+            fb_pk = 3 if fb_is_iris else (1 if fb_is_face_or_skin else (2 if fb_is_hair else 0))
+            fb_double = any(t in fb_low for t in ("hair", "lash", "brow", "fur", "cloth", "ear", "tail", "beard"))
             mat_row = {
                 "name": f"M_{key_Core}",
                 "tier": "conditional" if tex_file else "structuralOnly",
                 "look": "lit",
-                "layout": 0,
+                "layout": 4,
                 "blend": "opaque",
-                "RoughnessMin": 0.58,
-                "RoughnessMax": 0.85,
+                "cull": 0 if fb_double else 2,
+                "RoughnessMin": 0.0,
+                "RoughnessMax": 0.88 if fb_is_iris else (0.18 if fb_is_face_or_skin else 0.45),
                 "Metallic": 0.04,
                 "baseColor": [1.0, 1.0, 1.0, 1.0] if tex_file else [0.78, 0.76, 0.73, 1.0],
+                "nprShadow": [0.58, 1.35 if fb_is_face_or_skin else 1.15, fb_pk, 1.25 if fb_is_iris else (0.08 if fb_is_face_or_skin else 0.65)],
             }
             if tex_file:
                 mat_row["textures"] = {"base": {"slot": "_BaseMap", "rel": f"Unity/Texture2D/{tex_file}", "tier": "conditional"}}
+                tlow = tex_file.lower()
+                if ("_ear_" in tlow or "_tail_" in tlow) and "angel" not in tlow and "dragon" not in tlow:
+                    mat_row["avatar"] = [[0.72, 0.70, 0.68], [0.46, 0.44, 0.43], [0.58, 0.56, 0.55]]
+                    mat_row["cull"] = 0
+                    if "_tail_" in tlow:
+                        mat_row["blend"] = "alphaTest"
+                        mat_row["clip"] = 0.45
+                elif "_hair_" in tlow and tlow.startswith("t_npc_"):
+                    mat_row["baseColor"] = [0.36, 0.40, 0.46, 1.0]
+                    mat_row["cull"] = 0
 
         idx = len(self.materials)
         self._mat_idx[key_Core] = idx
@@ -509,6 +727,55 @@ class _NpcAssetCatalog:
         cnt = _count_obj_vertices(self.mesh_dir / filename)
         self._obj_vcount_cache[filename] = cnt
         return cnt
+
+    def _obj_pose_stats(self, filename: str) -> tuple[int, float, float, float]:
+        """Return `(vcount, y_center, z_min, z_max)` to distinguish standing bind-pose OBJs from baked cutscene poses."""
+        cached = self._obj_pose_cache.get(filename)
+        if cached is not None:
+            return cached
+        p = self.mesh_dir / filename
+        cnt = 0
+        ymin = 1e9
+        ymax = -1e9
+        zmin = 1e9
+        zmax = -1e9
+        try:
+            with p.open("r", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if line.startswith("v "):
+                        parts = line.split()
+                        if len(parts) >= 4:
+                            y = float(parts[2])
+                            z = float(parts[3])
+                            if y < ymin:
+                                ymin = y
+                            if y > ymax:
+                                ymax = y
+                            if z < zmin:
+                                zmin = z
+                            if z > zmax:
+                                zmax = z
+                            cnt += 1
+        except OSError:
+            pass
+        res = (cnt, 0.5 * (ymin + ymax) if cnt else 0.0, zmin if cnt else 0.0, zmax if cnt else 0.0)
+        self._obj_pose_cache[filename] = res
+        self._obj_vcount_cache[filename] = cnt
+        return res
+
+    def _pick_best_modular_obj(self, resolved_stem: str, lod: int, fallback: str) -> str:
+        cands = self.lod_mesh_cands.get(resolved_stem, {}).get(lod) or [fallback]
+        if len(cands) == 1:
+            return cands[0]
+
+        def _score(fn: str) -> tuple[int, int, int, float]:
+            vc, yc, _zmin, zmax = self._obj_pose_stats(fn)
+            is_baked = 1 if "_baked_" in fn.lower() else 0
+            # Sitting/leaning cutscene-baked meshes shift Y center by 0.3..0.6m or collapse Z near 0
+            displaced = 1 if (abs(yc) > 0.14 or zmax < 0.30) else 0
+            return (is_baked, displaced, -vc, abs(yc))
+
+        return min(cands, key=_score)
 
     def _pick_matching_lod_obj(self, part_stem: str, lod: int, expected_vcount: int) -> str | None:
         cands = self.lod_mesh_cands.get(part_stem, {}).get(lod)
@@ -610,21 +877,147 @@ class _NpcAssetCatalog:
                     draws.append([mesh_idx, sub_i, mat_idx, lod_num, upper, lower])
         return (draws, True) if (posed_any and draws) else ([], False)
 
+    def _resolve_lod_stem(self, raw_stem: str) -> str | None:
+        low = raw_stem.lower()
+        if low in self.lod_meshes:
+            return low
+        cands: list[str] = []
+        if "genteleman" in low:
+            cands.append(low.replace("genteleman", "gentleman"))
+        elif "gentleman" in low:
+            cands.append(low.replace("gentleman", "genteleman"))
+        # Normalize P_npc_grand_<part>_<name>m_<tail> -> s_npc_grandm_<part>_<name>_<tail> (and f / fatty / strong)
+        m_g = re.match(r"^s_npc_(grand|fatty|strong|kids)_([a-z0-9]+)_([a-z0-9]+?)([mf])_(.+)$", low)
+        if m_g:
+            bt_base, pk, nm, sex, tail = m_g.groups()
+            bt_sex = f"kid{sex}" if bt_base == "kids" else f"{bt_base}{sex}"
+            cands.append(f"s_npc_{bt_sex}_{pk}_{nm}_{tail}")
+            cands.append(f"s_npc_{bt_sex}_{pk}_{nm}{sex}_{tail}")
+        m_g2 = re.match(r"^s_npc_(grandm|grandf|fattym|strongm|kidm|kidf)_([a-z0-9]+)_(.+)$", low)
+        if m_g2:
+            bt_s, pk, rest = m_g2.groups()
+            bt_base = "kids" if bt_s.startswith("kid") else bt_s[:-1]
+            cands.append(f"s_npc_{bt_base}_{pk}_{rest}")
+        for base in [low, *cands]:
+            v01 = re.sub(r"_[0-9]{2}$", "_01", base)
+            if v01 != base:
+                cands.append(v01)
+        for c in cands:
+            if c in self.lod_meshes:
+                return c
+        return None
+
+    def expand_modular_part_stems(self, renders: list[str], part_ids: list[str]) -> list[str]:
+        """Combine PrefabInfo.renders + missing partNameIdList slots + companion cloth meshes."""
+        out: list[str] = []
+        seen: set[str] = set()
+        covered_slots: set[str] = set()
+
+        def _slot_of(stem_l: str) -> str:
+            m = re.match(r"^s_npc_[a-z0-9]+_([a-z0-9]+)_", stem_l)
+            return m.group(1) if m else ""
+
+        def _add(raw_stem: str) -> None:
+            resolved = self._resolve_lod_stem(raw_stem)
+            if not resolved or resolved in seen:
+                return
+            seen.add(resolved)
+            out.append(resolved)
+            sl = _slot_of(resolved)
+            if sl:
+                covered_slots.add(sl)
+
+        for r in renders:
+            _add(r)
+
+        # Fill in any missing slots (e.g. face/hair/ear/body) declared in partNameIdList but omitted from renders
+        for p in part_ids:
+            s_cand = ("S_" + p[2:]) if p.lower().startswith("p_") else p
+            resolved = self._resolve_lod_stem(s_cand)
+            if not resolved:
+                continue
+            sl = _slot_of(resolved)
+            if sl and sl in covered_slots:
+                continue
+            _add(resolved)
+            if sl == "face" and "iris" not in covered_slots:
+                _add(resolved.replace("_face_", "_iris_"))
+
+        # Expand companion clothing meshes (`cloth`, `colth`, `clothshadowless`) paired with modular `body` meshes
+        for stem in list(out):
+            m = re.match(r"^s_npc_([a-z0-9]+)_body_(.+)$", stem)
+            if not m:
+                continue
+            bt, outfit = m.group(1), m.group(2)
+            bt_alts = [bt]
+            if bt == "genteleman":
+                bt_alts.append("gentleman")
+            elif bt == "gentleman":
+                bt_alts.append("genteleman")
+            for b in bt_alts:
+                for ck in ("cloth", "colth", "clothshadowless"):
+                    _add(f"s_npc_{b}_{ck}_{outfit}")
+
+        # Guarantee no headless humanoid modular NPCs: if body/cloth/iris/hair is present
+        # without a face mesh, derive face from iris or attach the body type's common face.
+        if "face" not in covered_slots:
+            npc_bt = ""
+            iris_stem = ""
+            for stem in out:
+                m_bt = re.match(r"^s_npc_([a-z0-9]+)_([a-z0-9]+)_", stem)
+                if m_bt and m_bt.group(1) not in {"animal", "major", "monster", "robot", "drone"}:
+                    if not npc_bt:
+                        npc_bt = m_bt.group(1)
+                    if m_bt.group(2) == "iris" and not iris_stem:
+                        iris_stem = stem
+            if iris_stem:
+                _add(iris_stem.replace("_iris_", "_face_"))
+            if "face" not in covered_slots and npc_bt:
+                bt_norm = {
+                    "genteleman": "gentleman",
+                    "grandm": "grand",
+                    "grandf": "grand",
+                    "fattym": "fatty",
+                    "strongm": "strong",
+                    "kidm": "kids",
+                    "kidf": "kids",
+                }.get(npc_bt, npc_bt)
+                for fb_bt in (npc_bt, bt_norm, "girl" if bt_norm == "lady" else "gentleman"):
+                    _add(f"s_npc_{fb_bt}_face_common_a_01")
+                    if "face" in covered_slots:
+                        break
+            if "face" in covered_slots and "iris" not in covered_slots:
+                face_stem = next((s for s in out if "_face_" in s), "")
+                if face_stem:
+                    _add(face_stem.replace("_face_", "_iris_"))
+            if "face" in covered_slots and "hair" not in covered_slots and npc_bt:
+                bt_norm = {"genteleman": "gentleman", "grandm": "grand", "fattym": "fatty", "strongm": "strong", "kidm": "kids", "kidf": "kids"}.get(npc_bt, npc_bt)
+                for fb_bt in (npc_bt, bt_norm):
+                    _add(f"s_npc_{fb_bt}_hair_common_a_01")
+                    if "hair" in covered_slots:
+                        break
+        return out
+
     def build_part_draws(self, part_stems: list[str]) -> list[list[Any]]:
         draws: list[list[Any]] = []
         for stem in part_stems:
-            lods = self.lod_meshes.get(stem.lower())
+            resolved = self._resolve_lod_stem(stem)
+            if not resolved:
+                continue
+            lods = self.lod_meshes.get(resolved)
             if not lods:
                 continue
-            mat_idx = self.resolve_part_material(stem)
+            mat_idx = self.resolve_part_material(resolved)
             avail = sorted(lods.keys())
             if len(avail) == 1:
-                mesh_idx, sub_cnt = self.intern_mesh(lods[avail[0]])
+                best_fn = self._pick_best_modular_obj(resolved, avail[0], lods[avail[0]])
+                mesh_idx, sub_cnt = self.intern_mesh(best_fn)
                 for sub_i in range(max(1, sub_cnt)):
                     draws.append([mesh_idx, sub_i, mat_idx, 0, -1.0, 0.0004])
                 continue
             for pos_idx, lod_num in enumerate(avail):
-                mesh_idx, sub_cnt = self.intern_mesh(lods[lod_num])
+                best_fn = self._pick_best_modular_obj(resolved, lod_num, lods[lod_num])
+                mesh_idx, sub_cnt = self.intern_mesh(best_fn)
                 upper = -1.0 if pos_idx == 0 else NPC_LOD_BANDS.get(lod_num, (0.024, 0.0004))[0]
                 if pos_idx + 1 < len(avail):
                     next_lod = avail[pos_idx + 1]
@@ -763,13 +1156,11 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                     tier = "exact"
                     break
 
-        # 2. PrefabInfo.renders (modular NPCs)
-        if not draws and renders:
-            draws = asset_cat.build_part_draws(renders)
-        # 3. partNameIdList direct mesh stems
-        if not draws and part_ids:
-            s_parts = ["S_" + p[2:] if p.lower().startswith("p_") else p for p in part_ids]
-            draws = asset_cat.build_part_draws(s_parts)
+        # 2. PrefabInfo.renders + partNameIdList + companion cloth meshes (modular NPCs)
+        if not draws and (renders or part_ids):
+            expanded_parts = asset_cat.expand_modular_part_stems(renders, part_ids)
+            if expanded_parts:
+                draws = asset_cat.build_part_draws(expanded_parts)
         # 4. Actor / Major NPC / Animal / Boss slug fallback
         if not draws:
             slug_cands: list[str] = []
@@ -933,6 +1324,16 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
         conv_key = next((d for d in (*dialog_ids, *env_talk_ids) if d in published_convs), "")
         conv_href = f"/data/lang/CN/conv/{quote(conv_key)}.json" if conv_key else ""
 
+        interact_prompt: dict[str, str] = {}
+        raw_dit = row.get("defaultInteractText")
+        dit_key = str(raw_dit.get("key") or "") if isinstance(raw_dit, dict) else (str(raw_dit) if isinstance(raw_dit, str) else "")
+        if dit_key:
+            resolved_dit = text_key_lookup(dit_key)
+            if resolved_dit and resolved_dit.get("zh") not in {"", "？？？", "???"}:
+                interact_prompt = resolved_dit
+        if not interact_prompt and (dialog_ids or env_talk_ids or conv_href):
+            interact_prompt = text_key_lookup("lang_npc_talk") or {"zh": "交谈", "en": "Talk"}
+
         seen_proxy_per_level[level_id].add(proxy_id)
         stats["npcsTotal"] += 1
         stats["npcsWithModel" if tpl_key else "npcsCapsuleFallback"] += 1
@@ -950,6 +1351,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
             **({"dialogs": dialog_ids} if dialog_ids else {}),
             **({"envTalks": env_talk_ids} if env_talk_ids else {}),
             **({"convHref": conv_href} if conv_href else {}),
+            **({"interactPrompt": interact_prompt} if interact_prompt else {}),
         })
 
     # 2. Enrich / supplement from published maps/<levelId>.json NPC markers (links markerId + mission pins)
@@ -1012,6 +1414,80 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                     "m": _npc_world_matrix(mx, my, mz, yaw, tpl_scale, tpl_scale, tpl_scale, y_up=tpl_y_up),
                     "missions": m_missions,
                 })
+
+    # 3. Supplement ambient/environment NPCs from Json/AtmosphericNpcData/NpcAtmosphericDataTable*.json
+    atmo_dir = layout.json_dir / "AtmosphericNpcData"
+    sp_dir = layout.json_dir / "StringPool"
+    if atmo_dir.is_dir() and sp_dir.is_dir():
+        try:
+            from scripts.game_data.atmospheric_npc_binary import _frame as _frame_atmo_npc
+            from scripts.game_data.memorypack.npc_runtime import npc_runtime_decoder
+            from scripts.game_data.string_pool import StringPool
+
+            known_levels_lc = {lv.lower(): lv for lv in set(by_level.keys()) | ({p.stem for p in maps_dir.glob("*.json")} if maps_dir.is_dir() else set())}
+            sp = StringPool(sp_dir)
+            with npc_runtime_decoder(strings=sp) as decode_atmo:
+                for atmo_path in sorted(atmo_dir.glob("NpcAtmosphericDataTable*.json")):
+                    raw_lvl = atmo_path.stem.removeprefix("NpcAtmosphericDataTable")
+                    level_id = known_levels_lc.get(raw_lvl.lower(), raw_lvl.lower())
+                    if not level_id:
+                        continue
+                    try:
+                        framed = _frame_atmo_npc(atmo_path.read_bytes(), decode_atmo)
+                    except Exception:
+                        continue
+                    existing_rows = by_level[level_id]
+                    lvl_tok = f"_{level_id.lower()}_"
+                    for ent in framed.get("entries") or ():
+                        akey = str(ent.get("key") or "").strip()
+                        if not akey:
+                            continue
+                        flds = ((ent.get("levelEntityData") or {}).get("fields") or {})
+                        pos_d = flds.get("position") or {}
+                        if not all(isinstance(pos_d.get(k), (int, float)) for k in ("x", "y", "z")):
+                            continue
+                        ax, ay, az = float(pos_d["x"]), float(pos_d["y"]), float(pos_d["z"])
+                        if ax == 0.0 and ay == 0.0 and az == 0.0:
+                            continue
+                        # Skip if already placed at essentially the same spot
+                        if any(math.hypot(r["pos"][0] - ax, r["pos"][2] - az) < 0.4 and abs(r["pos"][1] - ay) < 0.6 for r in existing_rows):
+                            continue
+                        rot_d = flds.get("rotation") or {}
+                        yaw = float(rot_d.get("y") or 0.0) if isinstance(rot_d, dict) else 0.0
+                        scl_d = flds.get("scale") or {}
+                        sx = float(scl_d.get("x") or 1.0) if isinstance(scl_d, dict) else 1.0
+                        sy = float(scl_d.get("y") or 1.0) if isinstance(scl_d, dict) else 1.0
+                        sz = float(scl_d.get("z") or 1.0) if isinstance(scl_d, dict) else 1.0
+                        # Extract templateId from key prefix before _<level_id>_ (e.g. npc_gentleman_efengineer_a_03)
+                        akey_l = akey.lower()
+                        tpl_guess = akey[:akey_l.find(lvl_tok)] if lvl_tok in akey_l else akey
+                        tpl_key = ensure_template(tpl_guess)
+                        npc_id, resolved_tpl, names, tier = resolve_npc_identity(tpl_guess)
+                        if not tpl_key:
+                            tpl_key = resolved_tpl
+                        if not names or not names.get("zh"):
+                            names = {"zh": "环境船员" if level_id.startswith("base") else "环境NPC", "en": "Crew" if level_id.startswith("base") else "Ambient NPC"}
+                        tpl_row = templates_out.get(tpl_key) if tpl_key else None
+                        tpl_scale = tpl_row["scale"] if tpl_row else 1.0
+                        tpl_y_up = bool(tpl_row.get("yUp")) if tpl_row else False
+                        stats["npcsTotal"] += 1
+                        stats["npcsFromAtmospheric"] += 1
+                        stats["npcsWithModel" if tpl_key else "npcsCapsuleFallback"] += 1
+                        existing_rows.append({
+                            "id": f"atmo:{akey}",
+                            "proxyId": akey,
+                            "npcId": npc_id or tpl_guess,
+                            "template": tpl_key,
+                            "tier": "direct" if tpl_key else "conditional",
+                            "ambient": True,
+                            "name": names,
+                            "pos": [round(ax, 3), round(ay, 3), round(az, 3)],
+                            "yaw": round(yaw, 2),
+                            "m": _npc_world_matrix(ax, ay, az, yaw, sx * tpl_scale, sy * tpl_scale, sz * tpl_scale, y_up=tpl_y_up),
+                            "missions": [],
+                        })
+        except Exception as exc:
+            print(f"build_map_npc3d: skipping AtmosphericNpcData ({exc})", file=sys.stderr)
 
     output.mkdir(parents=True, exist_ok=True)
     if posed_dir.is_dir():
