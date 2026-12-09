@@ -18,16 +18,37 @@
 //   (packages/extractor/src/game/materials/material-classify.ts) and a "look":
 //   `lit`, `mist` (FogSimple/CloudCard cards, after
 //   packages/viewer/src/render/meshes/effect.wgsl fs_mist_card), `unlit`
-//   (MattePainting) or `hidden` (volumetric light beams, VFX, water, which this
-//   viewer does not draw rather than draw as opaque surfaces).
+//   (MattePainting), `vfx` (HGRP/Effect VFXBaseV2/VFXAdvance/VFXDitherAlpha
+//   7-slot stack), `beam` (Hidden/VLB_* unit cones deformed in the vertex
+//   shader) or `hidden` (deferred decal volumes on Cube.fbx boxes).
 // * Lit shading reads the HGRP Lit texture layouts (docs/game-data/materials.md):
 //   layout 0 = DXT5nm normal + MRO map, layouts 1/2 = RG normal with roughness
 //   in B and occlusion in A, metallic from base alpha (1) or `_Metallic` (2).
-// * Lighting uses noclip's default environment profile
-//   (packages/viewer/src/environment/default-profile.ts): a 60000 lux sun at
-//   pitch/yaw 38/35 pre-exposed at EV100 13, the profile's sky SH as ambient,
-//   base-2 exponential height fog (FOG_UNIT 0.1, environment/derive.ts), and
-//   the ACES "modified" tonemap of render/post/tonemap.wgsl.
+// * Lighting follows the level's active HGEnvironmentPhase, selected
+//   spatially from HGEnvironmentVolume records (scene3d_environment.py):
+//   sun, physical atmosphere + celestial sky, auto-exposure histogram, light
+//   shafts, bloom over an RGBA16F target, colour grading, two-layer height
+//   fog with closed-form volumetric fog, rain wetness, cloud shadows. With no
+//   phase it falls back to noclip's default profile (default-profile.ts: 60000
+//   lux sun, EV100 13, ACES "modified" tonemap). Ambient is the baked
+//   irradiance volume (coarse grid + camera-centred clipmaps of the finer
+//   levels) blended with `_IVDefaultSH`; specular is a sky-SH term with Karis
+//   env BRDF and Lagarde specular occlusion. Opaque geometry writes a normal/
+//   roughness G-buffer for half-res XeGTAO, contact shadows and cone-mip SSR.
+//   `<level>/lights.json` local lights shade up to 20 per pixel (no local
+//   shadow maps). Sun shadows use two layers (80 m sharp, 800 m far) with
+//   per-layer caster selection after noclip mesh-selection.ts.
+// * Terrain: 128 m heightfield tier plus 64 m leaf tiles within 384 m, with
+//   the `_S`/`_T` detail layers, splat ordinals, BC7 layer arrays and the
+//   `_C` cliff index (conditional; see scene3d_terrain.py). Water draws the
+//   Global chunk surfaces with flow-map foam/caustics and a stand-in wave
+//   normal (the config's normalMapArray is not exported).
+// * Performance: far shadow layer cached and refreshed at most once a second;
+//   chunk/32 m-group sphere culling; one reused instance buffer per
+//   selection; OBJ parsing in a two-worker pool; GPU uploads drained ≤4 ms
+//   per frame; level index parsed in a worker. Debug: `status().stalls`,
+//   `status().slowRenders`, `WebUI.mapScene3d.bench(n)`, resolution scale
+//   (`ms3d.resScale`).
 //
 // Evidence: matrix and hash framing are exact, the draw-ref column roles are
 // structuralOnly; each mesh/material carries its own resolution tier. Shader

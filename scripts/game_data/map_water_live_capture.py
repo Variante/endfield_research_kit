@@ -8,6 +8,30 @@ bounded success gates; it never rewrites the raw receipt. A v3 receipt can
 independently validate the mesh-delivery row while its optional near-stop
 Transform witness remains absent. A v4 receipt selects an actual position
 read at Setup return and reports later selected setter samples separately.
+
+Recorded state of the ``map02_lv002`` water volume (Map publishes it as
+``validated_mesh_only``):
+
+* the saved v1 receipt observed one selected ``Setup`` (keyed by
+  ``GameLevel.id`` and ``LevelWaterVolumeData.id``), then the same-thread
+  ``GetMesh`` returning a surface Mono and ``UpdataMesh`` receiving a non-null
+  Mesh, with the expected hash and requested plane Y about 293.3. Static
+  disassembly shows ``Setup`` stores ``UInt64.ToString`` of the source ID in
+  ``WaterVolume.waterVolumeId``, which is why the v1 numeric comparison was
+  meaningless; the v2 recorder reads bounded decimal string content;
+* the transform profile (pinned ``Tick``/``get_position``/``OnRecycle``,
+  16-byte WaterVolumePtr token, two finite post-Tick samples required)
+  reobserved the chain and confirmed by string comparison that the
+  post-Setup ID equals the source ID, but recorded zero selected ``Tick``
+  calls and zero positions, so it selects no transform;
+* the setup-position profile (``get_position`` at Setup return plus later
+  ``set_position`` samples, no Tick requirement) is preflight-validated with
+  no live receipt. Its Setup-return position would prove neither stop-time
+  height nor visibility, and a zero setter count would not exclude other
+  Transform writers.
+
+Surface height after Setup, later motion and renderer visibility remain
+unknown; other Map02 water-volume rows are outside this join.
 """
 from __future__ import annotations
 
