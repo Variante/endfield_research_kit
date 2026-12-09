@@ -184,6 +184,8 @@ def _finite_position(value: Any) -> dict[str, float | None] | None:
         if isinstance(y, (int, float)) and not isinstance(y, bool) and math.isfinite(float(y))
         else None
     )
+    if abs(float(x)) < 1e-4 and abs(float(z)) < 1e-4 and (y_val is None or abs(y_val) < 1e-4):
+        return None
     return {"x": round(float(x), 4), "y": round(y_val, 4) if y_val is not None else None, "z": round(float(z), 4)}
 
 
@@ -2190,14 +2192,15 @@ def build(
                         envelopes,
                         map_entities_by_level,
                     )
-                    if resolved:
+                    res_pos = _finite_position(resolved.get("position")) if resolved else None
+                    if resolved and res_pos is not None:
                         candidates.append({
                             "placementTier": "script_envelope",
                             "evidenceGrade": "conditional",
                             "levelId": ref["levelId"],
                             "scriptId": ref["scriptId"],
                             "eventNames": ref.get("eventNames") or [],
-                            "position": resolved["position"],
+                            "position": res_pos,
                             "shape": resolved["shape"],
                             "envelopeKind": resolved["envelopeKind"],
                             "envelopeRadius": resolved.get("envelopeRadius"),
@@ -2209,18 +2212,20 @@ def build(
                         })
             if not candidates and spatial_vector_by_story.get(sk):
                 sp_v = spatial_vector_by_story[sk][0]
-                candidates.append({
-                    "placementTier": "script_envelope",
-                    "evidenceGrade": "conditional",
-                    "levelId": sp_v["levelId"],
-                    "scriptId": sp_v["scriptId"],
-                    "eventNames": [],
-                    "position": sp_v["position"],
-                    "shape": None,
-                    "envelopeKind": "scriptSpatialVector",
-                    "sourcePath": sp_v["sourcePath"],
-                    "evidence": f"Decoded LevelScript spatial vector in {sp_v['levelId']} (conditional)",
-                })
+                sp_pos = _finite_position(sp_v.get("position"))
+                if sp_pos is not None:
+                    candidates.append({
+                        "placementTier": "script_envelope",
+                        "evidenceGrade": "conditional",
+                        "levelId": sp_v["levelId"],
+                        "scriptId": sp_v["scriptId"],
+                        "eventNames": [],
+                        "position": sp_pos,
+                        "shape": None,
+                        "envelopeKind": "scriptSpatialVector",
+                        "sourcePath": sp_v["sourcePath"],
+                        "evidence": f"Decoded LevelScript spatial vector in {sp_v['levelId']} (conditional)",
+                    })
             if candidates:
                 story_placements[sk] = candidates
                 continue
@@ -2473,8 +2478,6 @@ def build(
 
         spatial_prog: dict[str, float] = {}
         for sk in main_universe_keys:
-            if sk in direct_prog:
-                continue
             pls = story_placements.get(sk) or []
             if not pls:
                 continue
@@ -2486,7 +2489,7 @@ def build(
                 continue
             if tier0 == "script_envelope" and env_k0 in {"activeShape", "triggerVolumeGroup"}:
                 env_rad = pl0.get("envelopeRadius")
-                if not isinstance(env_rad, (int, float)) or float(env_rad) > 135.0:
+                if isinstance(env_rad, (int, float)) and float(env_rad) > 200.0:
                     continue
             p_lvl = str(pl0.get("levelId") or "")
             pos0 = pl0.get("position") or {}
@@ -2497,9 +2500,10 @@ def build(
             seg_hits: list[tuple[float, float]] = []
             if len(track) == 1:
                 d0 = math.hypot(sx - track[0][1], sz - track[0][2])
-                if d0 <= 55.0:
+                if d0 <= 120.0:
                     seg_hits.append((d0, track[0][0]))
             else:
+                wide_hits: list[tuple[float, float]] = []
                 for idx_t in range(len(track) - 1):
                     qa, ax, az = track[idx_t]
                     qb, bx, bz = track[idx_t + 1]
@@ -2512,19 +2516,32 @@ def build(
                         t_proj = max(0.0, min(1.0, ((sx - ax) * vx + (sz - az) * vz) / seg_len_sq))
                         px, pz = ax + t_proj * vx, az + t_proj * vz
                     dist = math.hypot(sx - px, sz - pz)
+                    proj_q = qa + t_proj * (qb - qa)
                     if dist <= 55.0:
-                        seg_hits.append((dist, qa + t_proj * (qb - qa)))
-                if not seg_hits and track[0][0] > 0.0:
-                    # Upstream opening corridor before the first pinned quest objective on this level
-                    qa0, ax0, az0 = track[0]
-                    _, bx0, bz0 = track[1]
-                    vx0, vz0 = bx0 - ax0, bz0 - az0
-                    seg0_sq = vx0 * vx0 + vz0 * vz0
-                    t_raw0 = ((sx - ax0) * vx0 + (sz - az0) * vz0) / max(seg0_sq, 1e-4)
-                    d_start = math.hypot(sx - ax0, sz - az0)
-                    d_end = math.hypot(sx - track[-1][1], sz - track[-1][2])
-                    if t_raw0 < 0.0 and d_start <= 320.0 and d_start < d_end:
-                        seg_hits.append((d_start, max(0.05, qa0 * max(0.06, 1.0 - d_start / 320.0))))
+                        seg_hits.append((dist, proj_q))
+                    elif dist <= 160.0:
+                        wide_hits.append((dist, proj_q))
+                # Upstream opening corridor before track[0] (even when track[0][0] == 0.0)
+                qa0, ax0, az0 = track[0]
+                _, bx0, bz0 = track[1]
+                vx0, vz0 = bx0 - ax0, bz0 - az0
+                seg0_sq = vx0 * vx0 + vz0 * vz0
+                t_raw0 = ((sx - ax0) * vx0 + (sz - az0) * vz0) / max(seg0_sq, 1e-4)
+                d_start = math.hypot(sx - ax0, sz - az0)
+                d_end = math.hypot(sx - track[-1][1], sz - track[-1][2])
+                if not seg_hits and t_raw0 < 0.0 and d_start <= 500.0 and d_start < d_end:
+                    seg_hits.append((d_start, qa0 - min(0.95, d_start / 500.0)))
+                elif not seg_hits:
+                    # Downstream tail corridor past track[-1]
+                    qan, axn, azn = track[-1]
+                    _, axp, azp = track[-2]
+                    vxn, vzn = axn - axp, azn - azp
+                    segn_sq = vxn * vxn + vzn * vzn
+                    t_rawn = ((sx - axn) * vxn + (sz - azn) * vzn) / max(segn_sq, 1e-4)
+                    if t_rawn > 0.0 and d_end <= 500.0 and d_end < d_start:
+                        seg_hits.append((d_end, qan + min(0.95, d_end / 500.0)))
+                if not seg_hits and wide_hits:
+                    seg_hits.append(min(wide_hits, key=lambda h: h[0]))
             if not seg_hits:
                 continue
             min_d = min(h[0] for h in seg_hits)
@@ -2567,7 +2584,17 @@ def build(
 
         # Step C: Piecewise-linear interpolation for UNANCHORED members within each numbered Story family
         # (partitioning into monotonic non-decreasing knot chains so out-of-band sub-series never invert!)
-        anchor_prog: dict[str, float] = {**spatial_prog, **direct_prog}
+        # For direct_prog entries that also have a spatial projection, preserve the exact quest ordinal
+        # while using the fractional spatial sub-progress within [q_ord, q_ord + 0.90] to order stops along the path.
+        refined_direct: dict[str, float] = {}
+        for sk_d, q_ord in direct_prog.items():
+            sp_v = spatial_prog.get(sk_d)
+            if sp_v is not None and abs(sp_v - q_ord) <= 1.25:
+                sub_frac = max(0.0, min(0.90, sp_v - math.floor(sp_v))) if sp_v >= q_ord else 0.0
+                refined_direct[sk_d] = q_ord + sub_frac
+            else:
+                refined_direct[sk_d] = q_ord
+        anchor_prog: dict[str, float] = {**spatial_prog, **refined_direct}
         by_family: dict[str, list[tuple[float, str]]] = defaultdict(list)
         for sk in main_universe_keys:
             fam, seq = story_fam_seq[sk]
@@ -2718,10 +2745,37 @@ def build(
                         stack.append(nxt_n)
             return False
 
-        for u, v, _kind in sorted_src_edges:
+        STRONG_CAUSAL_KINDS = {
+            "attachedTo", "dialogTree", "dialogFinish",
+            "levelscriptChain", "questSequence", "questPrev", "timeline",
+        }
+        strong_dag_edges: set[tuple[str, str]] = set()
+
+        def _story_pos_xy(sk_p: str) -> tuple[str, float, float] | None:
+            pls_p = story_placements.get(sk_p) or []
+            if not pls_p:
+                return None
+            p0 = pls_p[0]
+            pos_p = p0.get("position") or {}
+            if pos_p.get("x") is None or pos_p.get("z") is None:
+                return None
+            return (str(p0.get("levelId") or ""), float(pos_p["x"]), float(pos_p["z"]))
+
+        for u, v, kind in sorted_src_edges:
             if (u, v) in seen_dag_edges or _can_reach(v, u):
                 continue
+            # Do not let file-declaration order override spatial progression along the Quest Polyline
+            if kind == "levelscriptCrossFileOrder":
+                if u in computed_prog and v in computed_prog and computed_prog[u] > computed_prog[v] + 0.05:
+                    continue
+            elif kind == "levelscriptFileOrder":
+                if u in spatial_prog and v in spatial_prog and spatial_prog[u] > spatial_prog[v] + 0.05:
+                    pu, pv = _story_pos_xy(u), _story_pos_xy(v)
+                    if pu and pv and pu[0] == pv[0] and math.hypot(pu[1] - pv[1], pu[2] - pv[2]) > 8.0:
+                        continue
             seen_dag_edges.add((u, v))
+            if kind in STRONG_CAUSAL_KINDS:
+                strong_dag_edges.add((u, v))
             dag_out[u].append(v)
             in_deg[v] += 1
 
@@ -2746,6 +2800,81 @@ def build(
             rem = [sk for sk in main_universe_keys if sk not in placed_in_order]
             rem.sort(key=_natural_key_tuple)
             active_keys.extend(rem)
+
+        # Step E: Local spatial path refinement for contiguous same-level unordered runs
+        # (e.g. parallel tombstones or multi-trigger quest clusters with no strong causal DAG edges between them).
+        def _path_len(seq_keys: list[str], prev_xy: tuple[float, float] | None, next_xy: tuple[float, float] | None) -> float:
+            pts_l = [(_story_pos_xy(k)[1], _story_pos_xy(k)[2]) for k in seq_keys]  # type: ignore[index]
+            total = 0.0
+            if prev_xy is not None:
+                total += math.hypot(pts_l[0][0] - prev_xy[0], pts_l[0][1] - prev_xy[1])
+            for ii in range(len(pts_l) - 1):
+                total += math.hypot(pts_l[ii + 1][0] - pts_l[ii][0], pts_l[ii + 1][1] - pts_l[ii][1])
+            if next_xy is not None:
+                total += math.hypot(next_xy[0] - pts_l[-1][0], next_xy[1] - pts_l[-1][1])
+            return total
+
+        run_i = 0
+        while run_i < len(active_keys):
+            p_start = _story_pos_xy(active_keys[run_i])
+            if p_start is None:
+                run_i += 1
+                continue
+            run_lvl = p_start[0]
+            q_bucket = int(round(computed_prog.get(active_keys[run_i], 0.0)))
+            run_j = run_i + 1
+            while run_j < len(active_keys):
+                pj = _story_pos_xy(active_keys[run_j])
+                if pj is None or pj[0] != run_lvl:
+                    break
+                if int(round(computed_prog.get(active_keys[run_j], 0.0))) != q_bucket:
+                    break
+                # Stop run if any strong causal edge exists between earlier run members and run_j
+                has_strong = any(
+                    (active_keys[kk], active_keys[run_j]) in strong_dag_edges
+                    or (active_keys[run_j], active_keys[kk]) in strong_dag_edges
+                    for kk in range(run_i, run_j)
+                )
+                if has_strong:
+                    break
+                run_j += 1
+            if run_j - run_i >= 3:
+                seg = active_keys[run_i:run_j]
+                prev_xy = None
+                for kk in range(run_i - 1, -1, -1):
+                    pk = _story_pos_xy(active_keys[kk])
+                    if pk and pk[0] == run_lvl:
+                        prev_xy = (pk[1], pk[2])
+                        break
+                next_xy = None
+                for kk in range(run_j, len(active_keys)):
+                    pk = _story_pos_xy(active_keys[kk])
+                    if pk and pk[0] == run_lvl:
+                        next_xy = (pk[1], pk[2])
+                        break
+                # Greedy nearest-neighbor from prev_xy (or from first item if no prev_xy)
+                remaining = list(seg)
+                ordered: list[str] = []
+                cur_xy = prev_xy
+                if cur_xy is None:
+                    first_k = remaining.pop(0)
+                    ordered.append(first_k)
+                    pf = _story_pos_xy(first_k)
+                    cur_xy = (pf[1], pf[2])  # type: ignore[index]
+                while remaining:
+                    best_k = min(
+                        remaining,
+                        key=lambda k: math.hypot(_story_pos_xy(k)[1] - cur_xy[0], _story_pos_xy(k)[2] - cur_xy[1]),  # type: ignore[index]
+                    )
+                    remaining.remove(best_k)
+                    ordered.append(best_k)
+                    pb = _story_pos_xy(best_k)
+                    cur_xy = (pb[1], pb[2])  # type: ignore[index]
+                old_len = _path_len(seg, prev_xy, next_xy)
+                new_len = _path_len(ordered, prev_xy, next_xy)
+                if new_len + 15.0 < old_len and new_len < old_len * 0.90:
+                    active_keys[run_i:run_j] = ordered
+            run_i = run_j
 
         # Tier 4c: For any Story with an explicit story_source_links owner.levelId on a level
         # that already hosts spatial points for this mission, anchor onto the nearest chronological
@@ -3263,6 +3392,10 @@ def build(
                     step_row["directorCam"] = chosen_cam
                 if step_scene_tags:
                     step_row["sceneTags"] = step_scene_tags
+                    if re.match(r"^root\s+\d+,", str(step_row.get("preview") or "")):
+                        step_row["preview"] = " · ".join(step_scene_tags)
+                elif re.match(r"^root\s+\d+,", str(step_row.get("preview") or "")):
+                    step_row["preview"] = ""
 
                 # On the final step of a multi-step mission, evaluate terminal quest completion so
                 # end-of-mission scene shifts (e.g. e1m2_q#6 rainy->sunny, e1m9d5_q#1 construction->default,
@@ -3430,6 +3563,54 @@ def build(
                     })
                 steps_out.append(step_row)
                 step_total += 1
+
+            # When a cutscene closes a quest and the immediately following step activates a
+            # DynamicStreaming decor entity (e.g. e0m0_q#10 cutscene_e0m0_tombstonecollapseCam ->
+            # e0m0_q#11 showing 8700000011 indie_tombstone+1_001_01), surface that decor during
+            # the cutscene step itself so the cutscene's director camera frames the live prop/VFX.
+            for idx_s in range(len(steps_out) - 1):
+                s_cur = steps_out[idx_s]
+                s_nxt = steps_out[idx_s + 1]
+                if (
+                    s_cur.get("kind") != "cutscene"
+                    or not s_cur.get("directorCam")
+                    or s_cur.get("postActiveDecor")
+                ):
+                    continue
+                q_cur = s_cur.get("activeQuestId")
+                q_nxt = s_nxt.get("activeQuestId")
+                if not q_cur or not q_nxt or q_cur == q_nxt:
+                    continue
+                nxt_trans = s_nxt.get("decorTransition")
+                if not isinstance(nxt_trans, dict):
+                    continue
+                shown_nxt = [
+                    u for u in (nxt_trans.get("shown") or [])
+                    if isinstance(u, str) and not u.startswith("seq:")
+                ]
+                cur_decor = s_cur.get("activeDecor")
+                if not shown_nxt or not isinstance(cur_decor, dict):
+                    continue
+                promoted = [u for u in shown_nxt if cur_decor.get(u, 0) == 0]
+                if not promoted:
+                    continue
+                for u in promoted:
+                    cur_decor[u] = 1
+                s_cur["activeDecor"] = dict(sorted(cur_decor.items()))
+                cur_trans = s_cur.get("decorTransition")
+                if isinstance(cur_trans, dict):
+                    cur_trans["shown"] = sorted(set(cur_trans.get("shown") or []) | set(promoted))
+                else:
+                    s_cur["decorTransition"] = {
+                        "shown": sorted(promoted),
+                        "hidden": [],
+                        **({"tags": s_cur["sceneTags"]} if s_cur.get("sceneTags") else {}),
+                    }
+                rem_shown = [u for u in (nxt_trans.get("shown") or []) if u not in promoted]
+                if rem_shown or (nxt_trans.get("hidden") or []):
+                    nxt_trans["shown"] = rem_shown
+                else:
+                    s_nxt.pop("decorTransition", None)
 
             # Group local spatial steps into ordered Spatial Stops (merging consecutive
             # steps on the same anchor/coordinate so multi-line arenas stay readable)

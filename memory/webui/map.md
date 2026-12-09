@@ -351,6 +351,17 @@ of the two height-fog layers, constant light along the ray) instead of a
   closed. Presentation fallbacks must not be labeled exact game rendering.
 - A streaming sidecar failure stops the canonical map phase instead of silently
   substituting sparse points.
+- OMV Dijiang interior (`base01_lv001`): modular cabins mount at the authored
+  `LevelMountPoint` `CabinPos` slots (direct) with a `structuralOnly` corridor
+  height offset; the cabin light supplement and the atrium conveyors' speed,
+  yaw, scale, count and pod rings are presentation. The recipe and its tiers live
+  in [`map_dijiang_interior.json`](../../scripts/game_data/contracts/map_dijiang_interior.json).
+- `scene3d.js` code tagged `PRESENTATION ONLY` (NPC idle arm-drop/breathing,
+  robot eye blink, drone bob, per-material VFX clamps and offsets) is hand-tuned
+  and never evidence of recovered animation or effect parameters.
+- Story Flow spatial sub-progress and nearest-neighbour refinement order stops
+  only for display inside a proven quest ordinal or an unordered same-level run;
+  they never establish mission order.
 
 ### Interactive devices and facility names
 
@@ -845,6 +856,11 @@ and enemies:
   against scene depth (the viewer has no depth texture), and
   VFX/decal/water families (now hidden), and close the name-only
   (`conditional`) asset-map misses.
+- Dijiang interior: authenticate the cabin corridor height and the cabin light
+  source natively, and recover conveyor speed/count/pod geometry from the
+  SplineObjectsDesc consumer instead of the contract's presentation values.
+- Replace Story Flow spatial ordering with an authored or native order join
+  where one exists; recover NPC idle clips to retire the procedural idle.
 - Recover water geometry where authored map art is insufficient.
 - Add maintained behavior-level browser coverage for map navigation and layers.
 

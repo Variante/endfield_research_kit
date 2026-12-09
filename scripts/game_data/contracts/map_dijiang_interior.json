@@ -1,0 +1,69 @@
+{
+  "schema": "endfield.map-dijiang-interior-recipe.v1",
+  "status": "partial",
+  "purpose": "Map 3D placement recipe for the OMV Dijiang ship interior (base01_lv001): modular cabin mounting, cabin light supplement and atrium logistics conveyors. Consumed by scripts/webui/map/build_map_scene3d.py.",
+  "evidenceBoundary": {
+    "cabinMount": "direct: CabinPos slots come from LevelMountPoint/<level>.json, cabin scenes from SpaceshipCabinData.cabinSpawnInfos and room types from SpaceshipEmptyRoomTable/SpaceshipBuildTypeTable. structuralOnly: buildTypeToCabin and the vertical seat (corridorFloorY minus the cabin's first worldWayPoint y) are a placement reading, not an observed native mount transform.",
+    "cabinLightSupplement": "unresolved: presentation-only fill lights. Mounted cabins sit outside base01_lv001's baked irradiance volume; the retail lighting of a mounted cabin is not recovered.",
+    "atriumConveyors": "direct for rail x/z and y span read from the SplineObjectsDesc MonoBehaviours of p_fxmap_base01_lv001_zmdlogistics_02_01.prefab, and for the crate mesh/material bindings. unresolved: per-rail speed, yaw, scale, instance count and the pod ring presentation are viewer choices, not decoded spline payload."
+  },
+  "level": "base01_lv001",
+  "cabinMount": {
+    "buildTypeToCabin": {"1": "ManufacturingStation", "2": "GrowCabin"},
+    "corridorFloorY": 1.015,
+    "corridorFloorYSource": "P_module_zmdfloor+1_002_s01 top = 1.02, NPC feet = 1.016",
+    "fallbackFirstWayPointY": -3.893
+  },
+  "cabinLightSupplement": {
+    "idBase": 99000000,
+    "kind": 1,
+    "direction": [0.0, -1.0, 0.0],
+    "range": 24.0,
+    "distanceFade": [50.0, 68.0],
+    "cabins": {
+      "ManufacturingStation": {
+        "localPoints": [[-4.0, 1.5, -4.5], [-4.0, 1.5, 4.5], [3.0, 1.5, -4.5], [3.0, 1.5, 4.5]],
+        "color": [30.0, 31.0, 32.0]
+      },
+      "GrowCabin": {
+        "localPoints": [[-5.0, 1.5, -7.0], [-5.0, 1.5, 0.0], [-5.0, 1.5, 7.0], [2.0, 1.5, -7.0], [2.0, 1.5, 0.0], [2.0, 1.5, 7.0]],
+        "color": [28.0, 32.0, 27.0]
+      }
+    }
+  },
+  "atriumConveyors": {
+    "sourcePrefab": "p_fxmap_base01_lv001_zmdlogistics_02_01.prefab",
+    "sourceContainer": "CAB-a7fefe6ada3624a2d940d5251e1d655c",
+    "sourceBundle": "main/45c030e5c61ab48654b108c6.ab",
+    "draw": "fb_main_4_0003_0003.bytes",
+    "meshFolder": "Assets/Beyond/Arts/Environment/SceneAssets/Map01/Anm/Anm_zmdbox+1_001",
+    "railFields": ["name", "mesh", "x", "z", "yStart", "yEnd", "speed", "yawDeg", "scale", "count", "isPod"],
+    "rails": [
+      ["up_q_01",    "S_animation_zmdbox+1_001_m01_lod0_pF99F0014A8B3CCC4.obj", -2.14, -6.27, -18.20,  51.80, 1.0,   90.0, 0.80, 2, true],
+      ["up_q_02",    "S_animation_zmdbox+1_001_m01_lod0_pF99F0014A8B3CCC4.obj", -1.16,  0.91, -18.20,  51.80, 1.0,   90.0, 0.80, 2, true],
+      ["up_b_s01",   "S_animation_zmdbox+1_001_s01_lod0_p2AC4EB98FD1529F5.obj", -4.00,  1.18, -18.20,  51.80, 1.4,    0.0, 0.85, 3, false],
+      ["up_b_s02",   "S_animation_zmdbox+1_001_s02_lod0_p2D6CB0899BE6A891.obj", -2.15, -2.48, -18.20,  51.80, 1.1,  -35.0, 0.85, 3, false],
+      ["up_b_s03",   "S_animation_zmdbox+1_001_s03_lod0_p5A5C940B13D9C4A7.obj", -5.94, -5.34, -18.20,  51.80, 1.3, -120.0, 0.85, 3, false],
+      ["up_b_s04",   "S_animation_zmdbox+1_001_s04_lod0_pF62B8DFAFBADC385.obj", -2.91, -8.07, -18.20,  51.80, 1.2, -320.0, 0.85, 3, false],
+      ["down_b_s01", "S_animation_zmdbox+1_001_s01_lod0_p2AC4EB98FD1529F5.obj",  3.06, -8.54,  39.27, -20.73, 1.4,    0.0, 0.90, 3, false],
+      ["down_b_s02", "S_animation_zmdbox+1_001_s02_lod0_p2D6CB0899BE6A891.obj",  5.93, -3.40,  39.27, -20.73, 1.3,  -60.0, 0.90, 3, false],
+      ["down_b_s03", "S_animation_zmdbox+1_001_s03_lod0_p5A5C940B13D9C4A7.obj",  3.31, -2.25,  39.27, -20.73, 1.1, -130.0, 0.90, 3, false],
+      ["down_b_s04", "S_animation_zmdbox+1_001_s04_lod0_pF62B8DFAFBADC385.obj",  3.71,  1.44,  39.27, -20.73, 1.2, -180.0, 0.90, 3, false]
+    ],
+    "crateMaterial": {
+      "name": "M_prop_base01_zmdmachine+1_001_02",
+      "path": "Assets/Beyond/Arts/Environment/SceneAssets/Base01/Prop/Prop_base01_zmdmachine+1_001/Materials/M_prop_base01_zmdmachine+1_001_02.mat",
+      "textures": {
+        "base": {"rel": "Unity/Texture2D/T_prop_map01_zmdmachine+1_005_02_D_pBFF5414754996C52.png", "slot": "_BaseColorMap"},
+        "normal": {"rel": "Unity/Texture2D/T_prop_base01_zmdmachine+1_001_01_NRO_pCED0E2B2818B33A4.png", "slot": "_NormalMap"},
+        "mro": {"rel": "Unity/Texture2D/T_default_mro_MRO_pEEB1E5E9C92A208A.png", "slot": "_MROMap"}
+      }
+    },
+    "podRing": {
+      "mesh": "Cylinder009_p48B946F82C7BB597.obj",
+      "radius": 2.85,
+      "height": 0.62,
+      "textures": ["Unity/Texture2D/T_fx_object_825_D_p770C19F3907DABA7.png", "Unity/Texture2D/T_fx_object_826_D_pEF99934104EBA0A5.png"]
+    }
+  }
+}
