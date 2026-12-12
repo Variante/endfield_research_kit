@@ -2,6 +2,66 @@
    workbench for the Updates page. Uses shared palette & shape tokens from
    style.css / themes.css so Endfield (light) and Talos Night (dark) match. */
 
+.updates-model-controls,
+.updates-model-controls label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  font-size: 12px;
+}
+
+.updates-model-controls label {
+  cursor: pointer;
+  gap: 5px;
+}
+
+.updates-model-hint,
+.updates-model-controls span {
+  margin: 6px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.updates-model-preview {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+
+.updates-model-stage {
+  position: relative;
+}
+
+.updates-model-stage .asset-model-axes {
+  width: 68px;
+  height: 68px;
+}
+
+.updates-model-objects summary {
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.updates-model-objects .asset-object-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+
+.updates-model-canvas {
+  touch-action: none;
+  cursor: grab;
+}
+
+.updates-model-canvas:active {
+  cursor: grabbing;
+}
+
+#updates-detail-extra + #updates-detail-facts {
+  margin-top: 16px;
+}
+
 .updates-video-comparison-root {
   display: grid;
   gap: 14px;

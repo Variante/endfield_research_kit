@@ -54,7 +54,7 @@ from scripts.webui.map.scene3d_common import (
     srgb_to_linear as _srgb_to_linear,
 )
 
-SCHEMA = "endfield.webui.map-npc3d.v1"
+SCHEMA = "endfield.webui.map-npc3d.v2"
 DEFAULT_OUTPUT = OUT_DIR / "map_recovery" / "npc3d"
 POSED_POSE_VERSION = "bip001-relaxed-v1"
 RELAXED_BIP001_POSE: dict[str, tuple[float, float, float]] = {
@@ -1061,6 +1061,25 @@ class _NpcAssetCatalog:
         return []
 
 
+def _bind_npc_marker(by_proxy: dict[str, dict[str, Any]], marker: dict[str, Any], marker_id: str) -> None:
+    """Only an explicit same-level proxy can contribute missions and quest phases."""
+    npc = by_proxy.get(marker.get("npcProxyId") or "")
+    if npc is None:
+        return
+    if "markerId" not in npc or not marker.get("sourceType"):
+        npc["markerId"] = marker_id
+    for mission in marker.get("missions") or []:
+        if mission and mission not in npc["missions"]:
+            npc["missions"].append(mission)
+    phases = list(marker.get("missionPhases") or [])
+    if marker.get("missionId"):
+        phases.extend({"missionId": marker["missionId"], "questId": q}
+                      for q in marker.get("questIds") or [] if q)
+    for phase in phases:
+        if phase not in npc.setdefault("missionPhases", []):
+            npc["missionPhases"].append(phase)
+
+
 def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUTPUT) -> dict[str, Any]:
     table_dir = layout.root / "game" / "Table"
     hotfixes = read_json(table_dir / HOTFIX_TABLE) or {}
@@ -1083,6 +1102,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
     proxy_table: dict[str, dict[str, Any]] = proxy_raw.get("dataTable", {}) if isinstance(proxy_raw, dict) else {}
     proxy_ex_raw = read_json(layout.json_dir / "GameplayConfig" / "NpcProxyExDataTable.json") or {}
     proxy_ex_table: dict[str, list[dict[str, Any]]] = proxy_ex_raw.get("data", {}) if isinstance(proxy_ex_raw, dict) else {}
+    proxy_info = proxy_ex_raw.get("proxyInfoData", {}) if isinstance(proxy_ex_raw, dict) else {}
 
     prefab_dir = layout.json_dir / "NPC" / "PrefabInfo"
     prefab_files: dict[str, Path] = {}
@@ -1301,12 +1321,9 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
         tpl_y_up = bool(tpl_row.get("yUp")) if tpl_row else False
 
         missions: list[str] = []
-        dialog_ids: list[str] = []
+        dialogs: list[dict[str, str]] = []
         env_talk_ids: list[str] = [str(e) for e in (row.get("envTalkIds") or []) if e]
 
-        mp_match = MISSION_PREFIX_RE.match(proxy_id)
-        if mp_match:
-            missions.append(mp_match.group(1).lower())
         for ex in proxy_ex_table.get(proxy_id, []):
             if not isinstance(ex, dict):
                 continue
@@ -1314,15 +1331,16 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
             if mid and mid not in missions:
                 missions.append(mid)
             did = str(ex.get("dialogId") or "").strip()
-            if did and did not in dialog_ids:
-                dialog_ids.append(did)
+            if did:
+                dialog = {"id": did, "missionId": mid}
+                if did in published_convs:
+                    dialog["convHref"] = f"/data/lang/CN/conv/{quote(did)}.json"
+                if dialog not in dialogs:
+                    dialogs.append(dialog)
             etd = ex.get("envTalkData") or {}
             for eid in etd.get("envTalkIds") or []:
                 if eid and str(eid) not in env_talk_ids:
                     env_talk_ids.append(str(eid))
-
-        conv_key = next((d for d in (*dialog_ids, *env_talk_ids) if d in published_convs), "")
-        conv_href = f"/data/lang/CN/conv/{quote(conv_key)}.json" if conv_key else ""
 
         interact_prompt: dict[str, str] = {}
         raw_dit = row.get("defaultInteractText")
@@ -1331,7 +1349,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
             resolved_dit = text_key_lookup(dit_key)
             if resolved_dit and resolved_dit.get("zh") not in {"", "？？？", "???"}:
                 interact_prompt = resolved_dit
-        if not interact_prompt and (dialog_ids or env_talk_ids or conv_href):
+        if not interact_prompt and dialogs:
             interact_prompt = text_key_lookup("lang_npc_talk") or {"zh": "交谈", "en": "Talk"}
 
         seen_proxy_per_level[level_id].add(proxy_id)
@@ -1340,6 +1358,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
         by_level[level_id].append({
             "id": f"npc:{proxy_id}",
             "proxyId": proxy_id,
+            "entityId": (proxy_info.get(proxy_id) or {}).get("npcId") or proxy_id,
             "npcId": npc_id,
             "template": tpl_key,
             "tier": tier,
@@ -1348,9 +1367,8 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
             "yaw": round(yaw, 2),
             "m": _npc_world_matrix(px, py, pz, yaw, sx * tpl_scale, sy * tpl_scale, sz * tpl_scale, y_up=tpl_y_up),
             "missions": missions,
-            **({"dialogs": dialog_ids} if dialog_ids else {}),
+            **({"dialogs": dialogs} if dialogs else {}),
             **({"envTalks": env_talk_ids} if env_talk_ids else {}),
-            **({"convHref": conv_href} if conv_href else {}),
             **({"interactPrompt": interact_prompt} if interact_prompt else {}),
         })
 
@@ -1367,6 +1385,9 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                     continue
                 ident = str(marker.get("identity") or "")
                 marker_node_id = f"m:{level_id}:{ident}"
+                if marker.get("npcProxyId"):
+                    _bind_npc_marker(by_proxy, marker, marker_node_id)
+                    continue
                 label = str(marker.get("label") or "").strip()
                 pos = marker.get("position") or {}
                 if not all(isinstance(pos.get(k), (int, float)) for k in ("x", "z")):
@@ -1376,21 +1397,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                 mz = float(pos["z"])
                 m_missions = [str(m) for m in (marker.get("missions") or []) if m]
 
-                # Match to existing NpcProxyTable row by proxyId or close position (< 1.5 m)
-                matched = by_proxy.get(ident.removeprefix("npc:")) or by_proxy.get(label)
-                if matched is None:
-                    for r in existing_rows:
-                        if math.hypot(r["pos"][0] - mx, r["pos"][2] - mz) < 1.5:
-                            matched = r
-                            break
-                if matched is not None:
-                    matched.setdefault("markerId", marker_node_id)
-                    for mm in m_missions:
-                        if mm not in matched["missions"]:
-                            matched["missions"].append(mm)
-                    continue
-
-                if not label:
+                if not label or (mx == my == mz == 0.0):
                     continue
                 npc_id, tpl_key, names, tier = resolve_npc_identity(label)
                 tpl_row = templates_out.get(tpl_key) if tpl_key else None
@@ -1522,7 +1529,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
         "coordinateSystem": "exported OBJ frame (Unity X negated); column-major S * T(pos) * Ry(yaw) * Rx(-90 deg) * Scale * S",
         "evidence": {
             "placement": "exact from Json/GameplayConfig/NpcProxyTable.json (position, rotation, scale) and WorldEntityRegistry npcProxyBriefInfos",
-            "missionBinding": "exact from NpcProxyExDataTable.json and map markers; conditional when inferred from mission-prefixed proxyId",
+            "missionBinding": "direct mission IDs from NpcProxyExDataTable and same-level NPC markers joined by npcProxyId; placement selection is conditional, not runtime activation",
             "templateJoin": "exact via NpcInfoTable / NpcTemplateGroupTable / NpcTable; conditional when stripped from scoped proxyId",
             "meshesAndMaterials": "conditional: PrefabInfo renders / Actor parts joined by stem to exported S_npc_* / S_actor_* LOD0-LOD3 OBJs and M_npc_* / M_actor_* materials; static bind-pose preview without runtime skeletal animation",
         },

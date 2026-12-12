@@ -70,6 +70,8 @@ def _children(handle: BinaryIO, start: int, end: int, wide: bool):
         if header is None or header[0] == 0:
             return
         node_end, count, prop_len, name = header
+        if node_end <= position or node_end > end or handle.tell() + prop_len > node_end:
+            raise ValueError("Invalid FBX node extent")
         yield name, handle.tell(), count, prop_len, node_end
         position = node_end
 
@@ -83,6 +85,24 @@ def read_fbx_root_names(path: Path) -> list[str]:
 def read_fbx_root_names_from_bytes(data: bytes) -> list[str]:
     """:func:`read_fbx_root_names` for an FBX already in memory (a Unity store row)."""
     return _root_names(io.BytesIO(data), len(data))
+
+
+def read_fbx_material_names(data: bytes) -> set[str]:
+    """Read only the exported Material labels, without decoding mesh arrays."""
+    if not data.startswith(FBX_MAGIC) or len(data) < 27:
+        return set()
+    handle = io.BytesIO(data)
+    wide = struct.unpack_from("<I", data, 23)[0] >= 7500
+    labels = set()
+    for name, offset, _, length, end in _children(handle, 27, len(data), wide):
+        if name != b"Objects":
+            continue
+        for child, start, count, size, _ in _children(handle, offset + length, end, wide):
+            if child == b"Material":
+                props = _parse_props(data[start:start + size], count)
+                if len(props) > 1 and isinstance(props[1], str):
+                    labels.add(props[1].split("\x00", 1)[0])
+    return labels
 
 
 def _root_names(handle: BinaryIO, file_end: int) -> list[str]:

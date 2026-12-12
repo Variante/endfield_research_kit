@@ -7,6 +7,7 @@
 *.pyc
 *.nbc
 *.nbi
+/allmats.pkl
 
 # .NET intermediates include generated source and machine-local build paths.
 **/bin/

@@ -106,6 +106,13 @@ Assets' Model only control is a frontend rendering preference; it bypasses
 material appearance without changing published geometry or material evidence.
 Its transparent-face sorting also stays frontend-only and retains published
 material render queues and depth-write settings.
+Updates can open the shared OBJ/FBX viewer before Assets loads. Both reuse
+the same lazy current Assets relations. Updates owns the previous export's
+optional model material projection and isolates its texture cache from current
+Assets. Updates owns its comparison camera
+and loads each model from its corresponding export route. Both pages share
+the saved preview background and toolbar implementation. Updates keeps the
+other model display choices separate from the Assets viewer.
 Assets owns its optional collision runtime projection and never writes another
 page's data. Admission/native/source gates govern runtime labels separately from
 the stored-geometry previews; the page contract is in

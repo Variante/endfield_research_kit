@@ -86,6 +86,7 @@ from scripts.webui.audio.semantics import (
     source_owner_capture,
     table_contexts,
     voice_requests,
+    voice_triggers,
 )
 from scripts.game_data.extraction.animestudio_index_io import (
     ObjectIndexUnavailable,
@@ -1124,9 +1125,11 @@ def build_audio_semantic_data(
             export_root, cue_semantics=cue_semantics,
             gameassembly=gameassembly_path, metadata=metadata_path,
         )
+        responses_index = responsive_voice.ResponseIndex(export_root)
         responsive_voice_contexts = responsive_voice.collect_responsive_voice_contexts(
             export_root,
             audio_index,
+            responses_index=responses_index,
             native_context=native_context,
         )
         native_voice_trigger_contexts = voice_requests.collect_native_voice_trigger_contexts(
@@ -1530,6 +1533,11 @@ def build_audio_semantic_data(
             export_root,
             audio_index,
             media,
+            responses_index=responses_index,
+            native_context=native_context,
+        )
+        voice_catalog = voice_triggers.build_voice_triggers(
+            export_root, language, responses_index, audio_index, events, media,
             native_context=native_context,
         )
         custom_footstep_model = build_custom_footstep_model(events, webui_root, language, native_context)
@@ -1668,6 +1676,7 @@ def build_audio_semantic_data(
 
         out_root = webui_root / f"data/lang/{language}/audio"
         enemy_voice_action_route = native_callsite_rederivation.current_routes(native_context).get("enemyVoiceAction")
+    json_dump(out_root / "voices.json", voice_catalog)
     json_dump(out_root / "record_media.json", record_media.build_record_media(events))
     events_name = "events.json"
     media_details: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -1824,6 +1833,7 @@ def build_audio_semantic_data(
         "shards": {
             "events": events_name,
             "media": media_names,
+            "voices": "voices.json",
             "sceneBackgrounds": scene_background_name,
         },
         "triggerContexts": {

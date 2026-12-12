@@ -208,8 +208,31 @@ merged. Registry previews address exact world/NPC keys or script ID + slot.
   order. Radio triggers are joined only through reachable LevelScript/
   MissionRuntimeAsset/LevelData carriers; unreferenced rows go to
   `unusedCandidates`.
+- **3D scene switches**. DynamicStreaming entity and resource-group state
+  indices refer to the published scene layers. The body checks for
+  `BaseGameScene` state calculation, `DynamicStreamingScene.SyncSceneStates`
+  and both `UpdateStateIndex` consumers in
+  [the visibility validator](../../scripts/game_data/dynamic_visibility_runtime_native.py)
+  support the state handoff independently of the wider mission and streaming
+  checks. A matching index establishes layer membership only. Keep activation
+  `conditional` until the runtime inputs and complete gate paths are verified.
+  The viewer shares the selected indices across chunks, controls, lights and
+  environment volumes. Local volumes take precedence over the layer's inferred
+  weather or time of day. The drawer compares consecutive control masks after
+  overrides and replacement groups, so its counts describe the preview.
+- **3D lighting**. Screen-space ambient occlusion, contact shadows and
+  reflections are viewer approximations. Their composite samples the geometry
+  buffer through a framebuffer that shares only the HDR color texture.
+  Disabling writes to the geometry attachment still causes WebGL feedback.
+  Interleaved VFX draws must preserve the lit program's shadow comparison
+  texture. Check a shaded scene with effects for rejected draws even if its
+  opaque geometry looks complete.
 - **NPC 3D** ([`build_map_npc3d.py`](../../scripts/webui/map/build_map_npc3d.py)):
-  exact placement from `NpcProxyTable`/registry and template joins;
+  exact placement from `NpcProxyTable`/registry. The v2 sidecar joins marker
+  missions and phases by same-level `npcProxyId` and keeps each dialogue's
+  mission. `proxyInfoData.npcId` groups alternate placements. Choosing one
+  for the current step and suppressing overlapping models are preview rules,
+  with runtime activation unresolved. Meshes use template joins and
   `conditional` stem-matched static bind-pose LOD meshes; stylized pawns when
   no mesh is exported.
 - **Props 3D** ([`build_map_prop3d.py`](../../scripts/webui/map/build_map_prop3d.py)):

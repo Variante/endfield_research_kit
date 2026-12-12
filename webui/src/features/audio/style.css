@@ -47,7 +47,7 @@
 
 .audio-mode-switch {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   margin: 10px 16px 8px;
   padding: 3px;
@@ -78,6 +78,95 @@
   color: var(--text);
   background: rgba(var(--accent-rgb), 0.1);
   box-shadow: inset 0 -2px 0 rgba(var(--accent-rgb), 0.78);
+}
+
+.audio-voice-detail,
+.audio-voice-line,
+.audio-voice-policy {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.audio-panel.audio-voice-line > h3,
+.audio-panel.audio-voice-policy > h3,
+.audio-voice-heading {
+  margin: 0;
+  font-size: 13px;
+}
+
+.audio-voice-policy > .audio-facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+
+.audio-voice-policy > .audio-facts .audio-fact-value {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.audio-voice-heading { padding: 6px 0 0; }
+.audio-voice-text { margin: 0; font-size: 15px; line-height: 1.55; }
+.audio-voice-path {
+  color: var(--muted);
+  font: 12px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.audio-voice-extra {
+  font-size: 12px;
+  min-width: 0;
+}
+
+.audio-voice-extra > summary,
+.audio-voice-link {
+  color: var(--accent-text);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.audio-voice-extra[open] > * + * { margin-top: 10px; }
+
+.audio-voice-link {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.audio-voice-link:hover { text-decoration: underline; }
+
+.audio-voice-lookup { margin: 12px 0; }
+.audio-voice-lookup button:disabled { color: var(--muted); cursor: default; }
+
+.audio-voice-lookup,
+.audio-voice-comparison {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.audio-voice-diff {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.audio-voice-diff :is(th, td) {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.audio-voice-diff td:last-child {
+  background: rgba(var(--accent-rgb), 0.08);
+  font-weight: 650;
 }
 
 .audio-player-host {

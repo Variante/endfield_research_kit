@@ -7482,8 +7482,7 @@ details.gameplay-sfx-event[open] > summary.gameplay-sfx-event-summary {
   letter-spacing: 0.08em;
 }
 
-#asset-preview-bg-color,
-#asset-model-color {
+.asset-preview-bg-controls input[type="color"] {
   width: 34px;
   height: 28px;
   padding: 0;
@@ -7551,10 +7550,15 @@ details.gameplay-sfx-event[open] > summary.gameplay-sfx-event-summary {
   background: #05070a;
 }
 
+#asset-preview-stage:has(> #asset-model-canvas:not([hidden])) {
+  min-height: 0;
+}
+
 #asset-model-canvas {
   display: block;
   width: 100%;
-  height: min(72vh, 640px);
+  /* Reserve room for the header and wrapped model controls on short screens. */
+  height: clamp(300px, 100vh - 405px, 640px);
   background: transparent;
 }
 
@@ -7572,7 +7576,7 @@ details.gameplay-sfx-event[open] > summary.gameplay-sfx-event-summary {
   border: 1px solid var(--border);
 }
 
-#asset-model-axes {
+.asset-model-axes {
   position: absolute;
   left: 8px;
   bottom: 8px;
@@ -7581,7 +7585,7 @@ details.gameplay-sfx-event[open] > summary.gameplay-sfx-event-summary {
   pointer-events: none;
 }
 
-#asset-model-canvas[hidden] + #asset-model-axes {
+canvas[hidden] + .asset-model-axes {
   display: none;
 }
 

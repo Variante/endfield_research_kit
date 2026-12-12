@@ -3192,8 +3192,7 @@
         <label class="mr-overlay-mode-field">
           <span>${esc(isZh() ? "3D NPC" : "3D NPCs")}</span>
           <select data-overlay-npc-mode>
-            <option value="mission"${ov3d.npcMode === "mission" ? " selected" : ""}>${esc(isZh() ? "任务+环境" : "Mission+Env")}</option>
-            <option value="all"${ov3d.npcMode === "all" ? " selected" : ""}>${esc(isZh() ? "全部附近" : "All Nearby")}</option>
+            <option value="mission"${ov3d.npcMode === "mission" ? " selected" : ""}>${esc(isZh() ? "当前布局" : "Current layout")}</option>
             <option value="off"${ov3d.npcMode === "off" ? " selected" : ""}>${esc(isZh() ? "关闭" : "Off")}</option>
           </select>
         </label>
@@ -5260,6 +5259,7 @@
     currentLevelIdNum: () => Number(state.map?.idNum || 0),
     currentMissionId,
     currentMissionScope,
+    currentNpcPhase: () => state.missionPhase,
     isKindVisible,
     currentActiveSceneStates,
     active3dPins,

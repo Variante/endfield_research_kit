@@ -20,6 +20,14 @@ Evidence may advance only one layer at a time. A stronger downstream fact does
 not retroactively make every upstream candidate unique. Layers 5-6 need a host
 process or a bounded capture ([`audio_native_hooks.md`](audio_native_hooks.md)).
 
+For responsive voice, the outer `ResponsiveDialog` key is a sentence type.
+Join its speaker to `AudioDialogChannel.speakerType`, then its trigger type
+within that group in `ResponsiveTriggers`. A trigger key alone cannot pick
+a policy. `audio_voice_policy_native.py` resolves the configuration getters'
+enum types and defaults on the selected native pair. Keep channel, trigger
+and base-trigger cooldowns separate. Neither the enum names nor a matching
+runtime-rule row proves admission, preemption or which checks ran.
+
 Audio's runtime model reads stored enum constants with the shared IL2CPP
 metadata-default reader. Its F0 payload is a raw little-endian DWORD before
 the existing signed transform; the cache schema excludes older numeric

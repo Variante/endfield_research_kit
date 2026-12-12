@@ -566,6 +566,7 @@
     },
   };
 
+  const VIEWER_DEFAULTS = { rotationX: 0.35, rotationY: -2.4, zoom: 1, panX: 0, panY: 0 };
   const ASSET_STATE = {
     activeView: "story",
     uiLocale: "zh",
@@ -608,11 +609,7 @@
     modelCache: new Map(),
     fbxSummaryCache: new Map(),
     viewer: {
-      rotationX: -0.35,
-      rotationY: 0.75,
-      zoom: 1,
-      panX: 0,
-      panY: 0,
+      ...VIEWER_DEFAULTS,
       dragging: false,
       dragMode: "",
       lastX: 0,
@@ -786,49 +783,82 @@
     return ["obj", "fbx"].includes(activeModel?.ext) || reviewModel?.ext === "obj";
   }
 
+  // Bind before mounting a second copy so both toolbars use the same markup,
+  // translated labels and disabled states without sharing model preferences.
+  function bindPreviewControls(root, options, changed) {
+    const field = (name) => root.querySelector(`#asset-${name}`);
+    const background = field("preview-bg-color");
+    const presets = field("preview-bg-presets");
+    const color = field("model-color");
+    const colorLabel = field("model-color-label");
+    const toggles = [
+      ["only", "modelOnly"],
+      ["emission", "modelEmission"],
+      ["shading", "modelGameShading"],
+    ].map(([name, key]) => ({
+      key, input: field(`model-${name}`), label: field(`model-${name}-label`), text: field(`model-${name}-text`),
+    }));
+    const sync = (isModel = true) => {
+      const bg = ASSET_STATE.previewBackground;
+      if (background.value !== bg) background.value = bg;
+      for (const button of presets.querySelectorAll(".asset-preview-bg-swatch")) {
+        const swatch = button.dataset.color;
+        button.classList.toggle("is-active", swatch === bg);
+        button.setAttribute("aria-pressed", String(swatch === bg));
+        button.title = assetUiText("previewBackgroundPreset", { color: swatch });
+        button.setAttribute("aria-label", button.title);
+      }
+      color.hidden = colorLabel.hidden = !isModel;
+      if (color.value !== options.modelColor) color.value = options.modelColor;
+      colorLabel.textContent = assetUiText("modelColor");
+      color.setAttribute("aria-label", colorLabel.textContent);
+      for (const { key, input, label, text } of toggles) {
+        label.hidden = !isModel;
+        text.textContent = assetUiText(key);
+        if (key !== "modelOnly") label.title = assetUiText(`${key}Help`);
+        input.checked = options[key];
+        input.disabled = key !== "modelOnly" && options.modelOnly;
+      }
+    };
+    const changeBackground = (value) => {
+      setPreviewBackground(value);
+      if (options !== ASSET_STATE) {
+        sync();
+        changed("previewBackground");
+      }
+    };
+    background.addEventListener("input", () => changeBackground(background.value));
+    presets.addEventListener("click", (ev) => {
+      const button = ev.target.closest(".asset-preview-bg-swatch");
+      if (button) changeBackground(button.dataset.color);
+    });
+    color.addEventListener("input", () => {
+      options.modelColor = normalizePreviewBackground(color.value);
+      changed("modelColor");
+    });
+    for (const { key, input } of toggles) {
+      input.addEventListener("change", () => {
+        options[key] = input.checked;
+        sync();
+        changed(key);
+      });
+    }
+    return sync;
+  }
+
+  let syncAssetControls;
   function syncPreviewBackgroundControls(entry = ASSET_STATE.selectedEntry) {
     const controls = $("#asset-preview-bg-controls");
-    const input = $("#asset-preview-bg-color");
     const stage = $("#asset-preview-stage");
-    if (!controls || !input || !stage) return;
-
-    const color = normalizePreviewBackground(ASSET_STATE.previewBackground);
+    if (!controls || !stage) return;
     const enabled = selectedAssetSupportsPreviewBackground(entry);
     controls.hidden = !enabled;
     $("#asset-image-rgb-label").hidden = entry?.kind !== "image";
     $("#asset-image-rgb-text").textContent = assetUiText("imageRgb");
     $("#asset-image-rgb").checked = ASSET_STATE.imageIgnoreAlpha;
-    const modelInput = $("#asset-model-color");
-    const modelLabel = $("#asset-model-color-label");
-    const isModel = entry?.kind === "model";
-    modelInput.hidden = !isModel;
-    modelLabel.hidden = !isModel;
-    modelInput.value = ASSET_STATE.modelColor;
-    modelLabel.textContent = assetUiText("modelColor");
-    modelInput.setAttribute("aria-label", assetUiText("modelColor"));
-    $("#asset-model-only-label").hidden = !isModel;
-    $("#asset-model-only-text").textContent = assetUiText("modelOnly");
-    $("#asset-model-only").checked = ASSET_STATE.modelOnly;
-    $("#asset-model-emission-label").hidden = !isModel;
-    $("#asset-model-emission-text").textContent = assetUiText("modelEmission");
-    $("#asset-model-emission-label").title = assetUiText("modelEmissionHelp");
-    $("#asset-model-emission").checked = ASSET_STATE.modelEmission;
-    $("#asset-model-emission").disabled = ASSET_STATE.modelOnly;
-    $("#asset-model-shading-label").hidden = !isModel;
-    $("#asset-model-shading-text").textContent = assetUiText("modelGameShading");
-    $("#asset-model-shading-label").title = assetUiText("modelGameShadingHelp");
-    $("#asset-model-shading").checked = ASSET_STATE.modelGameShading;
-    $("#asset-model-shading").disabled = ASSET_STATE.modelOnly;
+    syncAssetControls(entry?.kind === "model");
     stage.classList.toggle("has-preview-bg", enabled);
-    stage.style.setProperty("--asset-preview-bg-color", color);
-    if (input.value.toLowerCase() !== color) input.value = color;
-
-    $$(".asset-preview-bg-swatch").forEach((button) => {
-      const swatchColor = normalizePreviewBackground(button.dataset.color || "");
-      button.classList.toggle("is-active", swatchColor === color);
-      button.title = assetUiText("previewBackgroundPreset", { color: swatchColor });
-      button.setAttribute("aria-label", assetUiText("previewBackgroundPreset", { color: swatchColor }));
-    });
+    stage.style.setProperty("--asset-preview-bg-color", ASSET_STATE.previewBackground);
   }
 
   function resolveInitialUiLocale() {
@@ -1100,36 +1130,10 @@
       ASSET_STATE.facets.reset();
     });
 
-    $("#asset-model-color").addEventListener("input", (ev) => {
-      ASSET_STATE.modelColor = normalizePreviewBackground(ev.target.value);
-      queueModelRender();
-    });
-    $("#asset-model-only").addEventListener("change", (ev) => {
-      ASSET_STATE.modelOnly = ev.target.checked;
-      syncPreviewBackgroundControls();
-      queueModelRender();
-    });
-    $("#asset-model-emission").addEventListener("change", (ev) => {
-      ASSET_STATE.modelEmission = ev.target.checked;
-      queueModelRender();
-    });
-    $("#asset-model-shading").addEventListener("change", (ev) => {
-      ASSET_STATE.modelGameShading = ev.target.checked;
-      queueModelRender();
-    });
     $("#asset-image-rgb").addEventListener("change", (ev) => {
       ASSET_STATE.imageIgnoreAlpha = ev.target.checked;
       const entry = ASSET_STATE.selectedEntry;
       if (entry?.kind === "image") renderImagePreview(getActiveAssetFile(entry) || entry);
-    });
-    $("#asset-preview-bg-color").addEventListener("input", (ev) => {
-      setPreviewBackground(ev.target.value);
-    });
-
-    $("#asset-preview-bg-presets").addEventListener("click", (ev) => {
-      const button = ev.target.closest(".asset-preview-bg-swatch");
-      if (!button) return;
-      setPreviewBackground(button.dataset.color || DEFAULT_PREVIEW_BACKGROUND);
     });
     $("#asset-list-wrap").addEventListener("scroll", renderAssetList);
     window.addEventListener("resize", () => {
@@ -1184,8 +1188,6 @@
         ASSET_STATE.entries = hydrated.entries;
         ASSET_STATE.entryByRel = hydrated.entryByRel;
         ASSET_STATE.rawEntryByRel = hydrated.rawEntryByRel;
-        ASSET_STATE.relations = {};
-        ASSET_STATE.relationsPromise = null;
         // Optional sidecar: a missing or stale file leaves every asset
         // unowned instead of failing the page.
         fetch("data/assets/table_owners.json")
@@ -1233,9 +1235,8 @@
     return ASSET_STATE.loadPromise;
   }
 
-  // Material/texture/model relations ship as a sidecar the list, filters and
-  // search never read; fetch it on first detail or model-viewer use. A
-  // package without it (media only) leaves every asset unrelated.
+  // Assets and Updates can open a model first. Keep the same lazy sidecar
+  // across both views, including when the Assets list loads afterwards.
   function ensureAssetRelations() {
     if (!ASSET_STATE.relationsPromise) {
       ASSET_STATE.relationsPromise = fetch("data/assets/relations.json")
@@ -3366,9 +3367,7 @@
   }
 
   const MODEL_CACHE_LIMIT = 8;
-  const VIEWER_DEFAULTS = { rotationX: -0.35, rotationY: 0.75, zoom: 1, panX: 0, panY: 0 };
   const VIEWER_FOV_TAN = Math.tan((35 * Math.PI) / 360);
-  const VIEWER_DISTANCE = 4.2;
   const CANVAS_TRIANGLE_LIMIT = 60000;
 
   function rememberCached(cache, key, value) {
@@ -3486,6 +3485,11 @@
     wrap.hidden = objects.length < 2;
     if (wrap.hidden) return;
     $("#asset-objects-label").textContent = assetUiText("modelObjects", { count: objects.length });
+    fillModelObjectList(model, list, queueModelRender, true);
+  }
+
+  function fillModelObjectList(model, list, redraw, showLodChips) {
+    const objects = model.objects;
     const lods = model.lods || [];
     const sections = new Map();
     const lodChips = [];
@@ -3494,7 +3498,7 @@
       for (const [lod, section] of sections) section.classList.toggle("is-inactive", lod !== null && (model.lod === "best"
         ? !objects.some((object) => object.lod === lod && object.bestLod === lod) : lod !== model.lod));
     };
-    if (lods.length > 1) {
+    if (showLodChips && lods.length > 1) {
       const bar = document.createElement("div");
       bar.className = "asset-variant-list asset-lod-list";
       for (const lod of model.mixedLods ? ["best", ...lods] : lods) {
@@ -3505,7 +3509,7 @@
         chip.addEventListener("click", () => {
           model.lod = lod;
           syncLods();
-          queueModelRender();
+          redraw();
         });
         lodChips.push([lod, chip]);
         bar.append(chip);
@@ -3538,7 +3542,7 @@
       input.checked = object.visible !== false;
       input.addEventListener("change", () => {
         object.visible = input.checked;
-        queueModelRender();
+        redraw();
       });
       const name = document.createElement("span");
       name.textContent = object.name;
@@ -3553,6 +3557,7 @@
       sections.get(lod).lastChild.append(label);
     }
     syncLods();
+    return syncLods;
   }
 
   async function renderCollisionAssemblyPreview(assembly) {
@@ -3783,12 +3788,13 @@
     }
   }
 
-  function initModelViewer(canvas) {
-    const viewer = ASSET_STATE.viewer;
+  function initModelViewer(canvas, viewer = ASSET_STATE.viewer, redraw = queueModelRender) {
+    const camera = viewer.camera || viewer;
     if (viewer.bound) return;
     viewer.canvas = canvas;
     viewer.bound = true;
     viewer.gl = createModelGl(canvas);
+    if (viewer.gl) viewer.gl.redraw = redraw;
     if (!viewer.gl) viewer.ctx = canvas.getContext("2d");
 
     canvas.addEventListener("webglcontextlost", (ev) => {
@@ -3796,8 +3802,10 @@
       if (viewer.gl) viewer.gl.lost = true;
     });
     canvas.addEventListener("webglcontextrestored", () => {
+      if (viewer.disposed) return;
       viewer.gl = createModelGl(canvas);
-      queueModelRender();
+      if (viewer.gl) viewer.gl.redraw = redraw;
+      redraw();
     });
 
     canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
@@ -3819,15 +3827,15 @@
       viewer.lastY = ev.clientY;
       if (viewer.dragMode === "pan") {
         // One CSS pixel moves the model by the same distance on screen.
-        const distance = viewerCameraDistance(viewer.model, canvas.clientWidth / Math.max(1, canvas.clientHeight));
+        const distance = viewerCameraDistance(viewer.model, canvas.clientWidth / Math.max(1, canvas.clientHeight), camera);
         const worldPerPixel = (2 * VIEWER_FOV_TAN * distance) / Math.max(1, canvas.clientHeight);
-        viewer.panX += dx * worldPerPixel;
-        viewer.panY -= dy * worldPerPixel;
+        camera.panX += dx * worldPerPixel;
+        camera.panY -= dy * worldPerPixel;
       } else {
-        viewer.rotationY += dx * 0.01;
-        viewer.rotationX = clamp(viewer.rotationX + dy * 0.01, -Math.PI / 2, Math.PI / 2);
+        camera.rotationY += dx * 0.01;
+        camera.rotationX = clamp(camera.rotationX + dy * 0.01, -Math.PI / 2, Math.PI / 2);
       }
-      queueModelRender();
+      redraw();
     });
 
     const endDrag = () => {
@@ -3839,19 +3847,20 @@
 
     canvas.addEventListener("dblclick", () => {
       if (!viewer.model) return;
-      Object.assign(viewer, VIEWER_DEFAULTS);
-      queueModelRender();
+      Object.assign(camera, VIEWER_DEFAULTS);
+      redraw();
     });
 
     canvas.addEventListener("wheel", (ev) => {
       if (!viewer.model) return;
       ev.preventDefault();
-      viewer.zoom = clamp(viewer.zoom * Math.exp(-ev.deltaY * 0.0015), 0.2, 12);
-      queueModelRender();
+      camera.zoom = clamp(camera.zoom * Math.exp(-ev.deltaY * 0.0015), 0.2, 12);
+      redraw();
     }, { passive: false });
 
     if (typeof ResizeObserver === "function") {
-      new ResizeObserver(() => queueModelRender()).observe(canvas);
+      viewer.observer = new ResizeObserver(redraw);
+      viewer.observer.observe(canvas);
     }
   }
 
@@ -3864,6 +3873,161 @@
       viewer.renderQueued = false;
       renderModelCanvas();
     });
+  }
+
+  // A comparison owns a shared camera and never reuses mutable
+  // meshes, GL resources or selections from the Assets detail pane.
+  function createModelPreviewGroup() {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const camera = { ...VIEWER_DEFAULTS };
+    const options = { modelOnly: true, modelEmission: false, modelGameShading: true, modelColor: ASSET_STATE.modelColor };
+    const viewers = [];
+    let frameId = 0;
+    let fitSeparately = false;
+
+    function redraw() {
+      if (frameId || signal.aborted) return;
+      frameId = requestAnimationFrame(() => {
+        frameId = 0;
+        for (const viewer of viewers) {
+          if (!viewer.canvas.clientWidth || !viewer.canvas.clientHeight) continue;
+          renderModelCanvas(viewer);
+        }
+      });
+    }
+
+    function fit(separately) {
+      fitSeparately = separately;
+      const models = viewers.map((viewer) => viewer.model);
+      camera.frame = !separately && models.length > 1 ? modelFrame(
+        [0, 1, 2].map((axis) => Math.min(...models.map((model) => model.min[axis]))),
+        [0, 1, 2].map((axis) => Math.max(...models.map((model) => model.max[axis]))),
+      ) : null;
+      if (camera.frame) {
+        // Both the union box and the two displaced mesh spheres bound the pair.
+        const frame = camera.frame;
+        const radius = Math.max(...models.map(model => model.fitRadius / model.scale
+          + Math.hypot(...model.center.map((value, i) => value - frame.center[i]))));
+        frame.fitRadius = Math.min(frame.fitRadius, radius * frame.scale);
+      }
+      redraw();
+    }
+
+    function applyMaterialSource(viewer) {
+      const source = viewer.previous && !options.useCurrent ? viewer.previous : ASSET_STATE;
+      viewer.materialSource = source;
+      if (!viewer.objRel) return;
+      if (viewer.originalGroups) {
+        viewer.model.groups.forEach((group, i) => Object.assign(group, viewer.originalGroups[i]));
+      }
+      const rel = source === ASSET_STATE ? viewer.objRel : source.oldRel;
+      bindObjMaterials(viewer.model, source.relations?.[rel] || {}, source);
+    }
+
+    function useCurrentMaterials(enabled) {
+      options.useCurrent = enabled;
+      viewers.forEach(applyMaterialSource);
+      prepareMaterials();
+      redraw();
+    }
+
+    async function prepareMaterials() {
+      if (options.modelOnly || !viewers.some((viewer) => viewer.gl)) return;
+      if (viewers.some(viewer => !viewer.previous || options.useCurrent)) await ensureAssetRelations();
+      if (signal.aborted || options.modelOnly) return;
+      viewers.forEach(applyMaterialSource);
+      redraw();
+    }
+
+    function mountControls(host, preferences, deleted) {
+      Object.assign(options, { modelOnly: deleted }, preferences);
+      const controls = $("#asset-preview-bg-controls").cloneNode(true);
+      controls.querySelector("#asset-image-rgb-label").remove();
+      const sync = bindPreviewControls(controls, options, (key) => {
+        if (key !== "previewBackground") preferences[key] = options[key];
+        if (key === "modelOnly") prepareMaterials();
+        redraw();
+      });
+      controls.removeAttribute("id");
+      for (const node of controls.querySelectorAll("[id]")) node.id = `updates-${node.id}`;
+      for (const label of controls.querySelectorAll("label[for]")) label.htmlFor = `updates-${label.htmlFor}`;
+      controls.hidden = false;
+      sync();
+      host.replaceChildren(controls);
+      window.addEventListener("webui:view-changed", () => {
+        sync();
+        redraw();
+      }, { signal });
+    }
+
+    async function load(canvas, href, materialRel, expectedSize, parts, previous = null) {
+      const res = await fetch(href, { signal });
+      if (!res.ok) throw new Error(`Model HTTP ${res.status}`);
+      const bytes = await res.arrayBuffer();
+      const sizeMismatch = Number.isSafeInteger(expectedSize) && expectedSize !== bytes.byteLength;
+      if (sizeMismatch || (previous?.sha256 && await modelSha256(bytes) !== previous.sha256)) {
+        const error = new RangeError(sizeMismatch
+          ? `Model size mismatch: expected ${expectedSize}, received ${bytes.byteLength}`
+          : "Model SHA256 mismatch with the previous export");
+        error.code = sizeMismatch ? "MODEL_SIZE_MISMATCH" : "MODEL_HASH_MISMATCH";
+        throw error;
+      }
+      const obj = /\.obj$/i.test(href);
+      const fbx = obj ? null : await parseFbxAsset(bytes);
+      if (fbx?.geometryError) throw new Error(fbx.geometryError);
+      const model = obj ? parseObj(new TextDecoder().decode(bytes)) : fbx.model;
+      if (signal.aborted || !model?.triangleCount) return null;
+      const viewer = { camera, options, model, defaultLod: model.lod, objRel: obj ? materialRel : "",
+        previous: previous?.relations ? previous : null };
+      if (previous && obj) {
+        viewer.originalGroups = model.groups.map(({ material, blend, textureRel }) => ({ material, blend, textureRel }));
+      }
+      if (previous) {
+        previous.signal = signal;
+        applyMaterialSource(viewer);
+      }
+      initModelViewer(canvas, viewer, redraw);
+      if (!viewer.gl && !viewer.ctx) throw new Error("No canvas context");
+      viewers.push(viewer);
+      fit(fitSeparately);
+      prepareMaterials();
+      if (parts && model.objects?.length > 1) {
+        parts.hidden = false;
+        parts.querySelector("summary").textContent = assetUiText("modelObjects", { count: model.objects.length });
+        viewer.syncLods = fillModelObjectList(model, parts.querySelector(".asset-object-list"), redraw, false);
+      }
+      const hasOldAppearance = viewer.previous && viewer.gl && model.groups.some(group => {
+        const key = (group.material || "").toLowerCase();
+        return materialBaseTextureIndex(viewer.previous).get(key) || materialBlendIndex(viewer.previous).get(key)?.tint;
+      });
+      return { vertices: model.sourceVertexCount ?? model.vertexCount, faces: model.faceCount,
+        lod: model.lod, lods: model.lods || [], hasOldAppearance: Boolean(hasOldAppearance) };
+    }
+
+    function selectLod(level) {
+      for (const viewer of viewers) {
+        viewer.model.lod = level ?? viewer.defaultLod;
+        viewer.syncLods?.();
+      }
+      redraw();
+    }
+
+    function dispose() {
+      controller.abort();
+      cancelAnimationFrame(frameId);
+      for (const viewer of viewers) {
+        viewer.disposed = true;
+        viewer.observer?.disconnect();
+        if (viewer.gl) {
+          viewer.gl.lost = true;
+          viewer.gl.context.getExtension("WEBGL_lose_context")?.loseContext();
+        }
+      }
+      viewers.length = 0;
+    }
+
+    return { load, fit, mountControls, selectLod, useCurrentMaterials, dispose, signal };
   }
 
   function resizeModelCanvas(canvas) {
@@ -3880,8 +4044,7 @@
   }
 
   // Orbit rotation R = Rx * Ry, column-major: columns are the model X, Y, Z axes in view space.
-  function viewerRotation() {
-    const viewer = ASSET_STATE.viewer;
+  function viewerRotation(viewer = ASSET_STATE.viewer) {
     const cx = Math.cos(viewer.rotationX);
     const sx = Math.sin(viewer.rotationX);
     const cy = Math.cos(viewer.rotationY);
@@ -3893,20 +4056,20 @@
     ];
   }
 
-  function viewerCameraDistance(model, aspect = 1) {
-    // The normalized AABB fits a cube, whose diagonal can exceed the camera's
-    // field of view after orbiting. Fit its enclosing sphere to the smaller
-    // viewport dimension; keep the user's zoom relative to that default fit.
+  function viewerCameraDistance(model, aspect = 1, viewer = ASSET_STATE.viewer) {
+    model = viewer.frame || model;
+    // Orbit about the center of the fitted sphere so rotating cannot clip
+    // the initial selection or cause the camera to pump in and out.
     const radius = Number.isFinite(model.fitRadius) && model.fitRadius > 0 ? model.fitRadius : Math.sqrt(3);
     const halfAngle = Math.atan(VIEWER_FOV_TAN * Math.min(1, Math.max(0.01, aspect)));
     const fitted = radius * 1.08 / Math.sin(halfAngle);
-    return Math.max(VIEWER_DISTANCE, fitted) / ASSET_STATE.viewer.zoom;
+    return fitted / viewer.zoom;
   }
 
   // Column-major model-view matrix: pan * orbit * fit-to-unit-cube.
-  function viewerModelViewMatrix(model, aspect = 1) {
-    const viewer = ASSET_STATE.viewer;
-    const r = viewerRotation();
+  function viewerModelViewMatrix(model, aspect = 1, viewer = ASSET_STATE.viewer) {
+    model = viewer.frame || model;
+    const r = viewerRotation(viewer);
     const s = model.scale;
     const [mx, my, mz] = model.center;
     const m = new Float32Array(16);
@@ -3920,7 +4083,7 @@
     }
     m[12] += viewer.panX;
     m[13] += viewer.panY;
-    m[14] -= viewerCameraDistance(model, aspect);
+    m[14] -= viewerCameraDistance(model, aspect, viewer);
     m[15] = 1;
     return m;
   }
@@ -3938,16 +4101,17 @@
     return p;
   }
 
-  function renderModelCanvas() {
-    const { canvas, gl, model } = ASSET_STATE.viewer;
+  function renderModelCanvas(viewer = ASSET_STATE.viewer) {
+    const { canvas, gl, model } = viewer;
     if (!canvas || !model || canvas.hidden) return;
     const size = resizeModelCanvas(canvas);
-    renderModelAxes(size.dpr);
+    renderModelAxes(canvas.nextElementSibling, viewer.camera, size.dpr);
     if (gl) {
-      if (!gl.lost) renderModelGl(gl, model, size);
+      gl.materialSource = viewer.materialSource;
+      if (!gl.lost) renderModelGl(gl, model, size, viewer.camera, viewer.options);
       return;
     }
-    renderModelCanvas2d(model, size);
+    renderModelCanvas2d(model, size, viewer);
   }
 
   const MODEL_AXES = [
@@ -3957,9 +4121,8 @@
   ];
 
   // Corner gizmo: the model's file axes (as stored in the OBJ/FBX) under the current orbit.
-  function renderModelAxes(dpr = window.devicePixelRatio || 1) {
-    const canvas = $("#asset-model-axes");
-    if (!canvas) return;
+  function renderModelAxes(canvas, camera, dpr) {
+    if (!canvas?.classList.contains("asset-model-axes")) return;
     const cssSize = canvas.clientWidth || 88;
     const pixels = Math.round(cssSize * dpr);
     if (canvas.width !== pixels || canvas.height !== pixels) {
@@ -3969,7 +4132,7 @@
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssSize, cssSize);
-    const r = viewerRotation();
+    const r = viewerRotation(camera);
     const half = cssSize / 2;
     const length = half - 14;
     const ink = previewBackgroundLuminance() > 0.55 ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)";
@@ -4016,19 +4179,70 @@
     in vec3 aPosition;
     in vec3 aNormal;
     in vec2 aUv;
+    in vec2 aUv1;
+    in vec3 aTangent;
     uniform mat4 uModelView;
     uniform mat4 uProjection;
     out vec3 vNormal;
     out vec3 vObjNormal;
+    out vec3 vTangent;
+    out vec2 vUv1;
     out vec3 vView;
     out vec2 vUv;
     void main() {
       vec4 viewPos = uModelView * vec4(aPosition, 1.0);
       vNormal = mat3(uModelView) * aNormal;
       vObjNormal = aNormal;
+      vTangent = mat3(uModelView) * aTangent;
+      vUv1 = aUv1;
       vView = viewPos.xyz;
       vUv = aUv;
       gl_Position = uProjection * viewPos;
+    }
+  `;
+
+  // Shared with the WebGL1 fallback. Keep the original samples intact for
+  // emission masks and alpha testing, even when a layer changes the lighting.
+  const MODEL_HGRP_INPUTS = `
+    uniform sampler2D uNormalTexture;
+    uniform float uHasNormal;
+    uniform vec4 uNormalSt;
+    uniform vec4 uEmissionSt;
+    uniform vec4 uUvSets; // base, normal/MRO, emission, detail
+    uniform vec3 uRimColor;
+    uniform vec3 uRimParams; // bias, power, vertex normal weight
+    uniform vec4 uPbrA; // metallic, smoothness, roughMin, roughMax
+    uniform vec4 uPbrB; // aoStrength, normalScale, brighterScale, tintCover
+    uniform vec2 uPbrC; // baseTextureMapCount, hdrPass
+    uniform vec3 uEmissiveCfg; // mode (0 legacy, 1 map, 2 mask, 3 no map), maskChannel, albedoAffect
+    uniform mat3 uEmissionGBA;
+
+    vec3 sceneryMro(float baseAlpha, vec4 mask, vec4 normalMap) {
+      if (uPbrC.x < 0.5) {
+        return uHasMask > 0.5 ? mask.rgb : vec3(uPbrA.x, 0.55, 1.0);
+      }
+      // Packed NRO uses RG for normals and BA for roughness and occlusion.
+      float metal = uPbrC.x < 1.5 ? baseAlpha : uPbrA.x;
+      return vec3(metal, uHasNormal > 0.5 ? normalMap.ba : vec2(0.55, 1.0));
+    }
+    vec3 hgrpEmission(vec3 albedo, float baseAlpha, vec4 mask, vec4 normalMap, vec4 glow, float facing) {
+      vec3 radiance;
+      if (uEmissiveCfg.x > 2.5) {
+        float edge = 1.0 - pow(clamp(abs(facing) + uRimParams.x, 0.0, 1.0), max(uRimParams.y, 1e-4));
+        radiance = uEmission + uRimColor * edge;
+      } else if (uEmissiveCfg.x > 1.5) {
+        float ch = uEmissiveCfg.y;
+        float value = baseAlpha;
+        if (uPbrC.x > 0.5 && ch > 1.5) {
+          value = uHasNormal > 0.5 ? (ch < 2.5 ? normalMap.b : normalMap.a) : 0.0;
+        } else if (ch > 2.5) {
+          value = uHasMask > 0.5 ? mask.a : 0.0;
+        }
+        radiance = uEmission * clamp((value - 0.05) / 0.9, 0.0, 1.0);
+      } else {
+        radiance = uEmission * glow.r + uEmissionGBA * glow.gba;
+      }
+      return radiance * mix(albedo, vec3(1.0), uEmissiveCfg.z);
     }
   `;
 
@@ -4036,6 +4250,9 @@
     precision highp float;
     in vec3 vNormal;
     in vec3 vObjNormal;
+    in vec3 vTangent;
+    in vec2 vUv1;
+    uniform vec3 uScatter;
     in vec3 vView;
     in vec2 vUv;
     uniform vec3 uColor;
@@ -4049,7 +4266,6 @@
     uniform vec3 uEmission;
     uniform sampler2D uEmissionTexture;
     uniform float uHasEmissionTexture;
-    uniform vec3 uEmissiveCfg; // x: hgrp mode (0 legacy/npr, 1 hgrp map, 2 hgrp mask), y: maskChannel, z: albedoAffect
     uniform float uAlphaClip;
     uniform float uEffect;
     uniform float uPremultiply;
@@ -4063,11 +4279,7 @@
     uniform float uHasRamp;
     uniform sampler2D uMaskTexture;
     uniform float uHasMask;
-    uniform sampler2D uNormalTexture;
-    uniform float uHasNormal;
-    uniform vec4 uPbrA; // x: metallic, y: smoothness, z: roughMin, w: roughMax
-    uniform vec4 uPbrB; // x: aoStrength, y: normalScale, z: brighterScale, w: tintCover
-    uniform vec2 uPbrC; // x: baseTextureMapCount, y: hdrPass (1 = output linear HDR, 0 = tonemap + sRGB)
+    ${MODEL_HGRP_INPUTS}
     uniform sampler2D uLayerBaseTex;
     uniform sampler2D uLayerBumpTex;
     uniform sampler2D uLayerMaskTex;
@@ -4075,6 +4287,11 @@
     uniform vec4 uLayerSt;
     uniform vec3 uLayerTop; // x: bumpedWeight, y: threshold, z: smoothness
     uniform vec4 uLayerTint; // rgb: sRGB tint, w: brighterScale
+    uniform sampler2D uDetailTexture;
+    uniform vec4 uDetailSt;
+    uniform vec4 uDetailParams; // mode, mask source, normal strength, PBR strength
+    uniform vec4 uDetailOverlay;
+    uniform float uDetailBrightness; // negative when no detail map is bound
     uniform vec4 uVfxCfg; // x: unlitVfx, y: mainRedAlpha, z: maskMode (0 none, 1 rgba, 2 redAlpha), w: maskClamp
     out vec4 outColor;
 
@@ -4138,25 +4355,35 @@
       float keyRefl = pow(max(dot(dir, normalize(vec3(0.45, 0.62, 0.64))), 0.0), mix(28.0, 3.0, rough));
       return base + vec3(0.95, 0.90, 0.82) * keyRefl * mix(0.65, 0.08, rough);
     }
-    vec3 perturbViewNormal(vec3 n, vec3 viewPos, vec2 uv, vec4 nmTex, bool packedRaG, float scale) {
+    vec3 tangentNormal(vec2 rg, float scale) {
+      vec2 nm = rg * 2.0 - 1.0;
+      nm = mix(nm, vec2(0.0), step(abs(nm), vec2(0.012)));
+      return vec3(nm * scale, sqrt(max(1e-10, 1.0 - dot(nm, nm))));
+    }
+    vec3 perturbViewNormal(vec3 n, vec3 viewPos, vec2 uv, vec3 tn) {
       vec3 dp1 = dFdx(viewPos);
       vec3 dp2 = dFdy(viewPos);
       vec2 du1 = dFdx(uv);
       vec2 du2 = dFdy(uv);
-      vec3 tRaw = dp1 * du2.y - dp2 * du1.y;
-      vec3 bRaw = dp2 * du1.x - dp1 * du2.x;
-      float tbLen = max(length(tRaw), length(bRaw));
-      if (tbLen <= 1e-7) return n;
-      vec3 tNorm = normalize(tRaw);
-      vec3 bNorm = normalize(bRaw);
-      vec2 nm = (packedRaG && nmTex.a < 0.996) ? vec2(nmTex.r * nmTex.a, nmTex.g) : nmTex.rg;
-      nm = nm * 2.0 - 1.0;
-      nm = mix(nm, vec2(0.0), step(abs(nm), vec2(0.012)));
-      float nz = max(1e-5, sqrt(max(0.0, 1.0 - clamp(dot(nm, nm), 0.0, 1.0))));
-      nm *= scale;
-      return normalize(tNorm * nm.x + bNorm * nm.y + n * nz);
+      // Normalization cancels the magnitude of the inverse UV determinant,
+      // but mirrored islands still need its sign (Battle Sim cotangent frame).
+      float orientation = sign(du1.x * du2.y - du1.y * du2.x);
+      vec3 t = (dp1 * du2.y - dp2 * du1.y) * orientation;
+      vec3 b = (dp2 * du1.x - dp1 * du2.x) * orientation;
+      if (min(dot(t,t), dot(b,b)) <= 1e-18) return n;
+      // These FBXs store XYZ tangents without handedness. Use the UV
+      // derivative only to orient the authored frame and handle mirroring.
+      vec3 projected = vTangent - n * dot(vTangent, n);
+      if (dot(projected, projected) > 1e-8 * dot(vTangent, vTangent)) {
+        vec3 authoredT = normalize(projected);
+        vec3 authoredB = cross(n, authoredT);
+        if (dot(authoredT, t) < 0.0) authoredT = -authoredT;
+        if (dot(authoredB, b) < 0.0) authoredB = -authoredB;
+        return normalize(authoredT * tn.x + authoredB * tn.y + n * tn.z);
+      }
+      return normalize(normalize(t) * tn.x + normalize(b) * tn.y + n * tn.z);
     }
-    vec3 gameShade(vec3 albedo, vec3 n, vec3 v, vec2 uv, vec4 mask) {
+    vec3 gameShade(vec3 albedo, vec3 n, vec3 v, vec4 mask, vec4 detail, float detailWeight) {
       vec3 l = normalize(vec3(0.45, 0.62, 0.64));
       vec3 fillDir = normalize(vec3(-0.62, 0.18, 0.44));
       vec3 h = normalize(l + v);
@@ -4211,21 +4438,14 @@
       }
 
       // HGRP scenery / prop / foliage PBR:
-      float cnt = uPbrC.x;
-      float metal = uPbrA.x;
-      float roughTex = 0.55;
-      float ao = 1.0;
-      if (uHasMask > 0.5) {
-        if (cnt < 0.5) {
-          metal = mask.r;
-          roughTex = mask.g;
-          ao = mix(1.0, mask.b, uPbrB.x);
-        } else {
-          roughTex = mask.b;
-          ao = mix(1.0, mask.g, uPbrB.x);
-        }
+      float metal = mask.r;
+      float ao = mix(1.0, mask.b, uPbrB.x);
+      float rough = clamp(mix(uPbrA.z, uPbrA.w, mask.g), 0.045, 1.0);
+      if (detailWeight > 0.0) {
+        float strength = detailWeight * uDetailParams.w;
+        rough = clamp(mix(rough, mix(detail.a, detail.b, uDetailParams.x), strength), 0.045, 1.0);
+        ao *= mix(1.0, detail.a, strength * uDetailParams.x);
       }
-      float rough = clamp(mix(uPbrA.z, uPbrA.w, roughTex), 0.045, 1.0);
       vec3 diffuseColor = albedo * (1.0 - metal);
       vec3 f0 = mix(vec3(0.04), albedo, metal);
       vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
@@ -4235,6 +4455,8 @@
       vec3 fillLight = (diffuseColor / 3.14159265) * fillNl * vec3(0.48, 0.56, 0.68) * ao;
       vec3 hemi = mix(vec3(0.22, 0.21, 0.20), vec3(0.48, 0.54, 0.64), n.y * 0.5 + 0.5);
       vec3 ambient = diffuseColor * hemi * multiBounceAo(ao, diffuseColor);
+      // Preview the material's indirect scatter tint under studio light.
+      ambient += diffuseColor * hemi * ao * uScatter;
       float specOcc = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
       vec3 envSpec = studioSky(reflect(-v, n), rough) * envBrdf(f0, rough, nv) * specOcc;
       return direct + fillLight + ambient + envSpec;
@@ -4244,13 +4466,15 @@
       vec3 geomN = normalize(vNormal);
       if (!gl_FrontFacing) geomN = -geomN;
       vec3 v = normalize(-vView);
-      vec2 uv = vUv * uUvTransform.xy + uUvTransform.zw;
+      vec2 uv = mix(vUv, vUv1, uUvSets.x) * uUvTransform.xy + uUvTransform.zw;
       if (uInspection > 0.5) uv = mix(uv, clamp(abs(uv), 0.0, 1.0), uMirrorOnce);
 
       vec4 texel = uHasTexture > 0.5 ? texture(uTexture, uv) : vec4(1.0);
-      vec4 nmTex = uHasNormal > 0.5 ? texture(uNormalTexture, uv) : vec4(0.5, 0.5, 1.0, 1.0);
-      vec4 maskTex = uHasMask > 0.5 ? texture(uMaskTexture, uv) : vec4(0.0, 0.35, 1.0, 0.4);
-      vec4 emTex = uHasEmissionTexture > 0.5 ? texture(uEmissionTexture, vUv) : vec4(1.0);
+      vec2 pbrUv = mix(vUv, vUv1, uUvSets.y) * uNormalSt.xy + uNormalSt.zw;
+      vec4 nmTex = uHasNormal > 0.5 ? texture(uNormalTexture, pbrUv) : vec4(0.5, 0.5, 1.0, 1.0);
+      vec4 maskTex = uHasMask > 0.5 ? texture(uMaskTexture, pbrUv) : vec4(0.0, 0.35, 1.0, 0.4);
+      vec2 emUv = mix(vUv, vUv1, uUvSets.z) * uEmissionSt.xy + uEmissionSt.zw;
+      vec4 emTex = uHasEmissionTexture > 0.5 ? texture(uEmissionTexture, emUv) : vec4(1.0);
 
       if (uHasTexture > 0.5 && uInspection > 0.5) {
         vec3 inspected = texel.rgb;
@@ -4262,10 +4486,27 @@
         return;
       }
 
+      // Model previews are close-ups with a normalized camera. Use the
+      // near detail weight rather than game-world distance thresholds.
+      vec4 detail = vec4(0.5, 0.5, 1.0, 1.0);
+      float detailWeight = 0.0;
+      if (uDetailBrightness >= 0.0) {
+        detail = texture(uDetailTexture, mix(vUv, vUv1, uUvSets.w) * uDetailSt.xy + uDetailSt.zw);
+        float source = uDetailParams.y;
+        detailWeight = source < 0.5 ? 1.0 : source < 1.5 ? detail.a : source < 2.5 ? texel.a
+          : uHasNormal < 0.5 ? 0.0 : source < 3.5 ? nmTex.b : nmTex.a;
+      }
       vec3 n = geomN;
       if (uHasTexture > 0.5 && uShading > 0.5 && uHasNormal > 0.5 && uEffect < 0.5) {
         bool packedRaG = (uShading < 1.5) || (uPbrC.x < 0.5);
-        n = perturbViewNormal(geomN, vView, uv, nmTex, packedRaG, uPbrB.y);
+        vec3 tn = tangentNormal(packedRaG ? vec2(nmTex.r * nmTex.a, nmTex.g) : nmTex.rg, uPbrB.y);
+        if (detailWeight > 0.0 && uDetailParams.z > 0.0) {
+          // Reorient the detail normal onto the base tangent-space normal.
+          vec3 b = tn + vec3(0.0, 0.0, 1.0);
+          vec3 d = tangentNormal(detail.rg, -detailWeight * uDetailParams.z);
+          tn = b * (dot(b, d) / b.z) - d;
+        }
+        n = perturbViewNormal(geomN, vView, pbrUv, tn);
       }
 
       float layCover = 0.0;
@@ -4301,7 +4542,7 @@
           layCover = cv;
         }
         if (layCover > 1e-3) {
-          vec3 layN = perturbViewNormal(geomN, vView, lUv, layBump, false, uLayerCfg.w);
+          vec3 layN = perturbViewNormal(geomN, vView, lUv, tangentNormal(layBump.rg, uLayerCfg.w));
           n = normalize(mix(n, layN, layCover));
         }
       }
@@ -4353,21 +4594,23 @@
             ) * texel.r;
           }
           vec4 effMask = maskTex;
+          if (uShading > 1.5) effMask.rgb = sceneryMro(texel.a, maskTex, nmTex);
+          if (detailWeight > 0.0 && uDetailParams.x < 1.0) {
+            vec3 overlay = srgbToLinear(uDetailOverlay.rgb);
+            vec3 tinted = mix(clamp(albedo * overlay * uDetailBrightness, 0.0, 1.0), overlay, uDetailOverlay.a);
+            albedo = mix(albedo, tinted, detailWeight * (1.0 - uDetailParams.x) * (1.0 - detail.b));
+          }
           if (layCover > 1e-3) {
             vec3 layAlb = srgbToLinear(layBase.rgb) * srgbToLinear(uLayerTint.rgb) * uLayerTint.w;
             albedo = mix(albedo, clamp(layAlb, 0.0, 2.0), layCover);
             // Layer bump map packs roughness in B and AO in A (HGRP Lit _Layer1BumpMap)
-            if (uPbrC.x < 0.5) {
-              effMask = vec4(mix(maskTex.r, 0.0, layCover), mix(maskTex.g, layBump.b, layCover), mix(maskTex.b, layBump.a, layCover), maskTex.a);
-            } else {
-              effMask = vec4(maskTex.r, mix(maskTex.g, layBump.a, layCover), mix(maskTex.b, layBump.b, layCover), maskTex.a);
-            }
+            effMask.rgb = mix(effMask.rgb, vec3(0.0, layBump.ba), layCover);
           }
           albedoForEmissive = albedo;
           color = uEffect > 0.5
             ? albedo
             : uShading > 0.5
-            ? gameShade(albedo, n, v, uv, effMask)
+            ? gameShade(albedo, n, v, effMask, detail, detailWeight * (1.0 - layCover))
             : albedo * (0.48 + key * 0.55 + fill * 0.16) + vec3(0.05) * rim;
         } else {
           vec4 srgbTex = texel * uTint;
@@ -4388,19 +4631,13 @@
       }
 
       vec3 emission = uEmission;
+      if (uEmissiveCfg.x > 0.5) {
+        float facing = dot(mix(n, geomN, uRimParams.z), v);
+        emission = hgrpEmission(albedoForEmissive, texel.a, maskTex, nmTex, vec4(srgbToLinear(emTex.rgb), emTex.a), facing);
+      } else if (uHasEmissionTexture > 0.5) {
+        emission *= linearPipe ? srgbToLinear(emTex.rgb) : emTex.rgb;
+      }
       if (dot(emission, emission) > 0.0) {
-        if (uEmissiveCfg.x > 1.5) {
-          // HGRP _EMISSIVE_MASK: channel 1 = base.a, 2 = mask.a, 3 = base.r
-          float ch = uEmissiveCfg.y;
-          float mVal = ch < 1.5 ? texel.a : (ch < 2.5 ? maskTex.a : texel.r);
-          emission *= mVal * mix(vec3(1.0), albedoForEmissive, uEmissiveCfg.z);
-        } else if (uEmissiveCfg.x > 0.5) {
-          // HGRP _EMISSIVE_MAP: R channel * albedoAffect * _EmissiveColor
-          float mVal = uHasEmissionTexture > 0.5 ? emTex.r : 1.0;
-          emission *= mVal * mix(vec3(1.0), albedoForEmissive, uEmissiveCfg.z);
-        } else if (uHasEmissionTexture > 0.5) {
-          emission *= linearPipe ? srgbToLinear(emTex.rgb) : emTex.rgb;
-        }
         if (!linearPipe) {
           color = toSrgb(acesModified(srgbToLinear(color) + emission));
         } else {
@@ -4531,16 +4768,19 @@
     attribute vec3 aPosition;
     attribute vec3 aNormal;
     attribute vec2 aUv;
+    attribute vec2 aUv1;
     uniform mat4 uModelView;
     uniform mat4 uProjection;
     varying vec3 vNormal;
     varying vec3 vView;
     varying vec2 vUv;
+    varying vec2 vUv1;
     void main() {
       vec4 viewPos = uModelView * vec4(aPosition, 1.0);
       vNormal = mat3(uModelView) * aNormal;
       vView = viewPos.xyz;
       vUv = aUv;
+      vUv1 = aUv1;
       gl_Position = uProjection * viewPos;
     }
   `;
@@ -4550,6 +4790,7 @@
     varying vec3 vNormal;
     varying vec3 vView;
     varying vec2 vUv;
+    varying vec2 vUv1;
     uniform vec3 uColor;
     uniform sampler2D uTexture;
     uniform float uHasTexture;
@@ -4573,6 +4814,7 @@
     uniform float uHasRamp;
     uniform sampler2D uMaskTexture;
     uniform float uHasMask;
+    ${MODEL_HGRP_INPUTS}
     float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
     float ggx(float nh, float nv, float rough) {
       float a = max(rough * rough, 1.0 / 128.0);
@@ -4580,13 +4822,12 @@
       float d = nh * nh * (a2 - 1.0) + 1.0;
       return clamp(a2 / (d * d) * 0.5 / (nv * 2.0 + a + 1e-4), 0.0, 20.0);
     }
-    vec3 gameShade(vec3 albedo, vec3 n, vec3 v, vec2 uv) {
+    vec3 gameShade(vec3 albedo, vec3 n, vec3 v, vec4 mask) {
       vec3 l = normalize(vec3(0.45, 0.6, 0.65));
       vec3 h = normalize(l + v);
       float nl = dot(n, l);
       float nv = max(dot(n, v), 1e-3);
       float nh = max(dot(n, h), 0.0);
-      vec4 mask = uHasMask > 0.5 ? texture2D(uMaskTexture, uv) : vec4(0.0, 0.25, 1.0, 0.4);
       if (uShading < 1.5) {
         vec4 ramp = uHasRamp > 0.5
           ? texture2D(uRampTexture, vec2(clamp(nl * 0.5 + 0.5, 0.02, 0.98), 0.5))
@@ -4603,9 +4844,9 @@
         float rim = smoothstep(0.75, 1.0, 1.0 - nv) * 0.12;
         return diffuse + spec * 0.25 + albedo * rim;
       }
-      float metal = uHasMask > 0.5 ? mask.r : 0.0;
-      float rough = uHasMask > 0.5 ? mask.g : 0.6;
-      float ao = uHasMask > 0.5 ? mask.b : 1.0;
+      float metal = mask.r;
+      float rough = clamp(mix(uPbrA.z, uPbrA.w, mask.g), 0.045, 1.0);
+      float ao = mix(1.0, mask.b, uPbrB.x);
       vec3 f0 = mix(vec3(0.04), albedo, metal);
       vec3 sun = (albedo * (1.0 - metal) * 0.75 + f0 * ggx(nh, nv, rough)) * max(nl, 0.0);
       vec3 ambient = mix(vec3(0.30, 0.29, 0.28), vec3(0.50, 0.53, 0.58), n.y * 0.5 + 0.5) * albedo * ao;
@@ -4621,8 +4862,9 @@
       float spec = pow(max(dot(n, normalize(normalize(vec3(0.45, 0.6, 0.65)) + v)), 0.0), 32.0);
       vec3 color;
       float alpha = uTint.a;
+      vec3 emission = uEmission;
       if (uHasTexture > 0.5) {
-        vec2 uv = vUv * uUvTransform.xy + uUvTransform.zw;
+        vec2 uv = mix(vUv, vUv1, uUvSets.x) * uUvTransform.xy + uUvTransform.zw;
         if (uInspection > 0.5) uv = mix(uv, clamp(abs(uv), 0.0, 1.0), uMirrorOnce);
         vec4 texel = texture2D(uTexture, uv);
         if (uInspection > 0.5) {
@@ -4633,6 +4875,15 @@
           else if (uChannel > 3.5) inspected = vec3(texel.a);
           gl_FragColor = vec4(inspected, 1.0); return;
         }
+        vec2 pbrUv = mix(vUv, vUv1, uUvSets.y) * uNormalSt.xy + uNormalSt.zw;
+        vec4 mask = uHasMask > 0.5 ? texture2D(uMaskTexture, pbrUv) : vec4(0.0, 0.25, 1.0, 0.4);
+        vec4 nmTex = uHasNormal > 0.5 ? texture2D(uNormalTexture, pbrUv) : vec4(0.0);
+        if (uEmissiveCfg.x > 0.5) {
+          vec2 emUv = mix(vUv, vUv1, uUvSets.z) * uEmissionSt.xy + uEmissionSt.zw;
+          vec4 glow = uHasEmissionTexture > 0.5 ? texture2D(uEmissionTexture, emUv) : vec4(0.0);
+          emission = hgrpEmission(texel.rgb * uTint.rgb, texel.a, mask, nmTex, glow, dot(n,v));
+        }
+        if (uShading > 1.5) mask.rgb = sceneryMro(texel.a, mask, nmTex);
         texel *= uTint;
         if (uAvatar > 0.5) {
           texel.rgb = mix(mix(uAvatarTint, uAvatarBase, texel.g), uAvatarAdd, texel.b) * texel.r;
@@ -4641,15 +4892,14 @@
         if (alpha < uAlphaClip) discard;
         color = uEffect > 0.5
           ? texel.rgb
-          : uShading > 0.5 ? gameShade(texel.rgb, n, v, uv)
+          : uShading > 0.5 ? gameShade(texel.rgb, n, v, mask)
           : texel.rgb * (0.55 + key * 0.4 + fill * 0.12) + vec3(0.08) * rim;
       } else {
         color = uEffect > 0.5
           ? uColor * uTint.rgb
           : uColor * uTint.rgb * (0.24 + key * 0.62 + fill * 0.22) + vec3(0.32) * rim + vec3(0.18) * spec;
       }
-      vec3 emission = uEmission;
-      if (uHasEmissionTexture > 0.5) emission *= texture2D(uEmissionTexture, vUv).rgb;
+      if (uHasEmissionTexture > 0.5 && uEmissiveCfg.x < 0.5) emission *= texture2D(uEmissionTexture, vUv).rgb;
       color += emission;
       if (uPremultiply > 0.5) color *= alpha;
       gl_FragColor = vec4(color, alpha);
@@ -4825,6 +5075,12 @@
         aPosition: gl.getAttribLocation(program, "aPosition"),
         aNormal: gl.getAttribLocation(program, "aNormal"),
         aUv: gl.getAttribLocation(program, "aUv"),
+        aUv1: gl.getAttribLocation(program, "aUv1"),
+        aTangent: gl.getAttribLocation(program, "aTangent"),
+        uUvSets: gl.getUniformLocation(program, "uUvSets"),
+        uRimColor: gl.getUniformLocation(program, "uRimColor"),
+        uRimParams: gl.getUniformLocation(program, "uRimParams"),
+        uScatter: gl.getUniformLocation(program, "uScatter"),
         uModelView: gl.getUniformLocation(program, "uModelView"),
         uProjection: gl.getUniformLocation(program, "uProjection"),
         uColor: gl.getUniformLocation(program, "uColor"),
@@ -4838,24 +5094,32 @@
         uEmission: gl.getUniformLocation(program, "uEmission"),
         uEmissionTexture: gl.getUniformLocation(program, "uEmissionTexture"),
         uHasEmissionTexture: gl.getUniformLocation(program, "uHasEmissionTexture"),
-        uEmissiveCfg: isWebGl2 ? gl.getUniformLocation(program, "uEmissiveCfg") : null,
+        uEmissiveCfg: gl.getUniformLocation(program, "uEmissiveCfg"),
+        uEmissionGBA: gl.getUniformLocation(program, "uEmissionGBA"),
         uAlphaClip: gl.getUniformLocation(program, "uAlphaClip"),
         uEffect: gl.getUniformLocation(program, "uEffect"),
         uPremultiply: gl.getUniformLocation(program, "uPremultiply"),
         uInspection: gl.getUniformLocation(program, "uInspection"),
         uChannel: gl.getUniformLocation(program, "uChannel"),
         uUvTransform: gl.getUniformLocation(program, "uUvTransform"),
+        uNormalSt: gl.getUniformLocation(program, "uNormalSt"),
+        uEmissionSt: gl.getUniformLocation(program, "uEmissionSt"),
+        uDetailTexture: gl.getUniformLocation(program, "uDetailTexture"),
+        uDetailSt: gl.getUniformLocation(program, "uDetailSt"),
+        uDetailParams: gl.getUniformLocation(program, "uDetailParams"),
+        uDetailOverlay: gl.getUniformLocation(program, "uDetailOverlay"),
+        uDetailBrightness: gl.getUniformLocation(program, "uDetailBrightness"),
         uMirrorOnce: gl.getUniformLocation(program, "uMirrorOnce"),
         uShading: gl.getUniformLocation(program, "uShading"),
         uRampTexture: gl.getUniformLocation(program, "uRampTexture"),
         uHasRamp: gl.getUniformLocation(program, "uHasRamp"),
         uMaskTexture: gl.getUniformLocation(program, "uMaskTexture"),
         uHasMask: gl.getUniformLocation(program, "uHasMask"),
-        uNormalTexture: isWebGl2 ? gl.getUniformLocation(program, "uNormalTexture") : null,
-        uHasNormal: isWebGl2 ? gl.getUniformLocation(program, "uHasNormal") : null,
-        uPbrA: isWebGl2 ? gl.getUniformLocation(program, "uPbrA") : null,
-        uPbrB: isWebGl2 ? gl.getUniformLocation(program, "uPbrB") : null,
-        uPbrC: isWebGl2 ? gl.getUniformLocation(program, "uPbrC") : null,
+        uNormalTexture: gl.getUniformLocation(program, "uNormalTexture"),
+        uHasNormal: gl.getUniformLocation(program, "uHasNormal"),
+        uPbrA: gl.getUniformLocation(program, "uPbrA"),
+        uPbrB: gl.getUniformLocation(program, "uPbrB"),
+        uPbrC: gl.getUniformLocation(program, "uPbrC"),
         uLayerBaseTex: isWebGl2 ? gl.getUniformLocation(program, "uLayerBaseTex") : null,
         uLayerBumpTex: isWebGl2 ? gl.getUniformLocation(program, "uLayerBumpTex") : null,
         uLayerMaskTex: isWebGl2 ? gl.getUniformLocation(program, "uLayerMaskTex") : null,
@@ -4879,10 +5143,10 @@
   // relations. FBX materials carry only their Unity name, so a name whose
   // exported materials disagree on the base map stays untextured.
   const MODEL_BASE_TEXTURE_SLOTS = ["_BaseMap", "_BaseColorMap", "_MainTex"];
-  function materialBaseTextureIndex() {
-    if (ASSET_STATE.materialBaseTextures?.source === ASSET_STATE.relations) return ASSET_STATE.materialBaseTextures.byName;
+  function materialBaseTextureIndex(source = ASSET_STATE) {
+    if (source.materialBaseTextures?.source === source.relations) return source.materialBaseTextures.byName;
     const candidates = new Map();
-    for (const [rel, relation] of Object.entries(ASSET_STATE.relations || {})) {
+    for (const [rel, relation] of Object.entries(source.relations || {})) {
       const match = rel.match(/^Unity\/Material\/(.+)_p[0-9A-F]{16}\.json$/i);
       if (!match) continue;
       const textures = relation?.textures || [];
@@ -4903,7 +5167,7 @@
       const own = [...rels].filter((rel) => rel && rel.split("/").pop().toLowerCase().replace(/^t_/, "").startsWith(stem));
       byName.set(name, own.length === 1 ? own[0] : "");
     }
-    ASSET_STATE.materialBaseTextures = { source: ASSET_STATE.relations, byName };
+    source.materialBaseTextures = { source: source.relations, byName };
     return byName;
   }
 
@@ -4911,11 +5175,11 @@
   // src/dst, depth write, alpha-test threshold, cull, tint, avatar masks and
   // emission), by material name.
   // Same-name materials take the one whose base texture the viewer chose.
-  function materialBlendIndex() {
-    if (ASSET_STATE.materialBlends?.source === ASSET_STATE.relations) return ASSET_STATE.materialBlends.byName;
-    const chosen = materialBaseTextureIndex();
+  function materialBlendIndex(source = ASSET_STATE) {
+    if (source.materialBlends?.source === source.relations) return source.materialBlends.byName;
+    const chosen = materialBaseTextureIndex(source);
     const byName = new Map();
-    for (const [rel, relation] of Object.entries(ASSET_STATE.relations || {})) {
+    for (const [rel, relation] of Object.entries(source.relations || {})) {
       if (!relation?.blend) continue;
       const match = rel.match(/^Unity\/Material\/(.+)_p[0-9A-F]{16}\.json$/i);
       if (!match) continue;
@@ -4924,7 +5188,7 @@
       const base = MODEL_BASE_TEXTURE_SLOTS.map((slot) => textures.find((texture) => texture.slot === slot && texture.rel)).find(Boolean);
       if (!byName.has(name) || (base?.rel || "") === chosen.get(name)) byName.set(name, relation.blend);
     }
-    ASSET_STATE.materialBlends = { source: ASSET_STATE.relations, byName };
+    source.materialBlends = { source: source.relations, byName };
     return byName;
   }
 
@@ -4932,11 +5196,11 @@
   // mask (_MetallicGlossMap), or the HGRP MRO map (_MROMap). They come from
   // the same name-linked Material as the base texture, so they share its
   // candidate grade; same-name materials take the one whose base was chosen.
-  function materialShadingIndex() {
-    if (ASSET_STATE.materialShading?.source === ASSET_STATE.relations) return ASSET_STATE.materialShading.byName;
-    const chosen = materialBaseTextureIndex();
+  function materialShadingIndex(source = ASSET_STATE) {
+    if (source.materialShading?.source === source.relations) return source.materialShading.byName;
+    const chosen = materialBaseTextureIndex(source);
     const byName = new Map();
-    for (const [rel, relation] of Object.entries(ASSET_STATE.relations || {})) {
+    for (const [rel, relation] of Object.entries(source.relations || {})) {
       const match = rel.match(/^Unity\/Material\/(.+)_p[0-9A-F]{16}\.json$/i);
       if (!match) continue;
       const textures = relation?.textures || [];
@@ -4944,7 +5208,9 @@
       const ramp = slot("_DiffRampMap");
       const mg = slot("_MetallicGlossMap");
       const npr = Boolean(ramp || mg || slot("_SDFLightmap") || slot("_ShadowLutTex") || relation?.blend?.avatar);
-      const mro = slot("_MROMap");
+      // Packed layouts can still reference a dummy _MROMap. Never wait
+      // for that texture or let it override the authored normal channels.
+      const mro = relation?.blend?.pbr?.cnt > 0 ? "" : slot("_MROMap");
       const normal = slot("_NormalMap") || slot("_BumpMap");
       const entry = npr
         ? { mode: 1, ramp, mask: mg, normal }
@@ -4956,7 +5222,7 @@
       const base = MODEL_BASE_TEXTURE_SLOTS.map((key) => slot(key)).find(Boolean) || "";
       if (!byName.has(name) || base === chosen.get(name)) byName.set(name, entry);
     }
-    ASSET_STATE.materialShading = { source: ASSET_STATE.relations, byName };
+    source.materialShading = { source: source.relations, byName };
     return byName;
   }
 
@@ -4968,11 +5234,11 @@
 
   const VFX_MAT_NAME_RE = /(?:^|_)(?:v?fx|fxmap|fxfac|light|glow|beam|laser|halo|flare|spark|smoke|fire|flame|particle|trail|aura|hologram)(?:_|\d|$)/i;
 
-  function materialVfxIndex() {
-    if (ASSET_STATE.materialVfx?.source === ASSET_STATE.relations) return ASSET_STATE.materialVfx.byName;
-    const chosen = materialBaseTextureIndex();
+  function materialVfxIndex(source = ASSET_STATE) {
+    if (source.materialVfx?.source === source.relations) return source.materialVfx.byName;
+    const chosen = materialBaseTextureIndex(source);
     const byName = new Map();
-    for (const [rel, relation] of Object.entries(ASSET_STATE.relations || {})) {
+    for (const [rel, relation] of Object.entries(source.relations || {})) {
       const match = rel.match(/^Unity\/Material\/(.+)_p[0-9A-F]{16}\.json$/i);
       if (!match) continue;
       const blend = relation?.blend;
@@ -4994,7 +5260,7 @@
       };
       if (!byName.has(name) || base === chosen.get(name)) byName.set(name, entry);
     }
-    ASSET_STATE.materialVfx = { source: ASSET_STATE.relations, byName };
+    source.materialVfx = { source: source.relations, byName };
     return byName;
   }
 
@@ -5005,16 +5271,43 @@
       gl.ONE_MINUS_SRC_ALPHA][mode] ?? gl.ONE;
   }
 
+  async function modelSha256(bytes) {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function previousModelTexture(source, rel) {
+    const expected = source.textures[rel];
+    if (!expected) return null;
+    // The previous export can be pruned. Only byte-identical current
+    // copies may stand in for a missing historical texture.
+    for (const href of source.textureUrls(rel)) {
+      try {
+        const response = await fetch(href, { signal: source.signal });
+        if (!response.ok) continue;
+        const blob = await response.blob();
+        if (await modelSha256(await blob.arrayBuffer()) === expected) return blob;
+      } catch (error) {
+        if (source.signal.aborted) return null;
+      }
+    }
+    return null;
+  }
+
   function modelGroupTexture(state, material, textureRel = null) {
-    const rel = textureRel ?? (material ? materialBaseTextureIndex().get(material.toLowerCase()) : "");
+    const source = state.materialSource || ASSET_STATE;
+    const rel = textureRel ?? (material ? materialBaseTextureIndex(source).get(material.toLowerCase()) : "");
     if (!rel) return null;
-    let entry = state.textures.get(rel);
+    const previous = source !== ASSET_STATE;
+    const key = previous ? "previous:" + rel : rel;
+    let entry = state.textures.get(key);
     if (!entry) {
       const gl = state.context;
       entry = { texture: null };
-      state.textures.set(rel, entry);
+      state.textures.set(key, entry);
       const image = new Image();
       image.onload = () => {
+        if (previous) URL.revokeObjectURL(image.src);
         if (state.lost) return;
         const texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -5035,10 +5328,24 @@
         }
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         entry.texture = texture;
-        queueModelRender();
+        state.redraw();
       };
-      image.onerror = () => console.warn("[assets] model texture failed to load:", rel);
-      image.src = assetHref(rel);
+      image.onerror = () => {
+        if (previous) {
+          URL.revokeObjectURL(image.src);
+          if (!source.signal.aborted) source.onMissing?.();
+        }
+        console.warn("[assets] model texture failed to load:", rel);
+      };
+      if (previous) {
+        previousModelTexture(source, rel).then(blob => {
+          if (state.lost || source.signal.aborted) return;
+          if (blob) image.src = URL.createObjectURL(blob);
+          else source.onMissing?.();
+        });
+      } else {
+        image.src = assetHref(rel);
+      }
     }
     return entry.texture;
   }
@@ -5046,58 +5353,43 @@
   function uploadModelGl(state, model) {
     const gl = state.context;
     if (state.buffers) {
-      gl.deleteBuffer(state.buffers.position);
-      gl.deleteBuffer(state.buffers.normal);
-      if (state.buffers.uv) gl.deleteBuffer(state.buffers.uv);
-      if (state.buffers.index) gl.deleteBuffer(state.buffers.index);
-      if (state.buffers.sortedIndex) gl.deleteBuffer(state.buffers.sortedIndex);
+      for (const name of ["position", "normal", "tangent", "uv", "uv1", "index", "sortedIndex"]) {
+        if (state.buffers[name]) gl.deleteBuffer(state.buffers[name]);
+      }
     }
 
-    let positions = model.positions;
-    let normals = model.normals;
-    let uvs = model.uvs || null;
-    let indices = model.indices;
     // Without 32-bit index support, large meshes are drawn unindexed. The
     // expansion keeps index order, so material groups keep their ranges.
     const needsUnindexed = !state.uint32Indices && model.vertexCount > 65535;
-    if (needsUnindexed) {
-      positions = new Float32Array(indices.length * 3);
-      normals = new Float32Array(indices.length * 3);
-      uvs = model.uvs ? new Float32Array(indices.length * 2) : null;
-      for (let i = 0; i < indices.length; i += 1) {
-        const src = indices[i] * 3;
-        positions.set(model.positions.subarray(src, src + 3), i * 3);
-        normals.set(model.normals.subarray(src, src + 3), i * 3);
-        if (uvs) uvs.set(model.uvs.subarray(indices[i] * 2, indices[i] * 2 + 2), i * 2);
+    const uploadAttribute = (values, width) => {
+      if (!values) return null;
+      if (needsUnindexed) {
+        const expanded = new Float32Array(model.indices.length * width);
+        for (let i = 0; i < model.indices.length; i++) {
+          const src = model.indices[i] * width;
+          for (let j = 0; j < width; j++) expanded[i * width + j] = values[src + j];
+        }
+        values = expanded;
       }
-      indices = null;
-    } else if (!state.uint32Indices) {
-      indices = Uint16Array.from(indices);
-    }
-
-    const position = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, position);
-    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
-    const normal = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, normal);
-    gl.bufferData(gl.ARRAY_BUFFER, normals, gl.STATIC_DRAW);
-    let uv = null;
-    if (uvs) {
-      uv = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, uv);
-      gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
-    }
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, values, gl.STATIC_DRAW);
+      return buffer;
+    };
+    const indices = needsUnindexed ? null : state.uint32Indices ? model.indices : Uint16Array.from(model.indices);
     let index = null;
     if (indices) {
       index = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     }
-    const count = indices ? indices.length : positions.length / 3;
+    const count = model.indices.length;
     state.buffers = {
-      position,
-      normal,
-      uv,
+      position: uploadAttribute(model.positions, 3),
+      normal: uploadAttribute(model.normals, 3),
+      tangent: state.aTangent >= 0 ? uploadAttribute(model.tangents, 3) : null,
+      uv: uploadAttribute(model.uvs, 2),
+      uv1: uploadAttribute(model.uvs1, 2),
       index,
       sortedIndex: null,
       indexType: indices instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT,
@@ -5108,21 +5400,21 @@
     state.uploaded = model;
   }
 
-  function renderModelGl(state, model, { width, height }) {
+  function renderModelGl(state, model, { width, height }, camera = ASSET_STATE.viewer, options = ASSET_STATE) {
     const gl = state.context;
     if (state.uploaded !== model) uploadModelGl(state, model);
     const buffers = state.buffers;
     const background = previewBackgroundRgb();
-    const blends = materialBlendIndex();
-    const vfxIndex = !modelOnly ? materialVfxIndex() : null;
-    const modelOnly = ASSET_STATE.modelOnly;
+    const modelOnly = options.modelOnly;
+    const blends = modelOnly ? null : materialBlendIndex(state.materialSource);
+    const vfxIndex = modelOnly ? null : materialVfxIndex(state.materialSource);
     const visible = buffers.groups
       .filter((group) => !modelGroupHidden(model, group))
       .map((group) => ({ group, blend: modelOnly ? null : group.blend ?? blends.get(String(group.material || "").toLowerCase()) ?? null }));
 
     const useHdr = Boolean(
       state.hdr &&
-      ASSET_STATE.modelEmission &&
+      options.modelEmission &&
       !modelOnly &&
       !visible.some((item) => item.group.inspection) &&
       state.hdr.begin(gl.drawingBufferWidth, gl.drawingBufferHeight)
@@ -5141,9 +5433,9 @@
     gl.disable(gl.CULL_FACE);
 
     gl.useProgram(state.program);
-    gl.uniformMatrix4fv(state.uModelView, false, viewerModelViewMatrix(model, width / height));
-    gl.uniformMatrix4fv(state.uProjection, false, viewerProjectionMatrix(width / height, viewerCameraDistance(model, width / height)));
-    const color = ASSET_STATE.modelColor;
+    gl.uniformMatrix4fv(state.uModelView, false, viewerModelViewMatrix(model, width / height, camera));
+    gl.uniformMatrix4fv(state.uProjection, false, viewerProjectionMatrix(width / height, viewerCameraDistance(model, width / height, camera)));
+    const color = options.modelColor;
     gl.uniform3f(state.uColor, ...[1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255));
     gl.uniform1i(state.uTexture, 0);
     gl.uniform1i(state.uEmissionTexture, 1);
@@ -5153,7 +5445,10 @@
     if (state.uLayerBaseTex != null) gl.uniform1i(state.uLayerBaseTex, 5);
     if (state.uLayerBumpTex != null) gl.uniform1i(state.uLayerBumpTex, 6);
     if (state.uLayerMaskTex != null) gl.uniform1i(state.uLayerMaskTex, 7);
-    const shadingIndex = ASSET_STATE.modelGameShading ? materialShadingIndex() : null;
+    if (state.uDetailTexture != null) gl.uniform1i(state.uDetailTexture, 8);
+    const identitySt = [1, 1, 0, 0];
+    const needsMasks = options.modelEmission && visible.some(({ blend }) => blend?.emission?.maskCh > 1);
+    const shadingIndex = !modelOnly && (options.modelGameShading || needsMasks) ? materialShadingIndex(state.materialSource) : null;
 
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers.position);
     gl.enableVertexAttribArray(state.aPosition);
@@ -5161,14 +5456,17 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers.normal);
     gl.enableVertexAttribArray(state.aNormal);
     gl.vertexAttribPointer(state.aNormal, 3, gl.FLOAT, false, 0, 0);
-    if (state.aUv >= 0) {
-      if (buffers.uv) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.uv);
-        gl.enableVertexAttribArray(state.aUv);
-        gl.vertexAttribPointer(state.aUv, 2, gl.FLOAT, false, 0, 0);
+    for (const [attribute, buffer, width] of [
+      [state.aUv, buffers.uv, 2], [state.aUv1, buffers.uv1, 2], [state.aTangent, buffers.tangent, 3],
+    ]) {
+      if (attribute == null || attribute < 0) continue;
+      if (buffer) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.enableVertexAttribArray(attribute);
+        gl.vertexAttribPointer(attribute, width, gl.FLOAT, false, 0, 0);
       } else {
-        gl.disableVertexAttribArray(state.aUv);
-        gl.vertexAttrib2f(state.aUv, 0, 0);
+        gl.disableVertexAttribArray(attribute);
+        gl.vertexAttrib3f(attribute, 0, 0, 0);
       }
     }
     if (buffers.index) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.index);
@@ -5182,7 +5480,13 @@
       const inspection = !modelOnly ? group.inspection : null;
       const texture = !modelOnly && buffers.uv && group.hasUvs !== false ? inspection?.texture || modelGroupTexture(state, group.material, group.textureRel) : null;
       gl.uniform1f(state.uInspection, inspection ? 1 : 0); gl.uniform1f(state.uChannel, inspection?.channel || 0);
-      gl.uniform4f(state.uUvTransform, ...(inspection ? [...inspection.scale,...inspection.offset] : [1,1,0,0]));
+      const pbr = inspection ? null : blend?.pbr;
+      const hasUv1 = buffers.uv1 && group.hasUv1 && !inspection;
+      gl.uniform4f(state.uUvSets, ...(hasUv1 && pbr?.uvSets || [0, 0, 0]), hasUv1 && blend?.detail?.uv1 ? 1 : 0);
+      gl.uniform3f(state.uScatter, ...(pbr?.scatter || [0, 0, 0]));
+      gl.uniform4f(state.uUvTransform, ...(inspection ? [...inspection.scale, ...inspection.offset] : pbr?.baseSt || identitySt));
+      gl.uniform4f(state.uNormalSt, ...(pbr?.normalSt || identitySt));
+      gl.uniform4f(state.uEmissionSt, ...(pbr?.emissionSt || identitySt));
       gl.uniform2f(state.uMirrorOnce, inspection?.sampler.m_WrapU === 3 ? 1 : 0, inspection?.sampler.m_WrapV === 3 ? 1 : 0);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -5194,25 +5498,31 @@
       gl.uniform3f(state.uAvatarBase, ...(avatar?.[0] || [1, 1, 1]));
       gl.uniform3f(state.uAvatarTint, ...(avatar?.[1] || [1, 1, 1]));
       gl.uniform3f(state.uAvatarAdd, ...(avatar?.[2] || [1, 1, 1]));
-      const emission = ASSET_STATE.modelEmission ? blend?.emission : null;
+      const emission = options.modelEmission ? blend?.emission : null;
       const emissionTexture = buffers.uv && group.hasUvs !== false && emission?.textureRel
         ? modelGroupTexture(state, "", emission.textureRel) : null;
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, emissionTexture);
       gl.uniform1f(state.uHasEmissionTexture, emissionTexture ? 1 : 0);
       // Keep mapped emission off until its map loads, including UV-less groups.
-      const emActive = Boolean(emission && (!emission.textureRel || emissionTexture) && (!emission.maskCh || (buffers.uv && group.hasUvs !== false)));
+      const emActive = Boolean(emission && (!emission.textureRel || emissionTexture) && (!emission.hgrp || texture));
       gl.uniform3f(state.uEmission, ...(emActive ? emission.color : [0, 0, 0]));
       if (state.uEmissiveCfg != null) {
-        const emMode = emActive && emission?.hgrp ? (emission.maskCh ? 2 : 1) : 0;
+        const emMode = emActive && emission?.hgrp ? (emission.noMap ? 3 : emission.maskCh ? 2 : 1) : 0;
         gl.uniform3f(state.uEmissiveCfg, emMode, emission?.maskCh || 0, emission?.albedoAffect ?? 1);
+        if (emMode === 3) {
+          gl.uniform3f(state.uRimColor, ...(emission.rim || [0, 0, 0]));
+          gl.uniform3f(state.uRimParams, ...(emission.fresnel || [0, 1, 0]));
+        }
+        if (emMode === 1) gl.uniformMatrix3fv(state.uEmissionGBA, false, emission.channels?.flat() || [0,0,0, 0,0,0, 0,0,0]);
       }
       gl.uniform1f(state.uAlphaClip, blend?.clip ?? -1);
-      const shading = !modelOnly && !inspection && texture && shadingIndex
+      const shading = !inspection && texture && shadingIndex && (options.modelGameShading || emission?.maskCh > 1)
         ? shadingIndex.get(String(group.material || "").toLowerCase()) : null;
-      const rampTexture = shading?.ramp ? modelGroupTexture(state, "", shading.ramp) : null;
+      const rampTexture = options.modelGameShading && shading?.ramp ? modelGroupTexture(state, "", shading.ramp) : null;
       const maskTexture = shading?.mask ? modelGroupTexture(state, "", shading.mask) : null;
-      const normalTexture = state.uNormalTexture != null && shading?.normal ? modelGroupTexture(state, "", shading.normal) : null;
+      const normalRel = (state.isWebGl2 && options.modelGameShading) || blend?.pbr?.cnt > 0 ? shading?.normal : "";
+      const normalTexture = normalRel ? modelGroupTexture(state, "", normalRel) : null;
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, rampTexture);
       gl.activeTexture(gl.TEXTURE3);
@@ -5223,13 +5533,13 @@
       }
       // Wait for every named map before switching, so a loading ramp/normal does
       // not flash the fallback band.
-      const ready = shading && (!shading.ramp || rampTexture) && (!shading.mask || maskTexture) && (!state.uNormalTexture || !shading.normal || normalTexture);
+      const ready = options.modelGameShading && shading && (!shading.ramp || rampTexture) &&
+        (!shading.mask || maskTexture) && (!normalRel || normalTexture);
       gl.uniform1f(state.uShading, ready ? shading.mode : 0);
       gl.uniform1f(state.uHasRamp, rampTexture ? 1 : 0);
       gl.uniform1f(state.uHasMask, maskTexture ? 1 : 0);
       if (state.uHasNormal != null) gl.uniform1f(state.uHasNormal, normalTexture ? 1 : 0);
       if (state.uPbrA != null) {
-        const pbr = blend?.pbr;
         const defaultMetal = ready && shading.mode === 1 ? 1 : 0;
         gl.uniform4f(state.uPbrA, pbr?.m ?? defaultMetal, pbr?.s ?? 1, pbr?.r0 ?? 0, pbr?.r1 ?? 1);
         gl.uniform4f(state.uPbrB, pbr?.ao ?? 1, pbr?.ns ?? 1, pbr?.br ?? 1, pbr?.tc ?? 0);
@@ -5243,6 +5553,19 @@
         : null;
       // Wait for an authored VFX mask texture to finish loading so masked effects never flash as solid cards.
       if (vfxInfo?.maskRel && !vfxMaskTex) return;
+      if (state.uDetailTexture != null) {
+        const detail = ready && shading.mode === 2 && !vfxInfo && !(isTrans && blend.dst === 1)
+          ? blend?.detail : null;
+        const detailTexture = detail?.textureRel && (!detail.uv1 || hasUv1) ? modelGroupTexture(state, "", detail.textureRel) : null;
+        gl.activeTexture(gl.TEXTURE8);
+        gl.bindTexture(gl.TEXTURE_2D, detailTexture);
+        gl.uniform1f(state.uDetailBrightness, detailTexture ? detail.brightness ?? 1 : -1);
+        if (detailTexture) {
+          gl.uniform4f(state.uDetailSt, ...detail.st);
+          gl.uniform4f(state.uDetailParams, ...detail.params);
+          gl.uniform4f(state.uDetailOverlay, ...(detail.overlay || [0, 0, 0, 0]));
+        }
+      }
       if (state.uLayerCfg != null) {
         const lay = !vfxInfo && ready && shading.mode === 2 && buffers.uv && group.hasUvs !== false ? blend?.layer : null;
         const layBase = lay?.baseRel ? modelGroupTexture(state, "", lay.baseRel) : null;
@@ -5289,7 +5612,7 @@
       if (isTrans && !blend.zw && blend.dst !== 1) {
         // Without depth writes, rear faces must blend before front faces.
         // Keep queue/material ranges intact; reorder only this draw's triangles.
-        const order = modelTriangleDepthOrder(model, group, viewerModelViewMatrix(model));
+        const order = modelTriangleDepthOrder(model, group, viewerModelViewMatrix(model, width / height, camera));
         if (buffers.index) {
           const IndexArray = buffers.indexSize === 2 ? Uint16Array : Uint32Array;
           const sorted = new IndexArray(group.count);
@@ -5366,14 +5689,14 @@
 
   // Software fallback for browsers without WebGL: painter-sorted triangles,
   // sampled down to CANVAS_TRIANGLE_LIMIT.
-  function renderModelCanvas2d(model, { width, height, dpr }) {
-    const { ctx } = ASSET_STATE.viewer;
+  function renderModelCanvas2d(model, { width, height, dpr }, viewer) {
+    const { ctx } = viewer;
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = normalizePreviewBackground(ASSET_STATE.previewBackground);
     ctx.fillRect(0, 0, width, height);
 
-    const mv = viewerModelViewMatrix(model, width / height);
+    const mv = viewerModelViewMatrix(model, width / height, viewer.camera);
     const focal = (height * 0.5) / VIEWER_FOV_TAN;
     const vertexCount = model.vertexCount;
     const screen = new Float32Array(vertexCount * 3);
@@ -5406,7 +5729,9 @@
     }
     order.sort((a, b) => faceDepth[a] - faceDepth[b]);
 
-    const baseColor = [1, 3, 5].map((offset) => Number.parseInt(ASSET_STATE.modelColor.slice(offset, offset + 2), 16));
+    const color = viewer.options?.modelColor || ASSET_STATE.modelColor;
+    const baseColor = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16));
+    const scale = viewer.camera?.frame?.scale ?? model.scale;
     const nrm = model.normals;
     for (const t of order) {
       const a = indices[t * 3];
@@ -5418,7 +5743,7 @@
       const nz = nrm[a * 3 + 2] + nrm[b * 3 + 2] + nrm[c * 3 + 2];
       const vz = mv[2] * nx + mv[6] * ny + mv[10] * nz;
       const vy = mv[1] * nx + mv[5] * ny + mv[9] * nz;
-      const len = Math.hypot(nx, ny, nz) * model.scale || 1;
+      const len = Math.hypot(nx, ny, nz) * scale || 1;
       const light = clamp(0.3 + Math.abs(vz / len) * 0.5 + (vy / len) * 0.15, 0.15, 0.95);
       ctx.beginPath();
       ctx.moveTo(screen[a * 3], screen[a * 3 + 1]);
@@ -5434,11 +5759,12 @@
   // vertex normals, and a fit-to-unit-cube center/scale for the camera.
   // `welds` (optional) maps each vertex to the vertex whose normal it shares,
   // so per-polygon-vertex splits for UVs still shade smoothly.
-  function finalizeMesh(positions, indices, faceCount, objectCount, welds = null) {
+  function finalizeMesh(positions, indices, faceCount, objectCount, welds = null, frameRanges = null) {
     const vertexCount = positions.length / 3;
+    const ranges = frameRanges?.length ? frameRanges : [[0, positions.length]];
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-    for (let i = 0; i < positions.length; i += 3) {
+    for (const [start, end] of ranges) for (let i = start; i < end; i += 3) {
       const x = positions[i];
       const y = positions[i + 1];
       const z = positions[i + 2];
@@ -5449,6 +5775,17 @@
       if (y > maxY) maxY = y;
       if (z > maxZ) maxZ = z;
     }
+
+    const frame = vertexCount ? modelFrame([minX, minY, minZ], [maxX, maxY, maxZ]) : { center: [0, 0, 0], scale: 2, fitRadius: 1 };
+    // Empty box corners can make a rounded mesh look tiny. Measure once
+    // from the same visible vertices that established the orbit center.
+    const [cx, cy, cz] = frame.center;
+    let maxSquared = 0;
+    for (const [start, end] of ranges) for (let i = start; i < end; i += 3) {
+      const x = positions[i] - cx, y = positions[i + 1] - cy, z = positions[i + 2] - cz;
+      maxSquared = Math.max(maxSquared, x * x + y * y + z * z);
+    }
+    if (maxSquared > 0) frame.fitRadius = Math.sqrt(maxSquared) * frame.scale;
 
     const normals = new Float32Array(positions.length);
     const weld = welds ? (index) => welds[index] * 3 : (index) => index * 3;
@@ -5488,8 +5825,6 @@
       }
     }
 
-    const hasBounds = vertexCount > 0;
-    const maxSpan = hasBounds ? Math.max(maxX - minX, maxY - minY, maxZ - minZ) || 1 : 1;
     return {
       positions,
       normals,
@@ -5498,10 +5833,14 @@
       faceCount,
       triangleCount: indices.length / 3,
       objectCount,
-      center: hasBounds ? [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5] : [0, 0, 0],
-      scale: 2 / maxSpan,
-      fitRadius: hasBounds ? Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / maxSpan : 1,
+      ...frame,
     };
+  }
+
+  function modelFrame(min, max) {
+    const span = max.map((value, i) => value - min[i]);
+    const size = Math.max(...span) || 1;
+    return { min, max, center: min.map((value, i) => (value + max[i]) / 2), scale: 2 / size, fitRadius: Math.hypot(...span) / size };
   }
 
   function growFloat32(array, length) {
@@ -5605,14 +5944,14 @@
   // Name-linked materials are preview candidates, not renderer slot proof.
   // A single linked material can shade an exported Mesh OBJ; multiple
   // candidates require an explicit usemtl name, never guessed slot order.
-  function bindObjMaterials(model, relation) {
+  function bindObjMaterials(model, relation, source = ASSET_STATE) {
     const linked = relation.materials || [];
     const names = [...new Set(linked.map((material) => material.name).filter(Boolean))];
     for (const group of model.groups || []) {
       if (!group.material && names.length === 1) group.material = names[0];
       const candidates = linked.filter((material) => material.name?.toLowerCase() === group.material.toLowerCase());
       if (candidates.length !== 1) continue;
-      const data = ASSET_STATE.relations[candidates[0].rel];
+      const data = source.relations[candidates[0].rel];
       if (!data) continue;
       const base = MODEL_BASE_TEXTURE_SLOTS.map((slot) => data.textures?.find((texture) => texture.slot === slot && texture.rel)).find(Boolean);
       group.textureRel = base?.rel || "";
@@ -5627,7 +5966,11 @@
 
     const res = await fetch(assetHref(rel));
     if (!res.ok) throw new Error(`FBX HTTP ${res.status}`);
-    const buffer = await res.arrayBuffer();
+    const asset = await parseFbxAsset(await res.arrayBuffer());
+    return rememberCached(ASSET_STATE.fbxSummaryCache, rel, asset);
+  }
+
+  async function parseFbxAsset(buffer) {
     const bytes = new Uint8Array(buffer);
     const header = new TextDecoder("ascii").decode(bytes.subarray(0, Math.min(bytes.length, 21)));
     let asset;
@@ -5643,7 +5986,7 @@
       const text = new TextDecoder("utf-8").decode(bytes.subarray(0, Math.min(bytes.length, 512000)));
       asset = { summary: parseAsciiFbxSummary(text), model: null, geometryError: "" };
     }
-    return rememberCached(ASSET_STATE.fbxSummaryCache, rel, asset);
+    return asset;
   }
 
   function parseAsciiFbxSummary(text) {
@@ -5918,14 +6261,53 @@
 
   // LayerElement* reader: values are addressed by polygon-vertex or by control
   // point (MappingInformationType), optionally through an index array.
-  async function decodeFbxLayer(buffer, layer, valueName, indexName) {
+  async function decodeFbxLayer(buffer, layer, valueName, indexName, width = 2, pointCount = 0, cornerCount = 0) {
     if (!layer) return null;
     const values = await decodeFbxArray(buffer, fbxChild(layer, valueName)?.props[0]);
-    if (!values) return null;
+    if (!values?.length || values.length % width) return null;
     const reference = String(fbxChild(layer, "ReferenceInformationType")?.props[0] || "");
     const index = reference === "Direct" ? null : await decodeFbxArray(buffer, fbxChild(layer, indexName)?.props[0]);
-    const byPolygonVertex = String(fbxChild(layer, "MappingInformationType")?.props[0] || "") === "ByPolygonVertex";
+    if (reference.startsWith("Index") && !index) return null;
+    const mapping = String(fbxChild(layer, "MappingInformationType")?.props[0] || "");
+    const byPolygonVertex = mapping === "ByPolygonVertex";
+    if (!byPolygonVertex && !["ByVertice", "ByVertex", "ByControlPoint"].includes(mapping)) return null;
+    const count = byPolygonVertex ? cornerCount : pointCount;
+    if (index ? index.length < count || index.some(i => i < 0 || i >= values.length / width)
+              : values.length < count * width) return null;
     return { values, index, byPolygonVertex };
+  }
+
+  function fbxLayerIndex(layer, pv, cp) {
+    const at = layer.byPolygonVertex ? pv : cp;
+    return layer.index ? layer.index[at] : at;
+  }
+
+  // A tangent follows the linear part of the point transform. A normal
+  // follows its cofactor, preserving the transformed face winding even on
+  // reflected instances. Ignore translations and fall back on singular data.
+  function writeFbxDirection(dst, out, layer, pv, cp, matrix, offset, normal) {
+    const i = fbxLayerIndex(layer, pv, cp) * 3;
+    const x = layer.values[i], y = layer.values[i + 1], z = layer.values[i + 2];
+    let dx = x, dy = y, dz = z;
+    if (matrix) {
+      const a = matrix[offset], b = matrix[offset + 4], c = matrix[offset + 8];
+      const d = matrix[offset + 1], e = matrix[offset + 5], f = matrix[offset + 9];
+      const g = matrix[offset + 2], h = matrix[offset + 6], k = matrix[offset + 10];
+      if (normal) {
+        dx = (e*k-f*h)*x + (f*g-d*k)*y + (d*h-e*g)*z;
+        dy = (c*h-b*k)*x + (a*k-c*g)*y + (b*g-a*h)*z;
+        dz = (b*f-c*e)*x + (c*d-a*f)*y + (a*e-b*d)*z;
+      } else {
+        dx = a*x + b*y + c*z;
+        dy = d*x + e*y + f*z;
+        dz = g*x + h*y + k*z;
+      }
+    }
+    const length = Math.hypot(dx, dy, dz);
+    if (!Number.isFinite(length) || length < 1e-15) return;
+    dst[out] = dx / length;
+    dst[out + 1] = dy / length;
+    dst[out + 2] = dz / length;
   }
 
   function isFbxShadowName(name) {
@@ -6025,10 +6407,13 @@
       return clusters;
     };
 
-    const skinVertices = (vertices, clusters, meshWorld, geometric) => {
+    const skinVertices = (vertices, clusters, meshWorld, geometric, hasDirections) => {
       if (!clusters.length) return null;
       const posed = new Float64Array(vertices.length);
       const weightSums = new Float64Array(vertices.length / 3);
+      // Keep the same column stride as the rigid transform. Each corner
+      // uses its own authored direction with the control point's weights.
+      const frames = hasDirections ? new Float32Array(weightSums.length * 12) : null;
       for (const { indexes, weights, matrix } of clusters) {
         const m = mat4Multiply(matrix, geometric);
         for (let i = 0; i < indexes.length; i += 1) {
@@ -6038,6 +6423,9 @@
           posed[at + 1] += weight * (m[1] * x + m[5] * y + m[9] * z + m[13]);
           posed[at + 2] += weight * (m[2] * x + m[6] * y + m[10] * z + m[14]);
           weightSums[cp] += weight;
+          if (frames) {
+            for (let j = 0; j < 12; j++) frames[cp * 12 + j] += weight * m[j];
+          }
         }
       }
       for (let cp = 0; cp < weightSums.length; cp += 1) {
@@ -6052,9 +6440,13 @@
           posed[at] += rest * (m[0] * x + m[4] * y + m[8] * z + m[12]);
           posed[at + 1] += rest * (m[1] * x + m[5] * y + m[9] * z + m[13]);
           posed[at + 2] += rest * (m[2] * x + m[6] * y + m[10] * z + m[14]);
+          if (frames) {
+            for (let j = 0; j < 12; j++) frames[cp * 12 + j] += rest * m[j];
+          }
         }
       }
-      return posed;
+      // The common positive Normalize divisor cancels on unit directions.
+      return { posed, frames };
     };
 
     // Prefabs carry every LOD and an untransformed shadow proxy beside the
@@ -6100,7 +6492,17 @@
       const polygonIndex = await decodeFbxArray(buffer, fbxChild(geometry, "PolygonVertexIndex")?.props[0]);
       if (!vertices || !polygonIndex || vertices.length < 9) continue;
       const vertexCount = Math.floor(vertices.length / 3);
-      const uv = await decodeFbxLayer(buffer, fbxChild(geometry, "LayerElementUV"), "UV", "UVIndex");
+      const layer = (node, name, index, width) =>
+        decodeFbxLayer(buffer, node, name, index, width, vertexCount, polygonIndex.length);
+      const uv = await layer(fbxChild(geometry, "LayerElementUV"), "UV", "UVIndex", 2);
+      // AnimeStudio labels the second UV set UV1 but writes it as the
+      // normal-map layer. The slot name alone does not select that UV set.
+      const secondUv = geometry.children.find(child =>
+        (child.name === "LayerElementNormalMapUV" || child.name === "LayerElementUV") &&
+        fbxChild(child, "Name")?.props[0] === "UV1");
+      const uv1 = await layer(secondUv, "UV", "UVIndex", 2);
+      const normal = await layer(fbxChild(geometry, "LayerElementNormal"), "Normals", "NormalsIndex", 3);
+      const tangent = uv && normal && await layer(fbxChild(geometry, "LayerElementTangent"), "Tangents", "TangentsIndex", 3);
       const materialLayer = fbxChild(geometry, "LayerElementMaterial");
       const polygonMaterials = await decodeFbxArray(buffer, fbxChild(materialLayer, "Materials")?.props[0]);
       const allSameMaterial = String(fbxChild(materialLayer, "MappingInformationType")?.props[0] || "") === "AllSame";
@@ -6146,9 +6548,9 @@
         })
         : [{ object: geometry.props[0], transform: null, materials: [] }];
       for (const { object, transform, geometric, materials } of placements) {
-        const posed = transform ? skinVertices(vertices, clusters, transform, geometric) : null;
-        parts.push({ object, vertices: posed || vertices, polygonIndex, controlPoint, uv, triangles, triangleSlots,
-          transform: posed ? null : transform, materials });
+        const skin = transform ? skinVertices(vertices, clusters, transform, geometric, Boolean(normal)) : null;
+        parts.push({ object, vertices: skin?.posed || vertices, polygonIndex, controlPoint, uv, uv1, normal, tangent,
+          frames: skin?.frames, triangles, triangleSlots, transform: skin ? null : transform, materials });
         totalVertices += polygonIndex.length;
       }
     }
@@ -6207,9 +6609,11 @@
     // call that can be hidden with its object.
     const groupKey = (object, material) => `${objectIndex.get(object)}\u0000${material}`;
     const groupCounts = new Map();
-    for (const { object, triangleSlots, materials } of parts) {
+    const missingUv1 = new Set();
+    for (const { object, triangleSlots, materials, uv1 } of parts) {
       for (const slot of triangleSlots) {
         const key = groupKey(object, materials[slot] || "");
+        if (!uv1) missingUv1.add(key);
         groupCounts.set(key, (groupCounts.get(key) || 0) + 3);
       }
     }
@@ -6218,20 +6622,24 @@
     let totalIndices = 0;
     for (const [key, count] of groupCounts) {
       const split = key.indexOf("\u0000");
-      groups.push({ material: key.slice(split + 1), object: Number(key.slice(0, split)), start: totalIndices, count });
+      groups.push({ material: key.slice(split + 1), object: Number(key.slice(0, split)), start: totalIndices, count,
+        hasUv1: !missingUv1.has(key) });
       groupCursor.set(key, totalIndices);
       totalIndices += count;
     }
 
     const positions = new Float32Array(totalVertices * 3);
     const uvs = hasUvs ? new Float32Array(totalVertices * 2) : null;
+    const uvs1 = parts.some(part => part.uv1) ? new Float32Array(totalVertices * 2) : null;
+    const tangents = parts.some(part => part.tangent) ? new Float32Array(totalVertices * 3) : null;
     const welds = new Uint32Array(totalVertices);
     const indices = new Uint32Array(totalIndices);
     let vertexBase = 0;
-    let minX = Infinity, minY = Infinity, minZ = Infinity;
-    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-    for (const { object, vertices, polygonIndex, controlPoint, uv, triangles, triangleSlots, transform: m, materials } of parts) {
-      const framed = meshObjects[objectIndex.get(object)].framed;
+    const frameRanges = [];
+    for (const { object, vertices, polygonIndex, controlPoint, uv, uv1, triangles, triangleSlots, transform: m, materials } of parts) {
+      if (meshObjects[objectIndex.get(object)].framed) {
+        frameRanges.push([vertexBase * 3, (vertexBase + polygonIndex.length) * 3]);
+      }
       const firstUse = new Int32Array(Math.floor(vertices.length / 3)).fill(-1);
       for (let pv = 0; pv < polygonIndex.length; pv += 1) {
         const cp = controlPoint(pv);
@@ -6248,18 +6656,17 @@
           positions[out + 1] = y;
           positions[out + 2] = z;
         }
-        if (framed) {
-          minX = Math.min(minX, positions[out]); maxX = Math.max(maxX, positions[out]);
-          minY = Math.min(minY, positions[out + 1]); maxY = Math.max(maxY, positions[out + 1]);
-          minZ = Math.min(minZ, positions[out + 2]); maxZ = Math.max(maxZ, positions[out + 2]);
-        }
         if (firstUse[cp] < 0) firstUse[cp] = pv;
         welds[vertexBase + pv] = vertexBase + firstUse[cp];
         if (uv) {
-          const at = uv.byPolygonVertex ? pv : cp;
-          const u = uv.index ? uv.index[at] : at;
+          const u = fbxLayerIndex(uv, pv, cp);
           uvs[(vertexBase + pv) * 2] = uv.values[u * 2] || 0;
           uvs[(vertexBase + pv) * 2 + 1] = uv.values[u * 2 + 1] || 0;
+        }
+        if (uv1) {
+          const u = fbxLayerIndex(uv1, pv, cp);
+          uvs1[(vertexBase + pv) * 2] = uv1.values[u * 2] || 0;
+          uvs1[(vertexBase + pv) * 2 + 1] = uv1.values[u * 2 + 1] || 0;
         }
       }
       for (let t = 0; t < triangleSlots.length; t += 1) {
@@ -6272,18 +6679,25 @@
       }
       vertexBase += polygonIndex.length;
     }
-    const mesh = finalizeMesh(positions, indices, faceCount, meshObjects.length, welds);
-    // Frame the objects shown by default, not hidden LODs or proxies.
-    if (minX <= maxX) {
-      mesh.center = [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5];
-      mesh.scale = 2 / (Math.max(maxX - minX, maxY - minY, maxZ - minZ) || 1);
-      mesh.fitRadius = Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * mesh.scale * 0.5;
+    const mesh = finalizeMesh(positions, indices, faceCount, meshObjects.length, welds, frameRanges);
+    // Keep the welded geometric normal for any missing or unusable corner.
+    vertexBase = 0;
+    for (const { normal, tangent, frames, transform, polygonIndex, controlPoint } of parts) {
+      if (normal) {
+        for (let pv = 0; pv < polygonIndex.length; pv++) {
+          const cp = controlPoint(pv), out = (vertexBase + pv) * 3;
+          const offset = frames ? cp * 12 : 0;
+          writeFbxDirection(mesh.normals, out, normal, pv, cp, frames || transform, offset, true);
+          if (tangent) writeFbxDirection(tangents, out, tangent, pv, cp, frames || transform, offset, false);
+        }
+      }
+      vertexBase += polygonIndex.length;
     }
     for (const object of meshObjects) {
       object.visible = object.defaultVisible;
       delete object.framed;
     }
-    return Object.assign(mesh, { uvs, groups, objects: meshObjects, lods: lodLevels, lod, mixedLods });
+    return Object.assign(mesh, { uvs, uvs1, tangents, groups, objects: meshObjects, lods: lodLevels, lod, mixedLods });
   }
 
   function cleanFbxSampleName(value) {
@@ -6351,6 +6765,7 @@
 
   function init() {
     ASSET_STATE.previewBackground = resolveInitialPreviewBackground();
+    syncAssetControls = bindPreviewControls($("#asset-preview-bg-controls"), ASSET_STATE, queueModelRender);
     setAssetUiLocale(resolveInitialUiLocale(), { refresh: false });
     syncDebugViewVisibility();
     bindViewTabs();
@@ -6369,7 +6784,7 @@
     ensureAssetPanelToggle();
     window.WebUI.locateCurrent?.bind($("#asset-locate-current"), locateSelectedAsset);
     setActiveView(resolveViewFromHash(), { updateHash: false });
-    Object.assign(window.WebUI, { setViewBusy, setShellStatus, clearShellStatus, setActiveView });
+    Object.assign(window.WebUI, { setViewBusy, setShellStatus, clearShellStatus, setActiveView, createModelPreviewGroup });
   }
 
   init();

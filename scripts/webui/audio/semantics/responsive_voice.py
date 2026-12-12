@@ -18,7 +18,6 @@ from scripts.webui.audio.semantics.context_utils import load_json as _load_json
 from scripts.webui.audio.semantics.context_utils import normalize_posix as _normalize_posix
 from scripts.webui.audio.semantics import native_callsite_rederivation
 from scripts.webui.audio.semantics.native_evidence import NativeAudioEvidence
-from scripts.webui.audio.semantics import native_callsite_rederivation
 
 def collect_ai_bark_trigger_rows(
     export_root: Path,
@@ -93,12 +92,32 @@ def collect_ai_bark_trigger_rows(
     }
 
 
+class ResponseIndex:
+    """Read each authored response array once, retaining order and repeated slots."""
+
+    def __init__(self, export_root: Path):
+        table = ExportLayout(export_root).game / "Table"
+        path = table / "ResponsiveDialog.json"
+        self.source = _normalize_posix(path.relative_to(export_root.resolve()))
+        self.tones = _load_json(table / "AudioVoTone.json", {})
+        self.rows = []
+        payload = _load_json(path, {})
+        for sentence, group in payload.items() if isinstance(payload, dict) else ():
+            speakers = group.get("speakers") if isinstance(group, dict) else None
+            for speaker, data in speakers.items() if isinstance(speakers, dict) else ():
+                triggers = data.get("triggers") if isinstance(data, dict) else None
+                for key, row in triggers.items() if isinstance(triggers, dict) else ():
+                    if isinstance(row, dict) and isinstance(row.get("response"), list):
+                        self.rows.append((sentence, speaker, key, row))
+
+
 def build_ai_bark_catalog(
     export_root: Path,
     audio_index: dict[str, Any],
     media: list[dict[str, Any]],
     *,
     native_context: NativeAudioEvidence,
+    responses_index: ResponseIndex | None = None,
 ) -> dict[str, Any]:
     """Summarize AIBark-authored response coverage, including absent media IDs."""
     routes = native_callsite_rederivation.current_routes(native_context)
@@ -118,57 +137,40 @@ def build_ai_bark_catalog(
         tuple[str, str, str, int, int], dict[str, Any]
     ] = {}
     source_response_occurrences = 0
-    for source_layer in ("game",):
-        path = (
-            ExportLayout(export_root).game / "Table"
-            / "ResponsiveDialog.json"
-        )
-        payload = _load_json(path, {}) if path.is_file() else {}
-        source = _normalize_posix(path.relative_to(export_root))
-        for sentence_type, sentence_row in (
-            payload.items() if isinstance(payload, dict) else []
-        ):
-            speakers = sentence_row.get("speakers") if isinstance(sentence_row, dict) else None
-            for speaker_id, speaker_row in (
-                speakers.items() if isinstance(speakers, dict) else []
-            ):
-                triggers = speaker_row.get("triggers") if isinstance(speaker_row, dict) else None
-                for trigger_key, trigger_row in (
-                    triggers.items() if isinstance(triggers, dict) else []
-                ):
-                    trigger_folded = str(trigger_key).casefold()
-                    if trigger_folded not in bark_rows_by_trigger or not isinstance(trigger_row, dict):
-                        continue
-                    responses = trigger_row.get("response") or []
-                    if not isinstance(responses, list):
-                        continue
-                    for response_index, raw_voice_id in enumerate(responses):
-                        if not isinstance(raw_voice_id, int):
-                            continue
-                        source_response_occurrences += 1
-                        voice_id = raw_voice_id & 0xFFFFFFFF
-                        identity = (
-                            str(sentence_type), str(speaker_id), str(trigger_key),
-                            response_index, voice_id,
-                        )
-                        row = response_occurrences.setdefault(identity, {
-                            "voiceId": voice_id,
-                            "signedVoiceId": (
-                                voice_id if voice_id < (1 << 31) else voice_id - (1 << 32)
-                            ),
-                            "sentenceType": str(sentence_type),
-                            "speakerId": str(speaker_id),
-                            "triggerKey": str(trigger_key),
-                            "responseIndex": response_index,
-                            "barkIds": sorted({
-                                str(bark.get("barkId") or "")
-                                for bark in bark_rows_by_trigger[trigger_folded]
-                                if str(bark.get("barkId") or "")
-                            }),
-                            "sources": [],
-                        })
-                        if source not in row["sources"]:
-                            row["sources"].append(source)
+    responses_index = responses_index or ResponseIndex(export_root)
+    source = responses_index.source
+    for sentence_type, speaker_id, trigger_key, trigger_row in responses_index.rows:
+        trigger_folded = str(trigger_key).casefold()
+        if trigger_folded not in bark_rows_by_trigger:
+            continue
+        responses = trigger_row.get("response") or []
+        for response_index, raw_voice_id in enumerate(responses):
+            if not isinstance(raw_voice_id, int):
+                continue
+            source_response_occurrences += 1
+            voice_id = raw_voice_id & 0xFFFFFFFF
+            identity = (
+                str(sentence_type), str(speaker_id), str(trigger_key),
+                response_index, voice_id,
+            )
+            row = response_occurrences.setdefault(identity, {
+                "voiceId": voice_id,
+                "signedVoiceId": (
+                    voice_id if voice_id < (1 << 31) else voice_id - (1 << 32)
+                ),
+                "sentenceType": str(sentence_type),
+                "speakerId": str(speaker_id),
+                "triggerKey": str(trigger_key),
+                "responseIndex": response_index,
+                "barkIds": sorted({
+                    str(bark.get("barkId") or "")
+                    for bark in bark_rows_by_trigger[trigger_folded]
+                    if str(bark.get("barkId") or "")
+                }),
+                "sources": [],
+            })
+            if source not in row["sources"]:
+                row["sources"].append(source)
 
     occurrences_by_voice_id: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for row in response_occurrences.values():
@@ -270,6 +272,7 @@ def collect_responsive_voice_contexts(
     audio_index: dict[str, Any],
     *,
     native_context: NativeAudioEvidence,
+    responses_index: ResponseIndex | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Attach authored responsive-voice routes to exact Wwise Event aliases.
 
@@ -352,75 +355,57 @@ def collect_responsive_voice_contexts(
             "playbackPlacementStatus": "definitionOnly",
         })
 
-    responsive_paths = [
-        ExportLayout(export_root).game / "Table" / "ResponsiveDialog.json"
-        for source in ("game",)
-        if (ExportLayout(export_root).game / "Table" / "ResponsiveDialog.json").is_file()
-    ]
-    for responsive_path in responsive_paths:
-        payload = _load_json(responsive_path, {})
-        source = _normalize_posix(responsive_path.relative_to(export_root))
-        for sentence_type, sentence_row in (payload.items() if isinstance(payload, dict) else []):
-            speakers = sentence_row.get("speakers") if isinstance(sentence_row, dict) else None
-            if not isinstance(speakers, dict):
+    responses_index = responses_index or ResponseIndex(export_root)
+    source = responses_index.source
+    for sentence_type, speaker_id, trigger_key, trigger_row in responses_index.rows:
+        responses = trigger_row.get("response") or []
+        weights = trigger_row.get("weight") or []
+        if not isinstance(weights, list):
+            weights = []
+        for response_index, raw_voice_id in enumerate(responses):
+            if not isinstance(raw_voice_id, int):
                 continue
-            for speaker_id, speaker_row in speakers.items():
-                triggers = speaker_row.get("triggers") if isinstance(speaker_row, dict) else None
-                if not isinstance(triggers, dict):
-                    continue
-                for trigger_key, trigger_row in triggers.items():
-                    if not isinstance(trigger_row, dict):
-                        continue
-                    responses = trigger_row.get("response") or []
-                    weights = trigger_row.get("weight") or []
-                    if not isinstance(responses, list):
-                        continue
-                    if not isinstance(weights, list):
-                        weights = []
-                    for response_index, raw_voice_id in enumerate(responses):
-                        if not isinstance(raw_voice_id, int):
-                            continue
-                        event_hash = raw_voice_id & 0xFFFFFFFF
-                        alias = aliases.get(event_hash)
-                        if alias is None:
-                            continue
-                        event_id = str(alias["name"]).strip().lower()
-                        ai_bark_requests = ai_bark_by_trigger.get(
-                            str(trigger_key).casefold(), []
-                        )
-                        enemy_action_mapping = enemy_action_by_trigger.get(
-                            str(trigger_key).casefold()
-                        )
-                        _append_context(contexts, seen, event_id, {
-                            "kind": "responsiveDialogVoice",
-                            "sentenceType": str(sentence_type),
-                            "speakerId": str(speaker_id),
-                            "triggerKey": str(trigger_key),
-                            "triggerTypeId": trigger_row.get("triggerTypeId"),
-                            "responseIndex": response_index,
-                            "responseWeight": weights[response_index] if response_index < len(weights) else None,
-                            "aiBarkRequests": ai_bark_requests,
-                            "aiBarkRuntimeStatus": (
-                                "exactAIBarkTableTriggerCandidate"
-                                if ai_bark_requests and ai_bark_route
-                                else "authoredAIBarkTableTriggerNativeRouteUnavailable"
-                                if ai_bark_requests
-                                else "notAnAIBarkTableTrigger"
-                            ),
-                            "enemyTriggerVoiceAction": enemy_action_mapping,
-                            "enemyTriggerVoiceActionStatus": (
-                                "exactNativeVoiceTypeTriggerMapping"
-                                if enemy_action_mapping else "notAnEnemyTriggerVoiceActionKey"
-                            ),
-                            "voiceId": raw_voice_id,
-                            "eventHash": event_hash,
-                            "audioDialogPath": alias.get("name"),
-                            "source": source,
-                            "evidence": "exactResponsiveDialogResponseVoiceId",
-                            "runtimeRoute": "VoiceResponseProcessor._HandleSelection -> _QueueResponse -> VoiceSpeakChannelProcessor._PlayVoice -> VoicePlayer.PlayVoice",
-                            "runtimeSelectionStatus": "probabilityCooldownBandLimitToneAndLiveChoiceUnobserved",
-                            "playbackPlacementStatus": "authoredPossibleTrigger",
-                        })
+            event_hash = raw_voice_id & 0xFFFFFFFF
+            alias = aliases.get(event_hash)
+            if alias is None:
+                continue
+            event_id = str(alias["name"]).strip().lower()
+            ai_bark_requests = ai_bark_by_trigger.get(
+                str(trigger_key).casefold(), []
+            )
+            enemy_action_mapping = enemy_action_by_trigger.get(
+                str(trigger_key).casefold()
+            )
+            _append_context(contexts, seen, event_id, {
+                "kind": "responsiveDialogVoice",
+                "sentenceType": str(sentence_type),
+                "speakerId": str(speaker_id),
+                "triggerKey": str(trigger_key),
+                "triggerTypeId": trigger_row.get("triggerTypeId"),
+                "responseIndex": response_index,
+                "responseWeight": weights[response_index] if response_index < len(weights) else None,
+                "aiBarkRequests": ai_bark_requests,
+                "aiBarkRuntimeStatus": (
+                    "exactAIBarkTableTriggerCandidate"
+                    if ai_bark_requests and ai_bark_route
+                    else "authoredAIBarkTableTriggerNativeRouteUnavailable"
+                    if ai_bark_requests
+                    else "notAnAIBarkTableTrigger"
+                ),
+                "enemyTriggerVoiceAction": enemy_action_mapping,
+                "enemyTriggerVoiceActionStatus": (
+                    "exactNativeVoiceTypeTriggerMapping"
+                    if enemy_action_mapping else "notAnEnemyTriggerVoiceActionKey"
+                ),
+                "voiceId": raw_voice_id,
+                "eventHash": event_hash,
+                "audioDialogPath": alias.get("name"),
+                "source": source,
+                "evidence": "exactResponsiveDialogResponseVoiceId",
+                "runtimeRoute": "VoiceResponseProcessor._HandleSelection -> _QueueResponse -> VoiceSpeakChannelProcessor._PlayVoice -> VoicePlayer.PlayVoice",
+                "runtimeSelectionStatus": "probabilityCooldownBandLimitToneAndLiveChoiceUnobserved",
+                "playbackPlacementStatus": "authoredPossibleTrigger",
+            })
 
     tone_paths = [
         ExportLayout(export_root).game / "Table" / "AudioVoTone.json"
@@ -428,7 +413,7 @@ def collect_responsive_voice_contexts(
         if (ExportLayout(export_root).game / "Table" / "AudioVoTone.json").is_file()
     ]
     for tone_path in tone_paths:
-        payload = _load_json(tone_path, {})
+        payload = responses_index.tones
         source = _normalize_posix(tone_path.relative_to(export_root))
         for raw_base_id, tone_row in (payload.items() if isinstance(payload, dict) else []):
             try:

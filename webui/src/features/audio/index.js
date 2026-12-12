@@ -7,7 +7,9 @@
 // leaves; authored consumer/trigger context; observed runtime execution.
 //
 // Layout and playback
-//   * In a selected record the playable-media block renders first, directly
+//   * Voice triggers have their own lazy shard and authored policy/response
+//     panel. Event and media details retain their individual players.
+//   * In a selected Event or media record the playable-media block renders first, directly
 //     below the detail heading and before Details, manual notes and the
 //     longer facts/evidence sections.
 //   * Expanded files load with their waveform. A group of more than
@@ -138,6 +140,10 @@
 
   const TEXT = {
     en: {
+      relatedTriggers: "Find voice triggers", noTriggers: "No linked voice triggers",
+      voices: "Voice triggers", voiceTrigger: "Trigger", loadingVoices: "Loading voice triggers…",
+      voiceSearch: "Speaker, trigger, voice ID or line", voiceDirect: "Direct media", voiceEvent: "Wwise Event",
+      voiceMissing: "Missing clip", voiceTones: "Tone options", voiceWeighted: "Weighted", voiceRules: "Rule rows",
       title: "Audio System",
       countLabel: "records",
       events: "Events",
@@ -432,6 +438,10 @@
       unknown: "unknown",
     },
     zh: {
+      relatedTriggers: "查找语音触发", noTriggers: "未找到关联的语音触发",
+      voices: "语音触发", voiceTrigger: "触发", loadingVoices: "正在加载语音触发…",
+      voiceSearch: "说话人、触发键、语音 ID 或台词", voiceDirect: "直接媒体", voiceEvent: "Wwise 事件",
+      voiceMissing: "缺少音频", voiceTones: "语气选项", voiceWeighted: "有权重", voiceRules: "规则记录",
       title: "\u97f3\u9891\u7cfb\u7edf",
       countLabel: "\u6761\u8bb0\u5f55",
       events: "\u4e8b\u4ef6",
@@ -763,6 +773,18 @@
   const normalize = (value) => String(value ?? "").trim();
   const normalizeLower = (value) => normalize(value).toLowerCase();
   const asArray = (value) => Array.isArray(value) ? value : (value === undefined || value === null || value === "" ? [] : [value]);
+
+  const voiceTriggers = window.WebUI.createVoiceTriggers({
+    locale, factNode, playableRecords, renderPlayers,
+    async openRecord(kind, key) {
+      await switchMode(kind);
+      if (state.mode !== kind) return;
+      const record = state.datasets[kind]?.find(item => item.key === key);
+      if (record) selectRecord(record);
+    },
+  });
+  const kindLabel = kind => t({ events: "event", media: "mediaItem", voices: "voiceTrigger" }[kind]);
+  const loadingLabel = kind => t({ events: "loadingEvents", media: "loadingMedia", voices: "loadingVoices" }[kind]);
 
   function currentLanguage() {
     return String($("#language")?.value || state.language || "CN").toUpperCase();
@@ -1444,6 +1466,7 @@
 
   function normalizeRecord(record, kind, index) {
     const raw = record && typeof record === "object" ? record : { id: record };
+    if (kind === "voices") return voiceTriggers.normalize(raw);
     const contextTags = recordContextTags(raw, kind);
     const relationTags = recordRelationTags(raw, kind);
     const objectType = recordType(raw, kind);
@@ -1597,6 +1620,7 @@
     state.indexController?.abort();
     abortDataset("events");
     abortDataset("media");
+    abortDataset("voices");
   }
 
   async function ensureDataset(kind, { token = state.loadToken, force = false } = {}) {
@@ -1655,7 +1679,8 @@
       const payload = await response.json();
       progress[index].phase = "preparing";
       updateProgress();
-      return recordsFromPayload(payload, kind);
+      if (token !== state.loadToken) return [];
+      return kind === "voices" ? voiceTriggers.read(payload, state.language) : recordsFromPayload(payload, kind);
     })).then(async (parts) => {
       if (token !== state.loadToken) return null;
       updateProgress();
@@ -1734,11 +1759,11 @@
         ]).filter(([id]) => Number.isFinite(id)));
         applyIndexHeader();
         const requestedKind = requestedSelectionKind();
-        if (requestedKind === "media") {
-          state.mode = "media";
+        if (requestedKind !== "events" && (requestedKind !== "voices" || state.index.shards?.voices)) {
+          state.mode = requestedKind;
           syncModeButtons();
           renderLoadingList();
-          await ensureDataset("media", { token, force });
+          await ensureDataset(requestedKind, { token, force });
           if (token !== state.loadToken) return null;
         }
         window.WebUI.updateLoaderPhase("audio", "rendering");
@@ -1768,7 +1793,7 @@
   }
 
   async function switchMode(kind) {
-    if (!["events", "media"].includes(kind) || state.mode === kind) return;
+    if (!["events", "media", "voices"].includes(kind) || state.mode === kind) return;
     state.mode = kind;
     const token = state.loadToken;
     state.selected = null;
@@ -1785,7 +1810,7 @@
       return;
     }
     window.WebUI.setViewBusy("audio", true);
-    window.WebUI.showLoader("audio", t(kind === "events" ? "loadingEvents" : "loadingMedia"));
+    window.WebUI.showLoader("audio", loadingLabel(kind));
     try {
       const records = await ensureDataset(kind, { token });
       if (token !== state.loadToken || state.mode !== kind || !records) return;
@@ -1816,6 +1841,7 @@
           <div class="audio-mode-switch page-mode-switch" role="group" aria-label="Audio dataset">
             <button id="audio-events-mode" class="audio-mode-button page-mode-button is-active" type="button" data-audio-mode="events" aria-pressed="true"></button>
             <button id="audio-media-mode" class="audio-mode-button page-mode-button" type="button" data-audio-mode="media" aria-pressed="false"></button>
+            <button id="audio-voices-mode" class="audio-mode-button page-mode-button" type="button" data-audio-mode="voices" aria-pressed="false" hidden></button>
           </div>
 
             <div id="audio-stats"><span id="audio-count">?</span> <span id="audio-count-label"></span></div>
@@ -1962,7 +1988,7 @@
   function applyUiText() {
     const pairs = {
       "audio-title": "title", "audio-count-label": "countLabel", "audio-filter-toggle": state.filterPanel?.collapsed ? "showFilters" : "hideFilters",
-      "audio-reset": "reset", "audio-events-mode": "events", "audio-media-mode": "media", "audio-basic-filter-label": "basicFilters",
+      "audio-reset": "reset", "audio-events-mode": "events", "audio-media-mode": "media", "audio-voices-mode": "voices", "audio-basic-filter-label": "basicFilters",
       "audio-sort-label": "sort", "audio-sort-purpose-priority": "sortPurposePriority", "audio-sort-title": "sortTitle", "audio-sort-duration-desc": "sortDurationDesc", "audio-sort-duration-asc": "sortDurationAsc",
       "audio-context-label": "context", "audio-relation-label": "relation", "audio-recovery-label": "recovery",
       "audio-scope-label": "scope", "audio-source-label": "source", "audio-shown-label": "shown",
@@ -1971,13 +1997,11 @@
       const node = $(`#${id}`, state.container);
       if (node) node.textContent = t(key);
     }
-    const categoryLabelNode = $("#audio-category-label", state.container);
-    if (categoryLabelNode) categoryLabelNode.textContent = t(state.mode === "events" ? "eventType" : "mediaPurpose");
-    const search = $("#audio-q", state.container);
-    if (search) search.placeholder = t("search");
+    syncDatasetLabels();
     syncSortControl();
     for (const records of Object.values(state.datasets)) {
       for (const record of records || []) {
+        if (record.kind === "voices") continue;
         record.meta = recordMeta(record.raw, record.kind, record);
         record.listMeta = recordMeta(record.raw, record.kind, record, { includeFileStats: false });
         record.fileStats = recordFileStats(record.raw, record.kind);
@@ -1991,6 +2015,8 @@
   }
 
   function applyIndexHeader() {
+    const voices = $("#audio-voices-mode", state.container);
+    if (voices) voices.hidden = !state.index?.shards?.voices;
     const records = state.datasets[state.mode];
     const count = records ? records.length : indexCount(state.mode);
     const node = $("#audio-count", state.container);
@@ -1998,6 +2024,7 @@
   }
 
   function indexCount(kind) {
+    if (kind === "voices") return null;
     const counts = state.index?.counts || state.index?.summary?.counts || {};
     const keys = kind === "events"
       ? ["events", "eventCount", "namedEvents", "audioEvents"]
@@ -2009,14 +2036,29 @@
     return null;
   }
 
+  function syncDatasetLabels() {
+    const voices = state.mode === "voices";
+    const labels = voices ? voiceTriggers.labels() : {
+      "audio-category-label": t(state.mode === "events" ? "eventType" : "mediaPurpose"),
+      "audio-context-label": t("context"), "audio-relation-label": t("relation"),
+      "audio-recovery-label": t("recovery"), "audio-scope-label": t("scope"),
+      "audio-source-label": t("source"), "audio-sort-purpose-priority": t("sortPurposePriority"),
+    };
+    for (const [id, label] of Object.entries(labels)) {
+      const node = $("#" + id, state.container);
+      if (node) node.textContent = label;
+    }
+    const search = $("#audio-q", state.container);
+    if (search) search.placeholder = t(voices ? "voiceSearch" : "search");
+  }
+
   function syncModeButtons() {
     state.container?.querySelectorAll("[data-audio-mode]").forEach((button) => {
       const active = button.dataset.audioMode === state.mode;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
     });
-    const categoryLabelNode = $("#audio-category-label", state.container);
-    if (categoryLabelNode) categoryLabelNode.textContent = t(state.mode === "events" ? "eventType" : "mediaPurpose");
+    syncDatasetLabels();
     syncSortControl();
     applyIndexHeader();
   }
@@ -2027,9 +2069,9 @@
     if (row) row.hidden = false;
     if (select) {
       for (const option of select.options) {
-        option.disabled = state.mode === "events" && option.value.startsWith("duration-");
+        option.disabled = state.mode !== "media" && option.value.startsWith("duration-");
       }
-      if (state.mode === "events" && state.sort.startsWith("duration-")) state.sort = "title";
+      if (state.mode !== "media" && state.sort.startsWith("duration-")) state.sort = "title";
       select.value = state.sort;
     }
     window.WebUI.sorting?.refresh();
@@ -2092,7 +2134,9 @@
     const priority = { highest: 0, secondary: 1, resolved: 2, resolvedTerminal: 3 };
     sortedRecords = records.slice().sort(window.WebUI.sorting.comparator("audio-sort", (a, b) => {
       if (state.sort === "purpose-priority") {
-        const delta = (priority[a.raw?.purposeInvestigationPriority] ?? 2) - (priority[b.raw?.purposeInvestigationPriority] ?? 2);
+        const delta = state.mode === "voices"
+          ? (b.raw.policy.priority ?? -1) - (a.raw.policy.priority ?? -1)
+          : (priority[a.raw?.purposeInvestigationPriority] ?? 2) - (priority[b.raw?.purposeInvestigationPriority] ?? 2);
         if (delta) return delta;
       }
       if (state.mode === "media" && state.sort.startsWith("duration-")) {
@@ -2173,7 +2217,7 @@
       const noteLine = firstNoteLine(row.record);
       const noteMarker = noteLine ? `<span class="audio-row-note-marker" title="${esc(t("hasManualNote"))}" aria-label="${esc(t("hasManualNote"))}">\u270e</span>` : "";
       const noteTitle = noteLine ? `<span class="audio-row-note-title">\u2014 ${esc(noteLine)}</span>` : "";
-      button.innerHTML = `<span class="audio-row-title-line"><span class="audio-row-kind">${esc(state.mode === "events" ? t("event") : t("mediaItem"))}</span><span class="audio-row-title">${esc(row.record.title)}</span>${noteTitle}${noteMarker}${fileStats}</span><span class="audio-row-meta">${esc(row.record.listMeta)}</span>`;
+      button.innerHTML = `<span class="audio-row-title-line"><span class="audio-row-kind">${esc(kindLabel(state.mode))}</span><span class="audio-row-title">${esc(row.record.title)}</span>${noteTitle}${noteMarker}${fileStats}</span><span class="audio-row-meta">${esc(row.record.listMeta)}</span>`;
       button.querySelector(".audio-row-title")?.insertAdjacentHTML("beforeend", window.WebUI.updateBadges.badge(recordFileStatus(row.record)));
       fragment.appendChild(button);
       index += 1;
@@ -2185,7 +2229,7 @@
     const list = $("#audio-list", state.container);
     const spacer = $("#audio-list-spacer", state.container);
     if (spacer) spacer.style.height = "0px";
-    if (list) list.innerHTML = `<div class="audio-empty-list">${esc(t(state.mode === "events" ? "loadingEvents" : "loadingMedia"))}</div>`;
+    if (list) list.innerHTML = `<div class="audio-empty-list">${esc(loadingLabel(state.mode))}</div>`;
     const shown = $("#audio-shown", state.container);
     const total = $("#audio-total", state.container);
     if (shown) shown.textContent = "0";
@@ -2212,7 +2256,8 @@
 
   function requestedSelectionKind() {
     const params = new URLSearchParams(window.location.search || "");
-    return params.get("audioKind") === "media" ? "media" : "events";
+    const kind = params.get("audioKind");
+    return ["media", "voices"].includes(kind) ? kind : "events";
   }
 
   function applyRequestedSelection() {
@@ -2248,12 +2293,12 @@
     const body = $("#audio-detail-body", state.container);
     if (!eyebrow || !title || !subtitle || !body) return;
     const selected = state.selected;
-    eyebrow.textContent = selected ? (selected.kind === "events" ? t("event") : t("mediaItem")) : t("overview");
+    eyebrow.textContent = selected ? kindLabel(selected.kind) : t("overview");
     title.textContent = selected ? selected.title : t("selectRecord");
     subtitle.textContent = selected ? selected.meta : indexSubtitle();
     body.replaceChildren();
     if (selected) {
-      body.appendChild(recordPanel(selected));
+      body.appendChild(selected.kind === "voices" ? voiceTriggers.panel(selected) : recordPanel(selected));
       title.insertAdjacentHTML("beforeend", window.WebUI.updateBadges.fileHtml(selected.raw));
       body.insertAdjacentHTML("afterbegin", window.WebUI.updateBadges.fileDetails(selected.raw));
       window.WebUI.updateBadges.decorateFiles(body);
@@ -4262,6 +4307,48 @@
     return section;
   }
 
+  // Look up only the published Event identity or the complete decoded path.
+  // Never infer a response from a shared basename, template or speaker name.
+  function relatedTriggerLookup(record) {
+    const section = document.createElement("section");
+    const find = document.createElement("button");
+    find.type = "button";
+    find.className = "audio-voice-link";
+    find.textContent = t("relatedTriggers");
+    section.appendChild(find);
+    find.addEventListener("click", async () => {
+      find.disabled = true;
+      find.textContent = t("loadingVoices");
+      try {
+        const rows = await ensureDataset("voices");
+        if (!rows || state.selected !== record || !section.isConnected) return;
+        const matches = rows.filter(({ raw }) => {
+          const lines = [...raw.responses, ...Object.values(raw.tones).flat()];
+          return lines.some(line => record.kind === "events"
+            ? line.eventId === record.key
+            : [line.direct, line.candidates].some(clips => clips?.some(clip => clip.src === record.raw.src)));
+        });
+        find.textContent = matches.length ? t("voices") + " · " + matches.length : t("noTriggers");
+        for (const match of matches) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "audio-voice-link";
+          button.textContent = [match.title, match.meta, match.raw.sentenceTypes.join("/")].join(" · ");
+          button.addEventListener("click", async () => {
+            await switchMode("voices");
+            if (state.mode === "voices" && state.datasets.voices === rows) selectRecord(match);
+          });
+          section.appendChild(button);
+        }
+      } catch (error) {
+        find.textContent = t("retry") + " · " + (error.message || error);
+        find.disabled = false;
+      }
+    });
+    section.className = "audio-voice-lookup";
+    return section;
+  }
+
   function recordPanel(record) {
     const panel = document.createElement("section");
     panel.className = "audio-panel";
@@ -4284,6 +4371,12 @@
       playerSection.appendChild(note);
     }
     panel.appendChild(playerSection);
+    if (state.index?.shards?.voices && (!raw.detailShard || raw._detailLoaded)
+        && (record.kind === "events"
+          ? asArray(raw.contextKinds).some(k => k === "responsiveDialogVoice" || k === "responsiveDialogToneVariant")
+          : Number.isInteger(raw.audioDialogKey) || raw.audioCategory === "voice_events")) {
+      panel.appendChild(relatedTriggerLookup(record));
+    }
     const heading = document.createElement("h2");
     heading.textContent = t("details");
     panel.appendChild(heading);
@@ -4938,7 +5031,7 @@
     return String(path || "").split("/").filter(Boolean).map(encodeURIComponent).join("/");
   }
 
-  function renderPlayers(parent, players, { eager = false } = {}) {
+  function renderPlayers(parent, players, { eager = false, routeLabel = "" } = {}) {
     const list = document.createElement("div");
     list.className = "audio-player-list";
     const groups = new Map();
@@ -4960,7 +5053,7 @@
             ? ""
             : t("relationUnlinkedMedia");
       const relationLabel = exemplar.relationTypes.map(taxonomyLabel).join(" + ");
-      groupTitle.textContent = [rootLabel, relationLabel, `${formatNumber(candidates.length)} ${t("possibleMedia")}`].filter(Boolean).join(" · ");
+      groupTitle.textContent = [routeLabel || rootLabel, relationLabel, `${formatNumber(candidates.length)} ${t("possibleMedia")}`].filter(Boolean).join(" · ");
       list.appendChild(groupTitle);
       for (const candidate of candidates) {
       const card = document.createElement("details");

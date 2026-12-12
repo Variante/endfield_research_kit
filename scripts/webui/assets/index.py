@@ -336,10 +336,19 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
         return None
     queue = material_payload.get("m_CustomRenderQueue")
     queue = queue if isinstance(queue, int) and queue >= 0 else None
-    # AlphaTest (2450) still writes depth: clipping a leaf/fur card does not
-    # make the surviving pixels transparent. Queues through GeometryLast
-    # (2500) remain opaque unless the material explicitly selects transparency.
-    transparent = (queue or 0) > 2500 or floats.get("_SurfaceType", floats.get("_Surface")) == 1.0
+    # Some opaque HGRP materials retain transparent surface and blend values.
+    # Prefer a matching geometry queue, RenderType and enabled depth write
+    # together. Alpha-tested survivors also need to occlude later draws.
+    tags = material_payload.get("m_StringTagMap") or {}
+    zwrite = floats.get("_ZWrite", floats.get("_Zwrite", 0))
+    opaque_pass = (
+        queue is not None and queue <= 2500
+        and isinstance(tags, dict) and tags.get("RenderType") in ("Opaque", "TransparentCutout")
+        and zwrite == 1 and not floats.get("_DisableZWrite")
+    )
+    transparent = (queue or 0) > 2500 or (
+        not opaque_pass and floats.get("_SurfaceType", floats.get("_Surface")) == 1.0
+    )
     clip = None
     if any(floats.get(flag) == 1.0 for flag in ("_AlphaClip", "_AlphaTest", "_EnableAlphaTest")):
         clip = floats.get("_AlphaClipThreshold", floats.get("_Cutoff", 0.5))
@@ -351,7 +360,7 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
     if transparent:
         blend["src"] = int(floats.get("_SrcBlend", 5))
         blend["dst"] = int(floats.get("_DstBlend", 10))
-        blend["zw"] = int(floats.get("_ZWrite", 0))
+        blend["zw"] = int(zwrite)
     tint = colors.get("_TintColor") or colors.get("_BaseColor") or colors.get("_Color")
     if isinstance(tint, dict):
         rgba = [round(float(tint.get(c, 1.0)), 4) for c in "rgba"]
@@ -381,14 +390,34 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
             blend["emission"] = {"color": rgb}
             if resolved_map:
                 blend["emission"]["textureRel"] = resolved_map
+    elif "_EMISSIVE_NOMAP" in keywords and not keywords.intersection({"_EMISSIVE_MAP", "_EMISSIVE_MASK",
+                                                                      "_EMISSIVE_ANIM_SWEEP", "_EMISSIVE_ANIM"}):
+        # Static, untextured emission. The optional rim uses the same
+        # view-angle approximation as the no-map foliage Fresnel term.
+        base = colors.get("_EmissiveColor") or {}
+        rim = colors.get("_EmissiveFresnelColor") or {}
+        rgb = [round(float(base.get(c, 0)), 4) for c in "rgb"]
+        rim_rgb = [round(float(rim.get(c, 0)), 4) for c in "rgb"]
+        use_rim = (floats.get("_EmissiveNoMapUseFresnel") == 1 and any(rim_rgb)
+                   and not floats.get("_EmissiveFresnelVertexG"))
+        if floats.get("_EnableEmissiveMap") == 1 and (any(rgb) or use_rim):
+            em_entry = {"color": rgb, "hgrp": 1, "noMap": 1,
+                        "albedoAffect": round(float(floats.get("_AlbedoAffectEmissive", 1)), 4)}
+            if use_rim:
+                em_entry["rim"] = rim_rgb
+                em_entry["fresnel"] = [round(float(floats.get(k, d)), 4) for k, d in (
+                    ("_EmissiveFresnelBias", 0), ("_EmissiveFresnelPower", 1),
+                    ("_EmissiveFresnelUseVertexNormal", 0))]
+            blend["emission"] = em_entry
     elif ("_EMISSIVE_MAP" in keywords or "_EMISSIVE_MASK" in keywords) and isinstance(colors.get("_EmissiveColor"), dict):
-        em_col = colors["_EmissiveColor"]
-        sweep_scale = (
-            1.0 - min(max(float(em_col.get("a", 0.0)), 0.0), 1.0)
-            if "_EMISSIVE_ANIM_SWEEP" in keywords
-            else 1.0
-        )
-        rgb = [round(float(em_col.get(c, 0.0)) * sweep_scale, 4) for c in "rgb"]
+        def emissive_rgb(suffix: str = "", scale: float = 1.0) -> list[float]:
+            # Each channel has its own resting intensity outside the sweep.
+            color = colors.get("_EmissiveColor" + suffix) or {}
+            if "_EMISSIVE_ANIM_SWEEP" in keywords:
+                scale *= 1.0 - min(max(float(color.get("a", 0.0)), 0.0), 1.0)
+            return [round(float(color.get(c, 0.0)) * scale, 4) for c in "rgb"]
+
+        rgb = emissive_rgb()
         if "_EMISSIVE_MAP" in keywords:
             em_map = (saved.get("m_TexEnvs") or {}).get("_EmissiveMap") or {}
             texture = em_map.get("m_Texture") or {}
@@ -396,8 +425,13 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
                 texture.get("Name") or _normalize_path_id_hex(texture.get("m_PathID", texture.get("PathID")))
             )
             resolved_map = next((ref.get("rel") for ref in texture_refs or [] if ref.get("slot") == "_EmissiveMap"), None)
-            if any(rgb) and has_map and (resolved_map or texture_refs is None):
+            em_type = float(floats.get("_EmissiveType", 0.0))
+            channels = [emissive_rgb(ch, em_type) for ch in "GBA"] if em_type else []
+            has_channels = any(any(channel) for channel in channels)
+            if (any(rgb) or has_channels) and has_map and (resolved_map or texture_refs is None):
                 em_entry: dict = {"color": rgb, "hgrp": 1}
+                if has_channels:
+                    em_entry["channels"] = channels
                 if resolved_map:
                     em_entry["textureRel"] = resolved_map
                 affect = float(floats.get("_AlbedoAffectEmissive", 1.0))
@@ -443,6 +477,63 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
                 pbr["ns"] = ns
         if "_BaseTextureMapCount" in floats:
             pbr["cnt"] = int(floats["_BaseTextureMapCount"])
+        elif "_TWO_BASEMAP" in keywords:
+            pbr["cnt"] = 2
+        # Lit samples MRO with the normal transform. UV selectors come from
+        # the material, not the FBX layer's texture semantic.
+        if "_BaseColorMap" in tex_envs and not any(
+            ref.get("slot") == "_BaseMap" and ref.get("rel") for ref in texture_refs or []
+        ):
+            def texture_st(slot: str) -> list[float]:
+                env = tex_envs.get(slot) or {}
+                scale = env.get("m_Scale") or {}
+                offset = env.get("m_Offset") or {}
+                return [round(float(pair.get(axis, default)), 6)
+                        for pair, default in ((scale, 1.0), (offset, 0.0)) for axis in "XY"]
+
+            uv_sets = [0, 0, 0]
+            for channel, key, slot, uv_set in (
+                (0, "baseSt", "_BaseColorMap", "_BaseUVSet"),
+                (1, "normalSt", "_NormalMap", "_BasePbrMapUVSet"),
+                (2, "emissionSt", "_EmissiveMap", "_EmissiveUVSet"),
+            ):
+                if slot not in tex_envs or floats.get(uv_set, 0) not in (0, 1):
+                    continue
+                if key == "emissionSt" and not blend.get("emission", {}).get("textureRel"):
+                    continue
+                st = texture_st(slot)
+                uv_sets[channel] = int(floats.get(uv_set, 0))
+                if st != [1, 1, 0, 0]:
+                    pbr[key] = st
+            if any(uv_sets):
+                pbr["uvSets"] = uv_sets
+
+            scatter = colors.get("_SubsurfaceColor")
+            if ("_SUBSURFACE" in keywords and floats.get("_EnableSubsurface") == 1
+                    and not floats.get("_UseSubsurfaceProfile") and isinstance(scatter, dict)):
+                indirect = float(floats.get("_SubsurfaceIndirect", 0))
+                if indirect > 0:
+                    pbr["scatter"] = [round(float(scatter.get(c, 0)) * indirect, 5) for c in "rgb"]
+
+            if "_DETAIL_MAP" in keywords and floats.get("_DetailUVSet", 0) in (0, 1):
+                detail_rel = next((ref["rel"] for ref in texture_refs or []
+                                   if ref.get("slot") == "_DetailMap" and ref.get("rel")), None)
+                if detail_rel:
+                    detail = {
+                        "textureRel": detail_rel,
+                        "st": texture_st("_DetailMap"),
+                        "params": [round(float(floats.get(prop, default)), 4) for prop, default in (
+                            ("_DetailMode", 1), ("_DetailMaskMode", 0),
+                            ("_DetailNormalIntensity", 1), ("_DetailPBRIntensity", 0),
+                        )],
+                    }
+                    if floats.get("_DetailUVSet") == 1:
+                        detail["uv1"] = 1
+                    if detail["params"][0] < 1:
+                        overlay = colors.get("_DetailOverlayColor") or {}
+                        detail["overlay"] = [round(float(overlay.get(c, 0)), 4) for c in "rgba"]
+                        detail["brightness"] = round(float(floats.get("_DetailBaseColorBrighterScale", 1)), 4)
+                    blend["detail"] = detail
         if pbr:
             blend["pbr"] = pbr
 

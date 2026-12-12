@@ -46,6 +46,14 @@ own sidecars: the relink owns their line, conversation-event and cutscene
 fields, the semantic refresh owns the dialog lifecycle hooks, and each replaces
 only its own. Without published Story, Audio builds and links no voice lines.
 
+Voice triggers share the response index with Event contexts and AIBark.
+The browser retains unlinked responses, duplicate slots, per-slot weights,
+tone lists and localized AIBark text. A decoded dialog requires the signed ID
+and path. Event alternatives require the verified AudioDialog alias. Missing
+speaker channels leave the policy open, including generic speaker rows.
+Native label failure preserves numeric fields. Response weights and trigger
+probability are separate inputs, with the live selection unresolved.
+
 CharInteract recovery examines every exported owner through the current
 native-gated decoder using Audio's explicitly selected GameAssembly and
 metadata pair. It never chooses candidates by a previous action tag. An empty
@@ -64,7 +72,7 @@ and complete Skill/Buff schema coverage remain separate.
 ## Primary generated outputs
 
 - `webui/data/lang/<LANG>/audio/{index,events,media}.json` plus lazy semantic
-  shards and `scene_backgrounds.json`;
+  shards, `voices.json` and `scene_backgrounds.json`;
 - `webui/data/lang/<LANG>/gameplay/sound_effects.json` and the other Gameplay
   audio sidecars;
 - `webui/data/lang/<LANG>/audio/conv/<key>.json`, merged by the Story page;

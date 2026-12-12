@@ -89,6 +89,14 @@ also projects `HGRP/Lit*` `_LAYERBLEND_TOP` and `_LAYERBLEND_MASK` snow/moss
 overlays (`_Layer1BaseMap`, `_Layer1BumpMap`, `_LayerBlendMaskMap`, height
 transition, and `_LAYERBLEND_MOSS` fuzz) onto matched 3D model previews.
 
+The lesion mushroom cap and stalk retain transparent surface settings on
+materials tagged opaque. For the shared Assets and Updates preview,
+`_material_blend` gives an explicit geometry queue through 2500, an
+`Opaque` or `TransparentCutout` RenderType and enabled depth writes together
+precedence over the surface flag. It reads both `_ZWrite` and HGRP's
+`_Zwrite`. This is a static preview rule. The material links alone cannot
+establish the pass selected at runtime.
+
 Cooked collision previews are a separate Assets-owned projection from an
 authenticated selected-corpus receipt. The broad builder checks its audited
 inputs, full exporter closure, explicit identity coverage and typed/raw buffer
@@ -456,15 +464,57 @@ renderers or reconstruct the game's HDR post-processing and bloom.
 `Game shading` (on by default) approximates the retail shader families from
 the name-linked material: character NPR materials (`_DiffRampMap` ramp lit
 band and hue, `_MetallicGlossMap` metal/spec/shadow/smoothness, GGX, rim)
-and HGRP scenery (`_MROMap` metal/roughness/AO). The formulas follow the
-Reconstruction Lab's recovered character lighting, simplified; face SDF,
-shadow LUT, outlines, hair and eye terms are not applied. The material join
-stays a name candidate, so the result is a preview, not renderer parity.
+and HGRP scenery. Character lighting simplifies the Reconstruction Lab's
+recovered formulas and omits face SDF, shadow LUT, outlines, hair and eye terms.
 
-OBJ and FBX initial framing use the normalized bounds' enclosing sphere and the
-viewport's smaller angular dimension. A cube-sized model can exceed the old
-fixed camera's view after orbiting, so fitting only the largest unrotated axis
-could crop valid surfaces. The bounds-aware default retains user zoom/pan and
+For scenery, `sceneryMro` follows the Map viewer and Battle Sim's Lit
+layouts. At `_BaseTextureMapCount` 0 the separate `_MROMap` carries metallic,
+roughness and occlusion in RGB, as in the Lab's LitEffect compatibility shader.
+Counts 1 and 2 read roughness and occlusion from normal BA even when a dummy
+`_MROMap` is bound. Metallic comes from base alpha for 1 and `_Metallic` for 2.
+The rainbow mushroom uses 2. The lesion mushroom cap and stalk use 0.
+
+FBX normals and tangents are addressed by control point or polygon corner
+and may be indexed. Transform normals by the cofactor of the posed linear
+transform and tangent XYZ by the transform itself. Blank or invalid directions
+fall back to welded face normals and the derivative tangent frame. The exported
+XYZ tangents lack a handedness component, so the WebGL2 preview orients the
+bitangent from the UV derivatives.
+
+AnimeStudio's FBX wrapper writes UV channels through `AsFbxMeshCreateUV`.
+Its native implementation uses `eTextureNormalMap` for type 1. Both mushroom
+exports carry the **UV1** label on `LayerElementNormalMapUV`. Looking only for
+a second `LayerElementUV` misses this channel. The material selectors choose
+UV0 or UV1 independently for base, normal/MRO, emission and detail samples.
+Each uses the saved scale and offset. MRO follows the normal transform.
+WebGL2 also samples a resolved `_DETAIL_MAP`, reorients its normal
+and applies its mask and mode to the overlay, roughness and occlusion.
+The lesion mushroom uses separate cap and stalk detail textures with zero
+PBR intensity, so only the normals change. Keep the sign of the UV determinant
+in the derivative tangent frame for mirrored islands. Normalized previews
+use the near weight because their camera has no game-world distance.
+Skip UV1 detail on groups without a usable second layer.
+
+The shared model shader follows Map's `scene3d.js` emission selection.
+`_EmissiveType` enables extra G/B/A colors on `_EMISSIVE_MAP`, including
+materials whose red contribution is black. Each color has its own sweep alpha.
+Mask emission reads the original texture channels before layer blending.
+`_AlbedoAffectEmissive` 1 keeps the glow independent of albedo. Static
+`_EMISSIVE_NOMAP` previews use the stored color and an approximate Fresnel
+rim when enabled and independent of vertex green. The rainbow mushroom uses
+this path. The studio light approximates indirect scatter on simple enabled
+`_SUBSURFACE` materials with their color and indirect intensity. Profile
+lookups, scene lighting and animated glow are outside this approximation. Assets uses
+stored HDR colors and name-linked material candidates, so shader-specific
+gamma flags, runtime overrides and scene exposure remain approximate.
+
+OBJ and FBX previews orbit about the center of the initially visible bounds.
+Measure the sphere radius once from the most distant visible vertex. Fitting
+the box corners wastes space on round models, while fitting just the longest
+axis can crop corners during rotation. For paired models the union box and
+the two mesh spheres translated to the shared center both give safe bounds,
+so Updates uses the tighter radius. The camera fits the smaller viewport
+angle. The raised three-quarter default retains user zoom and pan and
 is shared by WebGL and the software view. FBX bounds still follow the parts
 shown initially, excluding hidden LODs and proxies. Flat meshes normalize to
 their actual largest nonzero extent; a zero depth must not introduce a synthetic

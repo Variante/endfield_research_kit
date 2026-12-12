@@ -95,7 +95,7 @@ routes and selection parameter aliases are not supported.
 | `?line=` / `?cid=` with `?story=` | Focus a rendered Story line or content ID and open containing disclosures; `cid` disambiguates repeated line IDs |
 | `?activity=` | ActivityTable row ID in Gameplay’s Activities subpage (`?gameplayKind=activity#gameplay`); legacy `#activities` links normalize to this route and `activityTable` is ignored |
 | `?asset=` | Assets entry by relative path |
-| `?audio=` + `?audioKind=` | Audio record (`events` or a media shard) |
+| `?audio=` + `?audioKind=` | Audio record (`events`, `media` or `voices`) |
 | `?gameplayKind=` + `?gameplay=` | Gameplay dataset (`character`, `weapon`, `gem`, `equipment`, `item`, `enemy`, `stage`, `activity`) and selected record. Items uses `items:<id>` or `machines:<id>` for a building without a published item; other entities use `<kind>:<id>`. |
 | `?itemQ=`, repeated `?itemType=` / `?itemCategory=` / `?itemBuilding=` / `?itemTag=` / `?itemUpdate=`, `?itemSort=` | Items search, type, medal category, building category, relationship, version filters, sort. |
 | `?inspectDataset=` + `?inspect=` | Decoded page, Files mode: the selected decoded record (dataset and record id) |
@@ -130,7 +130,7 @@ Load order, as `index.html` declares it:
 | `src/features/gameplay/detail.js` | shared entity, item and stage detail shell, metadata, sections and attribute cards |
 | `src/features/gameplay/{items.js,items.css}` | Gameplay's item, recipe and machine catalogs using shared facets, sorting, continuous virtual lists, and Data file links |
 | `src/features/gameplay/{labels.js,loadout.js,skill_refs.js,mechanics.js,index.js}` | Gameplay entity details, loadout, semantic summaries, authored skill references and item effects |
-| `src/features/audio/{index.js,style.css}` | Audio evidence browser |
+| `src/features/audio/{index.js,voice_triggers.js,style.css}` | Audio evidence browser |
 | `src/features/map_recovery/{index.js,encounters.js,story_flow.js,style.css}` | Map view, selection-only authored encounter overlays, and opt-in Mission Story Flow progression overlay |
 | `src/features/map_recovery/scene3d.js` | WebGL2 3D scene viewer after the 0BSD endfield-noclip project: instanced InitChunkData draws with per-renderer LOD bands and HLOD clusters, shader-family looks (lit, mist card, unlit; light beams/VFX/water hidden), sRGB textures, default-profile sun, baked irradiance-volume ambient (coarsest level) blended with the phase sky SH, a two-layer sun shadow map, atmosphere + two-layer height fog with an analytic volumetric-fog range from a name-matched environment phase (HUD select; default fog when none), sky and ACES tonemap, fly camera, 128 m cell streaming; Shaded/Albedo/Evidence tier/LOD/Normals modes. Owns the Map page's 2D / 3D switch: 2D stays mounted (invisible) in 3D so its pan/zoom/filters survive, and leaving 3D stops streaming and releases the WebGL context. With the debug toggle on, the HUD shows CPU/GPU ms and draw calls; `WebUI.mapScene3d.bench(n)` times n forced redraws; a HUD select lowers the render resolution (100/75/50 %); mesh OBJ parsing runs in Web Workers |
 | `src/features/next_views.js` | shared page-bootstrap wiring |
@@ -408,7 +408,7 @@ webui/data/lang/<LANG>/gameplay/{sound_effects,combat_relationships}.json
 webui/data/lang/<LANG>/audio/{index,events,media}.json
 webui/data/lang/<LANG>/audio/media.NNN.json
 webui/data/lang/<LANG>/audio/{event_details,media_details}/**
-webui/data/lang/<LANG>/audio/scene_backgrounds.json
+webui/data/lang/<LANG>/audio/{scene_backgrounds,voices}.json
 webui/data/lang/<LANG>/audio/conv/{index,<key>}.json
 webui/data/gameplay/projectiles.json
 webui/data/gameplay/skill_refs/{index.json,<record-hash>.json}
@@ -989,9 +989,21 @@ world bounds share an explicit transform. Generated contract:
   oriented 3D trigger volumes (`box` / `sphere`), instanced multi-LOD 3D world
   objects/chests/ores/plants/devices/enemies and floating item icon badges from
   `prop3d/` (`.ms3d-props-mode`), performance-budgeted multi-LOD 3D NPCs from
-  `npc3d/` (`NPC: Mission / Nearby / Off`), and opens the inline voiced dialogue
+  `npc3d/` (`NPC: Current layout / Off`), and opens the inline voiced dialogue
   transcript in the right drawer alongside camera/fly-over speed and `LOD 0.5× /
   1.0× / 2.0×` controls.
+- **Scene changes** in 3D shows the active layer and its authored condition.
+  Choose a layer to preview it or **Follow Story** to resume automatic switches.
+  **Changed only** filters the list to controls that switched on (+) or off (−)
+  in the last change. Counts refer to controls, which can govern several models.
+  **Fly** visits a control without changing visibility. With labels enabled,
+  click the location marker to dismiss it. Steps with a recorded replacement
+  also offer **Show before** and **Show after** in the tour bar.
+- **3D NPCs** use the selected mission and its unnamed sub-stages. World
+  Free-Roam shows missionless placements. The viewer picks one placement
+  per entity, preferring the active Story dialogue and quest phase, and
+  suppresses overlapping spawns. Only dialogue entries in scope get overhead
+  labels. Names, interaction prompts and ambient chatter alone do not qualify.
 - **World Atlas** opens with curated high-signal layers enabled (Story points,
   triggers, narrative documents, NPCs, travel anchors, devices, chests, and
   bosses) while leaving dense scenery doodads, patrols, and empty script slots
@@ -1106,6 +1118,17 @@ comparison sidecar without duplicating added-row fields or expanding empty
 other-language panels.
 
 ### Audio
+
+The Voice triggers tab loads the optional `shards.voices` dataset on demand. Search by
+speaker, trigger, voice ID or localized bark text. Filter by speaker type,
+cooldown scope, interrupt type, response links, voice limit and speaker.
+Pin one record and select another to compare their stored settings.
+Identical ordered response and weight arrays for the same speaker, trigger
+and type share a record across sentence types. Details distinguish authored
+settings, tone options, direct files and possible Wwise alternatives.
+Event and voice media details can look up triggers by exact Event ID or
+full clip path. Missing labels leave numeric codes visible. Matching rule rows show stored
+inputs only. No live choice or playback is inferred.
 
 The existing runtime panel can show bounded full external-source paths and
 cookies from a verified complete capture. These are managed request arguments;
@@ -1409,16 +1432,23 @@ restore the default view. This view state lasts until the page is reloaded.
 
 - OBJ and FBX previews share background presets, a custom background picker,
   and a model color picker. Colors apply to both WebGL and software previews.
-  Initial framing fits the bounds' enclosing sphere to the narrower viewport
-  dimension so bulky models stay inside the canvas when rotated. Zoom/pan
+  Both pages open at a raised three-quarter angle. The camera fits the
+  initially visible vertices inside the narrower viewport dimension at
+  every orbit angle. Zoom and pan
   remain relative to that fit. Small flat meshes normalize using their actual
   nonzero extent; FBX fitting excludes initially hidden LODs and proxies.
   Model only switches WebGL to opaque geometry in the chosen model color,
   disabling material textures, tint, emission, blending and alpha clipping.
   `Game shading` (default on) swaps the generic key/fill/rim lighting for an
-  NPR ramp/mask approximation on character materials and an MRO-based HGRP
-  approximation on scenery, using the same name-linked material candidate;
-  untextured, effect, Model only and channel-inspection draws are unchanged.
+  NPR ramp/mask approximation on character materials and HGRP shading on
+  scenery. Assets and Updates read roughness and occlusion from either a
+  separate material map or the packed normal map. Lit previews respect
+  texture tiling, offsets and the material's choice of UV0 or UV1. FBX previews
+  use available authored normals. WebGL2 also uses tangent directions, applies
+  detail maps at close-up strength and approximates indirect subsurface color.
+  `Show emission` uses the
+  linked material's active glow channels independently of the lighting switch.
+  Untextured, effect, Model only and channel-inspection draws retain their own shading.
   The software preview already uses untextured geometry. The switch stays
   selected when changing models within the page; it does not deform VAT meshes.
   Non-additive transparent surfaces without depth writes sort their triangles
@@ -1479,11 +1509,12 @@ Unity material relations supply base textures, tint, alpha testing and blending.
 Missing UVs keep the affected range untextured. These name-based preview links
 do not prove runtime renderer ownership; the software fallback stays untextured.
 
-Alpha-tested materials keep depth writes and discard pixels below their clip
-threshold. Queue 2450 does not enable alpha blending; queues above 2500 or an
-explicit transparent surface do. Each WebGL frame resets depth writes before
-clearing its depth buffer, then uses the published depth setting for transparent
-groups.
+Alpha-tested materials discard pixels below their clip threshold. Queue 2450
+alone keeps depth writes. Queues above 2500 or an explicit transparent
+surface enable blending, except when a geometry queue, opaque or cutout tag
+and enabled depth writes together override a conflicting surface flag.
+Each WebGL frame resets depth writes before clearing its depth buffer, then
+uses the published depth setting for transparent groups.
 
 The material relation's `blend` also carries opaque `tint`, keyword-enabled
 `avatar` (base, base tint, additional tint RGB colors), and `emission` (RGB color
@@ -1554,6 +1585,26 @@ modified images share the same four-mode visual comparison stage. A serialized
 payload diffs through its maintained reader and says so (`text_kind`); a
 changed file with no diff says why (`text_diff_note`). Path-only relocations
 with unchanged content are omitted. Build with `.\build_updates.bat OLD NEW`.
+
+OBJ and binary FBX entries use the Assets viewer above the file details.
+Modified models share rotation, pan, zoom and reset. The default framing fits
+the union of their bounds to preserve changes in size and placement. **Fit
+separately** centers and scales each independently. The LOD selector offers
+shared levels and **Auto** restores each model's initial selection. Each
+multi-part FBX has its own **Objects** list for showing or hiding meshes.
+Added and deleted entries show only their available side. Each original file
+remains linked even if a preview fails.
+
+One Assets toolbar controls both models. Background presets and the custom
+background color share the saved Assets preference. Model color, **Model
+only**, **Show emission** and **Game shading** carry across Updates selections.
+Turn off **Game shading** for generic lighting or enable **Model only** to
+compare untextured geometry. New comparisons with a previous Unity store
+use each export's material candidates. **Use current materials on the old
+model** keeps the lighting inputs consistent when comparing geometry. Old
+model and texture bytes must match the published hashes. A pruned texture
+can use an identical current copy. Older feeds label their shared current
+materials. Software previews always show geometry alone.
 
 Optional `data/updates/{characters,story,map,gameplay,reference,activities}.json` sidecars add Added/Modified
 badges to Story conversation titles, Map zone lists and the selected zone,

@@ -21,7 +21,8 @@
 //     loupe, amplified thermal diff heatmap, and A/B blink/blend), which
 //     modified images also share; decoded audio adds a client-side three-lane
 //     waveform (old envelope, new envelope, amplitude difference) on the longer
-//     file's timeline, with no extra data in the feed.
+//     file's timeline, with no extra data in the feed. OBJ and FBX use the
+//     Assets viewer with synchronized cameras and versioned material candidates.
 //   * An entry with `text_kind` carries text that is not the file's own: the
 //     panel is titled Decoded diff, names the reader, and marks a bounded
 //     reader's view as partial. `text_diff_note` explains a changed file with
@@ -60,9 +61,22 @@
       oldAssetPath: "\u539f\u5bfc\u51fa\u6587\u4ef6",
       newAssetPath: "\u65b0\u5bfc\u51fa\u6587\u4ef6",
       openFile: "\u6253\u5f00\u6587\u4ef6",
-      loadingObjPreview: "\u6b63\u5728\u52a0\u8f7d OBJ \u9884\u89c8...",
-      objPreviewUnavailable: "\u65e0\u6cd5\u9884\u89c8\u6b64 OBJ \u6587\u4ef6\u3002",
-      objPreviewReady: "{vertices} \u9876\u70b9 / {faces} \u9762",
+      loadingModel: "正在加载模型…",
+      modelUnavailable: "无法预览此模型，请打开原文件。",
+      modelEmpty: "没有可绘制的网格。",
+      modelStats: "文件共 {vertices} 顶点 / {faces} 面",
+      modelMismatch: "文件与更新记录不符，请检查导出版本。",
+      modelVersionMaterials: "按版本使用候选材质。",
+      modelUseCurrent: "旧版也使用当前材质",
+      modelMissingTextures: "部分旧版贴图缺失或与记录不符，已跳过。",
+      modelOldGeometry: "旧版缺少可确认的候选材质，仅显示几何模型。",
+      modelMaterials: "着色使用当前版本的候选材质。",
+      modelSharedMaterials: "两侧着色均使用当前版本的候选材质。",
+      modelSeparateFit: "分别适应窗口",
+      modelSync: "视角同步",
+      modelAutoLod: "自动",
+      modelBestLod: "各部件最高细节",
+      modelHint: "拖动旋转，Shift 拖动平移，滚轮缩放，双击复位。",
       visualDiff: "\u5dee\u5f02\u9ad8\u4eae",
       audioDiff: "\u97f3\u9891\u6ce2\u5f62\u5dee\u5f02",
       audioDiffOld: "\u65e7\u7248\u672c\u6ce2\u5f62",
@@ -155,9 +169,22 @@
       oldAssetPath: "Old export file",
       newAssetPath: "New export file",
       openFile: "Open file",
-      loadingObjPreview: "Loading OBJ preview...",
-      objPreviewUnavailable: "Unable to preview this OBJ file.",
-      objPreviewReady: "{vertices} vertices / {faces} faces",
+      loadingModel: "Loading model…",
+      modelUnavailable: "Preview unavailable. Open the original file below.",
+      modelEmpty: "No drawable mesh.",
+      modelStats: "File total · {vertices} vertices / {faces} faces",
+      modelMismatch: "File differs from the update record. Check the export version.",
+      modelVersionMaterials: "Shading uses each version’s material candidates.",
+      modelUseCurrent: "Use current materials on the old model",
+      modelMissingTextures: "Some old textures were missing or mismatched and were skipped.",
+      modelOldGeometry: "No usable old material candidates. Showing the old geometry only.",
+      modelMaterials: "Shading uses current material candidates.",
+      modelSharedMaterials: "Both views use current material candidates for shading.",
+      modelSeparateFit: "Fit separately",
+      modelSync: "Linked views",
+      modelAutoLod: "Auto",
+      modelBestLod: "Best per part",
+      modelHint: "Drag to rotate, Shift-drag to pan, scroll to zoom, double-click to reset.",
       visualDiff: "Diff highlight",
       audioDiff: "Audio waveform diff",
       audioDiffOld: "Old waveform",
@@ -247,7 +274,8 @@
     selectedPath: "",
     selectedEntry: null,
     facets: null,
-    modelCache: new Map(),
+    modelPreview: null,
+    modelPreferences: {},
   };
 
   const up$ = $;
@@ -753,6 +781,17 @@
     UPDATE_STATE.selectedPath = entry.path || "";
     renderUpdateList();
     renderUpdateDetail();
+    const pane = up$("#updates-right");
+    const stage = pane?.querySelector(".updates-model-stage");
+    if (!stage || pane.scrollHeight <= pane.clientHeight) return;
+    // On short screens the summary can push half of the canvas below the
+    // fold. Reveal it on selection without moving the list or the whole page.
+    const bounds = pane.getBoundingClientRect();
+    const previewTop = stage.closest(".updates-media-preview").getBoundingClientRect().top;
+    const previewBottom = stage.getBoundingClientRect().bottom;
+    if (previewTop < bounds.top || previewBottom > bounds.bottom) {
+      pane.scrollTop += Math.min(previewTop - bounds.top - 8, previewBottom - bounds.bottom + 40);
+    }
   }
 
   function factRow(label, value, { mono = false } = {}) {
@@ -835,7 +874,7 @@
     if (entry && entry.old_asset_export_rel) {
       return exportRouteHref(entry.old_asset_export_rel, {}, assets.previousSourceRoot || "export_1d2", "export_previous");
     }
-    const rel = entry && entry.old_asset_rel;
+    const rel = entry && (entry.old_asset_rel || entry.asset_rel);
     if (!rel) return "";
     return exportRouteHref(
       rel,
@@ -931,8 +970,8 @@
     return dot >= 0 ? filename.slice(dot + 1).toUpperCase() : "MODEL";
   }
 
-  function isObjRel(rel) {
-    return /\.obj$/i.test(filenameFromRel(rel));
+  function isPreviewModel(rel) {
+    return /\.(obj|fbx)$/i.test(filenameFromRel(rel));
   }
 
   function assetMediaItems(entry) {
@@ -943,6 +982,7 @@
         {
           label: updateText("previousAsset"),
           href: previousAssetHref(entry),
+          previous: true,
           rel: entry.old_asset_export_rel || entry.old_asset_rel || entry.asset_rel,
           kind,
           size: entry.old_size,
@@ -960,6 +1000,7 @@
       return [{
         label: updateText("previousAsset"),
         href: previousAssetHref(entry),
+        previous: true,
         rel: entry.old_asset_export_rel || entry.old_asset_rel || entry.asset_rel,
         kind,
         size: entry.old_size,
@@ -991,12 +1032,17 @@
           `<img class="updates-media-image" src="${escapeHtml(href)}" alt="${escapeHtml(rel)}" loading="lazy">` +
         `</a>`
       );
-    } else if (isObjRel(rel)) {
+    } else if (isPreviewModel(rel)) {
       media = (
         `<div class="updates-model-preview">` +
-          `<canvas class="updates-model-canvas" data-model-src="${escapeHtml(href)}" role="img" aria-label="${escapeHtml(rel)}"></canvas>` +
-          `<div class="updates-model-note">${escapeHtml(updateText("loadingObjPreview"))}</div>` +
-        `</div>`
+          `<div class="updates-model-stage"><canvas class="updates-model-canvas" data-model-src="${escapeHtml(href)}" ` +
+            (item.previous ? 'data-model-previous="1" ' : "") +
+            (Number.isSafeInteger(item.size) ? `data-model-size="${item.size}" ` : "") +
+            `role="img" aria-label="${escapeHtml(rel)}"></canvas>` +
+            `<canvas class="asset-model-axes" aria-hidden="true"></canvas></div>` +
+          `<div class="updates-model-note">${escapeHtml(updateText("loadingModel"))}</div>` +
+        `</div>` +
+        `<details class="updates-model-objects" hidden><summary></summary><div class="asset-object-list"></div></details>`
       );
     } else {
       media = (
@@ -1030,9 +1076,27 @@
     }
     const items = assetMediaItems(entry);
     if (!items.length) return "";
+    const model = items.some((item) => item.kind === "model" && isPreviewModel(item.rel));
+    const pair = items.length > 1;
+    const versioned = Boolean(entry.old_model_sha256);
+    const controls = model ? (
+      `<div data-model-appearance></div>` +
+      `<div class="updates-model-controls">` +
+        (pair ? `<strong>${escapeHtml(updateText("modelSync"))}</strong>` : "") +
+        (pair ? `<label><input type="checkbox" data-model-separate> ${escapeHtml(updateText("modelSeparateFit"))}</label>` : "") +
+        `<label hidden>LOD <select data-model-lod><option value="">${escapeHtml(updateText("modelAutoLod"))}</option></select></label>` +
+        (versioned
+          ? `<label><input type="checkbox" data-model-current> ${escapeHtml(updateText("modelUseCurrent"))}</label>` +
+            `<span data-model-version>${escapeHtml(updateText("modelVersionMaterials"))}</span>` +
+            `<span data-model-missing hidden>${escapeHtml(updateText("modelMissingTextures"))}</span>`
+          : `<span>${escapeHtml(updateText(pair ? "modelSharedMaterials" : "modelMaterials"))}</span>`) +
+      `</div>` +
+      `<div class="updates-model-hint">${escapeHtml(updateText("modelHint"))}</div>`
+    ) : "";
     return (
       `<section class="updates-detail-panel updates-media-preview">` +
         `<h2>${escapeHtml(updateText(items.length > 1 ? "mediaComparison" : "mediaPreview"))}</h2>` +
+        controls +
         `<div class="updates-media-comparison${items.length > 1 ? " is-comparison" : ""}">` +
           items.map(mediaItemHtml).join("") +
         `</div>` +
@@ -1313,222 +1377,80 @@
     }
   }
 
-  async function loadObjPreviewModel(src) {
-    let model = UPDATE_STATE.modelCache.get(src);
-    if (model) return model;
-    const res = await fetch(src);
-    if (!res.ok) throw new Error(`OBJ HTTP ${res.status}`);
-    model = parseObjPreviewModel(await res.text());
-    UPDATE_STATE.modelCache.set(src, model);
-    return model;
-  }
+  async function initModelPreviews(root, entry) {
+    const canvases = root.querySelectorAll(".updates-model-canvas");
+    if (!canvases.length) return;
+    const group = window.WebUI.createModelPreviewGroup();
+    UPDATE_STATE.modelPreview = group;
+    const current = root.querySelector("[data-model-current]");
+    const missing = root.querySelector("[data-model-missing]");
+    let textureUnavailable = false;
+    current?.addEventListener("change", () => {
+      group.useCurrentMaterials(current.checked);
+      root.querySelector("[data-model-version]").hidden = current.checked;
+      missing.hidden = current.checked || !textureUnavailable;
+    });
+    group.mountControls(root.querySelector("[data-model-appearance]"), UPDATE_STATE.modelPreferences, entry.status === "deleted" && !current);
+    const separate = root.querySelector("[data-model-separate]");
+    separate?.addEventListener("change", () => group.fit(separate.checked));
 
-  function parseObjPreviewModel(text) {
-    const vertices = [];
-    const triangles = [];
-    let faceCount = 0;
-    let objectCount = 0;
-    let minX = Number.POSITIVE_INFINITY;
-    let minY = Number.POSITIVE_INFINITY;
-    let minZ = Number.POSITIVE_INFINITY;
-    let maxX = Number.NEGATIVE_INFINITY;
-    let maxY = Number.NEGATIVE_INFINITY;
-    let maxZ = Number.NEGATIVE_INFINITY;
-
-    for (const rawLine of String(text || "").split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith("#")) continue;
-      if (line.startsWith("v ")) {
-        const parts = line.split(/\s+/);
-        const x = Number(parts[1]);
-        const y = Number(parts[2]);
-        const z = Number(parts[3]);
-        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-        vertices.push([x, y, z]);
-        minX = Math.min(minX, x);
-        minY = Math.min(minY, y);
-        minZ = Math.min(minZ, z);
-        maxX = Math.max(maxX, x);
-        maxY = Math.max(maxY, y);
-        maxZ = Math.max(maxZ, z);
-      } else if (line.startsWith("f ")) {
-        faceCount += 1;
-        const indices = line.split(/\s+/).slice(1).map((token) => {
-          const raw = Number(String(token || "").split("/")[0]);
-          if (!Number.isInteger(raw) || raw === 0) return -1;
-          return raw > 0 ? raw - 1 : vertices.length + raw;
-        }).filter((index) => index >= 0 && index < vertices.length);
-        for (let index = 1; index + 1 < indices.length && triangles.length < 28000; index += 1) {
-          const a = indices[0];
-          const b = indices[index];
-          const c = indices[index + 1];
-          if (a !== b && b !== c && a !== c) triangles.push([a, b, c]);
+    // Older feeds have no per-version materials. Their current-material
+    // comparison remains explicitly labelled, including relocated OBJs.
+    const materialRel = entry.new_asset_rel || entry.asset_rel || "";
+    const results = await Promise.all(Array.from(canvases, async (canvas) => {
+      const item = canvas.closest(".updates-media-item");
+      const note = item.querySelector(".updates-model-note");
+      const parts = item.querySelector(".updates-model-objects");
+      try {
+        const old = canvas.dataset.modelPrevious && entry.old_model_sha256;
+        const previous = old ? {
+          sha256: entry.old_model_sha256,
+          ...(UPDATE_STATE.payload?.assets?.previousModelMaterials || { relations: {}, textures: {} }),
+          oldRel: entry.old_asset_rel || entry.asset_rel,
+          textureUrls: rel => [previousAssetHref({ old_asset_rel: rel }), updateAssetHref(rel)],
+          onMissing: () => {
+            textureUnavailable = true;
+            if (missing) missing.hidden = current.checked;
+          },
+        } : null;
+        const stats = await group.load(canvas, canvas.dataset.modelSrc, materialRel, Number(canvas.dataset.modelSize), parts, previous);
+        if (group.signal.aborted) return;
+        if (!stats) {
+          canvas.hidden = true;
+          note.textContent = updateText("modelEmpty");
+          return;
         }
-      } else if (line.startsWith("o ") || line.startsWith("g ")) {
-        objectCount += 1;
-      }
-    }
-
-    const spanX = maxX - minX;
-    const spanY = maxY - minY;
-    const spanZ = maxZ - minZ;
-    const maxSpan = Math.max(spanX || 1, spanY || 1, spanZ || 1);
-    const pointLimit = 14000;
-    const pointStep = vertices.length > pointLimit ? Math.ceil(vertices.length / pointLimit) : 1;
-    const points = [];
-    for (let index = 0; index < vertices.length; index += pointStep) {
-      points.push(vertices[index]);
-    }
-
-    return {
-      vertices,
-      triangles,
-      points,
-      vertexCount: vertices.length,
-      faceCount,
-      objectCount,
-      center: [
-        Number.isFinite(minX) ? (minX + maxX) * 0.5 : 0,
-        Number.isFinite(minY) ? (minY + maxY) * 0.5 : 0,
-        Number.isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0,
-      ],
-      scale: 2 / maxSpan,
-    };
-  }
-
-  function projectObjPoint(point, model, width, height) {
-    const rx = -0.42;
-    const ry = 0.72;
-    const cosX = Math.cos(rx);
-    const sinX = Math.sin(rx);
-    const cosY = Math.cos(ry);
-    const sinY = Math.sin(ry);
-    let x = (point[0] - model.center[0]) * model.scale;
-    let y = (point[1] - model.center[1]) * model.scale;
-    let z = (point[2] - model.center[2]) * model.scale;
-
-    const xz = x * cosY - z * sinY;
-    const zz = x * sinY + z * cosY;
-    x = xz;
-    z = zz;
-
-    const yz = y * cosX - z * sinX;
-    z = y * sinX + z * cosX;
-    y = yz;
-
-    const cameraZ = 3.5;
-    const perspective = cameraZ / Math.max(0.35, cameraZ - z);
-    const visualScale = Math.min(width, height) * 0.38;
-    return {
-      x,
-      y,
-      z,
-      sx: width * 0.5 + x * perspective * visualScale,
-      sy: height * 0.52 - y * perspective * visualScale,
-      depth: z,
-      radius: Math.max(0.75, perspective * 1.45),
-    };
-  }
-
-  function drawObjBackdrop(ctx, width, height) {
-    ctx.fillStyle = "#0b1015";
-    ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = "rgba(118, 171, 174, 0.12)";
-    ctx.lineWidth = 1;
-    const step = Math.max(44, Math.round(width / 9));
-    for (let x = step; x < width; x += step) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    for (let y = step; y < height; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
-  }
-
-  function renderObjPreviewCanvas(canvas, model) {
-    if (!canvas || !model) return;
-    const width = Math.max(260, Math.round(canvas.clientWidth || canvas.parentElement?.clientWidth || 640));
-    const height = Math.max(220, Math.round(canvas.clientHeight || 360));
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawObjBackdrop(ctx, width, height);
-
-    const projectedVertices = model.vertices.map((point) => projectObjPoint(point, model, width, height));
-    if (model.triangles.length && model.triangles.length <= 16000) {
-      const faces = [];
-      for (const triangle of model.triangles) {
-        const a = projectedVertices[triangle[0]];
-        const b = projectedVertices[triangle[1]];
-        const c = projectedVertices[triangle[2]];
-        if (!a || !b || !c) continue;
-        const area = Math.abs((b.sx - a.sx) * (c.sy - a.sy) - (b.sy - a.sy) * (c.sx - a.sx));
-        if (area < 0.1) continue;
-        faces.push({ a, b, c, z: (a.depth + b.depth + c.depth) / 3 });
-      }
-      faces.sort((a, b) => a.z - b.z);
-      for (const face of faces) {
-        const depth = Math.max(0, Math.min(1, (face.z + 1.5) / 3));
-        ctx.fillStyle = `rgba(${Math.round(60 + depth * 64)}, ${Math.round(120 + depth * 72)}, ${Math.round(140 + depth * 70)}, 0.78)`;
-        ctx.strokeStyle = "rgba(230, 244, 246, 0.16)";
-        ctx.beginPath();
-        ctx.moveTo(face.a.sx, face.a.sy);
-        ctx.lineTo(face.b.sx, face.b.sy);
-        ctx.lineTo(face.c.sx, face.c.sy);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      return;
-    }
-
-    const projectedPoints = model.points
-      .map((point) => projectObjPoint(point, model, width, height))
-      .sort((a, b) => a.depth - b.depth);
-    for (const point of projectedPoints) {
-      const depth = Math.max(0, Math.min(1, (point.depth + 1.5) / 3));
-      ctx.fillStyle = `rgba(118, 171, 174, ${0.24 + depth * 0.6})`;
-      ctx.beginPath();
-      ctx.arc(point.sx, point.sy, point.radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  function setObjPreviewNote(canvas, text, isError = false) {
-    const note = canvas?.closest(".updates-model-preview")?.querySelector(".updates-model-note");
-    if (!note) return;
-    note.textContent = text;
-    note.classList.toggle("is-error", Boolean(isError));
-  }
-
-  function initObjPreviewModules(root) {
-    if (!root) return;
-    root.querySelectorAll(".updates-model-canvas[data-model-src]").forEach((canvas) => {
-      if (canvas.dataset.modelInitialized === "1") return;
-      canvas.dataset.modelInitialized = "1";
-      const src = canvas.dataset.modelSrc || "";
-      setObjPreviewNote(canvas, updateText("loadingObjPreview"));
-      loadObjPreviewModel(src)
-        .then((model) => {
-          if (!canvas.isConnected) return;
-          renderObjPreviewCanvas(canvas, model);
-          setObjPreviewNote(canvas, updateText("objPreviewReady", {
-            vertices: formatNumber(model.vertexCount),
-            faces: formatNumber(model.faceCount),
-          }));
-        })
-        .catch(() => {
-          if (!canvas.isConnected) return;
-          setObjPreviewNote(canvas, updateText("objPreviewUnavailable"), true);
+        if (old && !stats.hasOldAppearance) {
+          root.querySelector("[data-model-version]").textContent = updateText("modelOldGeometry");
+        }
+        const counts = updateText("modelStats", {
+          vertices: formatNumber(stats.vertices), faces: formatNumber(stats.faces),
         });
+        const describe = (level = stats.lod) => {
+          const label = level === "best" ? updateText("modelBestLod") : `LOD ${level}`;
+          note.textContent = level == null ? counts : `${counts} · ${label}`;
+        };
+        describe();
+        return { lods: stats.lods, describe };
+      } catch (error) {
+        if (group.signal.aborted) return;
+        canvas.hidden = true;
+        note.textContent = updateText(["MODEL_SIZE_MISMATCH", "MODEL_HASH_MISMATCH"].includes(error.code) ? "modelMismatch" : "modelUnavailable");
+        note.classList.add("is-error");
+        console.warn("[updates] Model preview failed", canvas.dataset.modelSrc, error);
+      }
+    }));
+    if (group.signal.aborted) return;
+    const ready = results.filter(Boolean);
+    const common = ready[0]?.lods.filter((level) => ready.every((side) => side.lods.includes(level)));
+    if (!common?.length || !ready.some((side) => side.lods.length > 1)) return;
+    const lod = root.querySelector("[data-model-lod]");
+    for (const level of common) lod.add(new Option(String(level), String(level)));
+    lod.parentElement.hidden = false;
+    lod.addEventListener("change", () => {
+      const level = lod.value === "" ? undefined : Number(lod.value);
+      group.selectLod(level);
+      ready.forEach((side) => side.describe(level));
     });
   }
 
@@ -1537,12 +1459,12 @@
     if (extra) return extra;
     extra = document.createElement("div");
     extra.id = "updates-detail-extra";
-    const facts = up$("#updates-detail-facts");
-    if (facts && facts.parentNode) facts.parentNode.insertBefore(extra, facts.nextSibling);
     return extra;
   }
 
   function renderUpdateDetail() {
+    UPDATE_STATE.modelPreview?.dispose();
+    UPDATE_STATE.modelPreview = null;
     window.WebUI.updatesMediaCompare?.disposeActiveMediaComparisons();
     const detail = up$("#updates-detail");
     const empty = up$("#updates-empty");
@@ -1594,19 +1516,20 @@
       factRow(updateText("newLines"), formatNumber(entry.new_line_count)),
       factRow(updateText("lineDelta"), formatSignedNumber(entry.line_delta)),
     ].filter(Boolean);
-    up$("#updates-detail-facts").innerHTML = facts.join("") || factRow(updateText("none"), updateText("none"));
-    ensureDetailExtra().innerHTML = [
+    const factsPanel = up$("#updates-detail-facts");
+    factsPanel.innerHTML = facts.join("") || factRow(updateText("none"), updateText("none"));
+    const extra = ensureDetailExtra();
+    if (entry.asset_kind === "model") factsPanel.before(extra);
+    else factsPanel.after(extra);
+    extra.innerHTML = [
       mediaPreviewHtml(entry),
       mediaDiffHtml(entry),
       textDiffHtml(entry),
     ].filter(Boolean).join("");
-    const extra = up$("#updates-detail-extra");
-    if (extra) {
-      enhanceMediaPlayers(extra);
-      setupUpdatesVideoSync(extra);
-      initMediaDiffModules(extra);
-      initObjPreviewModules(extra);
-    }
+    enhanceMediaPlayers(extra);
+    setupUpdatesVideoSync(extra);
+    initMediaDiffModules(extra);
+    initModelPreviews(extra, entry);
   }
 
   function refreshUpdates() {

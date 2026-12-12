@@ -3124,7 +3124,7 @@ body.show-debug .ms3d-host > .ms3d-evidence,
   left: 12px;
   z-index: 19;
   width: min(376px, calc(100% - 24px));
-  max-height: min(440px, calc(100% - 126px));
+  max-height: min(550px, calc(100% - 90px));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3137,6 +3137,41 @@ body.show-debug .ms3d-host > .ms3d-evidence,
   color: var(--text);
   font: 12px/1.35 var(--sans);
   overflow: hidden;
+}
+.ms3d-dyn-summary {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 0 12px;
+  overflow-wrap: anywhere;
+  max-height: min(180px, 32vh);
+  overflow-y: auto;
+}
+.ms3d-layer-switch {
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--bg-3);
+  padding: 5px;
+  font: inherit;
+}
+.ms3d-dyn-condition {
+  color: var(--text-2, var(--text));
+  font: 11px/1.45 var(--mono);
+}
+.ms3d-bar .ms3d-dyn-btn.has-changes,
+.ms3d-dyn-summary .ms3d-changed-only[aria-pressed="true"],
+.ms3d-tour-btn.ms3d-phase-btn:not([hidden]) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, var(--bg-3));
+  color: var(--text);
+}
+.ms3d-dyn-drawer :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .ms3d-dyn-head {
   display: flex;
@@ -3209,12 +3244,26 @@ body.show-debug .ms3d-host > .ms3d-evidence,
   font: 12px/1.3 var(--sans);
 }
 .ms3d-dyn-list {
+  min-height: 52px;
   display: flex;
   flex-direction: column;
   gap: 5px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 12px;
+}
+.ms3d-dyn-list:empty {
+  display: none;
+}
+@media (max-height: 510px) {
+  .ms3d-dyn-drawer {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ms3d-dyn-list {
+    flex: none;
+    overflow: visible;
+  }
 }
 .ms3d-dyn-row {
   display: grid;
@@ -3229,6 +3278,12 @@ body.show-debug .ms3d-host > .ms3d-evidence,
 .ms3d-dyn-row.is-active {
   border-color: color-mix(in srgb, #10b981 48%, var(--border));
   background: color-mix(in srgb, #10b981 10%, var(--bg-3, #fff));
+}
+.ms3d-dyn-group.is-changed, .ms3d-dyn-row.is-changed {
+  border-inline-start: 3px solid var(--accent);
+}
+.ms3d-dyn-row.is-changed.is-active {
+  border-inline-start-color: #10b981;
 }
 .ms3d-dyn-pill {
   padding: 2px 0;
@@ -3271,7 +3326,7 @@ body.show-debug .ms3d-host > .ms3d-evidence,
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-3, var(--bg-2, transparent));
-  color: var(--accent, var(--text));
+  color: var(--accent-text, var(--text));
   font: 650 10.5px/1.2 var(--sans);
   cursor: pointer;
 }
@@ -3596,6 +3651,17 @@ body.show-debug .ms3d-host > .ms3d-evidence,
 .ms3d-pin.type-quest {
   --pin-accent: var(--mr-quest, #2f7d4f);
   background: var(--mr-glass, rgba(var(--bg-3-rgb, 255, 255, 255), 0.92));
+}
+.ms3d-pin.type-dynamic {
+  z-index: 2;
+  color: #fff;
+  background: #242424;
+  border-color: var(--accent);
+  max-width: min(300px, 75%);
+}
+.ms3d-pin.type-dynamic .ms3d-pin-label {
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 .ms3d-pin.type-npc {
   --pin-accent: var(--mr-npc, #4d8a1f);

@@ -632,6 +632,9 @@ then the semantic page data through its internal publisher
 `build_audio_semantics.py`. Native Audio claims take the selected pair from
 `--game-root` and never fall back to a module-global game path. Use direct
 runs for non-CN languages or audio-only maintenance.
+The `semantics/voice_triggers.py` projection writes `audio/voices.json` from
+the shared response index, speaker/trigger tables and decoded links. Supply
+`--game-root` on a semantic-only run to derive the optional typed enum labels.
 The `semantics/record_media.py` projection publishes the optional
 `lang/<LANG>/audio/record_media.json` for record-item Assets players, using
 exact SpaceshipMusicTable event contexts and decoded Audio media candidates.
@@ -915,7 +918,9 @@ payload that differs only by renumbered `StringPool` indices
 the old-export prune never removes `StringPool` pages. Container/metadata
 equivalence (`webui/updates/asset_content.py`), relocation matching, exclusions
 and `--sample-limit` are in `build_updates.py`; the Characters sidecar rules
-are in `webui/updates/characters.py`;
+are in `webui/updates/characters.py`. `webui/updates/model_materials.py`
+projects old material candidates and content hashes for previous OBJ and
+FBX previews when the old Unity store is available.
 `webui/updates/page_records.py` compares authored Story conversations, Map
 levels, Gameplay source records for optional page badges and previous/current
 field and linked-file comparisons, independently of asset flags and sample

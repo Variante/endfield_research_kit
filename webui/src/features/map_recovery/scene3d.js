@@ -173,8 +173,11 @@
     routeMode: "focus", // "focus" | "all" | "quest" | "off"
     envManual: false,
     activeStateNames: [],
+    stateTransition: null,
+    changedControls: new Set(),
+    changedOnly: false,
     flight: null, // {t0, dur, fromPos, toPos, fromYaw, toYaw, fromPitch, toPitch}
-    npcMode: "mission", // "mission" | "all" | "off"
+    npcMode: "mission", // "mission" | "off"
     npcCatalog: null, // data/map_recovery/npc3d/index.json
     npcCatalogPromise: null,
     npcLevels: new Map(), // gameplay levelId -> {state, npcs}
@@ -193,6 +196,7 @@
     dynMode: "auto", // "auto" | "init" | "all"
     dynOverrides: new Map(), // ctrl.id -> 0 | 1
     dynDrawerOpen: false,
+    dynFocus: null,
     dynSearch: "",
     dynControlsActive: null, // Uint8Array(controls.length)
     lastDynSig: "",
@@ -606,6 +610,7 @@
   // x: 0=off, 1=modular Z-up A-pose arm-drop + idle, 2=posed Y-up idle; y: timeSec; z: phase; w: height.
   // Modes 1-2 are stylized presentation only (no recovered animation clip); mode 3 is binary spline travel.
   uniform vec4 uNpcAnim;
+  uniform int uAvatar;
   // Camera-centred terrain heightfield (R32F, viewer frame, -1e4 = no terrain):
   // minX, minZ, 1 / cell, enabled. Sampled per vertex for _TERRAIN_BLEND.
   uniform highp sampler2D uTerrainHt;
@@ -645,7 +650,8 @@
       // PRESENTATION ONLY, not evidence: the arm-drop, breathing, sway and head look-around below are
       // hand-tuned procedural motion standing in for unrecovered NPC idle animation clips.
       // 1. Lower modular A-pose arms cleanly down to the sides + gentle arm sway
-      if (isZUp) {
+      // Keep modular hair, ears and tails out of the arm rotation.
+      if (isZUp && uAvatar == 0) {
         float ax = abs(localPos.x);
         float sgn = localPos.x >= 0.0 ? 1.0 : -1.0;
         float armW = smoothstep(0.145 * sc, 0.255 * sc, ax)
@@ -1389,9 +1395,14 @@ uniform vec4 uWetB;
     if ((uHas & 1) != 0) {
       base = texture(uBase, uv);
       if (uAvatar == 1) {
-        // _CUSTOMIZE_AVATAR RGB channels are linear (R: shading/AO, G: Base->Tint mask, B: Add mask); undo sRGB upload decode
-        vec3 avMask = pow(max(base.rgb, vec3(0.0)), vec3(0.4545));
-        base.rgb = mix(mix(uAvatarBase, uAvatarTint, avMask.g), uAvatarAdd, avMask.b) * avMask.r;
+        // Avatar masks already use RGBA8. Keep the shading and tint weights linear.
+        vec3 avMask = base.rgb;
+        // PRESENTATION ONLY: common hair maps repeat a grayscale strand texture
+        // across RGB. Fur uses separate G/B masks over the red shading channel.
+        bool hair = uNprShadow.z == 2.0;
+        vec3 tint = hair ? mix(uAvatarAdd, uAvatarBase, avMask.r)
+                         : mix(mix(uAvatarBase, uAvatarTint, avMask.g), uAvatarAdd, avMask.b);
+        base.rgb = tint * avMask.r;
       }
     } else if (uAvatar == 1) {
       base = vec4(uAvatarBase, 1.0);
@@ -3398,6 +3409,9 @@ uniform vec4 uWetB;
   // _TERRAIN_BLEND heightfield: texture unit (vertex stage; units 0-15 are the
   // fragment samplers), size, metres per texel, recentring snap.
   const TERRAIN_HT_UNIT = 16;
+  // VFX and lit batches interleave. Preserve the 2D comparison texture on
+  // unit 5. Unit 8's irradiance volume uses a separate TEXTURE_3D binding.
+  const VFX_TEXTURE_UNITS = [0, 1, 2, 3, 4, 8, 6];
   const TERRAIN_HT_N = 256;
   const TERRAIN_HT_CELL = 1.0;
   const TERRAIN_HT_SNAP = 32;
@@ -3502,6 +3516,7 @@ uniform vec4 uWetB;
       // the sharp layer follows the camera and is redrawn every frame.
       const cam = S.camera;
       let casters = null;
+      const casterView = [S.canvas.width, S.canvas.height, activeFovRad(cam), S.lodBias].join("|");
       if (index > 0) {
         // Matrix (32 m snap), sun and canvas changes redraw at once. View
         // changes (off-screen caster culling follows the camera) and newly
@@ -3511,7 +3526,7 @@ uniform vec4 uWetB;
         // to bump contentGen on the next frame, which changed this key and
         // forced a full far redraw at every 8 m cell the camera crossed, and
         // every finished fetch bumped it too while streaming.)
-        const key = `${Array.from(layer.m).join(",")}|${S.sun.join(",")}|${S.canvas.height}`;
+        const key = `${Array.from(layer.m).join(",")}|${S.sun.join(",")}|${casterView}`;
         const view = `${Math.round(cam.yaw / 0.25)}|${Math.round(cam.pitch / 0.25)}`
           + `|${cam.pos.map((v) => Math.round(v / 8)).join(",")}`;
         const gen = S.contentGen || 0;
@@ -3534,7 +3549,7 @@ uniform vec4 uWetB;
         // its caster list is selected for a padded volume and reused while the
         // camera stays in the same 4 m cell and 0.1 rad heading.
         const selKey = `${layer.centre.map((v) => Math.round(v / SHADOW_SHARP_SNAP)).join(",")}`
-          + `|${Math.round(cam.yaw / 0.1)}|${Math.round(cam.pitch / 0.1)}|${S.contentGen || 0}|${S.sun.join(",")}`;
+          + `|${Math.round(cam.yaw / 0.1)}|${Math.round(cam.pitch / 0.1)}|${S.contentGen || 0}|${S.sun.join(",")}|${casterView}`;
         if (shadow.sharpKey !== selKey || !shadow.sharpSel) {
           const padded = shadowMatrix(S.sun, layer.centre, layer.radius + SHADOW_SHARP_SNAP * 2);
           shadow.sharpSel = selectDraws(padded.m, true, layer.casterDistance + SHADOW_SHARP_SNAP * 2, "sharp").opaque;
@@ -3803,7 +3818,7 @@ uniform vec4 uWetB;
   function releaseHdrTargets(ctx) {
     if (!ctx || !ctx.hdr) return;
     const { gl, hdr } = ctx;
-    for (const fbo of [hdr.fbo, hdr.opaqueDepthFbo, hdr.opaqueColorFbo, hdr.aoHalfFbo, hdr.aoBlurFbo, hdr.ssrFbo, hdr.meterFbo]) {
+    for (const fbo of [hdr.fbo, hdr.compositeFbo, hdr.opaqueDepthFbo, hdr.opaqueColorFbo, hdr.aoHalfFbo, hdr.aoBlurFbo, hdr.ssrFbo, hdr.meterFbo]) {
       if (fbo) gl.deleteFramebuffer(fbo);
     }
     for (const tex of [hdr.colorTex, hdr.gbufTex, hdr.depthTex, hdr.opaqueDepthTex, hdr.opaqueColorTex, hdr.aoHalfTex, hdr.aoBlurTex, hdr.ssrTex, hdr.meterTex]) {
@@ -3865,6 +3880,7 @@ uniform vec4 uWetB;
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
       const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      if (!ok) gl.deleteFramebuffer(fbo);
       return ok ? fbo : null;
     };
 
@@ -3894,6 +3910,10 @@ uniform vec4 uWetB;
       return null;
     }
 
+    // The composite samples gbufTex. Disabling writes to attachment 1
+    // leaves it attached and WebGL rejects the draw as a feedback loop.
+    // Share only the HDR color target, without another full-size texture.
+    const compositeFbo = makeColorFbo(colorTex);
     const opaqueDepthTex = makeDepthTex(w, h);
     const opaqueDepthFbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, opaqueDepthFbo);
@@ -3949,7 +3969,7 @@ uniform vec4 uWetB;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
     ctx.hdr = {
-      w, h, hw, hh, fbo, colorTex, gbufTex, depthTex,
+      w, h, hw, hh, fbo, compositeFbo, colorTex, gbufTex, depthTex,
       opaqueDepthTex, opaqueDepthFbo, opaqueColorTex, opaqueColorFbo, opaqueMips,
       aoHalfTex, aoHalfFbo, aoBlurTex, aoBlurFbo, ssrTex, ssrFbo,
       bloom, meterTex, meterFbo, pbos, pboIdx: 0,
@@ -3962,7 +3982,7 @@ uniform vec4 uWetB;
 
   function runOpaqueScreenSpacePass(ctx, hdr, view, proj, w, h) {
     const { gl, post, skyVao } = ctx;
-    if (!hdr || !post || !hdr.opaqueColorFbo || !hdr.aoHalfFbo || !hdr.aoBlurFbo || !hdr.ssrFbo) return;
+    if (!hdr || !post || !hdr.compositeFbo || !hdr.opaqueColorFbo || !hdr.aoHalfFbo || !hdr.aoBlurFbo || !hdr.ssrFbo) return false;
     const hw = hdr.hw, hh = hdr.hh;
 
     // 1. Copy opaque depth -> opaqueDepthTex & opaque HDR color -> opaqueColorTex (+ mip chain for rough SSR)
@@ -4046,9 +4066,8 @@ uniform vec4 uWetB;
     gl.uniform1f(post.ssr.u.uHasMips, hdr.opaqueMips > 1 ? 1.0 : 0.0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // 5. Composite AO + Contact Shadows + SSR onto hdr.fbo (COLOR_ATTACHMENT0 only; depth preserved!)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, hdr.fbo);
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
+    // 5. Composite AO, contact shadows and SSR into the shared color texture.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hdr.compositeFbo);
     gl.viewport(0, 0, w, h);
     gl.useProgram(post.ssComp.program);
     gl.activeTexture(gl.TEXTURE0);
@@ -4070,10 +4089,13 @@ uniform vec4 uWetB;
     gl.uniform4f(post.ssComp.u.uProjInfo, invP0, invP5, p10, p14);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hdr.fbo);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
     gl.bindVertexArray(null);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
     gl.activeTexture(gl.TEXTURE0);
+    return true;
   }
 
   function runPostPipeline(ctx, hdr, viewProj, w, h) {
@@ -4325,7 +4347,7 @@ uniform vec4 uWetB;
       "uVfxSoft", "uVfxNear", "uVfxHasNear", "uVfxBrighten", "uVfxBreathing", "uVfxMode",
     ]);
     gl.useProgram(vfx.program);
-    for (let ti = 0; ti < 7; ti += 1) gl.uniform1i(vfx.u[`uVfxTex${ti}`], ti);
+    VFX_TEXTURE_UNITS.forEach((unit, ti) => gl.uniform1i(vfx.u[`uVfxTex${ti}`], unit));
     gl.uniform1i(vfx.u.uSceneDepth, 7);
     gl.useProgram(main.program);
     gl.uniform1i(main.u.uTerrainHt, TERRAIN_HT_UNIT);
@@ -5058,9 +5080,9 @@ self.onmessage = async (event) => {
     return [];
   }
 
-  function autoSyncEnvForStates(activeEntries) {
-    if (S.envManual || !S.level?.environment?.phases?.length) return;
-    const phases = S.level.environment.phases;
+  function stateEnvFallback(activeEntries) {
+    const env = S.level.environment;
+    const phases = env.phases || [];
     const joined = activeEntries.map((e) => String(e.name || "").toLowerCase()).join(" ");
     let wanted = "";
     const findPhase = (re) => phases.find((p) => re.test(String(p.name || "")))?.name || "";
@@ -5070,14 +5092,7 @@ self.onmessage = async (event) => {
     else if (/afternoon/i.test(joined)) wanted = findPhase(/afternoon/i);
     else if (/morning/i.test(joined)) wanted = findPhase(/morning|day/i);
     else if (/sunny|\bday\b/i.test(joined)) wanted = findPhase(/sunny|day|default/i);
-    if (!wanted) wanted = S.level.environment.default || "";
-    if (wanted !== S.envPhase) {
-      applyPhase(wanted);
-      const sel = S.host && S.host.querySelector(".ms3d-env");
-      if (sel) sel.value = S.envPhase || "";
-      S.lastSignature = "";
-      S.dirty = true;
-    }
+    return wanted || pickDefaultEnvPhase(env, S.mapLevelId, S.levelId);
   }
 
   const FOLIAGE_GRASS_MAX_DIST = 135;
@@ -5161,6 +5176,28 @@ self.onmessage = async (event) => {
   function streamChunks() {
     if (!S.level) return;
     const [cx, cz] = cameraCell();
+    // Every eligible cell is queued on entry. A turn in place changes draw
+    // visibility, but not cell membership. Foliage arrives independently.
+    const activeEntries = resolveActiveStateEntries();
+    const stateKey = activeEntries.map((e) => e.index).join(",");
+    const prev = S.streamWindow;
+    const sameScene = prev && prev.map === S.mapLevelId;
+    if (sameScene && prev.cx === cx && prev.cz === cz && prev.foliage === S.foliage
+        && prev.stateKey === stateKey && prev.mode === S.stateMode) return;
+    // Chunk membership, dynamic controls, lights and volumes must agree on
+    // one resolved set, even while Story is changing steps.
+    const activeSet = new Set(activeEntries.map((e) => Number(e.index)));
+    S.streamWindow = { cx, cz, map: S.mapLevelId, foliage: S.foliage, stateKey, activeSet, mode: S.stateMode };
+    if (!sameScene || prev.stateKey !== stateKey || prev.mode !== S.stateMode) {
+      if (!sameScene) S.dynFocus = null;
+      const names = activeEntries.map((e) => e.name);
+      S.stateTransition = sameScene && prev.stateKey !== stateKey ? { from: S.activeStateNames, to: names } : null;
+      if (S.stateTransition && S.gl?.shadow) S.gl.shadow.keys = [];
+      S.activeStateNames = names;
+      S.stateEnv = S.level.environment ? stateEnvFallback(activeEntries) : "";
+      fillStateSelect();
+      if (!S.level.dynamicControls?.length) syncDynControlsUi();
+    }
     const { fwd } = cameraBasis(S.camera);
     const cellSize = S.level.chunkSize || 128;
     const camX = S.camera.pos[0], camZ = S.camera.pos[2];
@@ -5213,10 +5250,6 @@ self.onmessage = async (event) => {
     }
 
     // Stream dynamic MapConfig sceneState chunk overlays & unload deactivated states
-    const activeEntries = resolveActiveStateEntries();
-    S.activeStateNames = activeEntries.map((e) => e.name);
-    autoSyncEnvForStates(activeEntries);
-    const activeSet = new Set(activeEntries.map((e) => Number(e.index)));
     for (const key of [...S.chunks.keys()]) {
       if (!key.startsWith("st:")) continue;
       const parts = key.split(":");
@@ -5277,7 +5310,6 @@ self.onmessage = async (event) => {
     const activeQuest = overlay?.activeQuestId || "";
     const activeMission = overlay?.missionId || S.missionId || "";
     const completedList = overlay?.completedQuestIds || [];
-    const activeEntries = resolveActiveStateEntries();
     const curLevelIdNum = window.WebUI?.mapRecovery?.currentLevelIdNum?.() || 0;
     const blackboxScriptUid = curLevelIdNum > 0 ? `${curLevelIdNum}00000001` : "";
     const sig = [
@@ -5285,24 +5317,26 @@ self.onmessage = async (event) => {
       S.mapLevelId,
       curLevelIdNum,
       S.dynMode,
+      S.stateMode,
       activeMission,
-      overlay?.stepNum ?? -1,
+      curStepKey,
       S.stepDecorPhase,
       activeQuest,
-      completedList.length,
+      completedList.join(","),
       activeDecor ? JSON.stringify(activeDecor) : "",
-      activeEntries.map((e) => e.index).join(","),
+      S.streamWindow?.stateKey,
       S.dynOverrides.size ? [...S.dynOverrides.entries()].map(([k, v]) => `${k}:${v}`).join(",") : "",
     ].join("|");
     if (sig === S.lastDynSig && S.dynControlsActive && S.dynControlsActive.length === controls.length) return;
     S.lastDynSig = sig;
+    if (S.lastDynLayer === S.streamWindow?.stateKey) S.stateTransition = null;
+    S.lastDynLayer = S.streamWindow?.stateKey;
 
     const completedSet = new Set(completedList);
-    const activeStateIdxSet = new Set(activeEntries.map((e) => Number(e.index)));
+    const activeStateIdxSet = S.streamWindow?.activeSet || new Set();
     const hasLevelStates = Boolean(S.level?.sceneStates?.length);
-    const flags = S.dynControlsActive && S.dynControlsActive.length === controls.length
-      ? S.dynControlsActive
-      : new Uint8Array(controls.length);
+    const previous = S.dynControlsActive;
+    const flags = new Uint8Array(controls.length);
 
     const questStateOf = (qid) => {
       if (!qid) return 0;
@@ -5363,8 +5397,7 @@ self.onmessage = async (event) => {
           const touchesActiveMission = mGates.some((g) =>
             g.conditions.some((c) => {
               const cid = String(c.id || "");
-              const prefix = cid.includes("_") ? cid.split("_", 1)[0] : cid;
-              return prefix === activeMission;
+              return c.isQuest ? cid.startsWith(activeMission + "_") : cid === activeMission;
             }),
           );
           if (touchesActiveMission) {
@@ -5398,6 +5431,7 @@ self.onmessage = async (event) => {
       for (let i = 0; i < controls.length; i += 1) {
         const ctrl = controls[i];
         if (ctrl.kind !== "mission" || S.dynOverrides.has(ctrl.id) || !ctrl.gates?.length) continue;
+        if (hasLevelStates && ctrl.states?.length && !ctrl.states.some((idx) => activeStateIdxSet.has(Number(idx)))) continue;
         const mGates = ctrl.gates.filter((g) => g.kind === "mission" && g.conditions?.length);
         if (!mGates.length) continue;
         let visible = true;
@@ -5425,13 +5459,21 @@ self.onmessage = async (event) => {
       flags[i] = anyPostOn ? 0 : 1;
     }
 
+    S.changedControls.clear();
+    if (previous) {
+      for (let i = 0; i < flags.length; i += 1) {
+        if (flags[i] !== previous[i]) S.changedControls.add(i);
+      }
+    }
+    if (!S.changedControls.size) S.changedOnly = false;
     S.dynControlsActive = flags;
+    syncDynControlsUi();
+    if (previous && !S.changedControls.size) return;
     S.hlodVersion = (S.hlodVersion || 0) + 1;
-    S.shadowKey = "";
+    if (S.gl?.shadow) S.gl.shadow.keys = [];
     S.shadowPending = true;
     S.lastSignature = "";
     S.dirty = true;
-    syncDynControlsUi();
   }
 
   function hlodClusterLoaded(inst, cx, cz) {
@@ -5517,9 +5559,22 @@ self.onmessage = async (event) => {
     if (used) gl.bufferSubData(gl.ARRAY_BUFFER, 0, a.data, 0, used);
   }
 
+  function mainSelection(viewProj) {
+    // The main arena is independent of shadow and prop uploads. Animated
+    // shaders can redraw it unchanged while the camera and content are stable.
+    const prev = S.selection;
+    const key = [S.contentGen, S.terrainHeightVer, S.lodBias, S.mode, S.canvas.height].join("|");
+    if (prev?.key === key && viewProj.every((v, i) => v === prev.viewProj[i])) return prev;
+    const next = selectDraws(viewProj);
+    next.key = key;
+    next.viewProj = viewProj;
+    return next;
+  }
+
   function selectDraws(viewProj, casters = false, casterDistance = Infinity, slot = casters ? "far" : "main") {
     const planes = frustumPlanes(viewProj);
     const camPlanes = casters ? S.planes : null;
+    const { fwd: cFwd } = cameraBasis(S.camera);
     const fovNow = activeFovRad(S.camera);
     const pixelFactor = (S.canvas && S.canvas.height ? S.canvas.height : 900) / (2 * Math.tan(fovNow / 2));
     if (!casters) S.planes = planes;
@@ -5634,7 +5689,6 @@ self.onmessage = async (event) => {
               if (!known || known.state !== "ready") continue;
             }
             const distM = Math.sqrt(distSq);
-            const { fwd: cFwd } = cameraBasis(S.camera);
             const dotCenter = distM > 0.1
               ? ((b[0] - eye[0]) * cFwd[0] + (b[1] - eye[1]) * cFwd[1] + (b[2] - eye[2]) * cFwd[2]) / distM
               : 1.0;
@@ -6606,7 +6660,7 @@ self.onmessage = async (event) => {
           tex = entry.tex;
         }
       }
-      gl.activeTexture(gl.TEXTURE0 + s);
+      gl.activeTexture(gl.TEXTURE0 + VFX_TEXTURE_UNITS[s]);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       metaBuf[s * 4] = roleId;
       metaBuf[s * 4 + 1] = l.src ?? 0;
@@ -6624,8 +6678,8 @@ self.onmessage = async (event) => {
         custBuf[s * 2 + 1] = l.cscroll[1];
       }
     }
-    for (let s = slotCount; s < 7; s += 1) {
-      gl.activeTexture(gl.TEXTURE0 + s);
+    for (let s = slotCount; s < VFX_TEXTURE_UNITS.length; s += 1) {
+      gl.activeTexture(gl.TEXTURE0 + VFX_TEXTURE_UNITS[s]);
       gl.bindTexture(gl.TEXTURE_2D, white);
     }
     gl.activeTexture(gl.TEXTURE7);
@@ -6839,9 +6893,11 @@ self.onmessage = async (event) => {
     // Material state (≈30 uniforms, 5 textures, cull/blend) is only rebound when
     // the material or winding changes; the draw loops reset ctx.boundMat first
     // and draw nothing else in between.
-    const uvBit = mesh.uvTiled ? 1 : 0;
-    const matKey = ((item.matIdx * 2 + uvBit) + 1) * (item.mirrored ? -1 : 1);
-    if (ctx.boundMat !== matKey) {
+    // A shared material can alternate between UV1 detail and a UV0 fallback.
+    const uvBits = (mesh.uvTiled ? 1 : 0) | (mesh.hasUv1 ? 2 : 0);
+    const matKey = (item.matIdx * 4 + uvBits + 1) * (item.mirrored ? -1 : 1);
+    // The diagnostic colors additionally depend on the mesh tier or LOD.
+    if (ctx.boundMat !== matKey || S.mode === "tier" || S.mode === "lod") {
       bindMaterial(ctx, mat, item, mesh);
       ctx.boundMat = matKey;
     }
@@ -8358,9 +8414,8 @@ self.onmessage = async (event) => {
     }
     const eye = S.camera.pos;
     const dynFlags = S.dynControlsActive;
-    const activeEntries = resolveActiveStateEntries();
     const hasLevelStates = Boolean(S.level && S.level.sceneStates && S.level.sceneStates.length);
-    const activeStates = hasLevelStates ? new Set(activeEntries.map((e) => Number(e.index))) : null;
+    const activeStates = hasLevelStates ? S.streamWindow?.activeSet : null;
     const candidates = S.lightCandScratch || (S.lightCandScratch = []);
     candidates.length = 0;
 
@@ -8485,7 +8540,8 @@ self.onmessage = async (event) => {
     ctx.frameW = w;
     ctx.frameH = h;
     const tSel = performance.now();
-    S.selection = selectDraws(viewProj);
+    S.selection = mainSelection(viewProj);
+    S.hasActiveAnim = S.selection.hasAnim;
     S.perf.selectMs = performance.now() - tSel;
     stallNote("select", tSel);
 
@@ -8623,8 +8679,7 @@ self.onmessage = async (event) => {
     drawTerrain(ctx);
     drawProps(ctx);
     drawNpcs(ctx);
-    if (hdr && S.mode === "shaded") {
-      runOpaqueScreenSpacePass(ctx, hdr, view, proj, w, h);
+    if (hdr && S.mode === "shaded" && runOpaqueScreenSpacePass(ctx, hdr, view, proj, w, h)) {
       ctx.opaqueDepthReady = true;
       gl.useProgram(program);
       gl.uniform3f(u.uSceneDepthCfg, 1, proj[10], proj[14]);
@@ -8635,7 +8690,7 @@ self.onmessage = async (event) => {
     const drewParticles = typeof drawSceneParticles === "function"
       ? drawSceneParticles(ctx, ctx.frameTimeSec, view, proj, viewProj, w, h)
       : false;
-    S.hasActiveAnim = Boolean((S.selection && S.selection.hasAnim) || drewParticles);
+    S.hasActiveAnim ||= Boolean(drewParticles);
     ctx.opaqueDepthReady = false;
     gl.bindVertexArray(null);
     gl.depthMask(true);
@@ -8653,7 +8708,7 @@ self.onmessage = async (event) => {
   }
 
   const NPC_DATA_ROOT = "data/map_recovery/npc3d";
-  const NPC_DATA_VER = "20261207-npc7";
+  const NPC_DATA_VER = "20261212-npc2";
   const MAX_ACTIVE_NPCS = 64;
   const NPC_CULL_DIST = 145;
 
@@ -8866,7 +8921,7 @@ self.onmessage = async (event) => {
   function ensureNpcLevel(mapLevelId) {
     if (!mapLevelId) return null;
     let rec = S.npcLevels.get(mapLevelId);
-    if (rec) return rec.state === "ready" ? rec.npcs : null;
+    if (rec) return rec.state === "ready" ? rec : null;
     rec = { state: "pending", npcs: [] };
     S.npcLevels.set(mapLevelId, rec);
     ensureNpcCatalog().then((cat) => {
@@ -8877,7 +8932,7 @@ self.onmessage = async (event) => {
       fetch(`${NPC_DATA_ROOT}/${encodeURIComponent(mapLevelId)}.json?v=${NPC_DATA_VER}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((doc) => {
-          rec.npcs = (doc && doc.npcs) || [];
+          rec.npcs = doc?.schema === "endfield.webui.map-npc3d.v2" ? doc.npcs : [];
           for (const n of rec.npcs) n.matData = new Float32Array(n.m);
           rec.state = "ready";
           S.lastSignature = "";
@@ -8955,35 +9010,59 @@ self.onmessage = async (event) => {
     return S.npcPawn;
   }
 
+  function npcLayout(npcs, missionScope, phase, overlay) {
+    const named = missionScope.size > 0;
+    const quest = phase || overlay?.activeQuestId;
+    const step = overlay?.stepKey;
+    const byEntity = new Map();
+    for (const npc of npcs) {
+      const missions = npc.missions || [];
+      if (named ? !missions.some((id) => missionScope.has(id)) : missions.length) continue;
+      const phases = npc.missionPhases?.filter((p) => missionScope.has(p.missionId));
+      const atQuest = quest && phases?.some((p) => p.questId === quest);
+      if (phase && !atQuest) continue;
+      const dialogs = (npc.dialogs || []).filter((d) => !d.missionId || missionScope.has(d.missionId));
+      const atStep = step && dialogs.find((d) => d.id === step);
+      if (quest && phases?.length && !atQuest && !atStep) continue;
+      const rank = (atStep ? 4 : 0) + (atQuest ? 2 : 0) + (dialogs.length ? 1 : 0);
+      const key = npc.entityId || npc.id;
+      // Resolve alternate placements before camera culling so turning the camera
+      // cannot move a character to a different Story stop.
+      if (byEntity.get(key)?.rank >= rank) continue;
+      const questDialog = atQuest && dialogs.find((d) => phases.some((p) =>
+        p.questId === quest && p.sceneKeys?.includes(d.id)));
+      const dialog = atStep || questDialog || dialogs.find((d) => d.convHref) || dialogs[0];
+      byEntity.set(key, { npc, rank, dialog });
+    }
+    return [...byEntity.values()].sort((a, b) => b.rank - a.rank);
+  }
+
   function drawNpcs(ctx) {
     S.npcVisible = [];
     S.stats.npcs = 0;
     if (S.npcMode === "off" || S.mode === "normals") return;
-    const mapLvl = S.mapLevelId || window.WebUI?.mapRecovery?.currentLevelId?.() || S.levelId;
-    const npcs = ensureNpcLevel(mapLvl);
-    if (!npcs || !npcs.length || !S.npcCatalog) return;
-    const activeMission = S.missionId || window.WebUI?.mapRecovery?.currentMissionId?.() || "";
-    const missionScope = window.WebUI?.mapRecovery?.currentMissionScope?.() || (activeMission ? new Set([activeMission]) : new Set());
-    const isWorldFreeRoam = activeMission === "__world__";
-    const isNamedMission = Boolean(activeMission && !isWorldFreeRoam);
+    const map = window.WebUI?.mapRecovery;
+    const mapLvl = S.mapLevelId || map?.currentLevelId?.() || S.levelId;
+    if (map?.currentLevelId && map.currentLevelId() !== mapLvl) return;
+    const level = ensureNpcLevel(mapLvl);
+    if (!level?.npcs.length || !S.npcCatalog) return;
+    const activeMission = map?.currentMissionId?.() ?? S.missionId ?? "";
+    const inMission = Boolean(activeMission && activeMission !== "__world__");
+    const missionScope = inMission ? map?.currentMissionScope?.() || new Set([activeMission]) : new Set();
+    if (inMission && !missionScope.size) return;
+    const phase = inMission ? map?.currentNpcPhase?.() : "";
+    const overlay = inMission ? activeStoryOverlayForScene() : null;
+    const layoutKey = [activeMission, ...missionScope, phase, overlay?.activeQuestId, overlay?.stepKey].join("|");
+    if (level.layoutKey !== layoutKey) {
+      level.layout = npcLayout(level.npcs, missionScope, phase, overlay);
+      level.layoutKey = layoutKey;
+    }
     const eye = S.camera.pos;
     const tanHalf = Math.tan(activeFovRad(S.camera) / 2);
     const bias = S.lodBias || 1;
 
-    // In "mission" mode, show the active mission's NPCs plus ambient/environment
-    // NPCs (npcMissions.length === 0), while strictly hiding NPCs owned by other
-    // missions.
     const candidates = [];
-    for (const n of npcs) {
-      const npcMissions = n.missions || [];
-      const inMission = isNamedMission
-        ? npcMissions.some((m) => missionScope.has(m))
-        : isWorldFreeRoam
-          ? npcMissions.length === 0
-          : false;
-      if (S.npcMode === "mission") {
-        if (npcMissions.length > 0 && (!isNamedMission || !inMission)) continue;
-      }
+    for (const { npc: n, dialog } of level.layout) {
       const wx = -n.pos[0];
       const wy = n.pos[1] || sampleGroundY(wx, n.pos[2]);
       const wz = n.pos[2];
@@ -8998,17 +9077,20 @@ self.onmessage = async (event) => {
         }
         if (!inside) continue;
       }
-      candidates.push({ npc: n, wx, wy, wz, distSq, inMission });
+      // Shared spawn points can hold several alternative actors, even in free roam.
+      if (candidates.some((p) => Math.abs(wy - p.wy) < 0.6
+          && (wx - p.wx) ** 2 + (wz - p.wz) ** 2 < 0.4 ** 2)) continue;
+      candidates.push({ npc: n, wx, wy, wz, distSq, dialog });
     }
     if (!candidates.length) return;
-    candidates.sort((a, b) => (b.inMission - a.inMission) || (a.distSq - b.distSq));
+    candidates.sort((a, b) => a.distSq - b.distSq);
     const chosen = candidates.slice(0, MAX_ACTIVE_NPCS);
     const { gl } = ctx;
     const templates = S.npcCatalog.templates || {};
     const materials = S.npcCatalog.materials || [];
 
     for (const item of chosen) {
-      const { npc, wx, wy, wz, distSq, inMission } = item;
+      const { npc, wy, distSq, dialog } = item;
       const dist = Math.max(Math.sqrt(distSq), 0.25);
       const rel = (1.8 * bias) / (dist * tanHalf);
       const squared = rel * rel;
@@ -9068,13 +9150,7 @@ self.onmessage = async (event) => {
         S.stats.triangles += pawn.submeshes[0].count / 3;
       }
       S.stats.npcs += 1;
-      const hasInteraction = Boolean(
-        npc.interactPrompt?.zh || npc.interactPrompt?.en || npc.convHref
-        || (npc.dialogs && npc.dialogs.length) || (npc.envTalks && npc.envTalks.length),
-      );
-      const rawZh = npc.name?.zh || "";
-      const hasRealName = Boolean(rawZh && rawZh !== "环境船员" && rawZh !== "环境NPC");
-      if (dist < 78 && (!npc.ambient || hasInteraction || hasRealName)) {
+      if (dist < 78 && dialog) {
         const label = isZh() ? (npc.name?.zh || npc.npcId) : (npc.name?.en || npc.name?.zh || npc.npcId);
         const prompt = isZh()
           ? (npc.interactPrompt?.zh || "")
@@ -9083,11 +9159,11 @@ self.onmessage = async (event) => {
           id: `npctag:${npc.id}`,
           nodeId: npc.markerId || npc.id,
           type: inMission ? "npc_mission" : "npc",
-          badge: npc.convHref ? "💬" : "👤",
+          badge: dialog.convHref ? "💬" : "👤",
           title: label,
           interactPrompt: prompt,
-          preview: (npc.dialogs || npc.envTalks || []).join(", "),
-          convHref: npc.convHref || "",
+          preview: dialog.id,
+          convHref: dialog.convHref || "",
           x: npc.pos[0],
           y: wy + 0.35,
           groundY: wy,
@@ -10367,33 +10443,79 @@ self.onmessage = async (event) => {
     }[kind] || kind;
   }
 
+  function stateName(name) {
+    const badge = window.WebUI?.mapStoryFlow?.formatStateBadge?.(name) || name;
+    return badge.replaceAll("_", " ");
+  }
+
+  // Display authored comparisons, never a claim about a live save's progress.
+  function stateConditionText(c) {
+    if (!c) return "";
+    if (c.kind === "combined") {
+      const join = c.logic === "or" ? (isZh() ? " 或 " : " or ") : (isZh() ? " 且 " : " and ");
+      const expr = (c.subs || []).map(stateConditionText).join(join);
+      return c.reverse ? (isZh() ? `非 (${expr})` : `not (${expr})`) : `(${expr})`;
+    }
+    const key = c.questId || c.missionId || (c.varName && [c.mapId, c.varName].filter(Boolean).join("."));
+    if (!key) return c.kind || "";
+    const op = ["=", "≠", ">", "≥", "<", "≤"][c.op] || "?";
+    const target = c.questId || c.missionId
+      ? ({ 2: isZh() ? "进行中" : "in progress", 3: isZh() ? "已完成" : "completed" }[c.target] ?? c.target)
+      : c.target;
+    return `${key} ${op} ${target}`;
+  }
+
+  function sceneSummary() {
+    const names = (list) => list.map(stateName).join(" + ") || (isZh() ? "基础层" : "Base");
+    const change = S.stateTransition;
+    const label = change ? `${names(change.from)} → ${names(change.to)}` : names(S.activeStateNames);
+    let shown = 0;
+    for (const i of S.changedControls) if (S.dynControlsActive?.[i]) shown += 1;
+    return { label, delta: S.changedControls.size ? `+${shown} / −${S.changedControls.size - shown}` : "" };
+  }
+
   function syncDynControlsUi() {
     if (!S.host) return;
     const btn = S.host.querySelector(".ms3d-dyn-btn");
     const controls = (S.level && S.level.dynamicControls) || [];
     if (btn) {
-      btn.hidden = !controls.length;
-      if (controls.length) {
+      btn.hidden = !controls.length && !S.level?.sceneStates?.length;
+      btn.setAttribute("aria-expanded", String(S.dynDrawerOpen));
+      if (!btn.hidden) {
         const flags = S.dynControlsActive;
         let onCnt = 0;
         if (flags && flags.length === controls.length) {
           for (let i = 0; i < flags.length; i += 1) if (flags[i]) onCnt += 1;
         }
         const ovSuffix = S.dynOverrides.size ? "*" : "";
-        btn.textContent = isZh()
-          ? `机关/动态 (${onCnt}/${controls.length}${ovSuffix})`
-          : `Dynamic (${onCnt}/${controls.length}${ovSuffix})`;
+        const { label, delta } = sceneSummary();
+        const count = controls.length ? `${onCnt}/${controls.length}` : "";
+        btn.textContent = `${isZh() ? "场景变化" : "Scene changes"} ${delta || count}${ovSuffix}`;
+        btn.title = `${label} · ${isZh() ? "查看条件与变化的机关" : "Inspect conditions and changed objects"}`;
+        btn.classList.toggle("has-changes", Boolean(delta));
         btn.classList.toggle("is-on", S.dynDrawerOpen || S.dynMode !== "auto" || S.dynOverrides.size > 0);
       }
     }
     renderDynControlsDrawer();
   }
 
+  function focusDynamicControl(entry) {
+    const [x, y, z] = entry.ctrl.pos.map(Number);
+    S.dynDrawerOpen = false;
+    S.dynFocus = entry;
+    syncDynControlsUi();
+    centerCameraOnPoint([-x, y + 1.5, z], {
+      minDist: 8, maxDist: 160, defaultDist: 28, baseDur: 480,
+    });
+    S.lastSignature = "";
+  }
+
   function renderDynControlsDrawer() {
     const drawer = S.host && S.host.querySelector(".ms3d-dyn-drawer");
     if (!drawer) return;
     const controls = (S.level && S.level.dynamicControls) || [];
-    if (!S.dynDrawerOpen || !controls.length) {
+    const states = S.level?.sceneStates || [];
+    if (!S.dynDrawerOpen || (!controls.length && !states.length)) {
       drawer.hidden = true;
       return;
     }
@@ -10402,9 +10524,12 @@ self.onmessage = async (event) => {
     const q = String(S.dynSearch || "").trim().toLowerCase();
     const matched = [];
     for (let i = 0; i < controls.length; i += 1) {
+      if (S.changedOnly && !S.changedControls.has(i)) continue;
       const c = controls[i];
       if (q) {
-        const hay = `${c.id || ""} ${c.label || ""} ${c.uid || ""} ${c.kind || ""}`.toLowerCase();
+        const hay = [c.id, c.label, c.uid, c.kind, dynKindLabel(c.kind),
+          ...(c.gates || []).flatMap((g) => (g.conditions || []).map((v) => v.id)),
+          ...(c.states || []).map((id) => states.find((s) => s.index === id)?.name)].join(" ").toLowerCase();
         if (!hay.includes(q)) continue;
       }
       matched.push({ idx: i, ctrl: c, active: flags ? Boolean(flags[i]) : Boolean(c.defaultOn) });
@@ -10469,7 +10594,6 @@ self.onmessage = async (event) => {
         for (const otherId of c.exclusiveWith) linkExcl(c.id, otherId);
       }
     }
-    const matchedIds = new Set(matched.map((m) => m.ctrl.id));
     const visited = new Set();
     const displayEntries = [];
     for (const entry of matched) {
@@ -10521,7 +10645,7 @@ self.onmessage = async (event) => {
       return rest || (isZh() ? `阶段 ${idx + 1}` : `Stage ${idx + 1}`);
     };
 
-    const listItems = displayEntries.slice(0, 120).map((item) => {
+    const listItems = displayEntries.slice(0, S.dynLimit || 120).map((item) => {
       if (item.type === "group") {
         const members = item.members;
         const labels = members.map((m) => m.ctrl.label || m.ctrl.id);
@@ -10569,7 +10693,8 @@ self.onmessage = async (event) => {
             });
           }),
         ];
-        const flyPos = activeMember.ctrl.pos || members.find((m) => m.ctrl.pos)?.ctrl.pos;
+        const target = activeMember.ctrl.pos ? activeMember : members.find((m) => m.ctrl.pos);
+        const flyPos = target?.ctrl.pos;
         const actions = [];
         if (anyOv) {
           actions.push(el("button", {
@@ -10586,15 +10711,12 @@ self.onmessage = async (event) => {
             class: "ms3d-dyn-fly",
             text: isZh() ? "定位" : "Fly",
             title: `X ${flyPos[0]} · Y ${flyPos[1]} · Z ${flyPos[2]}`,
-            onclick: () => {
-              if (!anyActive) selectStage(members[0].ctrl.id);
-              centerCameraOnPoint([-Number(flyPos[0]), Number(flyPos[1]) + 1.5, Number(flyPos[2])], {
-                minDist: 8.0, maxDist: 160.0, defaultDist: 28.0, baseDur: 480,
-              });
-            },
+            onclick: () => focusDynamicControl(target),
           }));
         }
-        return el("div", { class: `ms3d-dyn-group${anyActive ? " is-active" : ""}` }, [
+        const changes = members.filter((m) => S.changedControls.has(m.idx)).map((m) =>
+          (m.active ? "+ " : "− ") + shortStageLabel(m.ctrl.label || m.ctrl.id, sharedTitle, members.indexOf(m)));
+        return el("div", { class: `ms3d-dyn-group${anyActive ? " is-active" : ""}${changes.length ? " is-changed" : ""}` }, [
           el("div", { class: "ms3d-dyn-group-head" }, [
             el("div", { class: "ms3d-dyn-group-title" }, [
               el("span", { class: "ms3d-dyn-name", text: sharedTitle }),
@@ -10605,6 +10727,7 @@ self.onmessage = async (event) => {
             ]),
             el("div", { class: "ms3d-dyn-group-actions" }, actions),
           ]),
+          ...(changes.length ? [el("div", { class: "ms3d-dyn-condition", text: changes.join(" · ") })] : []),
           el("div", { class: "ms3d-dyn-seg" }, segBtns),
         ]);
       }
@@ -10644,32 +10767,63 @@ self.onmessage = async (event) => {
             class: "ms3d-dyn-fly",
             text: isZh() ? "定位" : "Fly",
             title: `X ${ctrl.pos[0]} · Y ${ctrl.pos[1]} · Z ${ctrl.pos[2]}`,
-            onclick: () => {
-              const wx = -Number(ctrl.pos[0]);
-              const wy = Number(ctrl.pos[1]);
-              const wz = Number(ctrl.pos[2]);
-              if (!active) {
-                applyLinkedOverride(ctrl, 1);
-                S.lastDynSig = "";
-                evaluateDynamicControls();
-              }
-              centerCameraOnPoint([wx, wy + 1.5, wz], { minDist: 8.0, maxDist: 160.0, defaultDist: 28.0, baseDur: 480 });
-            },
+            onclick: () => focusDynamicControl(item.entry),
           })
         : null;
-      return el("div", { class: `ms3d-dyn-row${active ? " is-active" : ""}` }, [
+      const changed = S.changedControls.has(item.entry.idx);
+      const layers = (ctrl.states || []).map((id) => states.find((s) => s.index === id))
+        .filter(Boolean).map((s) => stateName(s.name));
+      return el("div", { class: `ms3d-dyn-row${active ? " is-active" : ""}${changed ? " is-changed" : ""}` }, [
         toggleBtn,
         el("div", { class: "ms3d-dyn-meta" }, [
           el("div", { class: "ms3d-dyn-name", text: ctrl.label || ctrl.id }),
           el("div", {
             class: "ms3d-dyn-sub",
-            text: `${dynKindLabel(ctrl.kind)}${ctrl.uid ? ` · ${ctrl.uid}` : ""} · ×${ctrl.count || 1}`,
+            text: [changed ? (active ? (isZh() ? "已显示" : "Shown") : (isZh() ? "已隐藏" : "Hidden")) : "",
+              ...layers, dynKindLabel(ctrl.kind), ctrl.uid, `×${ctrl.count || 1}`].filter(Boolean).join(" · "),
           }),
         ]),
         ...(flyBtn ? [flyBtn] : []),
       ]);
     });
 
+    if (listItems.length < displayEntries.length) {
+      listItems.push(el("button", { type: "button", class: "ms3d-dyn-mode-btn",
+        text: isZh() ? "加载更多" : "Show more",
+        onclick: () => { S.dynLimit = (S.dynLimit || 120) + 120; renderDynControlsDrawer(); },
+      }));
+    }
+    if (!listItems.length && controls.length) {
+      listItems.push(el("div", { class: "ms3d-dyn-sub", text: isZh() ? "无匹配项" : "No matching controls" }));
+    }
+    const { label, delta } = sceneSummary();
+    const summary = el("div", { class: "ms3d-dyn-summary" });
+    if (states.length) {
+      const picker = S.host.querySelector(".ms3d-state");
+      const switcher = picker.cloneNode(true);
+      switcher.className = "ms3d-layer-switch";
+      switcher.value = picker.value;
+      switcher.addEventListener("change", () => {
+        picker.value = switcher.value;
+        picker.dispatchEvent(new Event("change"));
+        drawer.querySelector(".ms3d-layer-switch")?.focus({ preventScroll: true });
+      });
+      summary.append(switcher);
+      if (S.stateTransition) summary.append(el("strong", { text: label }));
+      for (const st of states) {
+        if (!S.activeStateNames.includes(st.name) || !st.condition) continue;
+        summary.append(el("div", { class: "ms3d-dyn-condition", text:
+          `${stateName(st.name)} · ${stateConditionText(st.condition)}` }));
+      }
+    }
+    if (delta) {
+      summary.append(el("button", {
+        type: "button", class: "ms3d-dyn-mode-btn ms3d-changed-only",
+        "aria-pressed": String(S.changedOnly),
+        text: `${isZh() ? "仅看变化" : "Changed only"}  ${delta}`,
+        onclick: () => { S.changedOnly = !S.changedOnly; renderDynControlsDrawer(); },
+      }));
+    }
     const prevList = drawer.querySelector(".ms3d-dyn-list");
     const prevScroll = prevList ? prevList.scrollTop : 0;
     const prevPageScroll = window.scrollY;
@@ -10689,11 +10843,13 @@ self.onmessage = async (event) => {
           },
         }),
       ]),
-      el("div", { class: "ms3d-dyn-modes" }, modeButtons),
+      ...(summary.childElementCount ? [summary] : []),
+      ...(controls.length ? [el("div", { class: "ms3d-dyn-modes" }, modeButtons)] : []),
       ...(controls.length > 8 ? [searchInput] : []),
       listEl,
     );
-    listEl.scrollTop = prevScroll;
+    listEl.scrollTop = drawer.dataset.filter === `${q}|${S.changedOnly}` ? prevScroll : 0;
+    drawer.dataset.filter = `${q}|${S.changedOnly}`;
     if (prevFocus && controls.length > 8) {
       searchInput.focus({ preventScroll: true });
       if (caret !== null) searchInput.setSelectionRange(caret, caret);
@@ -10751,8 +10907,8 @@ self.onmessage = async (event) => {
         const isPost = S.stepDecorPhase === "post";
         phaseBtn.classList.toggle("is-on", isPost);
         phaseBtn.textContent = isZh()
-          ? (isPost ? "🏛 坍塌后" : "🏛 坍塌前")
-          : (isPost ? "🏛 After" : "🏛 Before");
+          ? (isPost ? "切回变化前" : "预览变化后")
+          : (isPost ? "Show before" : "Show after");
         phaseBtn.title = isZh()
           ? "点击切换当前过场步骤的场景动作前/动作后状态（如雕像坍塌前与坍塌成桥后）"
           : "Toggle pre-event vs post-event scene state on this cutscene step";
@@ -10779,6 +10935,14 @@ self.onmessage = async (event) => {
     }
     const basePins = window.WebUI?.mapRecovery?.active3dPins?.(S.mapLevelId || S.levelId) || [];
     const pins = [...basePins, ...(S.npcVisible || []), ...(S.propVisible || [])];
+    if (S.dynFocus) {
+      const { ctrl, idx } = S.dynFocus;
+      const [x, y, z] = ctrl.pos.map(Number);
+      const on = S.dynControlsActive?.[idx];
+      pins.push({ id: "dynamic-focus", type: "dynamic", x, y, z,
+        badge: on ? (isZh() ? "显示" : "Shown") : (isZh() ? "隐藏" : "Hidden"),
+        title: ctrl.label || ctrl.id });
+    }
     if (!pins.length) {
       layer.hidden = true;
       return;
@@ -10801,6 +10965,11 @@ self.onmessage = async (event) => {
           ev.stopPropagation();
           const cur = node._pinData;
           if (!cur) return;
+          if (cur.type === "dynamic") {
+            S.dynFocus = null;
+            S.lastSignature = "";
+            return;
+          }
           window.WebUI?.mapRecovery?.selectNodeFrom3d?.(cur.nodeId || cur.id, {
             convHref: cur.convHref || "",
             convPath: cur.convPath || "",
@@ -10822,6 +10991,7 @@ self.onmessage = async (event) => {
         S.pinEls.set(pin.id, node);
       }
       node._pinData = pin;
+      if (pin.type === "dynamic") node.title = isZh() ? "点击关闭定位" : "Click to dismiss marker";
       const badgeEl = node.querySelector(".ms3d-pin-badge");
       if (pin.iconHref) {
         if (badgeEl.dataset.iconHref !== pin.iconHref) {
@@ -11166,6 +11336,15 @@ self.onmessage = async (event) => {
     S.shadowCasters = null;
     S.textures.clear();
     S.chunks.clear();
+    S.streamWindow = null;
+    S.dynFocus = null;
+    S.envProbe = null;
+    S.lastDynLayer = null;
+    S.stateEnv = "";
+    S.activeStateNames = [];
+    S.stateTransition = null;
+    S.changedControls.clear();
+    S.changedOnly = false;
     S.queue.length = 0;
     if (S.uploads) S.uploads.length = 0;
     S.selection = null;
@@ -11287,13 +11466,12 @@ self.onmessage = async (event) => {
     S.stateMode = "auto";
     S.dynMode = "auto";
     S.dynOverrides.clear();
+    S.dynLimit = 120;
+    S.dynSearch = "";
     S.dynControlsActive = null;
     S.lastDynSig = "";
     applyPhase(pickDefaultEnvPhase(env, S.mapLevelId, levelId));
     fillEnvSelect();
-    fillStateSelect();
-    evaluateDynamicControls();
-    syncDynControlsUi();
     // Start above the densest streamed chunk, else the global chunk centre.
     // Compute initial camera pose BEFORE streaming terrain & chunks so nearest
     // cells and tiles around the camera load first.
@@ -11306,6 +11484,8 @@ self.onmessage = async (event) => {
       S.camera.yaw = 0;
       S.camera.pitch = -0.45;
     }
+    streamChunks();
+    evaluateDynamicControls();
     evaluateEnvironmentVolume();
     const info = S.host.querySelector(".ms3d-evidence");
     if (info) {
@@ -11313,7 +11493,6 @@ self.onmessage = async (event) => {
       info.textContent = evidenceText(level);
     }
     // Immediate first-frame essentials: nearest chunks + nearest terrain tiles.
-    streamChunks();
     if (level.terrain) loadTerrain(levelId, level.terrain);
     // Stagger secondary heavy systems so they never starve first-frame chunks/meshes/terrain.
     if (level.lights) deferLoad(80, () => loadLevelLights(levelId));
@@ -11605,11 +11784,14 @@ self.onmessage = async (event) => {
     if (S.envManual || !S.level || !S.level.environment) return;
     const env = S.level.environment;
     const vols = env.volumes || [];
-    if (!vols.length) return;
-    const phasesByName = env._phaseMap || (env._phaseMap = new Map((env.phases || []).map((p) => [p.name, p])));
     const ux = -S.camera.pos[0], uy = S.camera.pos[1], uz = S.camera.pos[2];
-    const activeEntries = resolveActiveStateEntries();
-    const activeStates = new Set(activeEntries.map((e) => Number(e.index)));
+    // Volume weights depend on position and visibility, never on camera rotation.
+    const prev = S.envProbe;
+    if (prev && prev.x === ux && prev.y === uy && prev.z === uz &&
+        prev.window === S.streamWindow && prev.flags === S.dynControlsActive) return;
+    S.envProbe = { x: ux, y: uy, z: uz, window: S.streamWindow, flags: S.dynControlsActive };
+    const phasesByName = env._phaseMap || (env._phaseMap = new Map((env.phases || []).map((p) => [p.name, p])));
+    const activeStates = S.streamWindow?.activeSet || new Set();
 
     const hits = [];
     for (let i = 0; i < vols.length; i += 1) {
@@ -11632,7 +11814,9 @@ self.onmessage = async (event) => {
     }
 
     if (!hits.length) {
-      const fallbackName = pickDefaultEnvPhase(env, S.mapLevelId, S.levelId);
+      // A state supplies a fallback only. Applying it before a local volume
+      // every frame resets exposure and invalidates unchanged lighting.
+      const fallbackName = S.stateEnv || pickDefaultEnvPhase(env, S.mapLevelId, S.levelId);
       if (fallbackName !== S.envPhase || S.envBlendSig !== fallbackName) {
         applyPhase(fallbackName);
         S.lastSignature = "";
@@ -11696,9 +11880,9 @@ self.onmessage = async (event) => {
     const select = S.host && S.host.querySelector(".ms3d-env");
     if (!select) return;
     const env = S.level && S.level.environment;
-    const hasVols = Boolean(env && env.volumes && env.volumes.length);
+    const hasAuto = Boolean(env?.volumes?.length || S.level?.sceneStates?.length);
     select.replaceChildren();
-    if (hasVols) {
+    if (hasAuto) {
       const cur = shortPhaseName(S.envPhase);
       select.append(el("option", {
         value: "__auto__",
@@ -11709,7 +11893,7 @@ self.onmessage = async (event) => {
     for (const phase of (env && env.phases) || []) {
       select.append(el("option", { value: phase.name, text: shortPhaseName(phase.name) }));
     }
-    select.value = (!S.envManual && hasVols) ? "__auto__" : (S.envPhase || "");
+    select.value = (!S.envManual && hasAuto) ? "__auto__" : (S.envPhase || "");
     select.hidden = !(env && env.phases && env.phases.length);
   }
 
@@ -11722,18 +11906,21 @@ self.onmessage = async (event) => {
       return;
     }
     select.hidden = false;
-    const activeShown = window.WebUI?.mapStoryFlow?.primaryVisibleStateNames?.(S.activeStateNames) || S.activeStateNames || [];
+    const activeShown = S.stateMode === "auto"
+      ? window.WebUI?.mapStoryFlow?.primaryVisibleStateNames?.(S.activeStateNames) || S.activeStateNames : [];
     const autoSummary = activeShown.length
       ? activeShown.map((n) => window.WebUI?.mapStoryFlow?.formatStateBadge?.(n) || n).join("+")
       : (isZh() ? "基础态" : "Base");
     select.replaceChildren(
-      el("option", { value: "auto", text: isZh() ? `状态: 随剧情 (${autoSummary})` : `State: Auto (${autoSummary})` }),
+      el("option", { value: "auto", text: (isZh() ? "随剧情" : "Follow Story")
+        + (S.stateMode === "auto" ? ` (${autoSummary})` : "") }),
       el("option", { value: "base", text: isZh() ? "状态: 仅基础层 (0_0)" : "State: Base 0_0 Only" }),
     );
     for (const st of states) {
-      const nice = window.WebUI?.mapStoryFlow?.formatStateBadge?.(st.name) || st.name;
-      const drawTxt = st.draws ? ` (${st.draws})` : "";
-      select.append(el("option", { value: `state:${st.index}`, text: `${nice} · ${st.name}${drawTxt}` }));
+      const nice = stateName(st.name);
+      const condition = stateConditionText(st.condition);
+      select.append(el("option", { value: `state:${st.index}`, text: nice,
+        title: [st.name, condition].filter(Boolean).join(" · ") }));
     }
     select.value = [...select.options].some((o) => o.value === S.stateMode) ? S.stateMode : "auto";
   }
@@ -11848,7 +12035,7 @@ self.onmessage = async (event) => {
       S.dirty = true;
     });
     const npcSelect = el("select", { class: "ms3d-npc-mode" });
-    for (const [val, zhTxt, enTxt] of [["mission", "NPC: 当前任务", "NPC: Mission"], ["all", "NPC: 全部附近", "NPC: Nearby"], ["off", "NPC: 关闭", "NPC: Off"]]) {
+    for (const [val, zhTxt, enTxt] of [["mission", "NPC: 当前布局", "NPC: Current layout"], ["off", "NPC: 关闭", "NPC: Off"]]) {
       npcSelect.append(el("option", { value: val, text: isZh() ? zhTxt : enTxt }));
     }
     npcSelect.value = S.npcMode;
@@ -11864,13 +12051,11 @@ self.onmessage = async (event) => {
       const open = pre.classList.toggle("is-open");
       evToggle.classList.toggle("is-on", open);
     });
-    const stateSelect = el("select", { class: "ms3d-state", title: isZh() ? "动态场景状态（MapConfig sceneStates / 随任务进度切换）" : "Dynamic Scene State (MapConfig sceneStates)" });
+    const stateSelect = el("select", { class: "ms3d-state" });
     stateSelect.hidden = true;
     stateSelect.addEventListener("change", () => {
       S.stateMode = stateSelect.value || "auto";
       streamChunks();
-      fillStateSelect();
-      S.lastDynSig = "";
       evaluateDynamicControls();
       if (S.lineGeo) S.lineGeo.sig = "";
       S.lastSignature = "";
@@ -11882,14 +12067,12 @@ self.onmessage = async (event) => {
     envSelect.addEventListener("change", () => {
       if (envSelect.value === "__auto__") {
         S.envManual = false;
-        S.envPhase = "";
+        S.envProbe = null;
         evaluateEnvironmentVolume();
       } else {
         S.envManual = true;
         applyPhase(envSelect.value);
       }
-      S.lastDynSig = "";
-      evaluateDynamicControls();
       if (S.lineGeo) S.lineGeo.sig = "";
       S.lastSignature = "";
       S.dirty = true;
@@ -11916,6 +12099,8 @@ self.onmessage = async (event) => {
     const dynToggleBtn = el("button", {
       type: "button",
       class: "ms3d-pins-btn ms3d-dyn-btn",
+      "aria-controls": "ms3d-dynamic-controls",
+      "aria-live": "polite",
       hidden: "",
       title: isZh() ? "查看并控制途中场景变化、倒塌雕像/桥梁、任务门控与动态机关" : "Inspect and toggle mid-journey scene changes & DynamicStreaming controls",
       text: isZh() ? "机关/动态" : "Dynamic",
@@ -11965,7 +12150,7 @@ self.onmessage = async (event) => {
     S.host = el("div", { class: "ms3d-host" }, [
       el("div", { class: "ms3d-pins", hidden: "" }),
       el("div", { class: "ms3d-pin-card", hidden: "" }),
-      el("div", { class: "ms3d-dyn-drawer", hidden: "" }),
+      el("div", { class: "ms3d-dyn-drawer", id: "ms3d-dynamic-controls", hidden: "" }),
       tourBar,
       el("div", { class: "ms3d-bar" }, [
         el("strong", { class: "ms3d-title" }),
@@ -12026,6 +12211,11 @@ self.onmessage = async (event) => {
     for (const option of modeSelect.options) option.textContent = tr("modes")[option.value];
     modeSelect.value = S.mode;
     S.host.querySelector(".ms3d-env").setAttribute("aria-label", tr("env"));
+    const stateSelect = S.host.querySelector(".ms3d-state");
+    stateSelect.title = isZh() ? "切换场景状态，或随剧情自动变化" : "Preview a scene layer or follow Story progression";
+    stateSelect.setAttribute("aria-label", isZh() ? "场景状态" : "Scene layer");
+    fillStateSelect();
+    syncDynControlsUi();
     const resSelect = S.host.querySelector(".ms3d-res");
     resSelect.setAttribute("aria-label", tr("res"));
     for (const option of resSelect.options) option.textContent = `${tr("resShort")} ${Math.round(Number(option.value) * 100)}%`;
@@ -12252,8 +12442,6 @@ self.onmessage = async (event) => {
     }
     if (S.level) {
       streamChunks();
-      fillStateSelect();
-      S.lastDynSig = "";
       evaluateDynamicControls();
     }
     if (S.lineGeo) S.lineGeo.sig = "";
@@ -12475,7 +12663,7 @@ self.onmessage = async (event) => {
     if (!patch || typeof patch !== "object") return getOverlayState();
     if ("showPins" in patch) {
       S.showPins = Boolean(patch.showPins);
-      const btn = S.host?.querySelector(".ms3d-pins-btn:not(.ms3d-bounds-btn)");
+      const btn = S.host?.querySelector(".ms3d-pins-btn:not(.ms3d-bounds-btn, .ms3d-dyn-btn)");
       if (btn) {
         btn.classList.toggle("is-on", S.showPins);
         btn.setAttribute("aria-pressed", String(S.showPins));
@@ -12485,7 +12673,7 @@ self.onmessage = async (event) => {
       setShowBounds(Boolean(patch.showBounds), false);
     }
     if ("npcMode" in patch && patch.npcMode) {
-      S.npcMode = String(patch.npcMode);
+      S.npcMode = patch.npcMode === "off" ? "off" : "mission";
     }
     if ("propMode" in patch && patch.propMode) {
       S.propMode = String(patch.propMode);

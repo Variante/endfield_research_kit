@@ -107,6 +107,7 @@ from scripts.source_paths import (
 from scripts.webui.updates.scanner import ScanConfig, is_export_store_relative_path, scan_export_changes
 from scripts.webui.updates.characters import build_character_updates, comparison_character_catalog_dir
 from scripts.webui.updates.page_records import build_page_updates
+from scripts.webui.updates.model_materials import previous_model_materials
 from scripts.webui.updates.asset_content import (
     asset_contents_equivalent,
     asset_semantic_digest,
@@ -2203,6 +2204,9 @@ def attach_asset_updates(
             "ignoredPathOnlyRelocations": diff["ignoredPathOnlyRelocations"],
             "ignoredRedundantAudioCopies": diff["ignoredRedundantAudioCopies"],
         }
+        previous_materials = previous_model_materials(previous_export_root, old_assets, asset_entries, asset_file_path)
+        if previous_materials:
+            payload["assets"]["previousModelMaterials"] = previous_materials
         payload.setdefault("entries", []).extend(asset_entries)
         payload["entries"].sort(key=lambda entry: (
             0 if str(entry.get("domain") or "game") != "asset" else 1,

@@ -125,6 +125,22 @@ when both representations exist. Exact comparisons and PathID relocation
 checks normalize FBX export metadata with the maintained format reader, so
 SDK timestamps and generated identifiers do not become content changes.
 
+Model comparison uses the feed's two file paths, including distinct PathIDs
+after relocation. A missing mesh or a size mismatch with the feed leaves
+that side unavailable. New comparisons with a previous Unity store also check
+the previous model's SHA256 against the bytes served, including FBX store
+normalization. The current side and legacy feeds still rely on sizes.
+`model_materials.py` reads previous FBX Material labels or OBJ material
+names for the published changes. It projects unambiguous old Material rows
+with the Assets appearance reader into `assets.previousModelMaterials`.
+Historical textures must match their published SHA256, including any current
+copy used after pruning. Textures already missing during projection cannot
+be recovered from a size fingerprint. Material names remain candidate links.
+The old pane can switch to current candidates for a geometry comparison.
+Legacy feeds label their current-material fallback and default deleted models
+to geometry only. Both sides use one set of display settings, while mesh
+visibility stays local to each FBX because object membership can differ.
+
 Wwise `unknown/<numeric-id>.flac` copies may disappear after classification
 while a classified Wwise copy of `<numeric-id>.flac` survives. Suppress that
 copy's add/delete churn only when both files have the exact same nonzero
