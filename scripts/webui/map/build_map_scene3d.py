@@ -106,6 +106,8 @@ from scripts.game_data.streaming.chunk_properties import (
 )
 from scripts.webui.map.map_recovery_sources import authored_streaming_scene
 from scripts.webui.map.scene3d_common import pid_hex as _pid_hex
+from scripts.webui.map.scene3d_rigid import attach_motion, fixture_bindings, portal_spin, satellite_spin
+from scripts.webui.map.scene3d_model_effects import camera_billboards, clue_plane, meeting_models, monitor_plane, ship_effects
 from scripts.webui.map.scene3d_terrain import build_terrain, scan_terrain_containers
 from scripts.webui.map.scene3d_irradiance import build_irradiance
 from scripts.webui.map.scene3d_environment import environment_candidates
@@ -1043,7 +1045,7 @@ def _finalize_dynamic_controls(
 
 
 _DIJIANG_RECIPE_PATH = CONTRACTS_DIR / "map_dijiang_interior.json"
-_DIJIANG_RECIPE_SCHEMA = "endfield.map-dijiang-interior-recipe.v1"
+_DIJIANG_RECIPE_SCHEMA = "endfield.map-dijiang-interior-recipe.v2"
 
 
 def _load_dijiang_recipe() -> dict[str, Any] | None:
@@ -1060,6 +1062,40 @@ def _load_dijiang_recipe() -> dict[str, Any] | None:
     if not isinstance(doc, dict) or doc.get("schema") != _DIJIANG_RECIPE_SCHEMA:
         return None
     return doc
+
+
+def _conveyor_profiles(store: UnityObjectStore, recipe: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Only accept unique spline descriptions from the reviewed source container."""
+    profiles = defaultdict(list)
+    for row in store.iter_rows_by_source_file(recipe["sourceContainer"], "MonoBehaviour"):
+        desc = (store.read_json("MonoBehaviour", row.name) or {}).get("desc")
+        if isinstance(desc, dict) and desc.get("name") and desc.get("lodGroups"):
+            profiles[desc["name"]].append(desc)
+    return {name: rows[0] for name, rows in profiles.items() if len(rows) == 1}
+
+
+def _conveyor_distribution(rail, profile):
+    """Approximate steady occupancy assuming simulateSpeed is travel in metres/sec."""
+    fallback = (rail["speed"], rail["count"], rail["scale"], rail["scale"], rail["yawDeg"], rail["yawDeg"])
+    matrix = profile.get("objectToWorld") or {}
+    if any(abs(matrix.get(field, math.inf) - rail[key]) > 0.01 for field, key in (("e03", "x"), ("e23", "z"))):
+        return fallback
+    speed = profile.get("simulateSpeed", 0)
+    rate = profile.get("emissionRateOverTime", 0)
+    size, angle = profile.get("startSize") or {}, profile.get("startRotationY") or {}
+
+    def limits(field):
+        high = field["m_ConstantMax"]
+        return (field["m_ConstantMin"] if field["m_Mode"] == 3 else high, high)
+
+    if not (speed > 0 and rate > 0 and profile.get("prewarm") and profile.get("emissionType") == 0
+            and all(x.get("m_Mode") in (0, 3) and "m_ConstantMax" in x and "m_ConstantMin" in x
+                    for x in (size, angle))):
+        return fallback
+    occupancy = abs(rail["yEnd"] - rail["yStart"]) * rate / speed
+    if not 0 < occupancy <= 128:
+        return fallback
+    return speed, max(1, round(occupancy)), *limits(size), *limits(angle)
 
 
 def _dijiang_cabin_mounts(layout: ExportLayout, level: str, recipe: dict[str, Any] | None) -> list[tuple[str, dict[str, Any], list[float]]]:
@@ -1113,6 +1149,21 @@ def _dijiang_cabin_mounts(layout: ExportLayout, level: str, recipe: dict[str, An
         )
         mounts.append((cabin_name, cinfo, mount_mat))
     return mounts
+
+
+def _cabin_crew_points(mounts):
+    """World-space attraction points, independent of runtime staffing decisions."""
+    rooms = []
+    for cabin, info, matrix in mounts:
+        points = []
+        for point in info.get("npcAttractPointData") or ():
+            pos, rot = point["position"], point["rotation"]
+            xyz = [matrix[12+i] + sum(matrix[4*j+i] * pos[k] for j, k in enumerate("xyz")) for i in range(3)]
+            yaw = math.atan2(matrix[8], matrix[10]) + 2 * math.atan2(rot["y"], rot["w"])
+            points.append([round(v, 5) for v in (*xyz, yaw)])
+        if points:
+            rooms.append({"cabin": cabin, "points": points})
+    return rooms
 
 
 def _collect_level_lights_and_shadow_casters(
@@ -1230,6 +1281,9 @@ def _collect_level_lights_and_shadow_casters(
                 "d": [float(v) for v in light_cfg.get("direction") or [0.0, -1.0, 0.0]],
                 "c": rgb,
                 "r": float(light_cfg.get("range") or 0.0),
+                "sr": float(light_cfg["softRadius"]),
+                "sp": float(light_cfg["specular"]),
+                "vs": float(light_cfg["volumetricScatter"]),
                 "df": [float(v) for v in light_cfg.get("distanceFade") or []],
             })
 
@@ -1340,6 +1394,11 @@ def _collect_dynamic_ecs_entities(
     return out, ctrl_by_eid
 
 
+def _meeting_models_in_scene(dyn_prefabs: dict) -> list[str]:
+    return sorted({row["n"] for *_, rows in dyn_prefabs.values() for row in rows
+                   if row["n"] in ("int_system_spaceship_credit_shop", "int_system_spaceship_visit_portal")})
+
+
 def _collect_dynamic_prefab_instances(
     layout: ExportLayout,
     resolver: _Resolver,
@@ -1433,7 +1492,21 @@ def _collect_dynamic_prefab_instances(
     # Mount OMV Dijiang modular cabins (ManufacturingStation, GrowCabin) from Extra/SpaceshipCabins
     # at the exact authored `LevelMountPoint/<level>.json` `CabinPos` slots.
     dijiang = _load_dijiang_recipe()
-    for _cabin_name, cinfo, mount_mat in _dijiang_cabin_mounts(layout, level, dijiang):
+    mounts = _dijiang_cabin_mounts(layout, level, dijiang)
+    consoles = []
+    if mounts:
+        models = json.loads((layout.json_dir / "GameplayConfig/ModelTable.json").read_bytes())["data"]
+        console = (models.get("int_room_console") or {}).get("path")
+    for _cabin_name, cinfo, mount_mat in mounts:
+        # InteractiveData int_system_cabin_console references int_room_console.
+        # This fixture is spawned separately from the streamed room shell.
+        spawn = cinfo.get("mainInteractiveSpawnInfo") or {}
+        if console and spawn.get("interactiveTemplateId") == "int_system_cabin_console":
+            trs = [spawn[field][k] for field in ("spawnPosition", "spawnRotation") for k in "xyz"]
+            consoles.append(col_mat4_mul(mount_mat, _unity_trs_matrix(*trs, 1, 1, 1)))
+            prefab_containers.add(console.casefold())
+            prefab_records.append((layout.json_dir / "SpaceshipCabinData.json", None, *trs,
+                                   1.0, 1.0, 1.0, console, False, 0.0, mount_mat))
         dyn_uid = str(cinfo.get("dynamicSceneUniqueId") or "").strip()
         if not dyn_uid:
             continue
@@ -1487,13 +1560,42 @@ def _collect_dynamic_prefab_instances(
                     prefab_containers.add(prefab_path.casefold())
                     prefab_records.append((mpath, None, px, py, pz, rx, ry, rz, sx, sy, sz, prefab_path, True, dis_val, mount_mat))
 
+    cache = OUT_DIR / "_build" / "dyn_prefab_hierarchies.json"
+    if level == "base01_lv001":
+        planes = {"s_fx_gonggaoban_801.fbx##plane001": clue_plane,
+                  "s_fx_gonggaoban.fbx##plane001": monitor_plane}
+        for path, idx in mesh_index.items():
+            resolve_plane = planes.get(path.rsplit("/", 1)[-1])
+            if resolve_plane and "rel" not in meshes[idx]:
+                plane = resolve_plane(layout, cache, resolver, path, {m.get("name") for m in materials})
+                if plane:
+                    meshes[idx] = plane
+        attached = ship_effects(layout, cache, consoles, _unity_trs_matrix)
+        attached.extend(meeting_models(layout, _unity_trs_matrix))
+        for path, transform in attached:
+            prefab_containers.add(path.casefold())
+            prefab_records.append((layout.json_dir / "Interactive/ModelViewStateControllerData",
+                                   None, 0, 0, 0, 0, 0, 0, 1, 1, 1, path, True, 0.0, transform))
     if prefab_containers:
         resolver.scan(prefab_containers - set(key for _type, key in resolver.asset_rows))
+    effects = {path.casefold() for *_, path, effect, _distance, _mount in prefab_records if effect}
+    machines = {path for path in prefab_containers if Path(path).stem == "spaceshipmanufacturemachinepostmodel"}
     prefab_bundles = resolve_dynamic_prefab_bundles(
         layout,
         prefab_containers,
-        OUT_DIR / "_build" / "dyn_prefab_hierarchies.json",
+        cache,
+        ordered_effects=effects,
+        require_ancestors=machines,
+        # This ambient effect uses the saved hierarchy. Interactive prefabs
+        # can instead have their branches switched by a ModelView controller.
+        require_saved_activity={path for path in effects
+                                if Path(path).stem == "p_fxmap_base01_lv001_planetcorrode_01"},
     )
+    sign_speed = portal_spin(resolver.store) if level == "base01_lv001" else None
+    satellite_speed = satellite_spin(resolver.store) if level == "base01_lv001" else None
+    billboards = camera_billboards(resolver.store, [
+        node for path in effects for node in prefab_bundles.get(path, {}).get("nodes", ())
+    ]) if level == "base01_lv001" else {}
     sibling_dir_mats: dict[str, list[dict[str, Any]]] = {}
     for pk_s, pv_s in prefab_bundles.items():
         pdir_s = pk_s.rsplit("/", 1)[0] if "/" in pk_s else ""
@@ -1524,6 +1626,11 @@ def _collect_dynamic_prefab_instances(
         aabb_in: tuple[float, float, float, float, float, float],
         draws_in: list[list[Any]],
         is_horizon: bool = False,
+        sorting_order: int = 0,
+        billboard: list[float] | None = None,
+        machine_state: str | None = None,
+        spin_z: float | None = None,
+        vertical_rail: tuple[float, float, float] | None = None,
     ) -> None:
         nonlocal dyn_seq
         matrix = _mirror(tuple(u_world_mat))
@@ -1548,6 +1655,14 @@ def _collect_dynamic_prefab_instances(
         cx_w = (w_lo[0] + w_hi[0]) * 0.5
         cy_w = (w_lo[1] + w_hi[1]) * 0.5
         cz_w = (w_lo[2] + w_hi[2]) * 0.5
+        if vertical_rail:
+            # Chunk, group and instance culling all use this box. Cover the
+            # full swept mesh while keeping the initial phase in the transform.
+            start, end, speed = vertical_rail
+            if start == end or speed <= 0:
+                raise ValueError(f"invalid conveyor rail for {inst_name}")
+            cy_w += (start + end) * 0.5 - matrix[13]
+            ey += abs(end - start) * 0.5
         b_arr = [round(cx_w, 3), round(cy_w, 3), round(cz_w, 3), round(ex, 3), round(ey, 3), round(ez, 3)]
         dyn_seq += 1
         inst_row: dict[str, Any] = {
@@ -1557,8 +1672,30 @@ def _collect_dynamic_prefab_instances(
             "d": draws_in,
             "b": b_arr,
         }
+        if satellite_speed and inst_name.lower() == "p_anm_com_satellite+1_001_01":
+            # The prefab has a single mesh aligned with Root. Expand the XY
+            # bounds for all angles, retaining the offset along the shaft.
+            radius = math.hypot(max(abs(ox0), abs(ox1)), max(abs(oy0), abs(oy1)))
+            inst_row["b"] = [matrix[12+i] + matrix[8+i] * (oz0+oz1)/2 for i in range(3)] + [
+                radius * math.hypot(matrix[i], matrix[4+i]) + abs(matrix[8+i]) * (oz1-oz0)/2
+                for i in range(3)]
+            for mesh_idx, *_ in draws_in:
+                meshes[mesh_idx]["rigidSpinZ"] = satellite_speed
+        if spin_z:
+            inst_row["spinZ"] = spin_z
+            # Both partial arcs sweep the whole circumference about local Z.
+            radius = math.hypot(abs(cx_w - matrix[12]) + ex, abs(cz_w - matrix[14]) + ez)
+            inst_row["b"] = [matrix[12], cy_w, matrix[14], radius, ey, radius]
+        if machine_state:
+            inst_row["machineState"] = machine_state
+        if billboard is not None:
+            inst_row["cameraBillboard"] = billboard
+        if sorting_order:
+            inst_row["sortingOrder"] = sorting_order
         if c_idx_in is not None:
             inst_row["dc"] = c_idx_in
+        if vertical_rail:
+            inst_row["verticalRail"] = list(vertical_rail)
         if is_horizon or max(ex, ey, ez) >= 65.0:
             key = "global"
             cell_x, cell_z = None, None
@@ -1715,6 +1852,8 @@ def _collect_dynamic_prefab_instances(
                 em_row["ss"] = ss_mul
             if is_effect:
                 em_row["fx"] = 1
+                if ps_node.get("sortingOrder"):
+                    em_row["sortingOrder"] = ps_node["sortingOrder"]
             if dis_val > 1.0 and math.isfinite(dis_val):
                 em_row["dis"] = round(dis_val, 2)
             if c_idx is not None:
@@ -1722,7 +1861,7 @@ def _collect_dynamic_prefab_instances(
             if mesh_ids:
                 em_row["meshes"] = mesh_ids
                 em_row["meshSizes"] = mesh_extents
-            for opt_k in ("velOL", "colOL", "sizeOL", "sizeOL3D", "rotOL", "uvSheet", "custom1"):
+            for opt_k in ("simulationSpeed", "frameOL", "velOL", "colOL", "sizeOL", "sizeOL3D", "rotOL", "uvSheet", "custom1"):
                 if opt_k in ps_node:
                     em_row[opt_k] = ps_node[opt_k]
             particles_out.append(em_row)
@@ -1730,16 +1869,25 @@ def _collect_dynamic_prefab_instances(
 
         # 0. Exact serialized GameObject/Transform/MeshRenderer/LODGroup hierarchy when available
         if hier_nodes:
-            grouped_nodes: dict[tuple[tuple[float, ...], str], list[dict[str, Any]]] = defaultdict(list)
+            grouped_nodes: dict[tuple[tuple[float, ...], str, str | None], list[dict[str, Any]]] = defaultdict(list)
             for hnode in hier_nodes:
                 mname_raw = str(hnode.get("meshName") or "")
                 lm = lod_strip_re.match(mname_raw)
                 bstem = lm.group(1).lower() if lm else mname_raw.lower()
                 lmat_t = tuple(round(float(v), 4) for v in (hnode.get("localMatrix") or ()))
-                grouped_nodes[(lmat_t, bstem)].append(hnode)
+                # Effect cards can intentionally share geometry and placement
+                # with different materials. Only pair actual LOD suffixes.
+                group = f"{bstem}#{len(grouped_nodes)}" if is_effect and not lm else bstem
+                # Preserve the two mutually exclusive prefab branches even
+                # where they share geometry. The machine itself is common.
+                state = None
+                if p_case in machines:
+                    state = next((name for name in hnode.get("ancestors", ())
+                                  if name in ("VFX_Working", "VFX_Shutdown")), None)
+                grouped_nodes[(lmat_t, group, state)].append(hnode)
 
             emitted_any = False
-            for (_lmat_key, bstem), gnodes in grouped_nodes.items():
+            for (_lmat_key, bstem, machine_state), gnodes in grouped_nodes.items():
                 if any(tok in bstem for tok in bad_collider_toks):
                     continue
                 gnodes.sort(key=lambda n: int(n.get("lod") or 0))
@@ -1801,6 +1949,9 @@ def _collect_dynamic_prefab_instances(
                         stats["dynamicPrefabDraws"] += 1
                 if draws_h and first_aabb is not None:
                     u_world = col_mat4_mul(u_root, gnodes[0]["localMatrix"])
+                    # The nested band shares the parent's pivot and local axis.
+                    band = (sign_speed and p_case.endswith("/int_system_spaceship_visit_portal.prefab")
+                            and gnodes[0].get("name") in ("huan_01", "huan_02"))
                     _emit_prefab_inst(
                         mpath,
                         c_idx,
@@ -1809,6 +1960,10 @@ def _collect_dynamic_prefab_instances(
                         first_aabb,
                         draws_h,
                         is_horizon=is_horizon,
+                        sorting_order=int(gnodes[0].get("sortingOrder") or 0) if is_effect or machine_state else 0,
+                        machine_state=machine_state,
+                        spin_z=sign_speed if band else None,
+                        billboard=billboards.get((gnodes[0].get("sourceFile"), gnodes[0].get("gameObject"))),
                     )
                     emitted_any = True
             if emitted_any or ps_nodes:
@@ -1968,17 +2123,18 @@ def _collect_dynamic_prefab_instances(
 
     # Mount OMV Dijiang central atrium logistics conveyors from the reviewed recipe
     # (`map_dijiang_interior.json` `atriumConveyors`): rail x/z and y span are direct
-    # SplineObjectsDesc reads; speed, yaw, scale, count and the pod rings are presentation.
+    # SplineObjectsDesc reads. Keep the old preview if a descriptor cannot be verified.
     conv = ((dijiang or {}).get("atriumConveyors") or {}) if (dijiang or {}).get("level") == level else {}
     if conv:
         fields = list(conv.get("railFields") or [])
+        profiles = _conveyor_profiles(resolver.store, conv)
         spline_rails = []
         for row in conv.get("rails") or []:
             r = dict(zip(fields, row))
             spline_rails.append((
                 str(r["name"]), str(r["mesh"]), (float(r["x"]), 0.0, float(r["z"])),
-                float(r["yStart"]), float(r["yEnd"]), float(r["speed"]), float(r["yawDeg"]),
-                float(r["scale"]), int(r["count"]), bool(r["isPod"]),
+                float(r["yStart"]), float(r["yEnd"]),
+                *_conveyor_distribution(r, profiles.get(r["name"], {})), bool(r["isPod"]),
             ))
         mesh_folder = str(conv.get("meshFolder") or "")
         cm = conv.get("crateMaterial") or {}
@@ -2030,7 +2186,7 @@ def _collect_dynamic_prefab_instances(
             r_mesh_idx = mesh_index[r_key]
 
         pod_idx = 0
-        for r_i, (rname, mfile, (px, _py, pz), y0, y1, _spd, yaw_deg, sc, cnt, is_pod) in enumerate(spline_rails):
+        for r_i, (rname, mfile, (px, _py, pz), y0, y1, speed, cnt, size0, size1, yaw0, yaw1, is_pod) in enumerate(spline_rails):
             m_disk = obj_dir / mfile
             if not m_disk.is_file():
                 continue
@@ -2043,8 +2199,6 @@ def _collect_dynamic_prefab_instances(
                 meshes.append({"rel": f"Unity/Mesh/{mfile}", "tier": "direct", "path": m_key_z})
             m_idx_z = mesh_index[m_key_z]
             draws_z = [[m_idx_z, sub_i, crate_mat_id, 0, -1.0, 0.00001] for sub_i in range(sub_cnt_z)]
-            yaw = math.radians(yaw_deg)
-            cs, sn = math.cos(yaw) * sc, math.sin(yaw) * sc
             rm_idx = -1
             r_tex_ok = bool(ring_textures)
             if is_pod and r_mesh_idx >= 0 and r_tex_ok:
@@ -2085,17 +2239,25 @@ def _collect_dynamic_prefab_instances(
             # Place `cnt` evenly spaced instances along the exact 60-70m vertical spline;
             # shader uses initial m[3].y directly as starting spline position (no mid-air pop!).
             for k_i in range(cnt):
-                frac = (k_i + 0.18 + (r_i * 0.13) % 0.35) / cnt
+                # Stable samples within the serialized ranges. Offset each lane
+                # independently so rails do not wrap in lockstep.
+                sc = size0 + (size1 - size0) * ((k_i * 0.618034 + r_i * 0.37) % 1)
+                yaw = math.radians(yaw0 + (yaw1 - yaw0) * ((k_i * 0.414214 + r_i * 0.61) % 1))
+                cs, sn = math.cos(yaw) * sc, math.sin(yaw) * sc
+                frac = (k_i + (0.18 + r_i * 0.618034) % 1) / cnt
                 py_init = y0 + (y1 - y0) * (frac % 1.0)
                 u_mat_z = [cs, 0.0, -sn, 0.0, 0.0, sc, 0.0, 0.0, sn, 0.0, cs, 0.0, px, py_init, pz, 1.0]
-                _emit_prefab_inst(atrium_mpath, None, f"DijiangSpline_{rname}_{k_i}", u_mat_z, aabb_z, draws_z)
+                rail = (y0, y1, speed)
+                _emit_prefab_inst(atrium_mpath, None, f"DijiangSpline_{rname}_{k_i}", u_mat_z, aabb_z, draws_z,
+                                  vertical_rail=rail)
                 stats["drawsPublished"] += len(draws_z)
                 stats["dynamicPrefabDraws"] += len(draws_z)
                 if is_pod and rm_idx >= 0:
                     draws_r = [[r_mesh_idx, sub_i, rm_idx, 0, -1.0, 0.00001] for sub_i in range(sub_cnt_r)]
                     r_rad, r_h = float(ring_cfg.get("radius") or 0.0), float(ring_cfg.get("height") or 0.0)
                     u_mat_r = [r_rad, 0.0, 0.0, 0.0, 0.0, 0.0, -r_rad, 0.0, 0.0, r_h, 0.0, 0.0, px, py_init, pz, 1.0]
-                    _emit_prefab_inst(atrium_mpath, None, f"DijiangSplineRing_{rname}_{k_i}", u_mat_r, aabb_r, draws_r)
+                    _emit_prefab_inst(atrium_mpath, None, f"DijiangSplineRing_{rname}_{k_i}", u_mat_r, aabb_r, draws_r,
+                                      vertical_rail=rail)
                     stats["drawsPublished"] += len(draws_r)
                     stats["dynamicPrefabDraws"] += len(draws_r)
 
@@ -2780,8 +2942,8 @@ def build_level(layout: ExportLayout, resolver: _Resolver, catalog: StringPathCa
         index["evidence"]["irradiance"] = ("conditional: raw/IrradianceVolume v3 cells and 16-byte L1 probes read "
                                            "after endfield-noclip irradiance.ts / irradiance.md; the coarsest "
                                            "level (8 m probes) is one static grid and levels 1/0 (2 m / 0.5 m) are "
-                                           "per-cell blocks the viewer copies into camera-centred clipmaps; base "
-                                           "bake only (scene states not applied), no lookup jitter; the viewer "
+                                           "per-cell blocks the viewer copies into camera-centred clipmaps; separate "
+                                           "base and complete state bakes, no sparse patches or lookup jitter; the viewer "
                                            "blends with the phase sky SH as frame.wgsl ambient_irradiance does")
     scene_states = _build_scene_states(
         layout=layout,
@@ -2842,6 +3004,12 @@ def build_level(layout: ExportLayout, resolver: _Resolver, catalog: StringPathCa
             "deterministic closed-form emission, shape, velocity, LUT curve/gradient evaluation and HGRP/Effect/* "
             "stack shading after endfield-kitchensink particles.md / effects.md"
         )
+    if level == "base01_lv001":
+        attach_motion(meshes, fixture_bindings(layout, resolver.store, machine=True))
+        index["meetingModels"] = _meeting_models_in_scene(dyn_prefabs)
+        index["crewRooms"] = _cabin_crew_points(_dijiang_cabin_mounts(layout, level, _load_dijiang_recipe()))
+        index["evidence"]["modelEffects"] = "conditional: ModelView starting state on the raid entry and mounted consoles, runtime transitions unresolved"
+        index["evidence"]["crewRooms"] = "conditional: mounted SpaceshipCabinData NPC attraction points, occupancy unresolved"
     write_canonical_json(level_out / "index.json", index)
     return {
         "level": level,
@@ -3697,6 +3865,8 @@ def update_level_dynamic_and_materials(
     if shadow_casters:
         new_stats["shadowOnlyCasters"] = len(shadow_casters)
 
+    if level == "base01_lv001":
+        doc["meetingModels"] = _meeting_models_in_scene(dyn_prefabs)
     doc["chunks"] = ordered_chunks
     doc["meshes"] = meshes
     doc["materials"] = materials

@@ -28,6 +28,7 @@ xyz * 4 - 2, relative to that channel's L0; alpha = validity).
 
 from __future__ import annotations
 
+import re
 import struct
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,6 +65,7 @@ class IrradianceIndex:
     states: list[str]
     files: list[str]
     records: list[CellRecord]
+    file_states: list[tuple[str, ...]]
 
 
 def _utf16_list(data: bytes, o: int) -> tuple[list[str], int]:
@@ -85,10 +87,23 @@ def parse_index(data: bytes) -> IrradianceIndex:
     states, o = _utf16_list(data, 4)
     (ngroups,) = struct.unpack_from("<I", data, o)
     o += 4
+    groups = {}
     for _ in range(ngroups):
-        _h, c = struct.unpack_from("<II", data, o)
+        group, c = struct.unpack_from("<II", data, o)
+        if group in groups or (group == 0) != (c == 0) or c > len(states):
+            raise ValueError("irradiance state group")
+        members = struct.unpack_from(f"<{c}I", data, o + 8)
+        if len(set(members)) != c or any(m >= len(states) for m in members):
+            raise ValueError("irradiance state members")
+        groups[group] = tuple(states[m] for m in members)
         o += 8 + 4 * c
     files, o = _utf16_list(data, o)
+    file_states = []
+    for name in files:
+        match = re.fullmatch(r"iv_(0|[1-9][0-9]*)_(?:0|[1-9][0-9]*)\.bytes", name)
+        if not match or int(match[1]) not in groups:
+            raise ValueError(f"irradiance payload without state group: {name}")
+        file_states.append(groups[int(match[1])])
     _t, osz = struct.unpack_from("<II", data, o)
     o += 8 + osz ** 3 * 4
     (n,) = struct.unpack_from("<I", data, o)
@@ -101,12 +116,15 @@ def parse_index(data: bytes) -> IrradianceIndex:
         o += 36
         if w[4] != w[5] + w[6] or not 0 < w[3] <= w[4]:
             raise ValueError("irradiance record lengths")
-        records.append(CellRecord(w[0], w[2], w[3], w[4], w[7] & 0xFFFF))
+        file = w[7] & 0xFFFF
+        if file >= len(files):
+            raise ValueError("irradiance payload index")
+        records.append(CellRecord(w[0], w[2], w[3], w[4], file))
     (n,) = struct.unpack_from("<I", data, o)
     o += 4 + n * 20
     if o != len(data):
         raise ValueError(f"irradiance index trailing bytes {len(data) - o}")
-    return IrradianceIndex(magic, MAGIC_ORIGIN[magic], states, files, records)
+    return IrradianceIndex(magic, MAGIC_ORIGIN[magic], states, files, records, file_states)
 
 
 def _half(bits: int) -> float:

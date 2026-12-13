@@ -335,14 +335,26 @@ Unity material relations supply base textures, tint, alpha testing and blending.
 Missing UVs keep the affected range untextured. These name-based preview links
 do not prove runtime renderer ownership; the software fallback stays untextured.
 
-Alpha-test queue 2450 is depth-writing cutout geometry, not alpha-blended
-transparency. Treating it as transparent with a default disabled depth write
+Queue 2450 keeps depth writes, but the queue alone does not establish that a
+shader tests base alpha. Treating it as transparent with depth writes off
 made rear rabbit surfaces draw over the front. The Assets material projection
 keeps queues through 2500 opaque unless an explicit surface setting selects
 transparency, while retaining alpha clipping (including `_EnableAlphaTest`).
 This follows [Unity's queue boundary](https://docs.unity3d.com/2023.2/Documentation/Manual/built-in-rendering-order.html).
 The WebGL viewer resets depth writes before clearing and drawing opaque/cutout
 groups; transparent groups retain their own published depth setting.
+
+The `chr_0013_aglina_uimodel` fringe illustrates the distinction. The exported
+`M_actor_aglina_hair_01` is opaque with `_AlphaClip` and `_EnableAlphaTest`
+off and no `_ALPHATEST_ON`. Applying the stored 0.5 cutoff to the posed FBX
+triangles removes the side locks and fringe tips. In
+`scripts/webui/assets/index.py::_material_blend`, disabled switches suppress
+the queue fallback unless an alpha-test keyword or `TransparentCutout` tag
+indicates a cutout. This preserves the explicit test on `hair_02`.
+The separate `hairt_01` material is
+absent from the linked gacha FBX's material list. The coverage comparison
+does not establish how the game composites hair over eyes.
+
 Transparent, non-additive groups with depth writes disabled sort their
 triangles back to front in camera space as the user orbits. File-order drawing
 made rear surfaces appear over front surfaces in

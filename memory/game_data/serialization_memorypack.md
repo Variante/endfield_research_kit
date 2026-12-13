@@ -630,6 +630,13 @@ it does not rely on volatile SIMD preservation. Reviewed child source windows
 live in `npc_montage_children_native.json`; current collection programs are
 freshly derived, never loaded from a generated report.
 
+The atmospheric LevelNpcData `defaultMontage` and MontageNew root `tag`
+are comparable signed GameplayTag values. A unique equality within the
+decoded humanoid CommonForm records identifies a configured candidate.
+Use its pooled `clipInfo.name` and duration. Treat absent or competing
+records, a different template family and unverified masks as unresolved.
+This join does not prove the runtime provider, transition or NPC activation.
+
 Transition overrides have their own MC5 wire grammar and managed value layout.
 The two GameplayTags are direct raw values in this reader, not generated tag
 objects. The canonical FF route returns a complete default value; an FF

@@ -349,10 +349,18 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
     transparent = (queue or 0) > 2500 or (
         not opaque_pass and floats.get("_SurfaceType", floats.get("_Surface")) == 1.0
     )
+    keywords = set(material_payload.get("m_ValidKeywords") or [])
+    keywords.update(str(material_payload.get("m_ShaderKeywords") or "").split())
+    # Opaque character hair also uses queue 2450. Its saved threshold is
+    # inactive when the switches are off and no cutout variant is selected.
+    alpha_flags = (floats.get("_AlphaClip"), floats.get("_AlphaTest"), floats.get("_EnableAlphaTest"))
+    cutout = "_ALPHATEST_ON" in keywords or (
+        isinstance(tags, dict) and tags.get("RenderType") == "TransparentCutout"
+    )
     clip = None
-    if any(floats.get(flag) == 1.0 for flag in ("_AlphaClip", "_AlphaTest", "_EnableAlphaTest")):
+    if 1.0 in alpha_flags:
         clip = floats.get("_AlphaClipThreshold", floats.get("_Cutoff", 0.5))
-    elif queue is not None and 2450 <= queue < 2500:
+    elif queue is not None and 2450 <= queue < 2500 and (cutout or 0.0 not in alpha_flags):
         clip = floats.get("_Cutoff", floats.get("_AlphaClipThreshold", 0.5))
     blend: dict = {"q": queue}
     if clip is not None:
@@ -367,8 +375,6 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
         if transparent or rgba != [1.0, 1.0, 1.0, 1.0]:
             blend["tint"] = rgba
 
-    keywords = set(material_payload.get("m_ValidKeywords") or [])
-    keywords.update(str(material_payload.get("m_ShaderKeywords") or "").split())
     avatar_colors = [colors.get(slot) for slot in (
         "_CustomizeBaseColor", "_CustomizeBaseTintColor", "_CustomizeAddTintColor",
     )]

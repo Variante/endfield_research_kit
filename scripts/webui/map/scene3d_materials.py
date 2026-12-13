@@ -26,6 +26,8 @@ Evidence boundary:
 
 from __future__ import annotations
 
+import math
+
 import re
 from typing import Any, Callable
 
@@ -204,12 +206,27 @@ def classify(payload: dict, shader: str | None) -> dict[str, Any]:
     elif family in {"vfxBase", "vfxAdvance"}:
         ink_only = _number(floats, "_OnlyShowAfterInkWash") or 0.0
         stencil_op = int(_number(floats, "_StencilOp") or 0)
+        if _number(floats, "_UseVFXPortal") == 1 and blended and not out["zWrite"]:
+            comp = _number(floats, "_StencilComp")
+            # Only the invisible aperture can skip shading. A coloured
+            # writer or another comparison needs a different fragment pass.
+            writer = (comp, stencil_op) == (8, 2) and _number(floats, "_TintColorAlpha") == 0
+            if (writer or (comp, stencil_op) == (3, 0)) and _number(floats, "_ZTest") in (4, 8):
+                out["portalStencil"] = {
+                    "write": stencil_op == 2,
+                    "ref": int(_num(floats, "_StencilRef", 0)),
+                    "mask": int(_num(floats, "_StencilWriteMask" if stencil_op == 2 else "_StencilReadMask", 255)),
+                    "alwaysDepth": _number(floats, "_ZTest") == 8,
+                }
+            else:
+                out["look"] = "hidden"
+                return out
         bmode_i = int(round(_number(floats, "_BlendMode") or 0.0))
         use_interior = (_number(floats, "_UseInterior") or 0.0) != 0.0
         is_opaque_vfx = out.get("blend") == "opaque"
         if (
             ink_only != 0.0
-            or stencil_op == 2
+            or (stencil_op == 2 and "portalStencil" not in out)
             or bmode_i not in (0, 1)
             or use_interior
             or (is_opaque_vfx and not out.get("zWrite"))
@@ -224,6 +241,8 @@ def classify(payload: dict, shader: str | None) -> dict[str, Any]:
             out["blendFactors"] = [1, 1] if bmode_i == 1 else [1, 10]
             if out["queue"] < 3000:
                 out["queue"] = 3000
+    elif family == "vfxRefract" and _supports_rgb_split(keywords, floats) and (src, dst) == (5, 10) and blended:
+        out.update(look="refract", zWrite=False)
     elif family == "vfxDitherAlpha":
         no_lit_shader = bool(shader and shader.lower() == "hgrp/effect/vfxditheralphanolighting")
         lit_dither = not no_lit_shader and (_number(floats, "_UseLighting") or 0.0) != 0.0
@@ -284,6 +303,14 @@ def classify(payload: dict, shader: str | None) -> dict[str, Any]:
         affect = _number(floats, "_AlbedoAffectEmissive")
         out["albedoAffectEmissive"] = round(affect if affect is not None else 1.0, 4)
     if "emission" in out and family in {"lit", "litTransparent", "litEffect", "litForward"}:
+        if (family == "lit" and "_EMISSIVE_ANIM" in keywords
+                and _num(floats, "_EnableEmissiveAnimFlicker", 0) <= 0.5):
+            speed = _num(floats, "_EmissiveAnimSpeed", 0)
+            interval = _num(floats, "_EmissiveAnimInterval", 1)
+            if speed and interval > 0:
+                depth = (saved.get("m_Colors", {}).get("_EmissiveColor") or {}).get("a", 1)
+                out["emissivePulse"] = [speed / (40 * math.pi), _num(floats, "_EmissiveAnimRandom", 0),
+                                        interval, _num(floats, "_EmissiveMinBrightness", 0), depth]
         ign = _number(floats, "_IgnorePostExposure")
         if ign is not None and abs(ign - 1.0) > 1e-4:
             out["ignorePostExposure"] = round(ign, 4)
@@ -360,6 +387,18 @@ def _rgba(colors: dict, name: str, default: tuple[float, float, float, float]) -
 def _num(floats: dict, name: str, default: float) -> float:
     val = floats.get(name)
     return float(val) if isinstance(val, (int, float)) else default
+
+
+def _supports_rgb_split(keywords, floats):
+    """Masked, normal-driven polar distortion with RGB split. No spread or dissolve."""
+    return (keywords == {"_USE_MASK", "_USE_POLARUV", "_USE_RBOFFSET", "_USE_RGBOFFSET"}
+            and _number(floats, "_RefractIsNormal") == 1
+            and _number(floats, "_ZTest") == 4
+            and _number(floats, "_ZWrite") == 0 and _number(floats, "_CullMode") == 0
+            and _number(floats, "_RefractSwitchUV") == 2
+            and _number(floats, "_UseMaskTexAsAlpha") == 1
+            and not any(_number(floats, k) for k in ("_MaskSwitchUV", "_MaskTexUVRotate",
+                                                     "_RefractTexUVRotate", "_UseMainTexAsMask")))
 
 
 def extract_surface_layers(
@@ -889,6 +928,29 @@ def extract_surface_layers(
             out["unfogged"] = 0 if "_USE_FOG" in keywords else 1
             out["ignorePostExposure"] = round(_num(floats, "_IgnorePostExposure", 0.0), 4)
 
+    if family == "vfxRefract" and _supports_rgb_split(keywords, floats):
+        normal = tex_fn(tex_envs, ("_RefractTex",)) or {}
+        mask = tex_fn(tex_envs, ("_MaskTex",)) or {}
+        if normal.get("rel") and mask.get("rel"):
+            out["refraction"] = {
+                "normal": normal["rel"], "mask": mask["rel"],
+                "normalST": _env_st("_RefractTex"), "maskST": _env_st("_MaskTex"),
+                "normalSpeed": _rgba(colors, "_RefractUVSpeed", (0, 0, 0, 0))[:2],
+                "maskSpeed": _rgba(colors, "_MaskTexUVSpeed", (0, 0, 0, 0))[:2],
+                "direction": _rgba(colors, "_RefractDir", (1, 1, 0, 0))[:2],
+                "offset": _rgba(colors, "_RBOffset", (0, 0, 0, 0))[:2],
+                "strength": _num(floats, "_Intensity", 1),
+                "alpha": _num(floats, "_TintColorAlpha", 1),
+                "split": _num(floats, "_RBIntensity", 1),
+                "shift": _num(floats, "_GOffset", -1),
+                "channels": [_rgba(colors, name, (1, 1, 1, 1))[:3] for name in
+                             ("_RBMainColorMask", "_RBOffset1ColorMask", "_RBOffset2ColorMask")],
+            }
+            if _number(floats, "_UseNearCameraFade") == 1:
+                out["refraction"]["near"] = [
+                    _num(floats, "_NearCameraFadeDistance" + suffix, default)
+                    for suffix, default in (("Start", 0), ("End", 1), ("Start2", 100), ("End2", 50))
+                ]
     if family in {"vfxBase", "vfxAdvance", "vfxDitherAlpha"}:
         is_dither_stack = family == "vfxDitherAlpha" and bool(
             ((keywords & DITHER_EFFECT_KEYWORDS) and not ((keywords & DITHER_EFFECT_KEYWORDS) == {"_USE_MASK"} and _num(floats, "_UseLighting", 0.0) != 0.0))

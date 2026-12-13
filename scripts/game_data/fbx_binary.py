@@ -602,6 +602,7 @@ def extract_fbx_posed_scene(
     return {
         "models": models,
         "worldMatrices": world_cache,
+        "parentModel": parent_model,
         "meshes": meshes_out,
         "matchedBoneCount": matched_bone_count,
     }

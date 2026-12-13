@@ -1,0 +1,9 @@
+{
+  "misc_dlg_e1m10_2d7": {
+    "missionId": "e1m10",
+    "levelId": "base01_lv001",
+    "questId": "e1m10_q#19",
+    "speakerMarker": "npc:9800020003",
+    "proxyId": "seraph_base01_lv001_004"
+  }
+}

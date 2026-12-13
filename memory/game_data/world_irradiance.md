@@ -16,6 +16,15 @@ Their docstrings carry the layouts and the instruction-level chain. Neither
 the index records' renderer meaning nor any `iv_*.bytes` record content is
 established.
 
+The separate [viewer cell reader](../../scripts/game_data/irradiance_cells.py)
+uses the conditional kitchensink reading of scene V3 groups. It joins the
+first number of `iv_<group>_<part>.bytes` to the group directory, checks the
+member indices against the state names and treats the empty group zero as
+the base. Several payload parts can belong to one group. Spatial keys can
+repeat across groups, including complete parallel grids on Dijiang. A
+spatial key alone therefore cannot identify a bake. Native activation and
+precedence among sparse overlapping groups remain unresolved.
+
 ## What the installed bytes establish
 
 - **Filename tables (exact).** Every current index has a unique bounded

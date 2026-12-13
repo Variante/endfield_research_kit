@@ -773,7 +773,7 @@
   async function loadConvAudioMap(convKey, lang = "CN") {
     const cacheKey = `${lang}:${convKey}`;
     if (store.audioCache.has(cacheKey)) return store.audioCache.get(cacheKey);
-    const result = { byLineId: new Map(), sceneAudio: [] };
+    const result = { byLineId: new Map(), byIndexAndId: new Map(), sceneAudio: [] };
     store.audioCache.set(cacheKey, result);
     if (!convKey || /^(?:text|sns|doc|mail)_/i.test(String(convKey))) {
       return result;
@@ -787,7 +787,10 @@
       for (const row of data?.lines || []) {
         const lid = row?.id || row?.lineId;
         const src = row?.audioSrc || row?.src;
-        if (lid && src) result.byLineId.set(String(lid), String(src));
+        if (lid && src) {
+          result.byLineId.set(String(lid), String(src));
+          if (Number.isInteger(row.index)) result.byIndexAndId.set(`${row.index}:${lid}`, String(src));
+        }
       }
       for (const row of data?.cutscene?.audioFiles || []) {
         if (row?.src) result.sceneAudio.push({ id: row.id || "audio", src: String(row.src) });

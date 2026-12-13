@@ -7,6 +7,7 @@ page rebuilds stay fast and self-contained.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import math
 import re
@@ -17,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.game_data.fbx_binary import IDENTITY_M16, mat4_mul
+from scripts.game_data.unity_scene import read_scene_object
 from scripts.repo_paths import REPO_ROOT
 from scripts.source_paths import ExportLayout, configured_animestudio_cli
 
@@ -335,6 +337,17 @@ def _minmax_gradient_lut5(mmg: Any) -> tuple[list[list[float]], list[list[float]
     return (lo, hi)
 
 
+def _stepped_velocity(curve: Any) -> list[list[float]]:
+    """Preserve constant-tangent keys. A min/max pair loses reversals and their timing."""
+    if not isinstance(curve, dict) or curve.get("minMaxState") != 1:
+        return []
+    keys = (curve.get("maxCurve") or {}).get("m_Curve") or []
+    if len(keys) < 2 or not all(math.isinf(float(k.get("outSlope", 0))) for k in keys[:-1]):
+        return []
+    scale = float(curve.get("scalar", 1))
+    return [[round(float(k["time"]), 6), round(scale * float(k["value"]), 6)] for k in keys]
+
+
 def _extract_bundle_particles(
     bundle_objs: dict[str, list[dict[str, Any]]],
     active_go_mat: dict[int, tuple[str, list[float], tuple[float, float, float]]],
@@ -481,10 +494,12 @@ def _extract_bundle_particles(
 
         p_entry: dict[str, Any] = {
             "name": gname or "particles",
+            "simulationSpeed": round(float(doc.get("simulationSpeed", 1.0)), 6),
             "localMatrix": [round(v, 6) for v in c_mat],
             "localScale": [round(v, 5) for v in loc_scale],
             "rm": rmode,
             "align": int(psr.get("m_RenderAlignment") or 0),
+            "sortingOrder": int(psr.get("m_SortingOrder") or 0),
             "lenScale": round(float(psr.get("m_LengthScale", 2.0)), 4),
             "velScale": round(float(psr.get("m_VelocityScale", 0.0)), 4),
             "freeStretch": 1 if psr.get("m_FreeformStretching") else 0,
@@ -525,6 +540,13 @@ def _extract_bundle_particles(
                 "spdMod": round((sm[0] + sm[1]) * 0.5, 4),
             }
 
+            steps = [_stepped_velocity(vel_mod.get(axis)) for axis in "xyz"]
+            if any(steps):
+                p_entry["velOL"]["steps"] = steps
+            orbit = _minmax_pair(vel_mod.get("orbitalZ"))
+            if any(orbit):
+                p_entry["velOL"]["orbitalZ"] = orbit
+
         col_mod = doc.get("ColorModule") or {}
         if col_mod.get("enabled"):
             c_lo, c_hi = _minmax_gradient_lut5(col_mod.get("gradient"))
@@ -560,6 +582,8 @@ def _extract_bundle_particles(
             tx = max(1, int(uv_mod.get("tilesX") or 1))
             ty = max(1, int(uv_mod.get("tilesY") or 1))
             if tx > 1 or ty > 1:
+                if uv_mod.get("frameOverTime") and not uv_mod.get("timeMode"):
+                    p_entry["frameOL"] = _minmax_curve_lut5(uv_mod["frameOverTime"], 0.0)
                 p_entry["uvSheet"] = [
                     tx,
                     ty,
@@ -584,7 +608,7 @@ def _extract_bundle_particles(
 def _parse_extracted_bundle(
     prefab_stem: str,
     bundle_objs: dict[str, list[dict[str, Any]]],
-) -> dict[str, list[dict[str, Any]]]:
+) -> dict[str, list[Any]]:
     """Extract active renderer draws AND ParticleSystem emitters + child-to-root matrices from one prefab bundle."""
     gos: dict[int, dict[str, Any]] = {}
     transforms: dict[int, dict[str, Any]] = {}
@@ -656,6 +680,8 @@ def _parse_extracted_bundle(
                     "meshPid": m_pid,
                     "meshName": m_name,
                     "materials": mats,
+                    "sortingOrder": int(doc.get("m_SortingOrder") or 0),
+                    "sourceFile": doc["$animestudio"].get("sourceFile", ""),
                 }
 
     for doc in bundle_objs.get("LODGroup", ()):
@@ -676,7 +702,7 @@ def _parse_extracted_bundle(
             lod_groups.append(levels)
 
     if not transforms:
-        return {"nodes": [], "particles": []}
+        return {"nodes": [], "particles": [], "effectSockets": []}
 
     # Map renderer_pid -> (lod_index, upper_sq, lower_sq)
     renderer_lod: dict[int, tuple[int, float, float]] = {}
@@ -699,13 +725,17 @@ def _parse_extracted_bundle(
 
     active_go_mat: dict[int, tuple[str, list[float], tuple[float, float, float]]] = {}
 
-    def walk(tid: int, parent_mat: list[float] | None, is_root: bool, depth: int) -> None:
+    ancestors: dict[int, tuple[str, ...]] = {}
+
+    def walk(tid: int, parent_mat: list[float] | None, is_root: bool, depth: int,
+             parents: tuple[str, ...] = ()) -> None:
         if depth > 48 or tid not in transforms:
             return
         t = transforms[tid]
         go_info = gos.get(t["go"]) or {"name": "", "active": True}
         if not go_info["active"]:
             return
+        ancestors[t["go"]] = parents
         gname_low = go_info["name"].lower()
         if any(tok in gname_low for tok in BAD_RENDERER_TOKS):
             return
@@ -730,7 +760,7 @@ def _parse_extracted_bundle(
             cname = gos.get(transforms[cid]["go"], {}).get("name", "").lower()
             if skip_neg and cname == "negative":
                 continue
-            walk(cid, cur_mat, False, depth + 1)
+            walk(cid, cur_mat, False, depth + 1, (*parents, go_info["name"]))
 
     for r_tid in start_roots:
         walk(r_tid, None, True, 0)
@@ -761,10 +791,17 @@ def _parse_extracted_bundle(
             "lower": lower,
             "localMatrix": [round(v, 6) for v in c_mat],
             "materials": rinfo["materials"],
+            "sortingOrder": rinfo["sortingOrder"],
+            "sourceFile": rinfo["sourceFile"],
+            "gameObject": go_pid,
+            "ancestors": list(ancestors[go_pid]),
         })
 
     out_particles = _extract_bundle_particles(bundle_objs, active_go_mat)
-    return {"nodes": out_nodes, "particles": out_particles}
+    # ModelView effects can target a Transform with no renderer. Preserve
+    # ambiguous sockets as a list so callers never select one by traversal order.
+    sockets = [mat for name, mat, _ in active_go_mat.values() if name == "Effect"]
+    return {"nodes": out_nodes, "particles": out_particles, "effectSockets": sockets}
 
 
 def _parse_extracted_bundle_hierarchy(
@@ -775,11 +812,50 @@ def _parse_extracted_bundle_hierarchy(
     return _parse_extracted_bundle(prefab_stem, bundle_objs)["nodes"]
 
 
+def _restore_saved_activity(objects: dict[str, list[dict[str, Any]]], raw_by_hash: dict[str, bytes]) -> None:
+    """Join the dedicated JSON (which can end at m_Name) to its exact GameObject bytes."""
+    ids = set()
+    sources = set()
+    for doc in objects.get("GameObject", ()):
+        meta = doc["$animestudio"]
+        sources.add(meta["sourceFile"])
+        raw = raw_by_hash.get(meta.get("rawDataSha256"))
+        label = f"{meta['sourceFile']} GameObject {meta['pathId']} ({doc.get('m_Name')})"
+        if raw is None or len(raw) != meta.get("rawDataLength"):
+            raise ValueError(f"{label}: missing or mismatched Raw sidecar")
+        try:
+            parsed = read_scene_object("GameObject", raw)
+        except ValueError as exc:
+            raise ValueError(f"{label}: {exc}") from exc
+        if parsed["name"] != doc.get("m_Name") or any(
+            key in doc and doc[key] != parsed["active"] for key in ("m_IsActive", "m_Active")
+        ):
+            raise ValueError(f"{label}: JSON disagrees with serialized name or activity")
+        doc["m_IsActive"] = parsed["active"]
+        if meta["pathId"] in ids:
+            raise ValueError(f"{label}: duplicate local ID")
+        ids.add(meta["pathId"])
+    transforms = objects.get("Transform", ())
+    if len(sources) != 1 or not transforms:
+        raise ValueError("incomplete GameObject/Transform hierarchy for saved activity")
+    for transform in transforms:
+        ref = transform.get("m_GameObject") or {}
+        meta = transform["$animestudio"]
+        if (meta["sourceFile"] not in sources or ref.get("m_FileID") != 0
+                or ref.get("m_PathID") not in ids):
+            raise ValueError(f"{meta['sourceFile']} Transform {meta['pathId']}: missing local GameObject")
+
+
 def resolve_dynamic_prefab_bundles(
     layout: ExportLayout,
     prefab_paths: set[str] | list[str],
     cache_path: Path,
-) -> dict[str, dict[str, list[dict[str, Any]]]]:
+    *,
+    require_effect_sockets: bool = False,
+    ordered_effects: set[str] | None = None,
+    require_ancestors: set[str] | None = None,
+    require_saved_activity: set[str] | None = None,
+) -> dict[str, dict[str, list[Any]]]:
     """Return cached or freshly extracted ``{"nodes": [...], "particles": [...]}`` keyed by casefolded ``prefab_path``."""
     wanted = {str(p).strip().replace("\\", "/").casefold() for p in prefab_paths if p}
     if not wanted:
@@ -794,8 +870,20 @@ def resolve_dynamic_prefab_bundles(
         except (OSError, ValueError):
             cache_doc = {}
     entries: dict[str, dict[str, Any]] = dict(cache_doc.get("prefabs") or {})
+    check_activity = wanted.intersection(require_saved_activity or ())
 
-    missing = {p for p in wanted if p not in entries}
+    # Refresh just the affected entries from older hierarchy caches.
+    missing = {
+        p for p in wanted
+        if p not in entries
+        or (p in check_activity and not entries[p].get("savedActivityVerified"))
+        or (require_effect_sockets and "effectSockets" not in entries[p])
+        or (require_ancestors and p in require_ancestors
+            and any("ancestors" not in node for node in entries[p].get("nodes") or ()))
+        or (ordered_effects and p in ordered_effects
+            and (any("sortingOrder" not in node or "gameObject" not in node for node in entries[p].get("nodes") or ())
+                 or any("sortingOrder" not in ps or "simulationSpeed" not in ps for ps in entries[p].get("particles") or ())))
+    }
     cli = configured_animestudio_cli()
     if missing and cli.is_file():
         anchors = _locate_containers_in_asset_maps(layout, missing)
@@ -818,6 +906,12 @@ def resolve_dynamic_prefab_bundles(
                     filt = td_p / f"f_{j}.json"
                     filt.write_text(json.dumps(list(off_rows.values())), encoding="utf-8")
                     sub_out = out_dir / f"s_{j}"
+                    raw_out = td_p / f"raw_{j}"
+                    src_key = str(Path(src).resolve()).casefold()
+                    active_keys = {(src_key, off) for off in off_rows
+                                   if check_activity.intersection(cont_by_src_off[src_key, off])}
+                    secondary = ["--secondary_export_type", "Raw", "--secondary_export_path",
+                                 str(raw_out), "--secondary_types", "GameObject"] if active_keys else []
                     res = subprocess.run(
                         [
                             str(cli), src, str(sub_out),
@@ -829,6 +923,7 @@ def resolve_dynamic_prefab_bundles(
                             "--filter_data", str(filt),
                             "--group_assets", "ByType",
                             "--export_type", "JSON",
+                            *secondary,
                         ],
                         capture_output=True,
                         text=True,
@@ -849,12 +944,26 @@ def resolve_dynamic_prefab_bundles(
                             so = int(meta.get("sourceOffset") or 0)
                             bkey = (str(Path(sp).resolve()).casefold(), so)
                             extracted_by_key[bkey][tname].append(doc)
+                    if active_keys:
+                        raw_by_hash = {}
+                        for path in raw_out.rglob("*.dat"):
+                            raw = path.read_bytes()
+                            raw_by_hash[hashlib.sha256(raw).hexdigest()] = raw
+                        for key in sorted(active_keys):
+                            try:
+                                _restore_saved_activity(extracted_by_key[key], raw_by_hash)
+                            except ValueError as exc:
+                                raise ValueError(f"{src} offset {key[1]}: {exc}") from exc
 
             changed = False
             for bkey, conts in cont_by_src_off.items():
                 bobjs = extracted_by_key.get(bkey) or {}
                 for cont in conts:
+                    if cont in check_activity and not bobjs:
+                        continue
                     entries[cont] = _parse_extracted_bundle(Path(cont).stem, bobjs)
+                    if cont in check_activity:
+                        entries[cont]["savedActivityVerified"] = True
                     changed = True
             if changed:
                 cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -863,10 +972,14 @@ def resolve_dynamic_prefab_bundles(
                     encoding="utf-8",
                 )
 
+    for p in sorted(check_activity):
+        if not entries.get(p, {}).get("savedActivityVerified"):
+            raise ValueError(f"{p}: could not verify saved GameObject activity with {cli}")
     return {
         p: {
             "nodes": entries[p].get("nodes") or [],
             "particles": entries[p].get("particles") or [],
+            **({"effectSockets": entries[p].get("effectSockets") or []} if require_effect_sockets else {}),
         }
         for p in wanted
         if p in entries
@@ -1049,27 +1162,54 @@ def _acl_source_track_order(clip: dict[str, Any], track_count: int) -> list[int]
     return complete[0] if complete else []
 
 
-def resolve_acl_clip_pose0(
-    layout: ExportLayout,
-    clip_names: list[str] | set[str],
-    cache_path: Path,
-) -> dict[str, dict[int, dict[str, Any]]]:
-    """Decode frame 0 of named ACL ``AnimationClip``s into ``{crc32_u32: {t, q, s, mask}}``."""
-    wanted = {str(n).strip().lower() for n in clip_names if n}
-    if not wanted:
-        return {}
+def _complete_loop_samples(decoded):
+    """ACL can omit the terminal copy of frame zero independently in each buffer."""
+    rate = decoded["sample_rate"]
+    frames = decoded["frames"]
+    if rate <= 0 or not frames:
+        return False
+    end = decoded["duration"]
+    if abs(frames[-1]["time"] - end + 1 / rate) < 1e-5 and frames[0]["time"] == 0:
+        frames.append({**frames[0], "time": end})
+    return abs(frames[-1]["time"] - end) < 1e-5
 
-    cache_doc: dict[str, Any] = {}
-    if cache_path.is_file():
-        try:
-            loaded = json.loads(cache_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict) and loaded.get("schema") == ACL_CACHE_SCHEMA:
-                cache_doc = loaded
-        except (OSError, ValueError):
-            cache_doc = {}
-    clips_cache: dict[str, dict[str, Any]] = dict(cache_doc.get("clips") or {})
 
-    missing = {c for c in wanted if c not in clips_cache}
+def _humanoid_root_frames(clip, decoded, sampler, directory):
+    """RootT/RootQ in Endfield's Motion + Root + four goals + 101-muscle stream."""
+    acl = clip.get("m_AclCompressedBuffer") or {}
+    data = acl.get("FloatBufferData")
+    bindings = (clip.get("m_ClipBindingConstant") or {}).get("genericBindings") or []
+    animator = [b for b in bindings if b.get("typeID") in ("Animator", 95)]
+    if (not data or len(animator) != acl.get("FloatCurveCount")
+            or [b.get("attribute") for b in animator[:143]] != list(range(143))
+            or any(b.get("path") != 0 for b in animator[:143])):
+        return None
+    source, output = directory / "body.acl", directory / "body.json"
+    source.write_bytes(base64.b64decode(data))
+    output.unlink(missing_ok=True)
+    if subprocess.run([str(sampler), str(source), str(output)], capture_output=True).returncode:
+        return None
+    scalar = json.loads(output.read_bytes())
+    if (not scalar.get("ok") or not scalar.get("hash_ok") or scalar.get("num_tracks") != len(animator)
+            or not _complete_loop_samples(scalar)
+            or scalar.get("sample_rate") != decoded.get("sample_rate")
+            or abs(scalar["duration"] - decoded["duration"]) > 1e-5
+            or len(scalar["frames"]) != len(decoded["frames"])):
+        return None
+    roots = []
+    for frame, transform in zip(scalar["frames"], decoded["frames"]):
+        if len(frame["tracks"]) != len(animator) or abs(frame["time"] - transform["time"]) > 1e-5:
+            return None
+        values = [v["value"] for v in frame["tracks"][7:14]]
+        if not all(map(math.isfinite, values)) or abs(math.hypot(*values[3:]) - 1) > 0.002:
+            return None
+        roots.append(values)
+    return roots
+
+
+def iter_acl_transform_frames(layout: ExportLayout, clip_names: set[str], *, humanoid=False):
+    """Yield named decoded ACL clips with their ordered Transform paths and channel masks."""
+    missing = {name.lower() for name in clip_names}
     cli = configured_animestudio_cli()
     sampler = _find_acl_sampler()
     if missing and cli.is_file() and sampler is not None:
@@ -1122,7 +1262,6 @@ def resolve_acl_clip_pose0(
                         capture_output=True,
                         text=True,
                     )
-                changed = False
                 anim_dir = c_out / "AnimationClip"
                 if anim_dir.is_dir():
                     for jfile in anim_dir.glob("*.json"):
@@ -1155,33 +1294,67 @@ def resolve_acl_clip_pose0(
                             for b in gbs
                             if b.get("typeID") in ("Transform", 4)
                         }
-                        frame0_tracks = dec["frames"][0].get("tracks") or []
-                        if len(frame0_tracks) != n_tracks:
-                            continue
-                        pose_map: dict[str, dict[str, Any]] = {}
-                        for ti, crc in enumerate(order):
-                            mask = (
-                                (1 if (crc, 1) in attrs_set else 0)
-                                | (2 if (crc, 2) in attrs_set else 0)
-                                | (4 if (crc, 3) in attrs_set else 0)
-                            )
-                            if not mask:
+                        if humanoid:
+                            muscle = cdoc.get("m_MuscleClip") or {}
+                            if (not muscle.get("m_LoopTime") or muscle.get("m_Mirror")
+                                    or not dec.get("hash_ok") or not _complete_loop_samples(dec)):
                                 continue
-                            tr = frame0_tracks[ti]
-                            pose_map[str(crc)] = {
-                                "t": [round(float(v), 5) for v in tr["translation"]],
-                                "q": [round(float(v), 6) for v in tr["rotation"]],
-                                "s": [round(float(v), 5) for v in tr["scale"]],
-                                "mask": mask,
-                            }
-                        clips_cache[cname_low] = pose_map
-                        changed = True
-                if changed:
-                    cache_path.parent.mkdir(parents=True, exist_ok=True)
-                    cache_path.write_text(
-                        json.dumps({"schema": ACL_CACHE_SCHEMA, "clips": clips_cache}, separators=(",", ":")),
-                        encoding="utf-8",
-                    )
+                            dec["bodyRoots"] = _humanoid_root_frames(cdoc, dec, sampler, td_p)
+                        missing.remove(cname_low)
+                        yield cname_low, order, attrs_set, dec
+
+
+def resolve_acl_clip_pose0(
+    layout: ExportLayout,
+    clip_names: list[str] | set[str],
+    cache_path: Path,
+) -> dict[str, dict[int, dict[str, Any]]]:
+    """Decode frame 0 of named ACL ``AnimationClip``s into ``{crc32_u32: {t, q, s, mask}}``."""
+    wanted = {str(n).strip().lower() for n in clip_names if n}
+    if not wanted:
+        return {}
+
+    cache_doc: dict[str, Any] = {}
+    if cache_path.is_file():
+        try:
+            loaded = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and loaded.get("schema") == ACL_CACHE_SCHEMA:
+                cache_doc = loaded
+        except (OSError, ValueError):
+            cache_doc = {}
+    clips_cache: dict[str, dict[str, Any]] = dict(cache_doc.get("clips") or {})
+
+    missing = {c for c in wanted if c not in clips_cache}
+    changed = False
+    for cname_low, order, attrs_set, dec in iter_acl_transform_frames(layout, missing):
+        n_tracks = len(order)
+        frame0_tracks = dec["frames"][0].get("tracks") or []
+        if len(frame0_tracks) != n_tracks:
+            continue
+        pose_map: dict[str, dict[str, Any]] = {}
+        for ti, crc in enumerate(order):
+            mask = (
+                (1 if (crc, 1) in attrs_set else 0)
+                | (2 if (crc, 2) in attrs_set else 0)
+                | (4 if (crc, 3) in attrs_set else 0)
+            )
+            if not mask:
+                continue
+            tr = frame0_tracks[ti]
+            pose_map[str(crc)] = {
+                "t": [round(float(v), 5) for v in tr["translation"]],
+                "q": [round(float(v), 6) for v in tr["rotation"]],
+                "s": [round(float(v), 5) for v in tr["scale"]],
+                "mask": mask,
+            }
+        clips_cache[cname_low] = pose_map
+        changed = True
+    if changed:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(
+            json.dumps({"schema": ACL_CACHE_SCHEMA, "clips": clips_cache}, separators=(",", ":")),
+            encoding="utf-8",
+        )
 
     out: dict[str, dict[int, dict[str, Any]]] = {}
     for cname in wanted:

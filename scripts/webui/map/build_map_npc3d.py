@@ -27,9 +27,11 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import json
 import math
 from pathlib import Path
 import re
+import zlib
 import sys
 from typing import Any
 from urllib.parse import quote
@@ -43,14 +45,20 @@ from scripts.game_data.fbx_binary import (
     extract_fbx_mesh_bindings,
     extract_fbx_posed_scene,
 )
+from scripts.game_data.streaming.init_chunk_draws import StringPathCatalog
+from scripts.game_data.schemas.gameplay_config import decode_compact_gameplay_config_json
 from scripts.game_data.unity_store import UnityObjectStore
 from scripts.source_paths import ExportLayout
 from scripts.webui.localization import HOTFIX_TABLE, localize
+from scripts.webui.map.mission_conditions import eval_condition_node, mission_series_key, preview_mission_state
+from scripts.webui.map.npc_idle import arm_groups, publish_idle, publish_mounts, resolve_montages
 from scripts.webui.map.scene3d_common import (
+    ASSET_MAPS,
     clean_text as _clean_text,
     count_obj_submeshes as _count_obj_submeshes,
     count_obj_vertices as _count_obj_vertices,
     pid_hex as _pid_hex,
+    scan_asset_map_containers,
     srgb_to_linear as _srgb_to_linear,
 )
 
@@ -167,12 +175,37 @@ def _resolve_i18n_node(node: Any, cn: dict[str, str], en: dict[str, str]) -> dic
     return out
 
 
+def _slot_material(part, code, lookup):
+    """A PrefabInfo material code is the signed CRC32 of the case-sensitive stem."""
+    if code is None:
+        hashes = part.get("materialPathHashes") or []
+        if len(hashes) != 1:
+            return None
+        path_hash = hashes[0]
+    else:
+        mapping = part.get("backupMaterialNameToPathHashes") or {}
+        keys, values = mapping.get("m_Keys") or [], mapping.get("m_Values") or []
+        if len(keys) != len(values) or keys.count(code) != 1:
+            return None
+        path_hash = values[keys.index(code)]
+    path = Path(lookup(path_hash) or "")
+    if path.suffix.lower() != ".mat":
+        return None
+    if code is not None and zlib.crc32(path.stem.encode()) != (code & 0xffffffff):
+        return None
+    return path.stem
+
+
 class _NpcAssetCatalog:
     def __init__(self, layout: ExportLayout, posed_dir: Path | None = None) -> None:
         self.layout = layout
+        self.accessory_cache: dict[str, list[list[Any]]] = {}
+        self.avatar_slots = {}
+        self.path_catalog: StringPathCatalog | None = None
         self.store = UnityObjectStore.for_export(layout.root)
         self.mesh_dir = layout.unity_type_dir("Mesh")
         self.posed_dir = posed_dir
+        self.arm_rigs = {}
         self._posed_version_ok = False
         if posed_dir is not None:
             ver_file = posed_dir / ".pose_version"
@@ -313,10 +346,19 @@ class _NpcAssetCatalog:
 
         textures: dict[str, Any] = {}
         use_mg = "_METALLICSPECGLOSSMAP" in keywords or float(floats.get("_UseMetallicGlossMap") or 0.0) > 0.5
+        split = "_SPECULAR_NORMALMAP" in keywords or float(floats.get("_UseSpecBumpMap") or 0) > 0.5
+        face_sdf = "_SDFLIGHTMAP" in keywords and floats.get("_UseSDFLightmap", 1) > 0.5
+        highlight = face_sdf and "_HIGHLIGHT_MAP" in keywords and floats.get("_FaceHighlightMap", 0) > 0.5
+        shadow_lut = "_SHADOW_LUT_TEX" in keywords and floats.get("_UseShadowLutTex", 1) > 0.5
         slot_pairs: tuple[tuple[str, tuple[str, ...]], ...] = (
             ("base", BASE_SLOTS),
             *((("mro", ("_MetallicGlossMap",)),) if use_mg else ()),
-            ("normal", NORMAL_SLOTS),
+            ("normal", ("_SplitNormalMap",) if split else NORMAL_SLOTS),
+            *((("diffRamp", ("_DiffRampMap",)),) if "_DIFF_RAMP_ON" in keywords and floats.get("_UseDiffRampMap", 1) > 0.5 else ()),
+            *((("specRamp", ("_SpecRampMap",)),) if "_SPEC_RAMP_ON" in keywords and floats.get("_UseSpecRampMap", 1) > 0.5 else ()),
+            *((("faceSdf", ("_SDFLightmap",)), ("faceMask", ("_SDFMask",))) if face_sdf else ()),
+            *((("faceHighlight", ("_HighlightMap",)),) if highlight else ()),
+            *((("shadowLut", ("_ShadowLutTex",)),) if shadow_lut else ()),
             ("emissive", EMISSIVE_SLOTS),
         )
         for out_key, slots in slot_pairs:
@@ -343,7 +385,8 @@ class _NpcAssetCatalog:
                     break
         bc = colors.get("_BaseColor") or colors.get("_Color")
         base_color = (
-            [round(_srgb_to_linear(float(bc.get(c, 1.0))), 4) for c in "rgb"] + [round(float(bc.get("a", 1.0)), 4)]
+            # The viewer linearizes baseColor on upload, exactly once.
+            [round(float(bc.get(c, 1.0)), 5) for c in "rgba"]
             if isinstance(bc, dict)
             else [1.0, 1.0, 1.0, 1.0]
         )
@@ -352,7 +395,6 @@ class _NpcAssetCatalog:
         has_alpha_blend = "_ALPHABLEND_ON" in keywords
         has_alpha_clip = (
             "_ALPHATEST_ON" in keywords
-            or has_alpha_blend
             or any(float(floats.get(f) or 0.0) >= 0.5 for f in ("_AlphaClip", "_AlphaTest", "_EnableAlphaTest"))
         )
         has_mg_tex = "mro" in textures
@@ -364,36 +406,19 @@ class _NpcAssetCatalog:
         part_kind = 3 if is_iris else (1 if is_face_or_skin else (2 if is_hair else 0))
         raw_spec = float(floats.get("_Specular", 0.0 if is_face_or_skin else 0.75))
         raw_smooth = float(floats.get("_Smoothness", 0.5))
-        if has_mg_tex:
-            smooth_out = max(0.05, min(1.0, raw_smooth))
-            # In CharacterNPR with _METALLICSPECGLOSSMAP, _MetallicGlossMap.r is the metalness mask;
-            # the scalar _Metallic is often stored as 0.0 as the unmapped fallback.
-            raw_met = float(floats.get("_Metallic", 0.0))
-            metal_out = raw_met if raw_met > 0.05 else 1.0
-        else:
-            if is_iris:
-                smooth_out = 0.88
-            elif is_face_or_skin and raw_spec < 0.05:
-                smooth_out = 0.18
-            else:
-                smooth_out = max(0.12, min(0.55, raw_smooth))
-            metal_out = max(0.0, min(1.0, float(floats.get("_Metallic", 0.0))))
+        # CharacterNPR samples replace these fallbacks when the packed map is ready.
+        smooth_out = max(0.0, min(1.0, raw_smooth))
+        metal_out = max(0.0, min(1.0, float(floats.get("_Metallic", 0.0))))
         sh_brt = max(0.25, min(0.9, float(floats.get("_ShadowColorBrightness", 0.58))))
         sh_sat = max(0.8, min(1.8, float(floats.get("_ShadowColorSaturation", 1.35 if is_face_or_skin else 1.15))))
-        if is_iris:
-            spec_scale = 1.25
-        elif is_face_or_skin and raw_spec < 0.05:
-            spec_scale = 0.08
-        elif is_hair:
-            spec_scale = 0.55
-        else:
-            spec_scale = max(0.25, min(1.2, raw_spec if raw_spec > 0.01 else 0.75))
+        spec_scale = max(0.0, raw_spec)
         out: dict[str, Any] = {
             "name": label,
             "tier": tier,
             "look": "lit",
             "layout": 4,
-            "blend": "alphaTest" if has_alpha_clip else "opaque",
+            "blend": "alphaBlend" if has_alpha_blend and "_ALPHATEST_ON" not in keywords
+                     else "alphaTest" if has_alpha_clip else "opaque",
             "cull": cull_val,
             "RoughnessMin": 0.0,
             "RoughnessMax": round(smooth_out, 4),
@@ -402,6 +427,41 @@ class _NpcAssetCatalog:
             "baseColor": base_color,
             "nprShadow": [round(sh_brt, 3), round(sh_sat, 3), part_kind, round(spec_scale, 3)],
         }
+        if "_cloth_" in low_lbl or "_colth_" in low_lbl:
+            out["textile"] = True
+        if "faceSdf" in textures and "faceMask" in textures:
+            rim = colors.get("_SDFRimColor") or {}
+            scales = [floats.get("_SkinRimOff"), floats.get("_SkinRimOffScale")]
+            if all(isinstance(v, (int, float)) and math.isfinite(v)
+                   for v in [rim.get(c) for c in "rgb"] + scales):
+                out["skinRim"] = [round(_srgb_to_linear(rim[c]), 6) for c in "rgb"] + scales
+            shift = colors.get("_HighlightMapVector") or {}
+            if "faceHighlight" in textures and all(
+                    isinstance(shift.get(c), (int, float)) and math.isfinite(shift[c]) for c in "rg"):
+                # Vector in the renderer basis. Its second component can be negative.
+                out["highlightShift"] = [shift["r"], shift["g"]]
+        if "specRamp" in textures:
+            if is_hair and split and floats.get("_StrokeOn") == 0:
+                # Two lobes of the recovered Hair program, with no stroke texture shift.
+                keys = ("_AnisotropyValue", "_AnisotropyValue2", "_AnisotropyRange2",
+                        "_AnisotropyEdgeFade", "_AnisotropyDirX", "_AnisotropyIntensity", "_Anisotropy")
+                color = colors.get("_AnisotropyColor2") or {}
+                if (all(isinstance(floats.get(k), (int, float)) and math.isfinite(floats[k]) for k in keys)
+                        and all(isinstance(color.get(c), (int, float)) and math.isfinite(color[c]) for c in "rgb")):
+                    out["hairLobes"] = [floats[k] for k in keys]
+                    out["hairSecondary"] = [round(_srgb_to_linear(color[c]), 6) for c in "rgb"]
+            elif part_kind == 0 and floats.get("_UseAnisotropy") == 0:
+                mode = floats.get("_SpecRampIridescentMode")
+                if isinstance(mode, (int, float)) and 0 <= mode <= 1:
+                    out["clothIridescence"] = mode
+        if is_iris and isinstance(colors.get("_EyeTintColor"), dict):
+            tint = colors["_EyeTintColor"]
+            out["irisTint"] = [round(_srgb_to_linear(tint[c]), 6) for c in "rgb"]
+            if "_EYE_HIGHLIGHT" in keywords and floats.get("_EyeHighLight", 1) > 0.5:
+                # These two values are HDR shader colours, unlike the regular eye tint.
+                for key, prop in (("irisHighlight", "_EyeHighLightColor"), ("irisScatter", "_EyeScatteringColor")):
+                    if isinstance(colors.get(prop), dict):
+                        out[key] = [round(colors[prop][c], 6) for c in "rgb"]
         if ("_EMISSION" in keywords or float(floats.get("_UseEmission") or 0.0) > 0.5) and "emissive" in textures:
             em_c = colors.get("_EmissionColor") or colors.get("_EmissiveColor")
             if isinstance(em_c, dict):
@@ -413,10 +473,13 @@ class _NpcAssetCatalog:
                     out["emission"] = "map"
                     out["emissiveColor"] = [round(er, 5), round(eg, 5), round(eb, 5), 1.0]
         if out["blend"] == "alphaTest":
-            default_clip = 0.22 if has_alpha_blend and "_ALPHATEST_ON" not in keywords else 0.35
+            default_clip = 0.35
             out["clip"] = round(float(floats.get("_AlphaClipThreshold", floats.get("_Cutoff", default_clip))), 4)
-        if isinstance(floats.get("_NormalScale"), (int, float)):
-            out["NormalScale"] = round(float(floats["_NormalScale"]), 4)
+        normal_scale = floats.get("_NormalScale", floats.get("_BumpScale"))
+        if isinstance(normal_scale, (int, float)):
+            out["NormalScale"] = round(float(normal_scale), 4)
+        if split and "normal" in textures:
+            out["specBumpScale"] = round(float(floats.get("_SpecBumpScale", 1.0)), 4)
         avatar_colors = [colors.get(s) for s in ("_CustomizeBaseColor", "_CustomizeBaseTintColor", "_CustomizeAddTintColor")]
         has_avatar_kw = "_CUSTOMIZE_AVATAR" in keywords or float(floats.get("_AvatarCustomizeEnable") or 0.0) >= 0.5
         if has_avatar_kw and all(isinstance(c, dict) for c in avatar_colors):
@@ -426,8 +489,7 @@ class _NpcAssetCatalog:
             hac = colors.get("_HairAddTintColor") if isinstance(colors.get("_HairAddTintColor"), dict) else hbc
             h_base = [round(float(hbc.get(ch, 0.64)), 4) for ch in "rgb"]
             h_add = [round(float(hac.get(ch, 0.48)), 4) for ch in "rgb"]
-            # Route _CUSTOMIZE_AVATAR hair through the exact same uAvatar linear-lift path as ears/tails
-            # so hair shading and animal ear outer fur match seamlessly in color & brightness.
+            # The hair shader mixes the two tints by base alpha, unlike ear masks.
             out["avatar"] = [h_base, h_base, h_add]
         if textures:
             out["textures"] = textures
@@ -829,6 +891,7 @@ class _NpcAssetCatalog:
         )
         if int(posed_scene.get("matchedBoneCount") or 0) < 2:
             return [], False
+        self.arm_rigs[safe_prefix] = arm_groups(posed_scene)
         fbx_mesh_by_name = {
             str(m.get("name") or "").strip().lower(): m
             for m in (posed_scene.get("meshes") or [])
@@ -998,6 +1061,143 @@ class _NpcAssetCatalog:
                         break
         return out
 
+    def asset_path(self, path_hash: int) -> str:
+        if not path_hash:
+            return ""
+        if self.path_catalog is None:
+            path = self.layout.raw / "ExtendData/Main/StringPathHash.bin"
+            if not path.is_file():
+                return ""
+            self.path_catalog = StringPathCatalog(path.read_bytes(), source=str(path))
+        return self.path_catalog.lookup(path_hash) or ""
+
+    def avatar_parts(self, prefab):
+        avatar = prefab.get("avatarMeshName") or ""
+        renders, codes = prefab.get("renders") or [], prefab.get("materialCodes") or []
+        if (not avatar.startswith("NPC/AvatarMesh/Pedestrain/") or len(renders) != len(codes)
+                or len(set(renders)) != len(renders)):
+            return {}
+        if avatar not in self.avatar_slots:
+            slots = defaultdict(list)
+            name = "data_npc_avatarmesh_" + Path(avatar).name.lower()
+            rows = self.store.rows_by_object_name("MonoBehaviour", name)
+            if len(rows) == 1:
+                doc = self.store.read_json("MonoBehaviour", rows[0].name) or {}
+                for slot in doc.get("avatarSlotMeshDatas") or ():
+                    slots[slot.get("name")].append(slot)
+            self.avatar_slots[avatar] = slots
+        by_mesh = defaultdict(list)
+        for name in prefab.get("partNameIdList") or ():
+            matches = self.avatar_slots[avatar].get(name)
+            if not matches or len(matches) != 1:
+                continue
+            for lod in NPC_LOD_BANDS:
+                for part in matches[0].get(f"partSubMeshsLOD{lod}") or ():
+                    if not part.get("isRendererDisabled"):
+                        by_mesh[part.get("meshName")].append(part)
+        return {mesh: parts[0] for mesh, parts in by_mesh.items() if mesh and len(parts) == 1}
+
+    def avatar_mesh_files(self, selections):
+        """Resolve duplicate stems against the owning FBX, including omitted iris draws."""
+        wanted = {}
+        for parts in selections:
+            for mesh, part in parts.items():
+                container, _, obj = self.asset_path(part.get("meshPathHash")).casefold().partition("##")
+                if container and obj == mesh.casefold():
+                    wanted[container, obj] = part["meshPathHash"]
+        if not wanted:
+            return {}
+        containers = {key[0] for key in wanted}
+        files = {}
+        for layer, filename in ASSET_MAPS:
+            path = self.layout.asset_map_dir(layer) / filename
+            if not path.is_file():
+                continue
+            for (kind, container), rows in scan_asset_map_containers(path, containers).items():
+                if kind != "Mesh":
+                    continue
+                for mesh, pids in rows.items():
+                    key = wanted.get((container, mesh))
+                    match = LOD_STEM_RE.fullmatch(mesh)
+                    if not key or not match:
+                        continue
+                    files.pop(key, None)
+                    if len(pids) == 1:
+                        suffix = "_p" + _pid_hex(next(iter(pids))) + ".obj"
+                        for name in self.lod_mesh_cands.get(match[1], {}).get(int(match[2]), []):
+                            if name.endswith(suffix):
+                                files[key] = name
+        return files
+
+    def apply_avatar_slots(self, prefab, draws, parts, files):
+        """Refine modular candidates in-place only on a verified mesh and material join."""
+        code_by_render = dict(zip(prefab.get("renders") or [], prefab.get("materialCodes") or []))
+        selected = {Path(self.meshes[d[0]]["rel"]).stem.rsplit("_p", 1)[0]: d for d in draws}
+        for mesh, part in parts.items():
+            match = LOD_STEM_RE.fullmatch(mesh)
+            draw = selected.get(mesh)
+            # A selected face can supply a separate iris even without a render
+            # override. Only add the missing draw with a verified FBX PathID.
+            if not match or (draw is None and "_iris_" not in mesh):
+                continue
+            if draw and (draw[1] or self.meshes[draw[0]]["submeshes"] > 1):
+                continue
+            path_hash = part.get("meshPathHash")
+            if self.asset_path(path_hash).partition("##")[2].casefold() != mesh.casefold():
+                continue
+            # Unlisted slots retain the part's sole default path. A present
+            # but unresolved code never takes this route.
+            mat = _slot_material(part, code_by_render.get(match[1]), self.asset_path)
+            if not mat or len(self.store.rows_by_object_name("Material", mat)) != 1:
+                continue
+            if path_hash in files:
+                idx, count = self.intern_mesh(files[path_hash])
+                if count != 1:
+                    continue
+                if draw is None:
+                    lod = int(match[2])
+                    draw = [idx, 0, None, lod, *NPC_LOD_BANDS[lod]]
+                    draws.append(draw)
+                else:
+                    draw[0] = idx
+            if draw is not None:
+                draw[2] = self.resolve_exact_material(mat, match[1])
+        draws.sort(key=lambda d: self.materials[d[2]].get("blend") == "alphaBlend")
+
+    def accessory_draws(self, name: str) -> list[list[Any]]:
+        """Match modular attachment meshes and materials via the accessory's own path hashes."""
+        if name in self.accessory_cache:
+            return self.accessory_cache[name]
+        draws: list[list[Any]] = []
+        self.accessory_cache[name] = draws
+        rows = self.store.rows_by_object_name("MonoBehaviour", name)
+        if len(rows) != 1:
+            return draws
+        doc = self.store.read_json("MonoBehaviour", rows[0].name) or {}
+        if doc.get("accName") != name:
+            return draws
+        lookup = self.asset_path
+        assets = doc.get("meshAssets") or {}
+        for lod, (upper, lower) in NPC_LOD_BANDS.items():
+            for part in assets.get(f"partSubMeshsLOD{lod}") or ():
+                mesh = (part.get("meshName") or "").lower()
+                match = LOD_STEM_RE.fullmatch(mesh)
+                if not match or int(match[2]) != lod or part.get("isRendererDisabled"):
+                    continue
+                path_ref = lookup(part.get("meshPathHash") or 0) or ""
+                files = self.lod_mesh_cands.get(match[1], {}).get(lod, [])
+                if len(files) != 1 or path_ref.lower().partition("##")[2] != mesh:
+                    continue
+                names = [Path(lookup(h) or "").stem for h in part.get("materialPathHashes") or ()]
+                if not names or any(m.lower() not in self.mat_docs_by_name for m in names):
+                    continue
+                idx, count = self.intern_mesh(files[0])
+                if len(names) != max(count, 1):
+                    continue
+                for sub, mat in enumerate(names):
+                    draws.append([idx, sub, self.resolve_exact_material(mat, match[1]), lod, upper, lower])
+        return draws
+
     def build_part_draws(self, part_stems: list[str]) -> list[list[Any]]:
         draws: list[list[Any]] = []
         for stem in part_stems:
@@ -1080,6 +1280,97 @@ def _bind_npc_marker(by_proxy: dict[str, dict[str, Any]], marker: dict[str, Any]
             npc["missionPhases"].append(phase)
 
 
+def _ambient_dialogues(entries, published):
+    """Keep configured choices separate. No inference about play order or speakers."""
+    result = []
+    for talk, mission, cluster in entries:
+        if not talk:
+            continue
+        key = f"env_{talk}"
+        if key not in published:
+            continue
+        item = {"id": talk, "convHref": f"/data/lang/CN/conv/{quote(key, safe='')}.json"}
+        if mission:
+            item["missionId"] = mission
+        if cluster:
+            item["clusterId"] = cluster
+        if item not in result:
+            result.append(item)
+    return result
+
+
+def _cluster_talks(clusters, published):
+    by_member = defaultdict(list)
+    for key, row in clusters.items():
+        if row.get("clusterId") != key or not row.get("levelId"):
+            continue
+        ids = row.get("envTalkIds") if row.get("useMultipleEnvTalks") else [row.get("envTalkId")]
+        talks = _ambient_dialogues(((eid, "", key) for eid in (ids or ())), published)
+        if talks:
+            for proxy in row.get("npcIds") or ():
+                by_member[row["levelId"], proxy].extend(talks)
+    return by_member
+
+
+def _crew_by_mission(conditions: dict, missions: list[str]) -> dict[str, str]:
+    """Only infer main-story progress for a complete set of known predicates."""
+    def supported(node):
+        kind = str(node.get("$type", "")).split(",")[0].split(".")[-1]
+        if kind == "SimpleConditionCheckMissionState":
+            series = mission_series_key(node.get("missionId"))
+            return (series and series[0] == "e" and node.get("compareOperator") in (0, 1)
+                    and node.get("compareTarget") == 3)
+        subs = node.get("subConditions")
+        return (kind == "CombinedConditionRuntime" and node.get("conditionOperator") in (0, 1)
+                and subs and all(supported(child) for child in subs))
+
+    if not all(supported(node) for node in conditions.values()):
+        return {}
+    result = {}
+    for mid in missions:
+        key = mission_series_key(mid)
+        if not key or key[0] != "e":
+            continue
+        matches = [group for group, node in conditions.items() if eval_condition_node(
+            node, mission_state_fn=lambda target: preview_mission_state(mid, target),
+            quest_state_fn=None, map_vars={}, global_vars={})]
+        if len(matches) == 1:
+            result[mid] = matches[0]
+    return result
+
+
+def _crew_groups(json_dir: Path, level: str, entries: list[dict]) -> tuple[dict[str, str], dict]:
+    """Join whole placement keys to the normal switcher, without evaluating save state."""
+    def table(name):
+        source = f"GameplayConfig/AtmosphericNpc{name}DataTable.json"
+        raw = (json_dir / source).read_bytes()
+        decode_compact_gameplay_config_json(raw, source=source)
+        return json.loads(raw)
+
+    active = table("ActiveSwitcher")["dataTable"][level]
+    config = table("Switcher")
+    switch = f"{level}_normal"
+    if switch not in config["level2SwitcherIds"][level]:
+        raise ValueError(f"{level} missing normal switcher")
+    expected = set(config["switcherId2GroupIds"][switch])
+    groups = {}
+    for row in active:
+        if row["switcherId"] != switch:
+            continue
+        for group, keys in row["groupId2AtmosphericNpcs"].items():
+            definition = config["groupConfigs"][group]
+            if (group not in expected or definition["levelId"] != level
+                    or definition["switcherId"] != switch or definition["switcherType"] != 0):
+                raise ValueError(f"inconsistent crew group {group}")
+            for key in keys:
+                if key in groups:
+                    raise ValueError(f"ambiguous crew placement {key}")
+                groups[key] = group
+    if set(groups.values()) != expected or not groups.keys() <= {e["key"] for e in entries}:
+        raise ValueError(f"{level} incomplete crew placement join")
+    return groups, {key: config["groupConfigs"][key]["condition"] for key in sorted(expected)}
+
+
 def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUTPUT) -> dict[str, Any]:
     table_dir = layout.root / "game" / "Table"
     hotfixes = read_json(table_dir / HOTFIX_TABLE) or {}
@@ -1123,6 +1414,8 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
 
     conv_dir = OUT_DIR / "lang" / "CN" / "conv"
     published_convs: set[str] = {p.stem for p in conv_dir.glob("*.json")} if conv_dir.is_dir() else set()
+    cluster_table = read_json(layout.json_dir / "GameplayConfig" / "AtmosphericNpcClusterDataTable.json") or {}
+    cluster_talks = _cluster_talks(cluster_table.get("dataTable", {}), published_convs)
 
     # Load Characters catalog primary names as additional localized fallback
     char_names: dict[str, str] = {}
@@ -1201,6 +1494,13 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                 draws = asset_cat.build_actor_draws(sc)
                 if draws:
                     break
+        if draws and not y_up:
+            for acc in pdoc.get("accessories") or ():
+                if acc.get("name") and not acc.get("bIsHidden"):
+                    for draw in asset_cat.accessory_draws(acc["name"]):
+                        if draw not in draws:
+                            draws.append(draw)
+        draws.sort(key=lambda d: asset_cat.materials[d[2]].get("blend") == "alphaBlend")
         templates_out[key] = {
             "id": tpl_id,
             "scale": scale if scale > 0 else 1.0,
@@ -1323,6 +1623,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
         missions: list[str] = []
         dialogs: list[dict[str, str]] = []
         env_talk_ids: list[str] = [str(e) for e in (row.get("envTalkIds") or []) if e]
+        env_entries = [(eid, "", "") for eid in env_talk_ids]
 
         for ex in proxy_ex_table.get(proxy_id, []):
             if not isinstance(ex, dict):
@@ -1339,9 +1640,15 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                     dialogs.append(dialog)
             etd = ex.get("envTalkData") or {}
             for eid in etd.get("envTalkIds") or []:
+                if eid:
+                    env_entries.append((str(eid), mid, ""))
                 if eid and str(eid) not in env_talk_ids:
                     env_talk_ids.append(str(eid))
 
+        env_bindings = _ambient_dialogues(env_entries, published_convs)
+        retired = (row.get("lazyDestroyEnvTalkData") or {}).get("envTalkIds") or ()
+        env_bindings.extend({**talk, "lazyDestroy": True} for talk in
+                            _ambient_dialogues(((eid, "", "") for eid in retired), published_convs))
         interact_prompt: dict[str, str] = {}
         raw_dit = row.get("defaultInteractText")
         dit_key = str(raw_dit.get("key") or "") if isinstance(raw_dit, dict) else (str(raw_dit) if isinstance(raw_dit, str) else "")
@@ -1369,15 +1676,20 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
             "missions": missions,
             **({"dialogs": dialogs} if dialogs else {}),
             **({"envTalks": env_talk_ids} if env_talk_ids else {}),
+            **({"envTalkBindings": env_bindings} if env_bindings else {}),
             **({"interactPrompt": interact_prompt} if interact_prompt else {}),
         })
 
     # 2. Enrich / supplement from published maps/<levelId>.json NPC markers (links markerId + mission pins)
     maps_dir = OUT_DIR / "map_recovery" / "maps"
+    ship_missions = []
+    crew_by_mission = {}
     if maps_dir.is_dir():
         for map_path in sorted(maps_dir.glob("*.json")):
             level_id = map_path.stem
             doc = read_json(map_path) or {}
+            if level_id == "base01_lv001":
+                ship_missions = doc.get("missions") or []
             existing_rows = by_level[level_id]
             by_proxy = {r["proxyId"]: r for r in existing_rows}
             for marker in doc.get("markers") or []:
@@ -1443,11 +1755,22 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                         framed = _frame_atmo_npc(atmo_path.read_bytes(), decode_atmo)
                     except Exception:
                         continue
+                    if framed.get("schemaStatus") != "named_exact":
+                        continue
                     existing_rows = by_level[level_id]
                     lvl_tok = f"_{level_id.lower()}_"
-                    for ent in framed.get("entries") or ():
+                    entries = framed.get("entries") or []
+                    crew_groups = None
+                    if level_id == "base01_lv001":
+                        try:
+                            crew_groups, conditions = _crew_groups(layout.json_dir, level_id, entries)
+                            crew_by_mission = _crew_by_mission(conditions, ship_missions)
+                        except (OSError, KeyError, ValueError) as exc:
+                            print(f"build_map_npc3d: skipping {level_id} crew ({exc})", file=sys.stderr)
+                            continue
+                    for ent in entries:
                         akey = str(ent.get("key") or "").strip()
-                        if not akey:
+                        if not akey or (crew_groups is not None and akey not in crew_groups):
                             continue
                         flds = ((ent.get("levelEntityData") or {}).get("fields") or {})
                         pos_d = flds.get("position") or {}
@@ -1456,8 +1779,8 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                         ax, ay, az = float(pos_d["x"]), float(pos_d["y"]), float(pos_d["z"])
                         if ax == 0.0 and ay == 0.0 and az == 0.0:
                             continue
-                        # Skip if already placed at essentially the same spot
-                        if any(math.hypot(r["pos"][0] - ax, r["pos"][2] - az) < 0.4 and abs(r["pos"][1] - ay) < 0.6 for r in existing_rows):
+                        # Distinct switcher groups can reuse the same spot with different actors or actions.
+                        if crew_groups is None and any(math.hypot(r["pos"][0] - ax, r["pos"][2] - az) < 0.4 and abs(r["pos"][1] - ay) < 0.6 for r in existing_rows):
                             continue
                         rot_d = flds.get("rotation") or {}
                         yaw = float(rot_d.get("y") or 0.0) if isinstance(rot_d, dict) else 0.0
@@ -1465,9 +1788,10 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                         sx = float(scl_d.get("x") or 1.0) if isinstance(scl_d, dict) else 1.0
                         sy = float(scl_d.get("y") or 1.0) if isinstance(scl_d, dict) else 1.0
                         sz = float(scl_d.get("z") or 1.0) if isinstance(scl_d, dict) else 1.0
-                        # Extract templateId from key prefix before _<level_id>_ (e.g. npc_gentleman_efengineer_a_03)
+                        npc_data = ent["npcRuntimeProxyData"]["levelNpcData"]
+                        authored = npc_data.get("templateDataId")
                         akey_l = akey.lower()
-                        tpl_guess = akey[:akey_l.find(lvl_tok)] if lvl_tok in akey_l else akey
+                        tpl_guess = authored or (akey[:akey_l.find(lvl_tok)] if lvl_tok in akey_l else akey)
                         tpl_key = ensure_template(tpl_guess)
                         npc_id, resolved_tpl, names, tier = resolve_npc_identity(tpl_guess)
                         if not tpl_key:
@@ -1475,18 +1799,27 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                         if not names or not names.get("zh"):
                             names = {"zh": "环境船员" if level_id.startswith("base") else "环境NPC", "en": "Crew" if level_id.startswith("base") else "Ambient NPC"}
                         tpl_row = templates_out.get(tpl_key) if tpl_key else None
-                        tpl_scale = tpl_row["scale"] if tpl_row else 1.0
+                        # Dijiang CB2 body bases and head mount positions agree with the
+                        # entity scale alone. The prefab variation would scale the pose twice.
+                        tpl_scale = tpl_row["scale"] if tpl_row and crew_groups is None else 1.0
                         tpl_y_up = bool(tpl_row.get("yUp")) if tpl_row else False
                         stats["npcsTotal"] += 1
                         stats["npcsFromAtmospheric"] += 1
+                        env_bindings = cluster_talks.get((level_id, akey))
                         stats["npcsWithModel" if tpl_key else "npcsCapsuleFallback"] += 1
                         existing_rows.append({
                             "id": f"atmo:{akey}",
                             "proxyId": akey,
                             "npcId": npc_id or tpl_guess,
                             "template": tpl_key,
-                            "tier": "direct" if tpl_key else "conditional",
+                            "tier": "direct" if authored and tpl_key == authored else "conditional",
                             "ambient": True,
+                            **({"envTalkBindings": env_bindings} if env_bindings else {}),
+                            **({"crewGroup": crew_groups[akey]} if crew_groups is not None else {}),
+                            **({"defaultMontage": npc_data["defaultMontage"],
+                                "montageMask": npc_data.get("defaultMontageMaskType")}
+                               if level_id == "base01_lv001" and authored and tpl_key == authored
+                               and npc_data.get("defaultMontage") and not npc_data.get("overrideMontageState") else {}),
                             "name": names,
                             "pos": [round(ax, 3), round(ay, 3), round(az, 3)],
                             "yaw": round(yaw, 2),
@@ -1494,11 +1827,29 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                             "missions": [],
                         })
         except Exception as exc:
+            # A failed exit check invalidates every row from the same read.
+            for rows in by_level.values():
+                rows[:] = [r for r in rows if not r.get("ambient")]
             print(f"build_map_npc3d: skipping AtmosphericNpcData ({exc})", file=sys.stderr)
 
     output.mkdir(parents=True, exist_ok=True)
     if posed_dir.is_dir():
         (posed_dir / ".pose_version").write_text(POSED_POSE_VERSION + "\n", encoding="utf-8")
+    aboard = by_level.get("base01_lv001", [])
+    avatars = {}
+    for key in sorted({n["template"] for n in aboard if n.get("template")}):
+        tpl = templates_out.get(key)
+        if tpl and not tpl.get("yUp") and key in prefab_files:
+            prefab = read_json(prefab_files[key]) or {}
+            avatars[key] = (prefab, asset_cat.avatar_parts(prefab))
+    mesh_files = asset_cat.avatar_mesh_files(parts for _, parts in avatars.values())
+    for key, (prefab, parts) in avatars.items():
+        asset_cat.apply_avatar_slots(prefab, templates_out[key]["draws"], parts, mesh_files)
+    mount_sources = {}
+    if any(n.get("defaultMontage") for n in aboard):
+        mount_sources = resolve_montages(layout, asset_cat.store, aboard, sp)
+    idle = publish_idle(layout, asset_cat, templates_out, aboard, mount_sources)
+    mounts = publish_mounts(asset_cat, aboard, mount_sources)
     used_templates: set[str] = set()
     levels_summary: dict[str, dict[str, Any]] = {}
     for level_id in sorted(by_level):
@@ -1512,6 +1863,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
         write_canonical_json(output / f"{level_id}.json", {
             "schema": SCHEMA,
             "levelId": level_id,
+            **({"crewByMission": crew_by_mission} if level_id == "base01_lv001" else {}),
             "npcs": npcs,
         })
         levels_summary[level_id] = {
@@ -1525,13 +1877,16 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
         if k in used_templates and v.get("draws")
     }
     index_doc = {
+        "idle": idle,
+        "mounts": mounts,
         "schema": SCHEMA,
         "coordinateSystem": "exported OBJ frame (Unity X negated); column-major S * T(pos) * Ry(yaw) * Rx(-90 deg) * Scale * S",
         "evidence": {
+            "crewGroup": "Dijiang normal groups by AtmosphericNpcActiveSwitcherDataTable placement key and AtmosphericNpcSwitcherDataTable group. Preview selection is conditional.",
             "placement": "exact from Json/GameplayConfig/NpcProxyTable.json (position, rotation, scale) and WorldEntityRegistry npcProxyBriefInfos",
             "missionBinding": "direct mission IDs from NpcProxyExDataTable and same-level NPC markers joined by npcProxyId; placement selection is conditional, not runtime activation",
             "templateJoin": "exact via NpcInfoTable / NpcTemplateGroupTable / NpcTable; conditional when stripped from scoped proxyId",
-            "meshesAndMaterials": "conditional: PrefabInfo renders / Actor parts joined by stem to exported S_npc_* / S_actor_* LOD0-LOD3 OBJs and M_npc_* / M_actor_* materials; static bind-pose preview without runtime skeletal animation",
+            "meshesAndMaterials": "conditional: PrefabInfo renders / Actor parts joined by stem to exported S_npc_* / S_actor_* LOD0-LOD3 OBJs and M_npc_* / M_actor_* materials; conditional pose. Dijiang ambient defaults use a unique CommonForm MontageNew tag and clipInfo match to the placement. ACL RootT/RootQ and IK are retargeted approximately. Neither runtime activation nor full humanoid playback is established",
         },
         "stats": dict(sorted(stats.items())),
         "levels": levels_summary,

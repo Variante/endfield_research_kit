@@ -190,6 +190,7 @@
     selectedId: "",
     previewId: "",
     inspectorKey: "",
+    pinChoices: null,
     filePath: "",
     filePathLabel: "",
     fileFocus: null,
@@ -1722,6 +1723,12 @@
     tip.style.top = `${clamp(node.px.y - height - 12, 6, Math.max(6, m.height - height - 6))}px`;
   }
 
+  async function ambientExcerpt(href) {
+    const result = await getFile(href);
+    if (result.kind !== "conv") return "";
+    return (result.conv.lines || []).map((line) => plainText(line.text)).find(Boolean) || "";
+  }
+
   async function loadEnvironmentTalkTip(node, tip) {
     const keys = [...new Set([node.detailId, node.storyKey, node.label, ...(node.sceneKeys || [])]
       .map((key) => String(key || ""))
@@ -1889,6 +1896,26 @@
     return resolved >= 0 ? steps[resolved] : null;
   }
 
+  function renderPinChoices(body, items) {
+    if (!items?.length) return;
+    const list = document.createElement("div");
+    list.className = "mr-insp-pin-list";
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mr-insp-pin-item";
+      button.classList.toggle("is-selected", item.id === state.selectedId);
+      button.innerHTML = `<span class="mr-insp-pin-item-badge">${esc(item.badge || "•")}</span>
+        <span class="mr-insp-pin-item-text">${esc(plainText(item.preview || item.title || item.id))}</span>`;
+      button.onclick = () => {
+        selectNodeFrom3d(item.id, { ...item, mergedItems: items });
+        window.WebUI?.mapScene3d?.focusPreviewSpeaker?.(item.id);
+      };
+      list.append(button);
+    }
+    body.prepend(list);
+  }
+
   function renderInspector() {
     const host = root();
     const head = host?.querySelector(".mr-inspector-head");
@@ -1896,6 +1923,7 @@
     if (!head || !body) return;
     const node = targetNode();
     const activeStep = currentActiveStep();
+    if (!node || node.id !== state.pinChoices?.id || node.id !== state.selectedId) state.pinChoices = null;
     const stateTagKey = (activeStep?.activeSceneStates || []).map((s) => s.name).join(",");
     const key = `${node?.id || ""}|${state.mission || ""}|${stateTagKey}|${state.filePath || ""}|${isZh() ? "zh" : "en"}`;
     if (key === state.inspectorKey) {
@@ -1945,7 +1973,7 @@
         <div class="mr-insp-node-titles">
           <p class="mr-role" style="color:${esc(kindColor(node))}">${esc(nodeRole(node))}${node.kind ? ` · ${esc(kindLabel(node.kind))}` : ""}${state.selectedId === node.id ? ` · <b>${esc(isZh() ? "已固定" : "Pinned")}</b>` : ""}</p>
           <h2>${esc(refinedTitle)}</h2>
-          ${promptTxt ? `<div class="ms3d-pin-card-prompt"><span class="ms3d-pin-card-key">F</span><span>${esc(promptTxt)}</span></div>` : ""}
+          ${promptTxt ? `<div class="mr-insp-pin-prompt"><span class="mr-insp-pin-key">F</span><span>${esc(promptTxt)}</span></div>` : ""}
           ${subTxt || coordsBadge ? `<p class="mr-insp-sub">${esc([subTxt, coordsBadge].filter(Boolean).join(" · "))}</p>` : ""}
         </div>
       </div>`;
@@ -1961,6 +1989,7 @@
         <h3 class="mr-section-title">${esc(`${t("relatedFiles")} (${nodeFiles.length})`)}</h3>
         ${fileListHtml(nodeFiles)}
       </details>`;
+    renderPinChoices(body, state.pinChoices?.items);
     window.WebUI.updateBadges.mountFiles(body);
     bindFilePicks(body);
     renderViewer();
@@ -2033,6 +2062,14 @@
       button.addEventListener("click", () => {
         let focus = null;
         try { focus = button.dataset.mapFileFocus ? JSON.parse(decodeURIComponent(button.dataset.mapFileFocus)) : null; } catch { /* invalid focus fails closed */ }
+        const steps = state.flowModel?.steps || [];
+        const idx = steps.findIndex((s) => s.speakerPreview && s.stopId && s.convHref === button.dataset.mapFile);
+        if (idx >= 0 && !focus && !fileSelected(button.dataset.mapFile, focus)) {
+          stopStoryTour();
+          state.walkStepIndex = idx;
+          activateFlowStep(steps[idx]);
+          return;
+        }
         openFile(button.dataset.mapFile, button.dataset.mapFilePath, focus);
       });
     });
@@ -2091,6 +2128,26 @@
     const label = state.filePathLabel || href;
     slot.innerHTML = `<section class="mr-viewer"><div class="mr-viewer-head"><b>${esc(fileName(label))}</b>${storyLink(label, t("openInStory"))}<span></span></div>
       <div class="mr-viewer-body"><p class="mr-viewer-state">${esc(t("loadingFile"))}</p></div></section>`;
+    if (focus?.npcTalks?.length) {
+      const nav = document.createElement("nav");
+      nav.className = "mr-npc-talks";
+      nav.setAttribute("aria-label", isZh() ? "NPC 对话" : "NPC dialogue");
+      let count = 0;
+      for (const row of focus.npcTalks) {
+        const button = document.createElement("button");
+        button.type = "button";
+        const ambient = row.convHref.includes("/env_");
+        const kind = row.lazyDestroy ? (isZh() ? "离场" : "Departure")
+          : row.clusterId ? (isZh() ? "小组对话" : "Group talk")
+          : (isZh() ? "环境对话" : "Ambient talk");
+        button.textContent = ambient ? `${kind} ${++count}` : (isZh() ? "剧情对话" : "Dialogue");
+        button.title = [row.clusterId, row.missionId, row.id].filter(Boolean).join(" · ");
+        button.setAttribute("aria-pressed", String(row.convHref === href));
+        button.addEventListener("click", () => openFile(row.convHref, "webui" + row.convHref, focus, false));
+        nav.append(button);
+      }
+      slot.querySelector(".mr-viewer-head").after(nav);
+    }
     slot.scrollIntoView({ block: "nearest" });
     getFile(href).then(async (result) => {
       if (!fileSelected(href, focus)) return;
@@ -2217,15 +2274,18 @@
         ? `<details class="mr-dialog-notes"><summary>${esc(`${t("sceneNotes")} (${notes.length})`)}</summary>${notes.map((note) => `<p>${esc(note)}</p>`).join("")}</details>`
         : "");
     if (!shown.length) return `<div class="mr-dialog">${head}<p class="mr-viewer-state">${esc(t("emptyDialog"))}</p></div>`;
-    const rows = shown.map((line) => {
+    const rows = shown.map((line, index) => {
       const text = plainText(line.text);
       const hint = plainText(line.hint);
       if (!text && !hint) return "";
-      const voiceSrc = audioInfo?.byLineId?.get(String(line.id || ""));
+      const lineId = String(line.id || "");
+      const voiceSrc = audioInfo?.byIndexAndId?.get(`${index}:${lineId}`) || (conv.key?.startsWith("env_") ? "" : audioInfo?.byLineId?.get(lineId));
       const voiceBtn = voiceSrc
         ? `<button type="button" class="mr-voice-btn" data-map-voice-src="${esc(voiceSrc)}" title="${esc(isZh() ? "播放语音" : "Play voice")}">▶</button>`
         : "";
-      return `<div class="mr-dialog-line"><div class="mr-dialog-speaker"><b>${esc(plainText(line.actor) || "-")}</b>${voiceBtn}</div>`
+      const slotLabel = conv.key?.startsWith("env_") && line.slot != null
+        ? (isZh() ? `对话位 ${line.slot}` : `Slot ${line.slot}`) : "-";
+      return `<div class="mr-dialog-line"><div class="mr-dialog-speaker"><b>${esc(plainText(line.actor) || slotLabel)}</b>${voiceBtn}</div>`
         + `<p>${esc(text)}${hint ? `<i>${esc(hint)}</i>` : ""}</p></div>`;
     }).join("");
     const more = lines.length > shown.length ? `<p class="mr-dialog-more">+${lines.length - shown.length} ${esc(t("moreLines"))}</p>` : "";
@@ -2274,7 +2334,13 @@
         y: HEIGHT / 2 - keepScale * chosenNode.plot.y,
       }));
     }
-    if (chosenNode?.position) {
+    const roomStep = chosenNode?.type === "flow_stop" && state.flowModel?.steps?.find(
+      (step) => step.stopId === chosenNode.id && step.speakerPreview,
+    );
+    if (roomStep) {
+      state.walkStepIndex = state.flowModel.steps.indexOf(roomStep);
+      focus3dForStop(chosenNode, roomStep);
+    } else if (chosenNode?.position) {
       window.WebUI?.mapScene3d?.centerOnTarget?.({
         id: chosenNode.id,
         position: chosenNode.position,
@@ -3553,6 +3619,7 @@
     window.WebUI?.mapScene3d?.focusStoryStep?.({
       id: stopNode.id,
       position: curPos,
+      speakerPreview: step?.speakerPreview,
       prevPosition: prevPos,
       nextPosition: nextPos,
       triggerShape: stopNode.triggerShape || null,
@@ -4966,6 +5033,7 @@
         const firstStory = scopedStories[0] || null;
         out.push({
           id: node.id,
+          npc: node.kind === "npc",
           type: node.type,
           badge: node.type === "flow_stop" ? `#${node.badgeText}` : node.type === "quest" ? "Q" : (node.atlas?.documents?.length ? "DOC" : "★"),
           title: nodeTitle(node),
@@ -5064,6 +5132,7 @@
         selected: g.items.some((m) => m.selected),
         mergedItems: members.map((m) => ({
           id: m.id,
+          npc: m.npc,
           type: m.type,
           badge: m.badge,
           title: m.title,
@@ -5152,7 +5221,8 @@
     const decorTag = dt
       ? (dt.tags?.length ? `🏛️ ${dt.tags[0]}` : `🏛️ ${dt.shown?.length ? `+${dt.shown.length}` : ""}${dt.hidden?.length ? `−${dt.hidden.length}` : ""}`)
       : "";
-    const badgeParts = [stateLabel, decorTag].filter(Boolean).join(" · ");
+    const previewTag = activeStep?.speakerPreview ? (isZh() ? "参考站位" : "Preview position") : "";
+    const badgeParts = [stateLabel, decorTag, previewTag].filter(Boolean).join(" · ");
     return {
       levelId: currentLevelId(),
       missionId: state.mission || "",
@@ -5169,6 +5239,9 @@
       completedQuestIds: activeStep?.completedQuestIds || [],
       activeDecor: activeStep?.activeDecor || null,
       postActiveDecor: activeStep?.postActiveDecor || null,
+      stepPosition: activeStep?.position,
+      stepStopId: activeStep?.stopId,
+      speakerPreview: activeStep?.speakerPreview,
       stepKey: activeStep?.key || "",
       decorTransition: dt || null,
       directorCam: activeStep?.directorCam || null,
@@ -5182,12 +5255,19 @@
 
   const selectNodeFrom3d = (nodeId, extra = {}) => {
     stopStoryTour();
+    const focus = extra.npcTalks?.length ? { npcTalks: extra.npcTalks } : null;
     if (state.rightCollapsed) {
       state.rightCollapsed = false;
       render();
     }
     const found = (state.nodes || []).find((n) => n.id === nodeId);
     if (found) {
+      if (found.type === "flow_stop") {
+        state.walkStepIndex = (state.flowModel?.steps || []).findIndex((s) =>
+          s.stopId === found.id && (!extra.convHref || s.convHref === extra.convHref));
+      }
+      state.inspectorKey = "";
+      state.pinChoices = extra.mergedItems?.length > 1 ? { id: nodeId, items: extra.mergedItems } : null;
       state.selectedId = found.id;
       state.filePath = "";
       state.filePathLabel = "";
@@ -5199,7 +5279,7 @@
       const convHref = extra.convHref || firstStory?.convHref
         || (firstStory?.key ? `/data/lang/CN/conv/${encodeURIComponent(firstStory.key)}.json` : "");
       const convPath = extra.convPath || firstStory?.convPath || (convHref ? convHref.replace(/^\//, "webui/") : "");
-      if (convHref) openFile(convHref, convPath, null, false);
+      if (convHref) openFile(convHref, convPath, focus, false);
       else {
         const pins = visibleFilePins(relatedFiles(found));
         const storyPin = pins.find((p) => p.relation.startsWith("story")) || pins.find((p) => p.strength !== "weak") || pins[0];
@@ -5219,7 +5299,7 @@
       state.selectedId = "";
       syncSelection();
       renderInspector();
-      openFile(extra.convHref, extra.convPath || extra.convHref.replace(/^\//, "webui/"), null, false);
+      openFile(extra.convHref, extra.convPath || extra.convHref.replace(/^\//, "webui/"), focus, false);
       return true;
     }
     return false;
@@ -5257,6 +5337,7 @@
   Object.assign(window.WebUI.mapRecovery, {
     currentLevelId,
     currentLevelIdNum: () => Number(state.map?.idNum || 0),
+    levelMinimap: (id) => state.payloads.get(id)?.minimap,
     currentMissionId,
     currentMissionScope,
     currentNpcPhase: () => state.missionPhase,
@@ -5265,6 +5346,7 @@
     active3dPins,
     active3dStoryOverlay,
     selectNodeFrom3d,
+    ambientExcerpt,
     stepMissionStory,
     toggleStoryTour,
     setFlySpeed,

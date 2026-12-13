@@ -58,6 +58,7 @@ from scripts.game_data.codecs.levelscript.framing_common import _u64_offsets
 from scripts.game_data.levelscript_union_tags import contract_native_inputs
 from scripts.repo_paths import REPO_ROOT
 from scripts.webui.data_inspector.contract import json_safe
+from scripts.webui.map.mission_conditions import do_compare_int, eval_condition_node, preview_mission_state
 from scripts.webui.data_inspector.publication import load_dataset
 from scripts.webui.map.radio_triggers import index_radio_triggers
 
@@ -743,9 +744,9 @@ def _eval_decor_guard(guard: dict[str, Any], quest_state_fn, mission_state_fn) -
     if op == "const":
         return bool(guard.get("val"))
     if op == "q_cmp":
-        return _do_compare_int(quest_state_fn(str(guard.get("id") or "")), int(guard.get("cmp") or 0), int(guard.get("val") or 0))
+        return do_compare_int(quest_state_fn(str(guard.get("id") or "")), int(guard.get("cmp") or 0), int(guard.get("val") or 0))
     if op == "m_cmp":
-        return _do_compare_int(mission_state_fn(str(guard.get("id") or "")), int(guard.get("cmp") or 0), int(guard.get("val") or 0))
+        return do_compare_int(mission_state_fn(str(guard.get("id") or "")), int(guard.get("cmp") or 0), int(guard.get("val") or 0))
     if op == "not":
         return not _eval_decor_guard(guard.get("sub") or {}, quest_state_fn, mission_state_fn)
     if op == "and":
@@ -953,86 +954,6 @@ def _index_levelscript_envelopes(
             "initPreSeqIds": decor_graph["initPreSeqIds"],
         }
     return envelopes, playback_by_story
-
-
-_MISSION_SERIES_RE = re.compile(r"^([a-zA-Z]+)(\d+)m(\d+)(?:d(\d+))?$", re.IGNORECASE)
-
-
-def _mission_series_key(mid: str) -> tuple[str, int, int, int] | None:
-    m = _MISSION_SERIES_RE.match(str(mid or "").strip())
-    if not m:
-        return None
-    return (m.group(1).lower(), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0))
-
-
-def _do_compare_int(actual: int, op: int, target: int) -> bool:
-    """Evaluate ``Beyond.TableUtils.DoCompare`` (enum validated in ``dynamic_visibility_runtime_claims.json``)."""
-    if op == 0:
-        return actual == target
-    if op == 1:
-        return actual != target
-    if op == 2:
-        return actual > target
-    if op == 3:
-        return actual >= target
-    if op == 4:
-        return actual < target
-    if op == 5:
-        return actual <= target
-    return False
-
-
-def _eval_condition_node(
-    cond: Any,
-    *,
-    quest_state_fn,
-    mission_state_fn,
-    map_vars: dict[str, int],
-    global_vars: dict[str, int],
-) -> bool:
-    if not isinstance(cond, dict):
-        return False
-    ctype = str(cond.get("$type") or "").split(",", 1)[0].rsplit(".", 1)[-1]
-    if ctype == "SimpleConditionCheckQuestState":
-        qid = str(cond.get("questId") or "")
-        op = int(cond.get("compareOperator") or 0)
-        target = int(cond.get("compareTarget") or 0)
-        return _do_compare_int(quest_state_fn(qid), op, target)
-    if ctype == "SimpleConditionCheckMissionState":
-        mid = str(cond.get("missionId") or "")
-        op = int(cond.get("compareOperator") or 0)
-        target = int(cond.get("compareTarget") or 0)
-        return _do_compare_int(mission_state_fn(mid), op, target)
-    if ctype == "SimpleConditionCheckMapVar":
-        vname = str(cond.get("mapVarName") or "")
-        if vname not in map_vars:
-            return False
-        op = int(cond.get("compareOperator") or 0)
-        target = int(cond.get("compareTarget") or 0)
-        return _do_compare_int(map_vars[vname], op, target)
-    if ctype == "SimpleConditionCheckGlobalVar":
-        vname = str(cond.get("globalVarName") or "")
-        if vname not in global_vars:
-            return False
-        op = int(cond.get("compareOperator") or 0)
-        target = int(cond.get("compareTarget") or 0)
-        return _do_compare_int(global_vars[vname], op, target)
-    if ctype == "CombinedConditionRuntime":
-        is_or = int(cond.get("conditionOperator") or 0) == 1
-        subs = cond.get("subConditions") or []
-        results = [
-            _eval_condition_node(
-                sub,
-                quest_state_fn=quest_state_fn,
-                mission_state_fn=mission_state_fn,
-                map_vars=map_vars,
-                global_vars=global_vars,
-            )
-            for sub in subs
-        ]
-        val = any(results) if is_or else all(results)
-        return (not val) if bool(cond.get("reverse")) else val
-    return False
 
 
 def _load_level_scene_state_specs(export_root: Path, level_ids: list[str]) -> dict[str, dict[str, Any]]:
@@ -1371,7 +1292,7 @@ def build(
 
     # Manual override order / possiblyUnused in story_order.json are intentionally
     # not trusted: ordering and inclusion come strictly from game-data evidence.
-    _ = story_order_path
+    reviewed_anchors = _read_json(story_order_path.with_name("map_story_anchors.json"), {}) or {}
 
     # Load optional story_source_links.json (MissionRuntimeAsset / LevelScript owner links)
     source_links_path = lang_root.parent.parent / "_build/story/story_source_links.json"
@@ -1404,7 +1325,7 @@ def build(
             for ln in cdoc.get("lines") or []:
                 if not isinstance(ln, dict):
                     continue
-                for fld in ("actorId", "actor"):
+                for fld in ("actorId", "aid", "actor"):
                     val = str(ln.get(fld) or "").strip()
                     if val and val not in {"-", "???", "？？？"} and val.lower() not in spk_list:
                         spk_list.append(val.lower())
@@ -1532,10 +1453,13 @@ def build(
                         if isinstance(nm, str) and nm.strip():
                             tokens.add(nm.strip().lower())
                 if tokens:
+                    owners = set(marker.get("missions") or [])
+                    if marker.get("missionId"):
+                        owners.add(marker["missionId"])
                     npc_markers_by_level[lvl].append({
                         "identity": ident,
                         "position": pos,
-                        "missions": set(marker.get("missions") or []),
+                        "missions": owners,
                         "tokens": tokens,
                         "label": str(marker.get("label") or ident),
                     })
@@ -2274,6 +2198,27 @@ def build(
 
             story_placements[sk] = []
 
+        # A reviewed room reference can orient an otherwise unplaced exchange.
+        # Resolve both ends from this publication. Never infer quest timing here.
+        for sk in universe_keys:
+            ref = reviewed_anchors.get(sk)
+            if not ref or ref.get("missionId") != mid or story_placements.get(sk):
+                continue
+            lvl, qid = ref["levelId"], ref["questId"]
+            points = [q for q in quest_points_by_mission_quest[(mid, qid)] if q["levelId"] == lvl]
+            actor = map_entities_by_level.get(lvl, {}).get(ref["speakerMarker"])
+            if (len(points) != 1 or not actor or not actor.get("registryBacked")
+                    or actor.get("npcProxyId") != ref["proxyId"]
+                    or str(actor.get("label") or "").lower() not in conv_speakers_by_story.get(sk, [])):
+                continue
+            story_placements[sk] = [{
+                "placementTier": "quest_anchor", "evidenceGrade": "conditional",
+                "levelId": lvl, "position": points[0]["position"], "shape": None,
+                "chainKind": "reviewedQuest",
+                "speakerPreview": {"proxyId": actor["npcProxyId"], "position": actor["position"]},
+                "evidence": f"Reviewed room preview via {qid} and {actor['npcProxyId']} (conditional, trigger and actor activation unresolved)",
+            }]
+
         # Tier 4a: Chained continuations & attachedTo propagation (multi-hop BFS across source edges)
         universe_set = set(universe_keys)
         changed = True
@@ -2351,7 +2296,7 @@ def build(
                             if npc_m["missions"] & variant_missions:
                                 best_npc = (lvl, npc_m, True)
                                 break
-                            if best_npc is None:
+                            if not npc_m["missions"] and best_npc is None:
                                 best_npc = (lvl, npc_m, False)
                     if best_npc and best_npc[2]:
                         break
@@ -2485,7 +2430,7 @@ def build(
             tier0 = pl0.get("placementTier")
             env_k0 = pl0.get("envelopeKind")
             chain_k0 = pl0.get("chainKind")
-            if tier0 == "chained_anchor" and chain_k0 == "speakerNpc":
+            if chain_k0 in ("speakerNpc", "reviewedQuest"):
                 continue
             if tier0 == "script_envelope" and env_k0 in {"activeShape", "triggerVolumeGroup"}:
                 env_rad = pl0.get("envelopeRadius")
@@ -3047,18 +2992,8 @@ def build(
             spatial_prog = model.get("spatialProg") or {}
             script_refs = model["scriptRefs"]
             variant_set = set(model.get("variantMissions") or [mid])
-            cur_series_key = _mission_series_key(mid)
-
             def _mission_state_at(q_mid: str) -> int:
-                if q_mid in variant_set or q_mid.casefold() == mid.casefold():
-                    return 2  # Processing
-                other_key = _mission_series_key(q_mid)
-                if cur_series_key and other_key and cur_series_key[0] == other_key[0]:
-                    # Main story (e*) progresses sequentially across chapters; side chains (c31*, c35*, etc.) inside same chain id
-                    same_chain = cur_series_key[0] == "e" or cur_series_key[1] == other_key[1]
-                    if same_chain and other_key < cur_series_key:
-                        return 3  # Completed
-                return 0  # None
+                return preview_mission_state(mid, q_mid, variant_set)
 
             def _make_quest_state_fn(cur_q_ord: int | None, completed_extra: set[str] | None = None):
                 def _quest_state_at(qid: str) -> int:
@@ -3094,7 +3029,7 @@ def build(
                 active_names: dict[str, int] = {}
                 for crow in lvl_spec["conditions"]:
                     sname = crow["stateName"]
-                    if _eval_condition_node(
+                    if eval_condition_node(
                         crow["condition"],
                         quest_state_fn=_quest_state_at,
                         mission_state_fn=_mission_state_at,
@@ -3520,7 +3455,7 @@ def build(
                         "position": local_pl["position"],
                         "evidence": local_pl["evidence"],
                     })
-                    for opt_k in ("markerIdentity", "markerKind", "markerSubKind", "scriptId", "envelopeKind", "questId", "anchorStoryKey", "chainKind", "sourcePath"):
+                    for opt_k in ("speakerPreview", "markerIdentity", "markerKind", "markerSubKind", "scriptId", "envelopeKind", "questId", "anchorStoryKey", "chainKind", "sourcePath"):
                         if local_pl.get(opt_k):
                             step_row[opt_k] = local_pl[opt_k]
                     if local_pl.get("shape"):

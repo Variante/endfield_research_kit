@@ -429,6 +429,67 @@ before the solver runs. Keeping the original actor origin is a separate control
 and can worsen palette precision. Do not insert an observed joint value or
 relax the identity bound to close that residual.
 
+For humanoid NPC ACL clips the Transform stream can carry IK goals and
+finger rotations with no primary spine animation. Check the Animator
+bindings in their stored order against the Endfield scalar layout
+(Motion, Root, four IK goals and 101 muscles). Read RootT and RootQ from
+the second group of seven scalars. The Transform and Float buffers can
+independently omit the last key of a loop. Alias the first sample only
+for a single missing terminal interval on a confirmed loop and check
+that the sample clocks coincide. A normalized centre of mass and body
+orientation do not determine the Avatar's local pelvis transform alone.
+
+For modular pedestrian NPCs, pair PrefabInfo renders with their materialCodes.
+Within the matching AvatarMesh part and LOD, the signed code matches a key
+of backupMaterialNameToPathHashes and the CRC32 of the case-sensitive
+material stem resolved through StringPathHash. Mesh and material variant
+suffixes can differ. An enabled companion mesh on a selected part can use
+its sole materialPathHashes entry when the render is absent from the override
+list. This also occurs on hair, ears, tails and separate iris meshes. Never
+substitute the default for a failed override. For duplicate mesh stems,
+resolve meshPathHash to the FBX container and subasset name, then require a
+unique Mesh PathID in that container in the active asset map. A scene bake
+can share the original iris name. Keep ambiguous joins conditional.
+
+MontageNew dynamicEntities can join an accessory by prefabPathHash and the
+four little-endian GUID words. Follow gpuMountPointDataPathHash to the
+baked MPData MonoBehaviour. Its frame-major samples group mountPoints in
+array order. Cross-check mountType against the avatar template's mountconfigs.
+Multiple entries can reference Bip001_Head with different locks or offsets.
+Only compare unmodified tracks when deriving a head pose. The baked samples
+are in character space. Parent transforms would be applied twice if these
+samples were treated as local bone transforms.
+
+The Dijiang walk's CharacterNPR draws distinguish linear UNORM diffuse and
+specular ramps from the sRGB skin LUT and customized hair base. The hair
+pixel program interpolates additive to base tint by alpha and multiplies the
+decoded RGB. Compare the two linear tints, secondary strand color and lobe
+controls with the material constant buffer. For skin, compare smoothness,
+specular, both grazing scales and linear rim color. Highlight offsets are a
+signed vector even though serialized under colors. Resolve shader identities
+against archived bytecode before interpreting draw constants.
+The two Dijiang face pixel programs form their scene-shadow fallback by
+taking the luminance of the rim-tinted diffuse albedo and extrapolating
+from that scalar to the same RGB. Trace the dot product through both
+multiply-adds. The shadow attenuation scalar used by a different Lab skin
+variant would subtract a constant from dark skin in deep shadow.
+The same walk's body and regular cloth programs share the luminance
+extrapolation and ramp chroma normalization. Body skin uses base alpha
+for its shadow fallback and a direct signed light dot for its ramp.
+Both skin programs use an almost horizontal ambient normal. On cloth the
+ambient dot keeps the bumped normal. The packed blue mask multiplies the
+view ramp alpha in shade and caps the light ramp alpha in direct light.
+The specular ramp uses a separate coordinate. Applying a generic indoor
+fill on top of these forward terms breaks the face and hand comparison.
+
+For single-instance face draws on the direct object-matrix branch, compare
+all three renderer axes with the same sample of the baked head track after
+bind compensation and placement. Cross-check mesh index count and material
+constants. Multiple LODs can have the same face index count. The indirect
+object-buffer branch requires its own draw-time data. A close match supports
+the sampled pose only. A divergent live head direction does not identify a
+different montage, and frame-end resources cannot prove the live pose.
+
 Uniformly decoded animation keys introduce another precision boundary. Interpolating
 their already normalized quaternions can differ from decompressing the source ACL
 at the same float32 scalar before constructing the hierarchy. Keep this separate
@@ -638,6 +699,12 @@ admission, independent reads and exclusions; generated inventories stay local.
   [scene gate](../../scripts/game_data/unity_scene_corpus.py): reciprocal component
   and full Transform chains, physical source/offset/CAB/PathID, per-collider TRS
   and convex-selected geometry. Shared Meshes have distinct collider placements.
+  For dynamic prefabs requiring saved activity, the dedicated GameObject
+  JSON can omit the tag, art tag and `m_IsActive` after the name.
+  [Prefab extraction](../../scripts/game_data/unity_prefab_acl.py) pairs
+  the JSON with same-pass Raw bytes by recorded length and SHA256, reads
+  through EOF with the scene reader and excludes disabled subtrees.
+  Cache entries predating this check cannot establish saved activity.
 - [AssetBundle prefix](../../scripts/game_data/unity_asset_bundle.py): only actual
   container GameObject pointers label prefab roots; preloads do not own them.
   [Mesh composition](../../scripts/game_data/unity_scene_meshes.py) extends saved

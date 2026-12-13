@@ -66,7 +66,43 @@
   "use strict";
 
   const DATA_ROOT = "data/map_recovery/scene3d";
-  const SCENE_DATA_VER = "20261207-spline2";
+  const SCENE_DATA_VER = "20261212-ship18";
+  // Presentation bookmarks for comparing a regular walk with the rebuilt
+  // ship. Rounded Unity positions, viewer yaw/pitch. No mission or save state.
+  const SHIP_LEVEL = "base01_lv001";
+  const SHIP_STOPS = [
+    ["atrium", "中央大厅", "Atrium", -21.105, 2.424, -13.361, -2.0527, 0.00392],
+    ["ring", "环形步道", "Ring walkway", 3.108, 2.883, -22.893, -2.66433, -0.14917],
+    ["bridge", "舰桥台阶", "Bridge stairs", 1.318, 2.233, -25.658, 0.01314, 0.07141],
+    ["lounge", "休息区", "Lounge", -5.743, 2.414, -25.306, 2.47611, 0.00769],
+    ["lift", "中央升降机", "Central lift", -15.789, 1.645, -13.558, -2.17762, 0.31491],
+    ["hall", "舱室走廊", "Cabin corridor", -1.148, 2.331, 40.566, -2.81254, -0.01058],
+    ["factory", "制造舱", "Manufacturing", 4.83, 2.584, 85.704, -1.42091, -0.05997],
+    ["grow", "培养舱", "Grow cabin", -6.993, 2.528, 94.024, 1.54372, -0.02406],
+    ["beacon", "传送点", "Teleport point", 2.1, 2.9, 48.4, 2.906, 0.113],
+    ["raid", "蚀像寻遗", "Etchspace Salvage", -31.8, 2.75, 40.62, -Math.PI / 2, 0.04],
+    ["satellite", "舷外卫星", "Exterior satellite", -167.19, 59.4, -230, 0.04, -0.04],
+    ["aurora", "舰桥 · 极光近景", "Helm · Aurora close-up", -4, 8.6, -110, 0.249, 0.58, 27],
+    ["planet", "行星极光", "Planet aurora", 0, 46, -150, 0.28, 0.58],
+    ["clues", "会客室 · 线索板", "Meeting room · Clue board", -87, 3.5, -20.4, Math.PI / 2, 0.06],
+    ["portal", "会客室 · 访问传送门", "Meeting room · Visit portal", -67.29, 3.25, -6.1, Math.PI, -0.04],
+    ["shop", "会客室 · 信用交易所", "Meeting room · Credit shop", -76, 3.15, -7.56, Math.PI / 2, -0.02],
+    ["crew", "中央大厅 · NPC", "Atrium · NPCs", -25.4, 2.38, -0.40, 0, -0.117],
+    ["bench", "中央大厅 · 座椅", "Atrium · Seating", -14.49, 2.29, 4.17, -1.03, -0.21],
+    ["conversation", "中央大厅 · 交谈", "Atrium · Conversation", -13.25, 2.23, 5.08, 2.17, -0.16],
+    ["counter", "中央大厅 · 柜台", "Atrium · Counter", -15.23, 2.28, -20.34, 1.87, -0.09],
+    ["pilot", "环形步道 · 飞行员", "Ring walkway · Pilot", -6.55, 2.29, -15.19, -1.50, -0.19],
+    ["screens", "上层 · 悬浮屏", "Upper deck · Holograms", 3.65, 7.89, -61.8, 2.68, -0.02],
+    ["helm", "舰桥 · 悬浮屏", "Helm · Holograms", -2.85, 8.69, -109.8, -0.39, 0.114],
+    ["upper", "上层 · 座椅", "Upper deck · Seating", 0.52, 7.03, -54.53, -0.765, -0.10],
+  ];
+  // One inspection camera per artwork in SpaceshipClueDataIndex2IdTable
+  // order. Repeated cards stay in the scene at their authored placements.
+  const CLUE_VIEWS = [
+    [-92.85, 5.08, -21.58], [-92.85, 4.73, -20.52], [-92.85, 4.77, -19.58],
+    [-92.85, 3.57, -19.62], [-92.85, 2.78, -20.52], [-92.85, 3.0, -17.9],
+    [-92.85, 3.42, -22.36],
+  ];
   const LOAD_RADIUS_CHUNKS = 2; // 5x5 cells of 128 m
   const UNLOAD_RADIUS_CHUNKS = 3;
   const MAX_FETCHES = 32;
@@ -165,12 +201,20 @@
     showPins: true,
     showBounds: false,
     pinEls: new Map(),
-    selectedPin: null,
     levelMap: {}, // gameplay levelId -> {scene, worldBounds, label}
     mapLevelId: "", // active gameplay map id (e.g. map01_lv001)
     missionId: "",
     stateMode: "auto", // "auto" | "base" | "state:<index>"
     routeMode: "focus", // "focus" | "all" | "quest" | "off"
+    shipBookmark: null,
+    shipClue: 0,
+    // Layout observed on the ring and in the lounge. This is a preview, not a save-state query.
+    crewGroup: `${SHIP_LEVEL}_normal_003`,
+    npcGroupOverrides: new Map(),
+    shipMap: true,
+    shipFixtures: new Map(),
+    shipDisabled: new Set(),
+    planetBrightness: "auto",
     envManual: false,
     activeStateNames: [],
     stateTransition: null,
@@ -589,6 +633,16 @@
     return sky;
   }`;
 
+  // PRESENTATION ONLY: shared by cargo and its transparent band. The
+  // recipe supplies the speed and the direction of each vertical rail.
+  const VERTICAL_RAIL = `
+  float railHeight(float timeSec) {
+    float span = aM2.w - aM1.w;
+    if (span == 0.0 || aM0.w <= 0.0) return aM3.y;
+    float phase = (aM3.y - aM1.w) / span + timeSec * aM0.w / abs(span);
+    return aM1.w + span * fract(phase);
+  }`;
+
   const VS = `#version 300 es
   precision highp float;
   precision highp int;
@@ -600,6 +654,15 @@
   layout(location=5) in vec4 aM2;
   layout(location=6) in vec4 aM3;
   layout(location=8) in vec2 aUv1;
+  layout(location=9) in float aRigidPart;
+  layout(location=11) in vec4 aJoints;
+  layout(location=12) in vec4 aWeights;
+  layout(location=13) in vec4 aNpcTangent;
+  uniform bool uArmIdle;
+  uniform mat4 uArms[44]; // limbs and fingers, then head and upper spine
+  uniform mat4 uNpcBody;
+  uniform vec4 uPartA;
+  uniform vec4 uPartB;
   uniform mat4 uView;
   uniform mat4 uProj;
   uniform vec3 uEye;
@@ -608,7 +671,7 @@
   uniform vec4 uBeamDir;
   uniform vec4 uBeamFalloff;
   // x: 0=off, 1=modular Z-up A-pose arm-drop + idle, 2=posed Y-up idle; y: timeSec; z: phase; w: height.
-  // Modes 1-2 are stylized presentation only (no recovered animation clip); mode 3 is binary spline travel.
+  // Modes 1-2 retarget NPCs, 3 moves cargo, 4 spins a rigid local Z axis.
   uniform vec4 uNpcAnim;
   uniform int uAvatar;
   // Camera-centred terrain heightfield (R32F, viewer frame, -1e4 = no terrain):
@@ -617,6 +680,7 @@
   uniform vec4 uTerrainHtRect;
   out vec3 vWorld;
   out vec3 vNormal;
+  out vec4 vNpcTangent;
   out vec2 vUv;
   out vec2 vUv1;
   out vec3 vObjPos;
@@ -625,21 +689,27 @@
   out float vTerrainH;
   out vec3 vBeamSkewed;
   out vec4 vBeamCam;
+  ${VERTICAL_RAIL}
   void main() {
     mat4 m = mat4(vec4(aM0.xyz, 0.0), vec4(aM1.xyz, 0.0), vec4(aM2.xyz, 0.0), vec4(aM3.xyz, 1.0));
     vec3 localPos = aPos;
     vec3 localNorm = aNormal;
-    if (uNpcAnim.x > 2.5) {
-      // Exact binary SplineObjectsDesc vertical shaft travel (zmdlogistics_02_01):
-      // Up rails (mirrored aM3.x > 0): y = -18.2 -> +51.8 (span 70m, wraps invisibly below floor / above ceiling)
-      // Down rails (mirrored aM3.x < 0): y = +39.27 -> -20.73 (span 60m)
-      bool isUp = aM3.x >= 0.0;
-      float yStart = isUp ? -18.20 : 39.27;
-      float yEnd = isUp ? 51.80 : -20.73;
-      float span = abs(yEnd - yStart);
-      float u0 = (aM3.y - yStart) / (yEnd - yStart);
-      float u = fract(u0 + (uNpcAnim.y * uNpcAnim.z) / span);
-      m[3].y = mix(yStart, yEnd, u) + uNpcAnim.w;
+    vec3 localT = aNpcTangent.xyz;
+    if (aRigidPart > 0.5) {
+      vec4 pose = aRigidPart < 1.5 ? uPartA : uPartB;
+      float c = cos(pose.w), s = sin(pose.w);
+      mat2 spin = mat2(c, -s, s, c);
+      localPos.xz = spin * localPos.xz;
+      localPos += pose.xyz;
+      localNorm.xz = spin * localNorm.xz;
+    }
+    if (uNpcAnim.x > 3.5) {
+      float c = cos(uNpcAnim.y), s = sin(uNpcAnim.y);
+      mat2 turn = mat2(c, s, -s, c);
+      localPos.xy = turn * localPos.xy;
+      localNorm.xy = turn * localNorm.xy;
+    } else if (uNpcAnim.x > 2.5) {
+      m[3].y = railHeight(uNpcAnim.y);
     } else if (uNpcAnim.x > 0.5) {
       bool isZUp = uNpcAnim.x < 1.5;
       float H = max(uNpcAnim.w, 0.8);
@@ -647,11 +717,28 @@
       float t = uNpcAnim.y;
       float ph = uNpcAnim.z;
       float h = isZUp ? localPos.z : localPos.y;
-      // PRESENTATION ONLY, not evidence: the arm-drop, breathing, sway and head look-around below are
-      // hand-tuned procedural motion standing in for unrecovered NPC idle animation clips.
-      // 1. Lower modular A-pose arms cleanly down to the sides + gentle arm sway
-      // Keep modular hair, ears and tails out of the arm rotation.
-      if (isZUp && uAvatar == 0) {
+      // Per-vertex bone indices are one-based. Untracked bones retain their
+      // share of the bind pose. Zero weights also cover unskinned accessories.
+      if (uArmIdle) {
+        float weight = dot(aWeights, vec4(1.0));
+        // Rigid accessories and the unassigned weight of a skinned vertex
+        // both follow the sampled body, including crouches and forward lean.
+        mat4 pose = uNpcBody;
+        if (weight > 0.0) {
+          ivec4 joint = max(ivec4(aJoints) - 1, ivec4(0));
+          pose = (aWeights.x * uArms[joint.x] + aWeights.y * uArms[joint.y]
+                     + aWeights.z * uArms[joint.z] + aWeights.w * uArms[joint.w]) / max(1.0, weight)
+                     + uNpcBody * max(0.0, 1.0 - weight);
+        }
+        vec3 p = isZUp ? vec3(localPos.x, localPos.z, -localPos.y) : localPos;
+        vec3 n = isZUp ? vec3(localNorm.x, localNorm.z, -localNorm.y) : localNorm;
+        p = (pose * vec4(p, 1.0)).xyz;
+        n = mat3(pose) * n;
+        vec3 tRig = mat3(pose) * (isZUp ? vec3(localT.x, localT.z, -localT.y) : localT);
+        localT = isZUp ? vec3(tRig.x, -tRig.z, tRig.y) : tRig;
+        localPos = isZUp ? vec3(p.x, -p.z, p.y) : p;
+        localNorm = isZUp ? vec3(n.x, -n.z, n.y) : n;
+      } else if (isZUp && uAvatar == 0) {
         float ax = abs(localPos.x);
         float sgn = localPos.x >= 0.0 ? 1.0 : -1.0;
         float armW = smoothstep(0.145 * sc, 0.255 * sc, ax)
@@ -677,29 +764,31 @@
           localNorm.z = nnz;
         }
       }
-      // 2. Subtle live idle breathing, weight-shift sway, and slow natural head look-around
-      float breath = sin(t * 1.85 + ph) * 0.006 * smoothstep(0.55 * H, 0.82 * H, h);
-      float sway = sin(t * 0.72 + ph * 1.3) * 0.011 * smoothstep(0.12 * H, 0.86 * H, h);
-      localPos.x += sway;
-      if (isZUp) {
-        localPos.z += breath;
-        localPos.y -= breath * 0.6;
-      } else {
-        localPos.y += breath;
-        localPos.z += breath * 0.6;
-      }
-      float headW = smoothstep(0.83 * H, 0.89 * H, h);
-      if (headW > 0.001) {
-        float hy = sin(t * 0.42 + ph * 2.1) * 0.14 * headW;
-        float cy = cos(hy), sy = sin(hy);
+      // Never add procedural motion to a sampled clip or a fixed stand-in.
+      if (!uArmIdle && t >= 0.0) {
+        float breath = sin(t * (1.48 + 0.16 * sin(ph)) + ph) * 0.004 * smoothstep(0.55 * H, 0.82 * H, h);
+        float sway = sin(t * 0.72 + ph * 1.3) * 0.006 * smoothstep(0.12 * H, 0.86 * H, h);
+        localPos.x += sway;
         if (isZUp) {
-          vec2 pxy = vec2(localPos.x * cy - localPos.y * sy, localPos.x * sy + localPos.y * cy);
-          localPos.xy = pxy;
-          localNorm.xy = vec2(localNorm.x * cy - localNorm.y * sy, localNorm.x * sy + localNorm.y * cy);
+          localPos.z += breath;
+          localPos.y -= breath * 0.6;
         } else {
-          vec2 pxz = vec2(localPos.x * cy + localPos.z * sy, -localPos.x * sy + localPos.z * cy);
-          localPos.xz = pxz;
-          localNorm.xz = vec2(localNorm.x * cy + localNorm.z * sy, -localNorm.x * sy + localNorm.z * cy);
+          localPos.y += breath;
+          localPos.z += breath * 0.6;
+        }
+        float headW = smoothstep(0.83 * H, 0.89 * H, h);
+        if (headW > 0.001) {
+          float hy = sin(t * 0.42 + ph * 2.1) * 0.14 * headW;
+          float cy = cos(hy), sy = sin(hy);
+          if (isZUp) {
+            vec2 pxy = vec2(localPos.x * cy - localPos.y * sy, localPos.x * sy + localPos.y * cy);
+            localPos.xy = pxy;
+            localNorm.xy = vec2(localNorm.x * cy - localNorm.y * sy, localNorm.x * sy + localNorm.y * cy);
+          } else {
+            vec2 pxz = vec2(localPos.x * cy + localPos.z * sy, -localPos.x * sy + localPos.z * cy);
+            localPos.xz = pxz;
+            localNorm.xz = vec2(localNorm.x * cy + localNorm.z * sy, -localNorm.x * sy + localNorm.z * cy);
+          }
         }
       }
     }
@@ -746,6 +835,7 @@
       }
     }
     vNormal = mat3(m) * localNorm;
+    vNpcTangent = vec4(mat3(m) * localT, aNpcTangent.w);
     vUv = aUv;
     vUv1 = aUv1;
     vec4 v = uView * w;
@@ -758,6 +848,7 @@
   precision highp int;
   in vec3 vWorld;
   in vec3 vNormal;
+  in vec4 vNpcTangent;
   in vec2 vUv;
   in vec2 vUv1;
   in vec3 vObjPos;
@@ -815,7 +906,10 @@
   uniform mat4 uShadowMat1;
   uniform vec4 uShadowInfo; // x on, y near texel (m), z far texel (m), w far fade start (m)
   uniform int uShadowPass;
-  uniform int uHas; // 1 base, 2 mro, 4 normal, 8 emissive, 16 parallax, 32 baseSlot, 64 detail, 128 triMask, 256 layer, 512 layerMask/eroDetail, 1024 baseHeightMap
+  uniform int uHas; // 1 base, 2 mro, 4 normal, 8 emissive, 16 parallax, 32 baseSlot, 64 detail, 128 triMask, 256 layer, 512 layerMask/eroDetail, 1024 baseHeightMap, 2048 diffuse ramp, 4096 specular ramp
+  const int FACE_MAPS = 8192 | 16384; // uMro SDF lightmap, uEmissive feature mask
+  const int FACE_HIGHLIGHT = 65536; // uTint when no cloud or triplanar mask is bound
+  const int SKIN_LUT = 32768; // uControl flattened colour lookup
   uniform int uLook; // 0 lit, 1 mist, 2 unlit, 3 water, 4 erosion
   uniform int uLayout;
   uniform int uBlend; // 0 opaque, 1 alpha test, 2 alpha, 3 premultiplied, 4 additive
@@ -881,6 +975,7 @@
   uniform vec2 uRoughness;
   uniform float uOcclusion; // _OcclusionStrength: map occlusion = mix(1, map, strength)
   uniform float uNormalScale;
+  uniform float uSpecBumpScale; // negative when there is no split BA normal
   uniform float uClip;
   uniform int uClipChannel;
   uniform vec4 uMist; // alpha intensity, noise intensity, top fade contrast, top fade offset
@@ -930,6 +1025,19 @@
   uniform vec3 uAvatarBase;
   uniform vec3 uAvatarTint;
   uniform vec3 uAvatarAdd;
+  uniform bool uTextile;
+  uniform bool uCrewLighting;
+  uniform mat4 uView;
+  uniform vec4 uStrands; // two shifts, secondary range, edge exponent
+  uniform vec3 uStrandControls; // direction X, intensity, anisotropy
+  uniform vec3 uStrandColor;
+  uniform float uClothIridescence;
+  uniform vec3 uSkinRim;
+  uniform vec4 uFaceParams; // grazing scales, highlight UV shift
+  uniform mat3 uNpcRenderer; // renderer right, up and forward in viewer space
+  uniform vec3 uIrisTint;
+  uniform vec3 uIrisHighlight;
+  uniform vec3 uIrisScatter;
   uniform vec4 uNprShadow; // x: shadowBrt, y: shadowSat, z: partKind (0 cloth, 1 face/skin, 2 hair, 3 iris), w: specScale
   uniform int uMode; // 0 shaded, 1 tier, 2 normals, 3 albedo, 4 lod
   uniform vec3 uTierColor;
@@ -1028,7 +1136,82 @@ uniform vec4 uWetB;
     sb = ivSh[2] * w + sb * keep;
     validity = ivVal * w + validity * keep;
   }
-  vec3 ambientIrradiance(vec3 world, vec3 nView) {
+
+  // EndfieldCharacterSkinRecovered's signed face-ramp input.
+  float faceRamp(vec3 light, vec3 normal, vec2 uv, float feature, vec3 camera, out vec3 faceNormal) {
+    vec3 right = uNpcRenderer[0], up = uNpcRenderer[1], ahead = uNpcRenderer[2];
+    vec3 local = normalize(vec3(dot(light, right), 0.00006103515625, dot(light, ahead)));
+    bool side = local.x > 0.0;
+    vec2 coord = vec2(side ? uv.x : 1.0 - uv.x, uv.y);
+    vec2 edge = 0.5 / vec2(textureSize(uMro, 0));
+    vec3 sdf = textureLod(uMro, clamp(coord, edge, 1.0 - edge), 0.0).rgb;
+    float x = (1.0 - 2.0 * sdf.b) * (side ? -1.0 : 1.0);
+    vec3 flatN = normalize(right * x + up * 0.00006103515625 + ahead * (1.0 - abs(x)));
+    faceNormal = normalize(mix(flatN, normal, feature));
+    vec2 lightXZ = light.xz * inversesqrt(max(dot(light.xz,light.xz),1e-8));
+    vec2 camXZ = camera.xz * inversesqrt(max(dot(camera.xz,camera.xz),1e-8));
+    float back = clamp(-dot(lightXZ, camXZ), 0.0, 1.0) * max(-local.z, 0.0);
+    float halfWrap = 0.5 * (local.z + 0.5 * back * (1.0 - local.z*local.z));
+    float cut = 2.0 * clamp(0.5 - halfWrap, 0.001, 0.999);
+    float band = smoothstep(max(cut - 1.0, 0.0), min(cut, 1.0), (sdf.r + sdf.g) * 0.5);
+    return mix((band + ceil(halfWrap) * halfWrap) * 2.0 - 1.0, dot(normal, light), feature);
+  }
+
+  vec3 safeUnit(vec3 x) { return x * inversesqrt(max(dot(x,x), 1e-12)); }
+
+  // CharacterNPR uses the scene light for its ramps. The map walk's draw
+  // constants have the light-direction override and NPR range bias disabled.
+  float wrappedCharacterLight(vec3 n, vec3 light, vec3 camera) {
+    float facing = clamp(-dot(safeUnit(vec3(light.xz, 0.0)), safeUnit(vec3(camera.xz, 0.0))), 0.0, 1.0);
+    float fade = smoothstep(0.0, 1.0, 2.0 * (0.75 - abs(camera.y)));
+    float d = dot(n, light);
+    return d + facing * fade * 0.5 * (1.0 - d*d);
+  }
+
+  vec3 specRampAt(vec2 uv) {
+    vec2 edge = 0.5 / vec2(textureSize(uControl, 0));
+    return textureLod(uControl, clamp(uv, edge, 1.0-edge), 0.0).rgb;
+  }
+
+  // Shared Skin and Cloth half vector and isotropic direct lobe.
+  float characterGgx(vec3 n, vec3 v, vec3 light, vec3 camera, float visibility,
+                     float raw, float iridescence, out float rampU) {
+    camera.y = mix(0.5, light.y, visibility);
+    vec3 h = safeUnit(light * visibility + safeUnit(camera) * 2.0 + v * (2.0 + visibility));
+    float nh = dot(n, h), nv = clamp(dot(n,v), 0.0, 1.0);
+    float a = max(raw*raw, 0.0078125), a2 = a*a;
+    float d = (nh*a2 - nh)*nh + 1.0;
+    float distribution = d*d == a2 ? 1.0 : a2 / max(d*d, 1e-12);
+    rampU = mix(distribution * (a2 + 1e-4), nv*nv, iridescence);
+    return clamp(distribution * 0.5 / (nv*2.0 + a + 1e-4) - 0.00006103515625, 0.0, 20.0);
+  }
+
+  // Lab CharacterHairRecovered, unshifted stroke texture variant. The
+  // exported tangent sign already accounts for the reflected viewer frame.
+  vec3 hairHighlight(vec3 n, vec3 v, vec3 light, vec3 tangent, float metal, float mask, float smoothness) {
+    vec3 right = uNpcRenderer[0], up = uNpcRenderer[1], front = uNpcRenderer[2];
+    vec3 direction = safeUnit(right * uStrandControls.x + up);
+    vec3 bitangent = mix(-cross(n,direction), tangent, metal);
+    vec3 basis = -mix(1.0, -vNpcTangent.w, metal) * cross(n,bitangent);
+    vec3 vp = vec3(dot(v,right),dot(v,front),0.0);
+    vec3 np = vec3(dot(n,right),dot(n,front),0.0);
+    float facing = clamp(dot(safeUnit(vp),safeUnit(np)), 0.0, 1.0);
+    float edge = uStrands.w > 0.0 ? pow(facing, uStrands.w) : 1.0;
+    vec3 projected = right*vp.x + up*light.y + front*vp.y;
+    vec3 h = safeUnit(safeUnit(light + 2.0*projected) + v);
+    float t1 = dot(safeUnit(basis + n*(2.0*uStrands.x-1.0)), h);
+    float t2 = dot(safeUnit(basis + n*(2.0*uStrands.y-1.0)), h);
+    float first = clamp(pow(sqrt(max(1.0-t1*t1, 1e-8)), 200.0) * mask, 0.0, 1.0);
+    vec3 strand = edge * first * specRampAt(vec2(first, t1 > 0.0 ? edge*edge : 0.0));
+    float second = pow(sqrt(max(1.0-t2*t2, 1e-8)), floor(max(1.0-uStrands.z, 0.0)*200.0));
+    vec3 tint = edge * second * smoothness * uStrandColor;
+    float peak = max(max(strand.r, strand.g), strand.b);
+    return (0.04 * mask * strand * (uStrandControls.y * 5.0) + tint * (1.0-peak))
+           * clamp(uStrandControls.z, 0.0, 1.0);
+  }
+
+  vec3 ambientIrradiance(vec3 world, vec3 nView, out vec3 keyDir) {
+    keyDir = vec3(0.0, 1.0, 0.0);
     if (uIvMin.w < 0.5) return ambientProbe(nView);
     vec3 n = vec3(-nView.x, nView.y, nView.z);           // viewer frame -> Unity frame
     vec3 p = vec3(-world.x, world.y, world.z) + n * 0.25;
@@ -1051,12 +1234,19 @@ uniform vec4 uWetB;
     float fallback = (valid + outside) * 0.5;
     vec4 sh[3] = vec4[3](sr, sg, sb);
     vec3 c;
+    vec3 lumaDir = vec3(0.0);
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
     for (int i = 0; i < 3; i++) {
       vec4 dd = uIvDef[i];
       vec4 comb = sh[i] + vec4(dd.x * fallback, dd.y * fallback + dd.w * band * 0.5,
                                dd.z * fallback, dd.w * fallback + dd.y * band * 0.375);
       c[i] = max(dot(comb.xyz, n) + comb.w, 0.0);
+      lumaDir += luma[i] * comb.xyz;
     }
+    // CharacterNPR uses the luminance-weighted L1 direction, folded upward.
+    // Convert Unity X back to viewer space only after combining the channels.
+    if (uLayout == 4 && dot(lumaDir, lumaDir) > 1e-8)
+      keyDir = normalize(vec3(-lumaDir.x, abs(lumaDir.y), lumaDir.z));
     return c;
   }
   // noclip frame.wgsl reflection_normalisation: scale the sky reflection by the
@@ -1083,6 +1273,75 @@ uniform vec4 uWetB;
     return vec2(-1.04, 1.04) * a004 + r.zw;
   }
   ${COMMON}
+
+  // Lab EndfieldCharacterRecoveredCommon: a 32-cube in blue-slice order.
+  // The lookup coordinates are sRGB. The sampled shadow colour is linear.
+  vec3 skinShadow(vec3 albedo) {
+    vec3 coord = clamp(toSrgb(albedo), 0.0, 1.0) * 31.0;
+    float slice = floor(coord.b);
+    vec2 uv = (coord.rg + 0.5) / vec2(1024.0, 32.0);
+    vec2 uv0 = uv + vec2(slice / 32.0, 0.0);
+    vec2 uv1 = uv + vec2(min(slice + 1.0, 31.0) / 32.0, 0.0);
+    return mix(textureLod(uControl, uv0, 0.0).rgb, textureLod(uControl, uv1, 0.0).rgb, fract(coord.b));
+  }
+
+  // Shared CharacterNPR diffuse and direct specular terms for the
+  // Dijiang walk. The draw constants select neutral ambient tint and unit
+  // ambient exposure. The separate screen-space character shadow channel
+  // is unavailable here, so use its unoccluded endpoint.
+  vec3 crewLighting(vec3 n, vec3 v, vec3 camera, vec2 uv, vec3 mask,
+                    vec3 base, vec4 ramp, vec3 shadow, float visibility, float rough,
+                    bool face, bool cloth, float surfaceMask, float metal, vec3 specColor) {
+    const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+    float diffuseScale = 0.96 * (1.0 - metal);
+    vec3 albedo = diffuseScale * base;
+    float viewState = surfaceMask;
+    if (face) {
+      vec3 cameraPlane = safeUnit(vec3(dot(camera,uNpcRenderer[0]), dot(camera,uNpcRenderer[2]), 0.0));
+      float area = mask.r * mix(clamp(cameraPlane.y + 0.5, 0.0, 1.0), 1.0, mask.g);
+      float grazing = 0.85 * (1.0 - clamp(dot(n,v), 0.0, 1.0));
+      float rim = clamp(grazing * area * mix(uFaceParams.x,uFaceParams.y,mask.b), 0.0, 1.0);
+      albedo *= mix(vec3(1.0), uSkinRim, rim);
+    } else if (cloth) {
+      // Packed B masks the camera ramp in shade. Base alpha is coverage.
+      float edge = 0.5 / float(textureSize(uParallaxMap, 0).x);
+      float coord = clamp(0.5 + 0.5 * dot(n,camera), edge, 1.0-edge);
+      viewState *= textureLod(uParallaxMap, vec2(coord, 0.5), 0.0).a;
+    }
+    vec3 scaled = shadow * (diffuseScale * 0.7);
+    vec3 dark = scaled * 0.65;
+    dark = mix(vec3(dot(dark,Y)), dark, 1.2);
+    float weight = min(surfaceMask,ramp.a);
+    vec3 rampBase = mix(mix(dark,scaled,min(viewState + ramp.a,1.0)), albedo, weight);
+    float chroma = max(max(ramp.r,ramp.g),ramp.b) - min(min(ramp.r,ramp.g),ramp.b);
+    vec3 tinted = rampBase * mix(vec3(1.0), ramp.rgb, chroma);
+    tinted *= clamp(dot(rampBase,Y) / max(dot(tinted,Y),0.001), 0.0, 1.5);
+    vec3 fallback = mix(scaled, mix(vec3(dot(albedo,Y)),albedo,1.2), viewState);
+    vec3 diffuse = mix(fallback,tinted,visibility);
+
+    // LightExtensions.GetCharacterLightColorAndIntensity, gameplay branch.
+    float peak = max(uSunIlluminance.r,max(uSunIlluminance.g,uSunIlluminance.b));
+    float raw = peak / 3.14159265;
+    float intensity = mix(clamp(raw,0.75,1.25), raw, 0.25);
+    vec3 sun = uSunIlluminance * (intensity / max(peak,1e-6));
+    // The skin programs flatten the ambient normal into XZ (a tiny Y
+    // prevents a zero length). Cloth retains the bumped normal. Using the
+    // upward palm normal here adds a second highlight to resting hands.
+    float ambientY = cloth ? n.y : 0.0;
+    float ambient = 1.0 + 0.6 * clamp(ambientY + 0.15,0.0,1.0);
+    vec3 energy = vec3(ambient) + visibility * mix(vec3(dot(sun,Y)),sun,weight);
+    float state = mix(viewState, weight, visibility);
+    float specEnergy = mix(0.7,1.0,state) * (0.5 + 0.5*state);
+    float rampU;
+    float ggx = characterGgx(n,v,uSun,camera,visibility,rough,cloth ? uClothIridescence : 0.0,rampU);
+    vec3 specular = ggx * specColor;
+    if (cloth) specular *= specRampAt(vec2(rampU,(1.0-metal)*rough));
+    if (face && (uHas & FACE_HIGHLIGHT) != 0) {
+      vec2 shift = vec2(dot(v,uNpcRenderer[0]),dot(v,uNpcRenderer[1])) * uFaceParams.zw;
+      specular += texture(uTint, uv + shift).rgb;
+    }
+    return energy * (diffuse + specEnergy * specular);
+  }
 
   float fadeRange(vec2 range, float depth) {
     float span = abs(range.y - range.x) < 1e-4 ? 1e-4 : range.y - range.x;
@@ -1395,14 +1654,12 @@ uniform vec4 uWetB;
     if ((uHas & 1) != 0) {
       base = texture(uBase, uv);
       if (uAvatar == 1) {
-        // Avatar masks already use RGBA8. Keep the shading and tint weights linear.
+        // Ear and tail masks use linear RGBA8 shading and tint weights.
         vec3 avMask = base.rgb;
-        // PRESENTATION ONLY: common hair maps repeat a grayscale strand texture
-        // across RGB. Fur uses separate G/B masks over the red shading channel.
-        bool hair = uNprShadow.z == 2.0;
-        vec3 tint = hair ? mix(uAvatarAdd, uAvatarBase, avMask.r)
-                         : mix(mix(uAvatarBase, uAvatarTint, avMask.g), uAvatarAdd, avMask.b);
-        base.rgb = tint * avMask.r;
+        // The captured customized hair PS multiplies sRGB-decoded RGB by
+        // the two linear tints interpolated with base alpha.
+        if (uNprShadow.z == 2.0) base.rgb *= mix(uAvatarAdd, uAvatarBase, base.a);
+        else base.rgb = mix(mix(uAvatarBase, uAvatarTint, avMask.g), uAvatarAdd, avMask.b) * avMask.r;
       }
     } else if (uAvatar == 1) {
       base = vec4(uAvatarBase, 1.0);
@@ -1549,6 +1806,8 @@ uniform vec4 uWetB;
     bool keepBackNormal = (isLeaf && uFolA.z < 0.5) || (isGrass && uFolA.z < 0.5);
     bool flipBack = !gl_FrontFacing && !keepBackNormal;
     vec3 n = flipBack ? -geomN : geomN;
+    vec3 splitN = n;
+    bool splitNormal = false;
     vec3 dp1 = dFdx(vWorld), dp2 = dFdy(vWorld);
     vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
     vec3 tRaw = dp1 * du2.y - dp2 * du1.y;
@@ -1557,6 +1816,15 @@ uniform vec4 uWetB;
     bool hasTangent = tbLen > 1e-8;
     vec3 tNorm = hasTangent ? normalize(tRaw) : vec3(1.0, 0.0, 0.0);
     vec3 bNorm = hasTangent ? normalize(bRaw) : vec3(0.0, 0.0, 1.0);
+    if (uLayout == 4 && abs(vNpcTangent.w) > 0.5) {
+      // AnimeStudio reflects both tangent X and W on export.
+      vec3 t = vNpcTangent.xyz - geomN * dot(geomN, vNpcTangent.xyz);
+      if (dot(t,t) > 1e-8) {
+        hasTangent = true;
+        tNorm = normalize(t);
+        bNorm = cross(geomN, tNorm) * sign(vNpcTangent.w);
+      }
+    }
 
     // Pre-sample Lit detail & layer textures in uniform control flow when active on meshes.
     bool hasDetail = uDetail == 0 && uLook == 0 && (uHas & 64) != 0;
@@ -1714,7 +1982,14 @@ uniform vec4 uWetB;
       if (hasTangent) {
         vec3 tn = vec3(0.0, 0.0, 1.0);
         if ((uHas & 4) != 0) {
-          vec2 nm = (uLayout == 0 || uLayout == 4) ? vec2(nmTex.r * nmTex.a, nmTex.g) : nmTex.rg;
+          splitNormal = uLayout == 4 && uSpecBumpScale >= 0.0;
+          if (splitNormal) {
+            // RG and BA are independent tangent normals on CharacterNPR hair.
+            vec2 xy = nmTex.ba * 2.0 - 1.0;
+            float z = sqrt(max(1e-8, 1.0 - dot(xy, xy)));
+            splitN = normalize((tNorm * xy.x + bNorm * xy.y) * uSpecBumpScale + geomN * z);
+          }
+          vec2 nm = (uLayout == 0 || (uLayout == 4 && !splitNormal)) ? vec2(nmTex.r * nmTex.a, nmTex.g) : nmTex.rg;
           nm = nm * 2.0 - 1.0;
           nm = mix(nm, vec2(0.0), step(abs(nm), vec2(0.012)));
           if (isGrass) nm = mix(nm, vec2(0.0, 1.0), uFolA.y);
@@ -1783,6 +2058,8 @@ uniform vec4 uWetB;
     vec3 albedo = vec3(1.0);
     vec3 emissive = vec3(0.0);
     float metal = uMetallic, rough = 0.5, ao = 1.0;
+    float specMask = uLayout == 4 ? uNprShadow.w : 1.0;
+    float materialShadow = 1.0;
     float alpha = uBlend >= 2 ? base.a * uBaseColor.a : 1.0;
 
     if (uLook == 4) {
@@ -1855,6 +2132,7 @@ uniform vec4 uWetB;
       }
       // HGRP Lit albedo: mix(saturate(base · _BaseColor · brighter), _BaseColor, tintCover).
       albedo = mix(clamp(base.rgb * uBaseColor.rgb * uBrighter, 0.0, 1.0), uBaseColor.rgb, uTintCover);
+      if (uLayout == 4 && uNprShadow.z == 3.0) albedo *= uIrisTint;
       if (hasDetail) {
         vec3 dOv = mix(clamp(albedo * uDetailOverlay.rgb * uDetailFade.z, 0.0, 1.0), uDetailOverlay.rgb, uDetailOverlay.a);
         albedo = mix(albedo, dOv, detailWeight * clamp(1.0 - uDetailParams.x, 0.0, 1.0) * (1.0 - detTex.b));
@@ -1863,17 +2141,17 @@ uniform vec4 uWetB;
 
       float roughTex = 0.5;
       if (uLayout == 4) {
-        // HGRP/CharacterNPR _MetallicGlossMap: R = Metallic * _Metallic, G = AO, A = Smoothness -> Roughness = 1 - A * _Smoothness
+        // CharacterNPR cloth/hair: packed masks replace the scalar fallbacks.
         if ((uHas & 2) != 0) {
           vec4 mg = texture(uMro, uvNorm);
-          metal = mg.r * uMetallic;
-          ao = mg.g;
-          roughTex = 1.0 - mg.a * uRoughness.y;
+          metal = mg.r;
+          specMask = mg.g;
+          materialShadow = mg.b;
+          roughTex = 1.0 - mg.a;
         } else {
           metal = uMetallic;
           roughTex = 1.0 - uRoughness.y;
         }
-        ao = mix(1.0, ao, uOcclusion);
         rough = clamp(roughTex, 0.045, 1.0);
       } else if (uLayout == 0) {
         if ((uHas & 2) != 0) {
@@ -2038,7 +2316,8 @@ uniform vec4 uWetB;
       ? max(transScale, 0.24) * max(0.5 - dot(n, l), 0.0) * (0.45 + 0.55 * sunVis) * sunMask
       : 0.0;
     float nv = max(dot(n, v), 1e-3);
-    float nh = max(dot(n, h), 0.0);
+    vec3 specN = splitNormal ? splitN : n;
+    float nh = max(dot(specN, h), 0.0);
     float a = rough * rough;
     float a2 = a * a;
     float d = nh * nh * (a2 - 1.0) + 1.0;
@@ -2060,9 +2339,10 @@ uniform vec4 uWetB;
     // Indoor / roof-occluded rooms lack local point/spot lights in InitChunkData
     // and bake near-zero sky irradiance; keep a hemisphere fill floor so rooms,
     // corridors, and shadowed chest/prop sides stay naturally lit.
-    vec3 ambientIrr = max(ambientIrradiance(vWorld, n), ambientProbe(n) * 0.32 + vec3(0.03));
+    vec3 keyDir;
+    vec3 ambientIrr = max(ambientIrradiance(vWorld, n, keyDir), ambientProbe(n) * 0.32 + vec3(0.03));
     vec2 ab = envBrdf(rough, nv);
-    vec3 rDir = normalize(mix(reflect(-v, n), n, rough * rough));
+    vec3 rDir = normalize(mix(reflect(-v, specN), specN, rough * rough));
     float nprSunVis = sunVis * sunMask;
     vec3 skyRefl = uLayout == 4
       ? mix(ambientProbe(rDir), min(skyColor(rDir), vec3(3.5)), (1.0 - rough * rough) * nprSunVis) * reflectionNormalisation(ambientIrr, n)
@@ -2076,7 +2356,7 @@ uniform vec4 uWetB;
       ? mix(max(ambientIrr, vec3(0.30, 0.31, 0.33)), ambientIrr, nprSunVis)
       : ambientIrr;
     vec3 ambient = aoDiff * effAmbientIrr * (1.0 - metal) * albedo
-        + skyRefl * (f0 * ab.x + ab.y) * specOcc * uIndirect.y;
+        + skyRefl * (f0 * ab.x + ab.y) * specOcc * uIndirect.y * specMask;
     if (uLayout == 4) {
       float rim = smoothstep(0.65, 1.0, 1.0 - nv) * max(dot(-v, l), 0.25) * nprSunVis;
       ambient += (f0 * 0.65 + vec3(0.35)) * rim * uSunIlluminance * 0.16 * ao;
@@ -2086,42 +2366,136 @@ uniform vec4 uWetB;
       ambient += subTint * ambientIrr * uLitSubsurface.w * 0.35;
       diffuse += subTint * max(0.35 - dot(n, l), 0.0) * 0.25;
     }
-    vec3 localDirect = evalLocalLights(vWorld, n, v, (1.0 - metal) * albedo, f0, rough, uFolA.x > 0.5, transScale);
+    vec3 localNormal = n;
     vec3 sunDirect;
+    vec3 bounceRamp = vec3(1.0);
+    vec3 characterGlint = vec3(0.0);
+    vec3 fillAlbedo = albedo;
+    float indNl = dot(diffN, keyDir);
     if (uLayout == 4) {
-      float rawNl = dot(diffN, l) * sunVis * sunMask;
+      vec3 camera = vec3(uView[0].z, uView[1].z, uView[2].z);
+      float rawNl = wrappedCharacterLight(diffN, l, camera);
+      bool faceSdf = (uHas & FACE_MAPS) == FACE_MAPS && uNpcAnim.x > 0.5 && uNpcAnim.x < 2.5;
+      vec3 faceMask = vec3(0.0);
+      if (faceSdf) {
+        faceMask = texture(uEmissive, uv).rgb;
+        rawNl = faceRamp(l, diffN, uv, faceMask.g, camera, localNormal);
+        indNl = rawNl;
+      } else if (uCrewLighting && uNprShadow.z == 1.0 && (uHas & SKIN_LUT) != 0) {
+        // Body skin samples the signed light dot directly, without cloth wrap.
+        rawNl = dot(diffN, l);
+      }
       float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
       vec3 satAlb = max(mix(vec3(luma), albedo, uNprShadow.y), vec3(0.0));
-      vec3 nprShadowAlb = satAlb * uNprShadow.x;
+      bool skinLut = (uHas & SKIN_LUT) != 0 && all(equal(textureSize(uControl, 0), ivec2(1024, 32)));
+      vec3 nprShadowAlb = skinLut ? skinShadow(albedo) : satAlb * uNprShadow.x;
       float pKind = uNprShadow.z;
       float ramp = (pKind > 0.5 && pKind < 1.5)
         ? smoothstep(-0.22, 0.35, rawNl)
         : (pKind > 2.5
           ? mix(0.75, 1.0, smoothstep(-0.15, 0.25, rawNl))
           : smoothstep(-0.06, 0.22, rawNl));
-      vec3 nprDiff = (1.0 - metal) * mix(nprShadowAlb, albedo, ramp) / 3.14159;
-      vec3 hairSheen = (pKind > 1.5 && pKind < 2.5)
-        ? albedo * pow(clamp(1.0 - abs(nh - 0.88) * 5.0, 0.0, 1.0), 3.0) * (0.22 * (0.35 + 0.65 * ramp)) * ao
-        : vec3(0.0);
+      // Presentation approximation of the authored CharacterNPR ramps.
+      // Keep sampling inside half a texel since scene textures use repeat.
+      float indoorBand = smoothstep(-0.35, 0.45, indNl);
+      vec3 litAlb = mix(nprShadowAlb, albedo, ramp * materialShadow);
+      bounceRamp = mix(vec3(uNprShadow.x), vec3(1.0), materialShadow);
+      if ((uHas & 2048) != 0) {
+        float edge = 0.5 / float(textureSize(uParallaxMap, 0).x);
+        vec4 rd = textureLod(uParallaxMap, vec2(clamp(0.5 + 0.5*rawNl, edge, 1.0-edge), 0.5), 0.0);
+        bool crewSkin = skinLut && pKind == 1.0 && (!faceSdf || uSkinRim.x >= 0.0);
+        bool crewCloth = uTextile && uClothIridescence >= 0.0 && (uHas & 4098) == 4098;
+        if (uCrewLighting && (crewSkin || crewCloth) && uNpcAnim.x > 0.5 && uNpcAnim.x < 1.5 && (uHas & 1) != 0) {
+          vec3 specColor = crewCloth ? mix(vec3(0.04 * specMask), albedo, metal)
+                                     : vec3(0.04 * uNprShadow.w * (faceSdf ? faceMask.g : 1.0));
+          vec3 shaded = crewLighting(n, v, camera, uv, faceMask, albedo, rd, nprShadowAlb,
+                                     nprSunVis, rough, faceSdf, crewCloth,
+                                     crewCloth ? materialShadow : base.a, metal, specColor);
+          // The viewer's punctual lights remain an approximation.
+          shaded += evalLocalLights(vWorld, localNormal, v, albedo * (0.96 * (1.0-metal)),
+                                    specColor, rough, false, 0.0);
+          shaded = applyFogWithShadow(shaded + emissive, uEye, vWorld, fogShadowVis(uEye, vWorld))
+                   + evalLocalFogScatter(uEye, vWorld);
+          outColor = encodeSceneOut(shaded, alpha);
+          return;
+        }
+        vec4 ri = textureLod(uParallaxMap, vec2(clamp(0.5 + 0.5*indNl, edge, 1.0-edge), 0.5), 0.0);
+        if (faceSdf || skinLut) indoorBand = min(base.a, ri.a);
+        float lightWeight = (faceSdf || skinLut) ? min(base.a, rd.a) : rd.a * materialShadow;
+        litAlb = mix(nprShadowAlb, albedo, lightWeight) * mix(vec3(1.0), rd.rgb, 0.38);
+        bounceRamp *= mix(vec3(1.0), ri.rgb, 0.26) * mix(0.92, 1.08, ri.a);
+      }
+      bool hasRamp = (uHas & 4096) != 0;
+      bool cloth = hasRamp && uClothIridescence >= 0.0;
+      bool hair = hasRamp && pKind == 2.0 && splitNormal && uStrandControls.z >= 0.0
+                && abs(vNpcTangent.w) > 0.5 && uNpcAnim.x > 0.5 && uNpcAnim.x < 2.5;
+      if (cloth) {
+        vec3 specColor = mix(vec3(0.04 * specMask), albedo, metal);
+        float rampU;
+        float ggx = characterGgx(n,v,l,camera,nprSunVis,rough,uClothIridescence,rampU);
+        characterGlint = ggx * specColor * specRampAt(vec2(rampU,(1.0-metal)*rough));
+      } else if (hair) {
+        characterGlint = hairHighlight(specN, v, l, tNorm, metal, specMask, 1.0-rough);
+      } else if (hasRamp) {
+        spec *= specRampAt(vec2(nv, 1.0-rough));
+      }
+      characterGlint *= materialShadow;
+      if (skinLut || faceSdf) {
+        fillAlbedo = mix(nprShadowAlb, albedo, indoorBand);
+        ambient += aoDiff * effAmbientIrr * (1.0 - metal) * (fillAlbedo - albedo) * (1.0 - nprSunVis);
+      }
+      if (pKind == 3.0 && (uHas & 1) != 0) {
+        // The authored highlight islands sit outside the centred iris disc.
+        vec2 delta = fract(uv) - 0.5;
+        vec3 eye = mix(vec3(1.0), uIrisHighlight, step(0.25, dot(delta, delta)))
+                 * mix(vec3(1.0), uIrisScatter, base.a);
+        litAlb *= eye;
+        fillAlbedo *= eye;
+        ambient *= eye;
+      }
+      vec3 nprDiff = (1.0 - metal) * litAlb / 3.14159;
       vec3 indoorKey = vec3(0.0);
       if (nprSunVis < 0.99) {
         // Soft overhead/front studio key fill for indoor & shadowed characters (prevents muddy dark faces/ears)
-        float indNl = dot(diffN, normalize(vec3(0.25, 0.82, 0.51)));
         float indRamp = (pKind > 0.5 && pKind < 1.5)
-          ? smoothstep(-0.35, 0.45, indNl)
+          ? indoorBand
           : (pKind > 2.5 ? 0.92 : smoothstep(-0.20, 0.40, indNl));
         vec3 indDiff = (1.0 - metal) * mix(nprShadowAlb, albedo, indRamp) / 3.14159;
         vec3 indLightCol = max(effAmbientIrr * 1.45, vec3(0.58, 0.60, 0.64));
-        indoorKey = indDiff * indLightCol * (1.0 - nprSunVis) * 0.85;
+        indoorKey = indDiff * bounceRamp * indLightCol * (1.0 - nprSunVis) * 0.85;
       }
-      sunDirect = (nprDiff * nprSunVis + spec * nl * uIndirect.z * uNprShadow.w + hairSheen * nprSunVis) * uSunIlluminance + indoorKey;
+      vec3 directSpec = (cloth || hair) ? characterGlint * nprSunVis : spec * nl * specMask * materialShadow;
+      sunDirect = (nprDiff * nprSunVis + directSpec * uIndirect.z) * uSunIlluminance + indoorKey;
+      ambient *= mix(uNprShadow.x, 1.0, materialShadow);
     } else {
       sunDirect = (diffuse * (nl + foliageTrans) + spec * nl * uIndirect.z) * uSunIlluminance;
     }
+    vec3 localDirect = evalLocalLights(vWorld, localNormal, v, (1.0 - metal) * albedo, f0, rough, uFolA.x > 0.5, transScale);
     vec3 color = sunDirect + localDirect + ambient + emissive;
+    if (uLayout == 4 && uNpcAnim.x > 0.5 && uNpcAnim.x < 2.5) {
+      // PRESENTATION ONLY. Keep the indoor character fill in display-relative
+      // units. The cabin exposure otherwise crushes facial and textile detail.
+      float part = uNprShadow.z;
+      float face = (part == 1.0 || part == 3.0) ? 1.0 : 0.0;
+      float soft = smoothstep(-0.55, 0.75, indNl);
+      float fill = mix(0.24, 0.63, soft) + 0.18 * face;
+      // Dijiang's pale workwear needs diffuse bounce on the shadow side.
+      // Retain the base map's dark panels, seam occlusion and metal fittings.
+      if (uTextile) {
+        float wrap = smoothstep(-0.68, 0.64, dot(n, keyDir));
+        float rim = pow(1.0 - max(0.0, dot(n, v)), 3.0);
+        fill = mix(fill, mix(0.40, 0.88, wrap) + 0.08 * rim, 1.0 - metal);
+      }
+      vec3 floorLight = (fillAlbedo * bounceRamp * fill * mix(0.62, 1.0, aoDiff) + characterGlint) / max(uPostExposure, 0.05);
+      color = mix(color, max(color, floorLight + emissive), 1.0 - clamp(nprSunVis, 0.0, 1.0));
+    }
     color = applyFogWithShadow(color, uEye, vWorld, fogShadowVis(uEye, vWorld)) + evalLocalFogScatter(uEye, vWorld);
     outColor = encodeSceneOut(color, alpha);
-    if (uBlend <= 1 && uMode == 0) {
+    // CharacterNPR shades the crew in its forward path. Keep their depth,
+    // but leave the viewer's deferred Lit mask clear: its scene-scale GTAO,
+    // contact shadow and SSR composite would relight the finished faces.
+    bool crewForward = uLayout == 4 && uNpcAnim.x > 0.5 && uNpcAnim.x < 2.5;
+    if (uBlend <= 1 && uMode == 0 && !crewForward) {
       float f0Max = max(f0.r, max(f0.g, f0.b));
       outGbuf = vec4(octEncode(n), rough, clamp(0.08 + f0Max * 0.92, 0.04, 1.0));
     }
@@ -2138,13 +2512,15 @@ uniform vec4 uWetB;
   layout(location=5) in vec4 aM2;
   layout(location=6) in vec4 aM3;
   layout(location=7) in vec4 aCustom;
+  layout(location=10) in vec4 aMeshColor;
   layout(location=8) in vec4 aSheet; // texture-sheet tile scale xy + offset zw (UVModule)
   uniform mat4 uView;
   uniform mat4 uProj;
   uniform vec3 uEye;
   uniform float uCamPull;
   uniform float uVfxSpin;
-  uniform vec4 uVfxConveyor; // x: enabled, y: timeSec, z: speed, w: yOffset
+  uniform vec3 uVfxConveyor; // enabled, timeSec, yOffset
+  ${VERTICAL_RAIL}
   uniform int uIsParticle;
   uniform int uSheet;
   out vec3 vWorld;
@@ -2160,17 +2536,13 @@ uniform vec4 uWetB;
     vec3 lPos = aPos;
     vec3 lNorm = aNormal;
     if (uVfxConveyor.x > 0.5 && uIsParticle == 0) {
-      // Exact lockstep SplineObjectsDesc vertical travel with matching m01 pod (up_q_01/02: y = -18.2 -> +51.8)
-      float yStart = -18.20;
-      float yEnd = 51.80;
-      float span = 70.0;
-      float u0 = (aM3.y - yStart) / (yEnd - yStart);
-      float u = fract(u0 + (uVfxConveyor.y * uVfxConveyor.z) / span);
-      m[3].y = mix(yStart, yEnd, u) + uVfxConveyor.w;
+      m[3].y = railHeight(uVfxConveyor.y) + uVfxConveyor.z;
     }
-    if (uVfxSpin != 0.0 && uIsParticle == 0) {
+    float spin = uVfxSpin;
+    if (uVfxConveyor.x == 0.0 && uIsParticle == 0) spin += aM0.w * uVfxConveyor.y;
+    if (spin != 0.0 && uIsParticle == 0) {
       // Spin Z-axis cylindrical rings around their true cylinder axis (local Z)
-      float cs = cos(uVfxSpin), sn = sin(uVfxSpin);
+      float cs = cos(spin), sn = sin(spin);
       lPos = vec3(lPos.x * cs - lPos.y * sn, lPos.x * sn + lPos.y * cs, lPos.z);
       lNorm = vec3(lNorm.x * cs - lNorm.y * sn, lNorm.x * sn + lNorm.y * cs, lNorm.z);
     }
@@ -2188,7 +2560,7 @@ uniform vec4 uWetB;
     vNormal = mat3(m) * lNorm;
     vUv = uSheet == 1 ? (aUv * aSheet.xy + aSheet.zw) : aUv;
     vQuadUv = aUv;
-    vInstColor = uIsParticle >= 1 ? vec4(aM0.w, aM1.w, aM2.w, aM3.w) : vec4(1.0);
+    vInstColor = aMeshColor * (uIsParticle >= 1 ? vec4(aM0.w, aM1.w, aM2.w, aM3.w) : vec4(1.0));
     vCustom = uIsParticle >= 1 ? aCustom : vec4(0.0);
     vec4 origV = uView * vec4(aM3.xyz, 1.0);
     vOriginDepth = vec4(aM3.xyz, max(-origV.z, 0.1));
@@ -2243,19 +2615,35 @@ uniform vec4 uWetB;
   uniform int uVfxHasNear;
   uniform vec2 uVfxBrighten; // threshold, intensity
   uniform vec4 uVfxBreathing; // minAlpha, speed, power, enabled
-  uniform ivec3 uVfxMode; // x: blendMode (0 over, 1 add, 2 opaque), y: unfogged, z: screenFlags
+  uniform bool uPlanetEffect;
+  uniform ivec4 uVfxMode; // x: blendMode, y: unfogged, z: screenFlags, w: dotted monitor
   ${COMMON}
   out vec4 outColor;
 
+  // Derive the footprint before distortion. A polar seam is one turn,
+  // not a jump across the texture's entire mip chain.
+  vec2 slotGradient(int slot, vec2 g) {
+    if (uSlotMeta[slot].y == 2) g.x -= round(g.x);
+    vec2 r = uSlotAnim[slot].zw;
+    return vec2(r.x * g.x - r.y * g.y, r.y * g.x + r.x * g.y) * uSlotSt[slot].xy;
+  }
+
+  // Keep derivatives out of the variable layer loop, including the
+  // auxiliary polar masks. Each column is one screen-space derivative.
+  mat2 uvGrad, polarGrad, screenGrad;
   vec4 sampleSlotTex(int slot, vec2 rawUv, bool clampUv) {
+    int src = uSlotMeta[slot].y;
+    mat2 g = src < 0 ? mat2(0.0) : src == 2 ? polarGrad : src == 3 ? screenGrad : uvGrad;
+    vec2 dx = slotGradient(slot, g[0]);
+    vec2 dy = slotGradient(slot, g[1]);
     vec2 uv = clampUv ? clamp(rawUv, vec2(0.002), vec2(0.998)) : rawUv;
-    if (slot == 0) return texture(uVfxTex0, uv);
-    if (slot == 1) return texture(uVfxTex1, uv);
-    if (slot == 2) return texture(uVfxTex2, uv);
-    if (slot == 3) return texture(uVfxTex3, uv);
-    if (slot == 4) return texture(uVfxTex4, uv);
-    if (slot == 5) return texture(uVfxTex5, uv);
-    return texture(uVfxTex6, uv);
+    if (slot == 0) return textureGrad(uVfxTex0, uv, dx, dy);
+    if (slot == 1) return textureGrad(uVfxTex1, uv, dx, dy);
+    if (slot == 2) return textureGrad(uVfxTex2, uv, dx, dy);
+    if (slot == 3) return textureGrad(uVfxTex3, uv, dx, dy);
+    if (slot == 4) return textureGrad(uVfxTex4, uv, dx, dy);
+    if (slot == 5) return textureGrad(uVfxTex5, uv, dx, dy);
+    return textureGrad(uVfxTex6, uv, dx, dy);
   }
 
   vec2 computeBaseUv(int src, vec2 polarUv, vec2 screenUv) {
@@ -2274,6 +2662,19 @@ uniform vec4 uWetB;
     return r * st.xy + st.zw;
   }
 
+  float disturbValue(float red) {
+    return red * (uVfxDisturbCfg.y + 1.0) - uVfxDisturbCfg.y;
+  }
+
+  // At grazing angles the inner ring's flow can cross several mask ridges
+  // in one pixel. Integrate the displaced coverage on a 3x3 subpixel
+  // grid. Filtering the flow alone still leaves broken lines in motion.
+  float sampleFlowMask(vec2 uv) {
+    float flow = sampleSlotTex(1, slotTransformUv(1, uv), (uSlotMeta[1].z & 2) != 0).r;
+    vec2 offset = uVfxDisturb.xy * disturbValue(flow) * (float(uSlotMeta[0].w) / 1024.0);
+    return sampleSlotTex(0, slotTransformUv(0, uv) + offset, (uSlotMeta[0].z & 2) != 0).r;
+  }
+
   float readLinearSceneDepth() {
     if (uSceneDepthCfg.x < 0.5) return 1e6;
     float hwZ = texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r;
@@ -2282,10 +2683,10 @@ uniform vec4 uWetB;
   }
 
   void main() {
+    if (uVfxMode.x == 3) { outColor = vec4(0.0); return; } // stencil geometry only
     vec2 centered = vUv - vec2(0.5);
     float ang = atan(centered.x, centered.y) * (1.0 / 6.28318530718);
-    if (ang < 0.0) ang += 1.0;
-    vec2 polarUv = vec2(ang, length(centered) * 2.0);
+    vec2 polarUv = vec2(ang + 0.5, length(centered) * 2.0);
 
     int sFlags = uVfxMode.z;
     vec2 q = floor(gl_FragCoord.xy);
@@ -2296,6 +2697,10 @@ uniform vec4 uWetB;
     }
     if ((sFlags & 2) != 0) screenUv.y = vWorld.y;
     if ((sFlags & 1) != 0) screenUv *= max(1.0, vOriginDepth.w);
+
+    uvGrad = mat2(dFdx(vUv), dFdy(vUv));
+    polarGrad = mat2(dFdx(polarUv), dFdy(polarUv));
+    screenGrad = mat2(dFdx(screenUv), dFdy(screenUv));
 
     vec4 tint = uVfxTint * (uVfxFlags.x != 0 ? vInstColor : vec4(1.0));
     if (uVfxBreathing.w > 0.5) {
@@ -2309,8 +2714,12 @@ uniform vec4 uWetB;
     vec4 blendSample = vec4(0.0);
     float dissolved = 0.0;
 
+    ivec4 m0 = uSlotMeta[0], m1 = uSlotMeta[1];
+    bool filterFlowMask = uPlanetEffect && uSlotCount == 2 && m0.y == 0 && m1.y == 0
+      && (m0.z & 1) != 0 && m0.w != 0 && m1.x == 0 && (m1.z & 1) == 0
+      && uVfxDisturbCfg.x > 0.5 && uVfxDisturbCfg.z < 0.5;
     for (int s = 1; s < 7; s++) {
-      if (s >= uSlotCount) break;
+      if (filterFlowMask || s >= uSlotCount) break;
       ivec4 meta = uSlotMeta[s];
       int role = meta.x;
       if (role >= 7) continue;
@@ -2325,7 +2734,7 @@ uniform vec4 uWetB;
       vec2 suv = slotTransformUv(s, buv) + distOffset * dShare;
       vec4 t = sampleSlotTex(s, suv, (meta.z & 2) != 0);
       if ((meta.z & 1) != 0) t = vec4(1.0, 1.0, 1.0, t.r);
-      float centred = t.r * (uVfxDisturbCfg.y + 1.0) - uVfxDisturbCfg.y;
+      float centred = disturbValue(t.r);
       if (role == 0) {
         if (uVfxDisturbCfg.x > 0.5) {
           vec2 shift = uVfxDisturbCfg.z > 0.5
@@ -2347,11 +2756,32 @@ uniform vec4 uWetB;
       }
     }
 
-    ivec4 m0 = uSlotMeta[0];
-    vec2 mBase = computeBaseUv(m0.y, polarUv, screenUv);
-    vec2 mUv = slotTransformUv(0, mBase) + distOffset * (float(m0.w) / 1024.0);
-    vec4 mainTex = sampleSlotTex(0, mUv, (m0.z & 2) != 0);
-    if ((m0.z & 1) != 0) mainTex = vec4(1.0, 1.0, 1.0, mainTex.r);
+    // The ship monitor mask has a nine-texel dot pitch. Fade to its
+    // mean coverage as a period approaches two pixels. Read derivatives
+    // outside the variable layer loop and keep the lettering sharp.
+    if (uVfxMode.w != 0) {
+      vec2 size = vec2(textureSize(uVfxTex1, 0));
+      vec2 footprint = (abs(uvGrad[0]) + abs(uvGrad[1])) * abs(uSlotSt[1].xy) * size;
+      float unresolved = smoothstep(2.25, 4.5, max(footprint.x, footprint.y));
+      int lastMip = int(floor(log2(max(size.x, size.y))));
+      maskSample.a = mix(maskSample.a, texelFetch(uVfxTex1, ivec2(0), lastMip).r, unresolved);
+    }
+
+    vec4 mainTex;
+    if (filterFlowMask) {
+      float coverage = 0.0;
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+          coverage += sampleFlowMask(vUv + uvGrad * vec2(x, y) / 3.0);
+        }
+      }
+      mainTex = vec4(1.0, 1.0, 1.0, coverage / 9.0);
+    } else {
+      vec2 mBase = computeBaseUv(m0.y, polarUv, screenUv);
+      vec2 mUv = slotTransformUv(0, mBase) + distOffset * (float(m0.w) / 1024.0);
+      mainTex = sampleSlotTex(0, mUv, (m0.z & 2) != 0);
+      if ((m0.z & 1) != 0) mainTex = vec4(1.0, 1.0, 1.0, mainTex.r);
+    }
     if (uVfxFlags.z != 0) maskSample = vec4(1.0, 1.0, 1.0, maskSample.a);
 
     vec4 c = tint * mainTex * maskSample;
@@ -2362,11 +2792,11 @@ uniform vec4 uWetB;
     float bMin = min(min(bTint.r, bTint.g), bTint.b);
     float bSat = bMax > 1e-4 ? (bMax - bMin) / bMax : 0.0;
     float bCap = mix(120.0, 12.0, smoothstep(0.15, 0.45, bSat));
-    if (bMax > bCap) bTint.rgb *= (bCap / bMax);
+    if (!uPlanetEffect && bMax > bCap) bTint.rgb *= (bCap / bMax);
     vec3 color = c.rgb + blendSample.rgb * clamp((c.a + blendSample.a) * bTint.a, 0.0, 1.0) * bTint.rgb;
     // PRESENTATION ONLY: Masked VFX shells without a bound blend/main texture (e.g. skypyramid purple aura shells)
     // still carry their authored HDR purple/violet _BlendTint; blend it cleanly by mask & alpha.
-    if (blendSample.a < 0.001 && bTint.a > 0.01 && uVfxFlags.y != 0 && (uSlotMeta[0].z & 4) == 0) {
+    if (!uPlanetEffect && blendSample.a < 0.001 && bTint.a > 0.01 && uVfxFlags.y != 0 && (uSlotMeta[0].z & 4) == 0) {
       color += bTint.rgb * (maskSample.a * clamp(c.a, 0.0, 1.0) * 0.72);
     }
     float alpha = c.a;
@@ -2389,7 +2819,10 @@ uniform vec4 uWetB;
       alpha = clamp(alpha, 0.0, 1.0) * mix(1.0, fr, uVfxFresnel.w);
     }
 
-    if (uVfxBrighten.y != 0.0) {
+    if (uPlanetEffect || uVfxMode.w != 0) {
+      // Preserve per-channel VFXBase gain through low-coverage masks.
+      color += max(color - vec3(uVfxBrighten.x), vec3(0.0)) * uVfxBrighten.y;
+    } else if (uVfxBrighten.y != 0.0) {
       float cPeak = max(max(color.r, color.g), color.b);
       if (cPeak > uVfxBrighten.x) {
         float excess = cPeak - uVfxBrighten.x;
@@ -2399,7 +2832,10 @@ uniform vec4 uWetB;
     }
 
     float expCancel = uHdrPass == 1 ? mix(1.0, 1.0 / max(uPostExposure, 1e-3), uVfxSoft.z) : 1.0;
-    color = clamp(color * expCancel, vec3(0.0), vec3(512.0));
+    // The planet's low-coverage blend layer exceeds 1000 in linear light.
+    // Cap the contribution after coverage, preserving its RGB ratios.
+    color = max(color * expCancel, vec3(0.0));
+    if (!uPlanetEffect) color = min(color, vec3(512.0));
 
     float softFade = 1.0;
     float effSoftDist = (uIsParticle == 1 && uVfxMode.x != 2) ? max(uVfxSoft.x, 0.35) : uVfxSoft.x;
@@ -2409,7 +2845,7 @@ uniform vec4 uWetB;
       if (uIsParticle == 0 && uVfxMode.x == 1) softFade = mix(0.45, 1.0, softFade);
     }
     float quadEdgeFade = 1.0;
-    if (uIsParticle == 1 && uVfxMode.x != 2) {
+    if (!uPlanetEffect && uIsParticle == 1 && uVfxMode.x != 2) {
       float edgeDist = min(min(vQuadUv.x, 1.0 - vQuadUv.x), min(vQuadUv.y, 1.0 - vQuadUv.y));
       float radDist = length(vQuadUv - vec2(0.5)) * 2.0;
       quadEdgeFade = smoothstep(0.0, 0.14, edgeDist) * (1.0 - smoothstep(0.82, 1.04, radDist));
@@ -2417,11 +2853,17 @@ uniform vec4 uWetB;
     float nearFade = 1.0;
     if (uVfxHasNear != 0) {
       // noclip fadeRange(start, end) = saturate((depth - start) / (end - start)): in over [start, end], out over [start2, end2]
-      nearFade = clamp((vDepth - uVfxNear.x) / (uVfxNear.y - uVfxNear.x), 0.0, 1.0)
-               * clamp((vDepth - uVfxNear.z) / (uVfxNear.w - uVfxNear.z), 0.0, 1.0);
+      vec2 span = uVfxNear.yw - uVfxNear.xz;
+      vec2 fade = (vDepth - uVfxNear.xz) / mix(span, vec2(0.0001, -0.0001), equal(span, vec2(0.0)));
+      nearFade = clamp(fade.x, 0.0, 1.0) * clamp(fade.y, 0.0, 1.0);
     }
     alpha = pow(clamp(clamp(alpha, 0.0, 1.0) * softFade * nearFade * quadEdgeFade, 0.0, 1.0), max(uVfxSoft.w, 0.05));
-    if (alpha <= (uVfxMode.x == 0 ? 0.012 : 1e-4)) discard;
+    // Premultiplied wisps and dim HDR halos retain smooth, low-alpha tails.
+    if (alpha <= (uPlanetEffect ? 0.0 : 1e-4)) discard;
+    if (uPlanetEffect) {
+      float peak = max(max(color.r, color.g), color.b) * alpha;
+      color *= 512.0 / max(512.0, peak);
+    }
 
     if (uVfxMode.x == 2) {
       vec3 opRgb = uVfxMode.y != 0 ? (color * alpha) : applyFog(color * alpha, uEye, vWorld);
@@ -2432,7 +2874,7 @@ uniform vec4 uWetB;
       // Additive premultiplied light (a = 0) with hue-preserving soft-knee so stacked aurora shells keep purple/cyan hue
       vec3 addRgb = color * alpha;
       float aPeak = max(max(addRgb.r, addRgb.g), addRgb.b);
-      if (aPeak > 2.2) addRgb *= (2.2 + log(1.0 + (aPeak - 2.2))) / aPeak;
+      if (!uPlanetEffect && aPeak > 2.2) addRgb *= (2.2 + log(1.0 + (aPeak - 2.2))) / aPeak;
       if (uHdrPass == 1) outColor = vec4(addRgb, 0.0);
       else outColor = vec4(toSrgb(acesModified(addRgb * uPostExposure)), 0.0);
       return;
@@ -2458,6 +2900,7 @@ uniform vec4 uWetB;
   precision highp float;
   in vec2 vNdc;
   uniform mat4 uInvViewProj;
+  uniform float uRayPixelAngle;
   uniform float uSkyDist;
   uniform ivec4 uSkyFlags; // hasNebula, hasCloud, planetCount, hasSunDisc
   uniform ivec2 uSkyStarFlags; // hasStars, hasRayPlanet
@@ -2515,6 +2958,7 @@ uniform vec4 uWetB;
   uniform vec3 uRayAmbient;
   uniform vec4 uRaySurface; // cloudAlpha, cloudBrightness, roughness, useRoughMap
   uniform vec3 uRaySunIllum;
+  uniform vec2 uPlanetBrightness; // disc gain, preview highlight compression
   out vec4 outColor;
   ${COMMON}
 
@@ -2656,7 +3100,8 @@ uniform vec4 uWetB;
   float sampleRayCloud(float u, float v) {
     float su = step(0.5, u), sv = step(0.5, v);
     vec4 mask = vec4((1.0 - su) * sv, su * sv, (1.0 - su) * (1.0 - sv), su * (1.0 - sv));
-    return dot(mask, textureLod(uRayClouds, fract(vec2(u, v) * 2.0), 0.0));
+    ivec2 texel = ivec2(fract(vec2(u, v) * 2.0) * vec2(textureSize(uRayClouds, 0)));
+    return dot(mask, texelFetch(uRayClouds, texel, 0));
   }
   vec2 rayPlanetUv(vec3 n) {
     vec3 t = vec3(dot(n, uRayTilt0), dot(n, uRayTilt1), dot(n, uRayTilt2));
@@ -2674,8 +3119,12 @@ uniform vec4 uWetB;
     vec3 n = normalize(point);
     vec2 uv = rayPlanetUv(n);
     vec2 baseUv = vec2(uv.x + uRayUv.y, uv.y) * uRayUv.zw;
-    vec4 base = textureLod(uRayBase, baseUv, 0.0);
-    vec4 rsm = textureLod(uRayRsm, baseUv, 0.0);
+    // Project one pixel onto the sphere. The footprint grows at grazing
+    // angles under the aurora. The cloud atlas still uses point sampling.
+    float footprint = uRayPixelAngle * length(point - o)
+      / (radius * max(dot(-uDir, n), 0.1) * 6.28318530718);
+    vec4 base = textureLod(uRayBase, baseUv, log2(max(1.0, float(textureSize(uRayBase, 0).x) * footprint)));
+    vec4 rsm = textureLod(uRayRsm, baseUv, log2(max(1.0, float(textureSize(uRayRsm, 0).x) * footprint)));
     vec3 surface = vec3(0.0);
     float rimMask = 1.0;
     if (hit) {
@@ -2820,7 +3269,11 @@ uniform vec4 uWetB;
     float skyVis = 1.0 - over;
     if (uSkyStarFlags.y != 0) {
       vec4 rp = evalRayPlanet(uDir);
-      cel = cel * (1.0 - rp.a) + rp.rgb;
+      // Preview only. Apply the same luminance shoulder to the disc and
+      // scattering on both sides of its silhouette, before HDR polar layers.
+      float luminance = dot(max(rp.rgb, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
+      vec3 disc = rp.rgb / (1.0 + uPlanetBrightness.y * max(0.0, luminance - 0.18));
+      cel = cel * (1.0 - rp.a) + disc * uPlanetBrightness.x;
       skyVis *= 1.0 - rp.a;
     }
     if (uSkyFlags.w != 0) {
@@ -3868,7 +4321,7 @@ uniform vec4 uWetB;
     const makeDepthTex = (tw, th) => {
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, tw, th);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH24_STENCIL8, tw, th);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -3898,7 +4351,7 @@ uniform vec4 uWetB;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, gbufTex, 0);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -3917,7 +4370,7 @@ uniform vec4 uWetB;
     const opaqueDepthTex = makeDepthTex(w, h);
     const opaqueDepthFbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, opaqueDepthFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, opaqueDepthTex, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, opaqueDepthTex, 0);
     gl.drawBuffers([gl.NONE]);
     gl.readBuffer(gl.NONE);
 
@@ -4248,7 +4701,7 @@ uniform vec4 uWetB;
   }
 
   function createGl(canvas) {
-    const gl = canvas.getContext("webgl2", { antialias: true });
+    const gl = canvas.getContext("webgl2", { antialias: true, stencil: true });
     if (!gl) return null;
     countDrawCalls(gl);
     const floatColor = gl.getExtension("EXT_color_buffer_float");
@@ -4274,10 +4727,14 @@ uniform vec4 uWetB;
       "uFolA", "uFolAo", "uFolSun", "uFolMask", "uFolBlendA", "uFolBlendB",
       "uEroMetalColor", "uEroScales", "uEroNoiseTint", "uEroNoiseAlphaTint", "uEroNoise", "uEroFlowTop", "uEroFlowBottom", "uEroFlow", "uEroFlow2",
       "uBrighter", "uTintCover", "uMetallic", "uRoughness", "uOcclusion", "uNormalScale",
-      "uAvatar", "uAvatarBase", "uAvatarTint", "uAvatarAdd", "uNprShadow",
+      "uAvatar", "uAvatarBase", "uAvatarTint", "uAvatarAdd", "uNprShadow", "uTextile", "uSpecBumpScale",
+      "uNpcRenderer", "uIrisTint", "uIrisHighlight", "uIrisScatter",
+      "uStrands", "uStrandControls", "uStrandColor", "uClothIridescence",
+      "uSkinRim", "uFaceParams", "uCrewLighting",
       "uClip", "uClipChannel", "uMist", "uMistFade", "uMistCard", "uMistWind", "uMistLight", "uMistIndirect", "uWaterA", "uWaterB", "uWaterC", "uWaterD", "uWaterE", "uWaterF", "uWaterG", "uWaterH", "uCloudLo", "uCloudHi", "uMistFresnel", "uMistNoiseST", "uMode", "uTierColor", "uSunIlluminance", "uSkyL0", "uSkyL1", "uSh", "uIndirect", "uWetA", "uWetB",
       "uShadowCfg", "uCloudShA", "uCloudShB", "uCloudShProj", "uSceneDepthCfg",
-      "uBeamColor", "uBeamCone", "uBeamDir", "uBeamFalloff", "uBeamAlpha", "uBeamGlare", "uBeamFade", "uBeamClip", "uBeamPlane", "uBeamTilt", "uNpcAnim",
+      "uBeamColor", "uBeamCone", "uBeamDir", "uBeamFalloff", "uBeamAlpha", "uBeamGlare", "uBeamFade", "uBeamClip", "uBeamPlane", "uBeamTilt", "uNpcAnim", "uArms", "uNpcBody", "uArmIdle",
+      "uPartA", "uPartB",
       "uLightCount", "uLightPos", "uLightCol", "uLightDir", "uLightPrm", "uLightExt", "uLightBox0", "uLightBox1", "uLightBox2",
       "uIvA", "uIvB", "uIvMin", "uIvDims", "uIvDef", "uIvF1A", "uIvF1B", "uIvF1Min", "uIvF1Dims", "uIvF0A", "uIvF0B", "uIvF0Min", "uIvF0Dims",
       "uShadowMap", "uShadowMat0", "uShadowMat1", "uShadowInfo", "uShadowPass",
@@ -4298,14 +4755,14 @@ uniform vec4 uWetB;
     const starNames = [];
     for (let si = 0; si < 7; si += 1) starNames.push(`uSkyStars[${si}]`);
     const sky = link(gl, SKY_VS, SKY_FS, [
-      ...env, "uInvViewProj", "uSkyDist", "uSkyFlags", "uSkyStarFlags",
+      ...env, "uInvViewProj", "uRayPixelAngle", "uSkyDist", "uSkyFlags", "uSkyStarFlags",
       "uSkyNebulaTex", "uSkyCloudTex", "uSkyPl0Main", "uSkyPl0Emis", "uSkyPl1Main", "uSkyPl1Emis",
       "uSkyPl0Ring", "uSkyPl1Ring", "uSkyStarTex", "uRayBase", "uRayRsm", "uRayClouds", "uRayLut",
       "uSkyNebula", "uSkyNebulaMask", "uSkyCloudTint", "uSkyCloudParams", "uSkyCloudOpacity",
       "uSkySunDiscDir", "uSkySunDiscCol", ...starNames, ...plNames,
       "uRayOrigin", "uRayRadii", "uRayHeights", "uRayRayleigh", "uRayMie", "uRayLight", "uRayLightCol",
       "uRayTilt0", "uRayTilt1", "uRayTilt2", "uRayUv", "uRayTint", "uRaySeaShallow", "uRaySeaDeep",
-      "uRayFresnel", "uRayIndirect", "uRayCloudShadow", "uRayAmbient", "uRaySurface", "uRaySunIllum",
+      "uRayFresnel", "uRayIndirect", "uRayCloudShadow", "uRayAmbient", "uRaySurface", "uRaySunIllum", "uPlanetBrightness",
     ]);
     gl.useProgram(sky.program);
     gl.uniform1i(sky.u.uSkyNebulaTex, 0);
@@ -4344,7 +4801,7 @@ uniform vec4 uWetB;
       "uVfxTint", "uVfxBlendTint", "uVfxFlags", "uVfxDisturb", "uVfxDisturbCfg",
       "uVfxWeight", "uVfxDissolve", "uVfxDissolveCol",
       "uVfxFresnel", "uVfxFresnelCol", "uVfxFresnelFacing",
-      "uVfxSoft", "uVfxNear", "uVfxHasNear", "uVfxBrighten", "uVfxBreathing", "uVfxMode",
+      "uVfxSoft", "uVfxNear", "uVfxHasNear", "uVfxBrighten", "uVfxBreathing", "uVfxMode", "uPlanetEffect",
     ]);
     gl.useProgram(vfx.program);
     VFX_TEXTURE_UNITS.forEach((unit, ti) => gl.uniform1i(vfx.u[`uVfxTex${ti}`], unit));
@@ -4368,6 +4825,7 @@ uniform vec4 uWetB;
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, white);
     gl.activeTexture(gl.TEXTURE0);
+    gl.vertexAttrib4f(10, 1, 1, 1, 1); // white for quads and OBJs without #@color
     const skyVao = gl.createVertexArray();
     const shadow = createShadowTarget(gl);
     return { gl, program: main.program, u: main.u, sky, vfx, post, floatColor, floatLinear, hdr: null, skyVao, white, dummyArr, shadow };
@@ -4379,8 +4837,9 @@ uniform vec4 uWetB;
   // reversed, so faces stay counter-clockwise in the mirrored frame.
   // Newer exports append `#@uv1 u v` (and other `#@<stream>`) records in
   // vertex order; standard readers ignore them as comments.
-  function parseObj(text) {
-    const pos = [], nor = [], uv = [], uv1 = [];
+  function parseObj(text, armGroups = null) {
+    const arms = [], tangents = [];
+    const pos = [], nor = [], uv = [], uv1 = [], colors = [];
     let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
     const groups = [];
     let current = null;
@@ -4442,9 +4901,25 @@ uniform vec4 uWetB;
           current = { submesh: match ? Number(match[1]) : groups.length, faces: [] };
           groups.push(current);
         } else if (c0 === 35 && c1 === 64) { // #@
-          if (text.startsWith("#@uv1 ", lineStart)) {
+          if (armGroups && text.startsWith("#@tangent ", lineStart)) {
+            readFloats(lineStart + 10, effEnd, 4);
+            tangents.push(nums[0], nums[1], nums[2], nums[3]);
+          } else if (armGroups && text.startsWith("#@skin ", lineStart)) {
+            readFloats(lineStart + 7, effEnd, 8);
+            const offset = arms.length;
+            arms.push(0, 0, 0, 0, 0, 0, 0, 0);
+            for (let k = 0; k < 4; k++) {
+              const group = armGroups[nums[k]];
+              if (!(group > 0 && group <= 44 && nums[k + 4] > 0)) continue;
+              arms[offset + k] = group;
+              arms[offset + k + 4] = Math.round(255 * Math.min(1, nums[k + 4]));
+            }
+          } else if (text.startsWith("#@uv1 ", lineStart)) {
             readFloats(lineStart + 6, effEnd, 2);
             uv1.push(nums[0], nums[1]);
+          } else if (text.startsWith("#@color ", lineStart)) {
+            readFloats(lineStart + 8, effEnd, 4);
+            for (let k = 0; k < 4; k++) colors.push(Math.round(Math.max(0, Math.min(1, nums[k])) * 255));
           }
         }
       }
@@ -4455,6 +4930,10 @@ uniform vec4 uWetB;
     // renderer's submesh index for AnimeStudio OBJ output.
     const remap = new Map();
     const outPos = [], outNor = [], outUv = [], outUv1 = [];
+    // The optional stream follows position indices even across UV seams.
+    const outArms = arms.length && arms.length === (pos.length / 3) * 8 ? [] : null;
+    const outT = outArms && tangents.length === (pos.length / 3) * 4 && tangents.every(Number.isFinite) ? [] : null;
+    const outColors = colors.length && colors.length === (pos.length / 3) * 4 ? [] : null;
     const hasUv1 = uv1.length > 0 && uv1.length === (pos.length / 3) * 2;
     const submeshes = [];
     const indices = [];
@@ -4486,6 +4965,18 @@ uniform vec4 uWetB;
           if (ti >= 0) outUv.push(uv[ti], uv[ti + 1]);
           else outUv.push(0, 0);
           if (hasUv1) outUv1.push(uv1[(vi / 3) * 2], uv1[(vi / 3) * 2 + 1]);
+          if (outT) {
+            const ti = (vi / 3) * 4;
+            outT.push(tangents[ti], tangents[ti+1], tangents[ti+2], tangents[ti+3]);
+          }
+          if (outArms) {
+            const ai = (vi / 3) * 8;
+            for (let k = 0; k < 8; ++k) outArms.push(arms[ai + k]);
+          }
+          if (outColors) {
+            const ci = (vi / 3) * 4;
+            outColors.push(colors[ci], colors[ci + 1], colors[ci + 2], colors[ci + 3]);
+          }
           remap.set(token, index);
         }
         indices.push(index);
@@ -4498,6 +4989,9 @@ uniform vec4 uWetB;
       normals: new Float32Array(outNor),
       uvs: new Float32Array(outUv),
       uv1s: hasUv1 ? new Float32Array(outUv1) : null,
+      armWeights: outArms ? new Uint8Array(outArms) : null,
+      tangents: outT ? new Float32Array(outT) : null,
+      colors: outColors,
       indices: outPos.length / 3 > 65535 ? new Uint32Array(indices) : new Uint16Array(indices),
       submeshes,
       uvTiled,
@@ -4505,14 +4999,16 @@ uniform vec4 uWetB;
   }
 
   // One interleaved vertex array (position 3, normal 3, uv 2 = 32 bytes per
-  // vertex; plus uv1 2 = 40 bytes when the OBJ carries `#@uv1`), built where
+  // vertex, optional UV1 and normalized RGBA8 streams), built where
   // the OBJ is parsed (normally a worker) so the main thread uploads one
   // vertex buffer per mesh instead of several.
   function interleaveMesh(parsed) {
     const n = parsed.positions.length / 3;
     const hasUv1 = Boolean(parsed.uv1s);
-    const stride = hasUv1 ? 10 : 8;
+    const hasColor = Boolean(parsed.colors);
+    const stride = (hasUv1 ? 10 : 8) + (hasColor ? 1 : 0);
     const vertices = new Float32Array(n * stride);
+    const bytes = hasColor ? new Uint8Array(vertices.buffer) : null;
     const pos = parsed.positions, nor = parsed.normals, uv = parsed.uvs, uv1 = parsed.uv1s;
     for (let i = 0; i < n; i += 1) {
       const o = i * stride;
@@ -4520,8 +5016,12 @@ uniform vec4 uWetB;
       vertices[o + 3] = nor[i * 3]; vertices[o + 4] = nor[i * 3 + 1]; vertices[o + 5] = nor[i * 3 + 2];
       vertices[o + 6] = uv[i * 2]; vertices[o + 7] = uv[i * 2 + 1];
       if (hasUv1) { vertices[o + 8] = uv1[i * 2]; vertices[o + 9] = uv1[i * 2 + 1]; }
+      if (bytes) {
+        const offset = (o + stride - 1) * 4;
+        for (let k = 0; k < 4; k++) bytes[offset + k] = parsed.colors[i * 4 + k];
+      }
     }
-    return { vertices, indices: parsed.indices, submeshes: parsed.submeshes, uvTiled: parsed.uvTiled || 0, hasUv1 };
+    return { vertices, armWeights: parsed.armWeights, tangents: parsed.tangents, indices: parsed.indices, submeshes: parsed.submeshes, uvTiled: parsed.uvTiled || 0, hasUv1, hasColor };
   }
 
   // GPU uploads (mesh buffers, textures) wait in S.uploads and are applied
@@ -4584,8 +5084,11 @@ self.onmessage = async (event) => {
       self.postMessage({ id, status: 200, data });
       return;
     }
-    const parsed = interleaveMesh(parseObj(await response.text()));
-    self.postMessage({ id, status: 200, parsed }, [parsed.vertices.buffer, parsed.indices.buffer]);
+    const parsed = interleaveMesh(parseObj(await response.text(), event.data.armGroups));
+    const transfer = [parsed.vertices.buffer, parsed.indices.buffer];
+    if (parsed.armWeights) transfer.push(parsed.armWeights.buffer);
+    if (parsed.tangents) transfer.push(parsed.tangents.buffer);
+    self.postMessage({ id, status: 200, parsed }, transfer);
   } catch (error) {
     self.postMessage({ id, status: 0, error: String(error) });
   } finally {
@@ -4672,7 +5175,7 @@ self.onmessage = async (event) => {
     return { status: 200, data };
   }
 
-  async function loadObj(rel) {
+  async function loadObj(rel, armGroups) {
     const href = String(rel).startsWith("data/") ? `${rel}?v=${SCENE_DATA_VER}` : exportHref(rel);
     const pool = parseWorkers();
     if (pool) {
@@ -4680,7 +5183,7 @@ self.onmessage = async (event) => {
       const worker = pickParseWorker(pool);
       const reply = await new Promise((resolve) => {
         pool.pending.set(id, resolve);
-        worker.postMessage({ id, kind: "obj", url: new URL(href, window.location.href).href });
+        worker.postMessage({ id, kind: "obj", armGroups, url: new URL(href, window.location.href).href });
       });
       if (reply.parsed) return { status: 200, parsed: reply.parsed };
       if (reply.status) return { status: reply.status };
@@ -4690,7 +5193,7 @@ self.onmessage = async (event) => {
     if (!response.ok) return { status: response.status };
     const text = await response.text();
     const t0 = performance.now();
-    const parsed = interleaveMesh(parseObj(text));
+    const parsed = interleaveMesh(parseObj(text, armGroups));
     S.perf.parseMainMs = (S.perf.parseMainMs || 0) + performance.now() - t0;
     return { status: 200, parsed };
   }
@@ -4764,7 +5267,7 @@ self.onmessage = async (event) => {
     const generation = S.generation;
     enqueueJob(entry, async () => {
       entry.started = true;
-      const { status, parsed } = await loadObj(info.rel);
+      const { status, parsed } = await loadObj(info.rel, info.armGroups);
       if (!parsed) { entry.state = "missing"; throw new Error(`HTTP ${status}`); }
       if (generation !== S.generation || !S.gl) return;
       scheduleUpload(() => {
@@ -4776,7 +5279,11 @@ self.onmessage = async (event) => {
       const vbo = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
       gl.bufferData(gl.ARRAY_BUFFER, parsed.vertices, gl.STATIC_DRAW);
-      const vStride = parsed.hasUv1 ? 40 : 32;
+      const vStride = (parsed.hasUv1 ? 40 : 32) + (parsed.hasColor ? 4 : 0);
+      if (parsed.hasColor) {
+        gl.enableVertexAttribArray(10);
+        gl.vertexAttribPointer(10, 4, gl.UNSIGNED_BYTE, true, vStride, vStride - 4);
+      }
       for (const [loc, size, offset] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]]) {
         gl.enableVertexAttribArray(loc);
         gl.vertexAttribPointer(loc, size, gl.FLOAT, false, vStride, offset);
@@ -4786,6 +5293,33 @@ self.onmessage = async (event) => {
         gl.vertexAttribPointer(8, 2, gl.FLOAT, false, vStride, 32);
       }
       buffers.push(vbo);
+      if (parsed.armWeights) {
+        const weights = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, weights);
+        gl.bufferData(gl.ARRAY_BUFFER, parsed.armWeights, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(11);
+        gl.vertexAttribPointer(11, 4, gl.UNSIGNED_BYTE, false, 8, 0);
+        gl.enableVertexAttribArray(12);
+        gl.vertexAttribPointer(12, 4, gl.UNSIGNED_BYTE, true, 8, 4);
+        buffers.push(weights);
+      }
+      if (parsed.tangents) {
+        const tangents = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, tangents);
+        gl.bufferData(gl.ARRAY_BUFFER, parsed.tangents, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(13);
+        gl.vertexAttribPointer(13, 4, gl.FLOAT, false, 0, 0);
+        buffers.push(tangents);
+      }
+      if (info.motion && info.rigidParts?.length === parsed.vertices.byteLength / vStride) {
+        const parts = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, parts);
+        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(info.rigidParts), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(9);
+        gl.vertexAttribPointer(9, 1, gl.UNSIGNED_BYTE, false, 0, 0);
+        buffers.push(parts);
+        entry.motion = info.motion;
+      }
       const ibo = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, parsed.indices, gl.STATIC_DRAW);
@@ -4891,10 +5425,52 @@ self.onmessage = async (event) => {
     return `${DATA_ROOT}/${encodeURIComponent(S.levelId)}/chunks/${encodeURIComponent(key)}.json?v=${SCENE_DATA_VER}`;
   }
 
+  function cameraBillboardMatrix(inst, basis) {
+    // Mode 0 uses the camera's world rotation times a local Euler offset.
+    // Mirroring X for OBJ coordinates negates the first column only.
+    const m = inst.m, out = new Float32Array(m);
+    const r = inst.billboardRotation;
+    for (let col = 0; col < 3; col++) {
+      const j = col * 4, k = col * 3;
+      let scale = Math.hypot(m[j], m[j + 1], m[j + 2]);
+      if (col === 0 && !inst.mirrored) scale *= -1;
+      for (let axis = 0; axis < 3; axis++) {
+        out[j + axis] = scale * (basis.right[axis] * r[k] + basis.up[axis] * r[k + 1] + basis.fwd[axis] * r[k + 2]);
+      }
+    }
+    return out;
+  }
+
   function prepareInstance(inst) {
     if (!(inst.m instanceof Float32Array)) inst.m = new Float32Array(inst.m);
     inst.dc = Number.isInteger(inst.dc) && inst.dc >= 0 ? inst.dc : -1;
     inst.mirrored = det3(inst.m) < 0;
+    if (inst.cameraBillboard) {
+      inst.billboardRotation = new Float32Array(9);
+      eulerRadToMat3(...inst.cameraBillboard.map((angle) => angle * Math.PI / 180), inst.billboardRotation);
+    }
+    inst.meetingModel = S.level.meetingModels?.includes(inst.n);
+    // The fixed narrow/wide door slabs are separate from the deep frame meshes.
+    inst.shipLeaf = S.levelId === SHIP_LEVEL && /^P_mod_map01_zmddoor[+]1_002_m0[34](?: |_|$)/.test(inst.n);
+    if (inst.shipLeaf) inst.door = shipFixture("door", inst.b);
+    if (S.levelId === SHIP_LEVEL && inst.n === "SpaceShipManufactureMachinePostmodel"
+        && inst.d.some(([idx]) => S.level.meshes[idx]?.motion)) {
+      inst.machine = shipFixture("factory", inst.b);
+    }
+    // PRESENTATION ONLY. Open the grow box's opaque curved cover, retaining
+    // the chassis, glass and inner tray in the same postmodel.
+    inst.growCover = S.levelId === SHIP_LEVEL && inst.n === "SpaceshipGrowCabinBoxPostmodel"
+      && S.level.meshes[inst.d[0]?.[0]]?.rel?.includes("zmdmachine+1_006_m02_");
+    // Store the presentation rail in the unused affine row. Both the opaque
+    // pod and its transparent band consume the same per-instance motion.
+    if (inst.verticalRail) {
+      const [start, end, speed] = inst.verticalRail;
+      inst.m[3] = speed;
+      inst.m[7] = start;
+      inst.m[11] = end;
+    } else if (inst.spinZ) {
+      inst.m[3] = inst.spinZ;
+    }
     if (inst.b) {
       inst.radius = Math.hypot(inst.b[3], inst.b[4], inst.b[5]);
       inst.size = Math.max(inst.b[3], inst.b[4], inst.b[5]);
@@ -4916,7 +5492,7 @@ self.onmessage = async (event) => {
       const mat = mats[matIdx] || {};
       if (mat.terrainBlend) hasTb = true;
       const animVfx = Boolean(
-        mat.vfx && (
+        mat.emissivePulse || S.level.meshes[meshIdx]?.rigidSpinZ || mat.refraction || mat.vfx && (
           mat.vfx.breathing ||
           (mat.vfx.layers || []).some((l) => l.scroll && (Math.abs(l.scroll[0]) > 1e-5 || Math.abs(l.scroll[1]) > 1e-5))
         ),
@@ -4930,7 +5506,7 @@ self.onmessage = async (event) => {
         ),
         animVfx,
         key: `${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:0`,
-        keyId: batchKeyId(`${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:0`),
+        keyId: batchKeyId(`${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:0` + (inst.machine?.key || "")),
         mesh: null,
       };
     });
@@ -5194,6 +5770,7 @@ self.onmessage = async (event) => {
       S.stateTransition = sameScene && prev.stateKey !== stateKey ? { from: S.activeStateNames, to: names } : null;
       if (S.stateTransition && S.gl?.shadow) S.gl.shadow.keys = [];
       S.activeStateNames = names;
+      syncIrradiance(names);
       S.stateEnv = S.level.environment ? stateEnvFallback(activeEntries) : "";
       fillStateSelect();
       if (!S.level.dynamicControls?.length) syncDynControlsUi();
@@ -5574,7 +6151,8 @@ self.onmessage = async (event) => {
   function selectDraws(viewProj, casters = false, casterDistance = Infinity, slot = casters ? "far" : "main") {
     const planes = frustumPlanes(viewProj);
     const camPlanes = casters ? S.planes : null;
-    const { fwd: cFwd } = cameraBasis(S.camera);
+    const basis = cameraBasis(S.camera);
+    const cFwd = basis.fwd;
     const fovNow = activeFovRad(S.camera);
     const pixelFactor = (S.canvas && S.canvas.height ? S.canvas.height : 900) / (2 * Math.tan(fovNow / 2));
     if (!casters) S.planes = planes;
@@ -5625,7 +6203,10 @@ self.onmessage = async (event) => {
       const gstate = grp ? grp.state : null;
       const dynFlags = S.dynControlsActive;
       for (const inst of record.instances) {
-        if (inst.dc >= 0 && dynFlags && !dynFlags[inst.dc]) continue;
+        if ((inst.meetingModel && S.propMode !== "all" && S.propMode !== "device")
+            || (inst.door && !S.shipDisabled.has(inst.door.key)) || inst.growCover
+            || (inst.machineState && inst.machineState !== machineState(inst))
+            || (inst.dc >= 0 && dynFlags && !dynFlags[inst.dc])) continue;
         const b = inst.b;
         const gst = gstate ? gstate[inst.g] : 2;
         if (gst === 0) continue;
@@ -5699,26 +6280,28 @@ self.onmessage = async (event) => {
             mesh = row.mesh = requestMesh(meshIdx, meshPrio);
           }
           if (mesh.state !== "ready") continue;
-          if (row.animVfx && !casters) hasAnim = true;
+          if ((row.animVfx || inst.spinZ) && !casters) hasAnim = true;
           if (row.blended) {
             if (casters) continue;
-            blended.push({ meshIdx, submesh, matIdx, lod, hlod: inst.h, mirrored: inst.mirrored, m: inst.m, dist: distSq });
+            const m = inst.billboardRotation ? cameraBillboardMatrix(inst, basis) : inst.m;
+            blended.push({ meshIdx, submesh, matIdx, lod, hlod: inst.h, machine: inst.machine, mirrored: inst.mirrored, m,
+              dist: distSq, order: inst.sortingOrder || 0, queue: S.level.materials[matIdx]?.queue || 3000 });
             continue;
           }
           if (!lodMode) {
             let batch = byId[row.keyId];
             if (!batch || batch.stamp !== stamp) {
-              batch = { meshIdx, submesh, matIdx, lod, hlod: inst.h, mirrored: inst.mirrored, matrices: [], stamp };
+              batch = { meshIdx, submesh, matIdx, lod, hlod: inst.h, machine: inst.machine, mirrored: inst.mirrored, matrices: [], stamp };
               byId[row.keyId] = batch;
               order.push(batch);
             }
             batch.matrices.push(inst.m);
             continue;
           }
-          const key = `${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:${inst.h !== undefined ? "h" : lod}`;
+          const key = `${meshIdx}:${submesh}:${matIdx}:${inst.mirrored ? 1 : 0}:${inst.h !== undefined ? "h" : lod}` + (inst.machine?.key || "");
           let batch = batches.get(key);
           if (!batch) {
-            batch = { meshIdx, submesh, matIdx, lod, hlod: inst.h, mirrored: inst.mirrored, matrices: [] };
+            batch = { meshIdx, submesh, matIdx, lod, hlod: inst.h, machine: inst.machine, mirrored: inst.mirrored, matrices: [] };
             batches.set(key, batch);
             order.push(batch);
           }
@@ -5910,11 +6493,9 @@ self.onmessage = async (event) => {
       // then by material and winding so drawItem can skip rebinding
       return (qa - qb) || (a.matIdx - b.matIdx) || ((a.mirrored ? 1 : 0) - (b.mirrored ? 1 : 0));
     });
-    blended.sort((a, b) => {
-      const qa = (S.level.materials[a.matIdx] || {}).queue || 3000;
-      const qb = (S.level.materials[b.matIdx] || {}).queue || 3000;
-      return (qa - qb) || (b.dist - a.dist);
-    });
+    // Signed renderer order precedes queue. The glow behind the portal
+    // shares its queue with the tunnel, but has a lower sorting order.
+    blended.sort((a, b) => compareLayers(a, b) || (b.dist - a.dist));
     for (const item of blended) {
       item.arena = arena;
       item.offset = offset;
@@ -5928,6 +6509,16 @@ self.onmessage = async (event) => {
 
   // ---------------------------------------------------------------- draw
   const BLEND_CODES = { opaque: 0, alphaTest: 1, alphaBlend: 2, custom: 2, premultiplied: 3, additive: 4 };
+
+  // Lit _EMISSIVE_ANIM uses _Time.x (seconds/20) and a smooth triangular
+  // phase. Alpha is pulse depth, independent of the surface's opacity.
+  function emissionGain(pulse, time) {
+    if (!pulse) return 1;
+    const [rate, phase, interval, floor, depth] = pulse;
+    const t = time * rate + phase;
+    const x = Math.abs(Math.min(1, (t - Math.floor(t)) * interval) * 2 - 1);
+    return 1 - depth * (1 - Math.min(0.999, floor)) * x * x * (3 - 2 * x);
+  }
 
   function bindMaterial(ctx, mat, batch, mesh = null) {
     const { gl, u, white } = ctx;
@@ -5987,24 +6578,36 @@ self.onmessage = async (event) => {
       const hasLayMask = Boolean(lay && lay.source === 1 && lay.mask && lay.mask.rel && !hasEmMap);
       const useDetSlot = Boolean(det && det.tex && det.tex.rel && !hasEmMap && !hasLayMask);
       const hasBaseHt = Boolean(lay && lay.heightMap && lay.heightMap.rel && !hasEmMap && !hasLayMask && !useDetSlot);
-      bindTex(0, mtex.base, 1, u.uBase, !(mat && (mat.linearBase || av)));
+      bindTex(0, mtex.base, 1, u.uBase, !(mat?.linearBase || (av && mat.nprShadow?.[2] !== 2)));
+      // Skin has no packed metal map or emission. Keep the sampler budget
+      // fixed, and require both face textures before enabling the SDF path.
+      const faceSdf = mat?.layout === 4 && mtex.faceSdf && mtex.faceMask && !mtex.mro && !hasEmMap;
       if (ctx.opaqueDepthReady && (look === "mist" || look === "beam" || look === "water") && ctx.hdr && ctx.hdr.opaqueDepthTex) {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, ctx.hdr.opaqueDepthTex);
         gl.uniform1i(u.uMro, 1);
+      } else if (faceSdf) {
+        bindTex(1, mtex.faceSdf, 8192, u.uMro, false);
       } else {
         bindTex(1, mtex.mro, 2, u.uMro, false);
       }
       // HGRP/LitHLOD _NormalMap is baked HLOD data, not tangent-space normal (surfaces/lit.ts)
       bindTex(2, isHlod ? null : mtex.normal, 4, u.uNormalMap, false);
-      if (hasEmMap) bindTex(3, mtex.emissive, 8, u.uEmissive, true);
+      if (faceSdf) bindTex(3, mtex.faceMask, 16384, u.uEmissive, false);
+      else if (hasEmMap) bindTex(3, mtex.emissive, 8, u.uEmissive, true);
       else if (hasLayMask) bindTex(3, lay.mask, 512, u.uEmissive, false);
       else if (useDetSlot) bindTex(3, det.tex, 64, u.uEmissive, false);
       else if (hasBaseHt) bindTex(3, lay.heightMap, 1024, u.uEmissive, /_D_p[0-9A-F]+\.png$/i.test(lay.heightMap.rel));
       else bindTex(3, null, 0, u.uEmissive, false);
 
       const mist = look === "mist" ? mat.mistCard : null;
-      if (lay) {
+      if (mat?.layout === 4 && (mtex.diffRamp || mtex.specRamp || mtex.shadowLut)) {
+        // CharacterNPR has no Lit layer. Reuse its two sampler units.
+        // Character draws bind UNORM ramps and an sRGB skin LUT.
+        bindTex(4, mtex.diffRamp, 2048, u.uParallaxMap, false);
+        if (mtex.shadowLut && !mtex.specRamp) bindTex(14, mtex.shadowLut, 32768, null, true);
+        else bindTex(14, mtex.specRamp, 4096, null, false);
+      } else if (lay) {
         // Require both _Layer1BaseMap (unit 4) and _Layer1BumpMap (unit 14) ready before enabling layer blend
         const bEntry = requestTexture(lay.base.rel, true, priority);
         const nEntry = requestTexture(lay.bump.rel, false, priority);
@@ -6031,6 +6634,8 @@ self.onmessage = async (event) => {
         } else {
           gl.bindTexture(gl.TEXTURE_2D, white);
         }
+      } else if (faceSdf && mat.highlightShift && mtex.faceHighlight) {
+        bindTex(15, mtex.faceHighlight, 65536, null, false);
       } else {
         bindTex(15, null, 0, null, false);
       }
@@ -6048,7 +6653,29 @@ self.onmessage = async (event) => {
     } else {
       gl.uniform1i(u.uAvatar, 0);
     }
+    gl.uniform1i(u.uTextile, mat?.textile ? 1 : 0);
+    gl.uniform1f(u.uSpecBumpScale, mat?.specBumpScale ?? -1);
+    if (mat?.layout === 4) {
+      gl.uniform1i(u.uCrewLighting, S.levelId === SHIP_LEVEL ? 1 : 0);
+      gl.uniform1f(u.uClothIridescence, mat.clothIridescence ?? -1);
+      const rim = mat.skinRim;
+      if (rim && S.levelId === "base01_lv001") {
+        gl.uniform3f(u.uSkinRim, rim[0], rim[1], rim[2]);
+        gl.uniform4f(u.uFaceParams, rim[3], rim[4], mat.highlightShift?.[0] ?? 0, mat.highlightShift?.[1] ?? 0);
+      } else gl.uniform3f(u.uSkinRim, -1, -1, -1);
+      const lobes = mat.hairLobes;
+      if (lobes && mat.hairSecondary) {
+        gl.uniform4f(u.uStrands, lobes[0], lobes[1], lobes[2], lobes[3]);
+        gl.uniform3f(u.uStrandControls, lobes[4], lobes[5], lobes[6]);
+        gl.uniform3fv(u.uStrandColor, mat.hairSecondary);
+      } else gl.uniform3f(u.uStrandControls, 0, 0, -1);
+    }
     const npr = mat && mat.nprShadow;
+    if (npr?.[2] === 3) {
+      gl.uniform3fv(u.uIrisTint, mat.irisTint || [1, 1, 1]);
+      gl.uniform3fv(u.uIrisHighlight, mat.irisHighlight || [1, 1, 1]);
+      gl.uniform3fv(u.uIrisScatter, mat.irisScatter || [1, 1, 1]);
+    }
     if (npr && npr.length >= 4) {
       gl.uniform4f(u.uNprShadow, npr[0], npr[1], npr[2], npr[3]);
     } else {
@@ -6102,7 +6729,8 @@ self.onmessage = async (event) => {
       gl.uniform4f(u.uBaseColor, srgbToLinear(bc[0]), srgbToLinear(bc[1]), srgbToLinear(bc[2]), bc[3] ?? 1);
     }
     const em = mat && mat.emission && mat.emissiveColor ? mat.emissiveColor : [0, 0, 0];
-    gl.uniform3f(u.uEmissiveColor, em[0], em[1], em[2]);
+    const pulse = emissionGain(mat?.emissivePulse, ctx.frameTimeSec || 0);
+    gl.uniform3f(u.uEmissiveColor, em[0] * pulse, em[1] * pulse, em[2] * pulse);
     const emCh = mat && Array.isArray(mat.emissiveChannels) && mat.emissiveChannels.length === 3 ? mat.emissiveChannels : null;
     if (emCh) {
       gl.uniform3f(u.uEmissiveColG, emCh[0][0], emCh[0][1], emCh[0][2]);
@@ -6553,7 +7181,12 @@ self.onmessage = async (event) => {
     }
 
     let hasRay = 0;
-    const rp = sky.rayPlanet;
+    // Inspect the effect against the sky without changing its own exposure.
+    const setting = isPlanetView() ? S.planetBrightness : "auto";
+    const brightness = setting === "auto" ? 1 : setting;
+    const compress = S.levelId === SHIP_LEVEL && setting === "auto";
+    gl.uniform2f(u.uPlanetBrightness, brightness, compress ? 1 : 0);
+    const rp = brightness ? sky.rayPlanet : null;
     if (rp && rp.textures) {
       const bt = requestTexture(rp.textures.base, true, true);
       const rt = requestTexture(rp.textures.rsm, false, true);
@@ -6580,8 +7213,10 @@ self.onmessage = async (event) => {
         gl.uniform3f(u.uRayTilt0, ...rp.tilt[0]);
         gl.uniform3f(u.uRayTilt1, ...rp.tilt[1]);
         gl.uniform3f(u.uRayTilt2, ...rp.tilt[2]);
-        // Animate Talos-II orbital planet spin (uRayUv.x) and cloud layer drift (uRayUv.y)
-        gl.uniform4f(u.uRayUv, rp.uv[0] + tSky * 0.0016, rp.uv[1] + tSky * 0.0032, rp.uv[2], rp.uv[3]);
+        // Dijiang's PlanetBillboard sets _PlanetRotateSpeed and
+        // _CloudsSpeedMain to zero. The polar layers scroll independently.
+        const drift = S.levelId === SHIP_LEVEL ? 0 : tSky;
+        gl.uniform4f(u.uRayUv, rp.uv[0] + drift * 0.0016, rp.uv[1] + drift * 0.0032, rp.uv[2], rp.uv[3]);
         gl.uniform3f(u.uRayTint, ...rp.tint);
         gl.uniform3f(u.uRaySeaShallow, ...rp.seaShallow);
         gl.uniform3f(u.uRaySeaDeep, ...rp.seaDeep);
@@ -6616,6 +7251,69 @@ self.onmessage = async (event) => {
 
   const VFX_ROLE_IDS = { disturb1: 0, disturb2: 1, weight: 2, mask: 3, blend: 4, dissolve: 5, main: 6 };
 
+  // VFXRefract variant with polar normal UV, a UV0 mask and RGB separation.
+  const REFRACTION_FS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  in float vDepth;
+  uniform highp sampler2D uScene, uNormal, uMask;
+  uniform vec4 uFade;
+  uniform vec4 uNormalST, uMaskST, uSpeed, uDisplace;
+  uniform vec3 uChannels[3];
+  uniform float uTime, uShift, uSplit;
+  out vec4 color;
+  void main() {
+    vec2 q = vUv - 0.5;
+    vec2 polar = vec2(fract(atan(q.x, q.y) / 6.28318530718), length(q) * 2.0);
+    vec4 n = texture(uNormal, (polar + uTime * uSpeed.xy) * uNormalST.xy + uNormalST.zw);
+    vec2 normal = vec2(n.r * n.a, n.g) * 2.0 - 1.0;
+    float mask = texture(uMask, (vUv + uTime * uSpeed.zw) * uMaskST.xy + uMaskST.zw).r;
+    vec2 uv = gl_FragCoord.xy / vec2(textureSize(uScene, 0));
+    vec2 p = uv + normal * uDisplace.xy * mask;
+    vec3 c = textureLod(uScene, p, 0.0).rgb;
+    vec3 separated = max(c * uChannels[0], max(
+      textureLod(uScene, p + uDisplace.zw, 0.0).rgb * uChannels[1],
+      textureLod(uScene, p + uShift * uDisplace.zw, 0.0).rgb * uChannels[2]));
+    float fade = clamp((vDepth - uFade.x) / max(uFade.y - uFade.x, 0.0001), 0.0, 1.0)
+               * clamp((uFade.z - vDepth) / max(uFade.z - uFade.w, 0.0001), 0.0, 1.0);
+    color = vec4(mix(c, separated, uSplit), mask * fade);
+  }`;
+
+  function bindRefraction(ctx, fx) {
+    if (!ctx.hdrActive) return false;
+    const normal = requestTexture(fx.normal, false, true);
+    const mask = requestTexture(fx.mask, true, true);
+    if (normal?.state !== "ready" || mask?.state !== "ready") return false;
+    const { gl } = ctx;
+    const { program, u } = ctx.refract ||= link(gl, VFX_VS, REFRACTION_FS, [
+      "uView", "uProj", "uScene", "uNormal", "uMask", "uTime", "uNormalST", "uMaskST",
+      "uFade", "uSpeed", "uDisplace", "uChannels[0]", "uShift", "uSplit",
+    ]);
+    gl.useProgram(program);
+    gl.uniformMatrix4fv(u.uView, false, ctx.frameView);
+    gl.uniformMatrix4fv(u.uProj, false, ctx.frameProj);
+    gl.uniform1f(u.uTime, ctx.frameTimeSec);
+    gl.uniform4fv(u.uFade, fx.near || [0, 0, 1e6, 1e6]);
+    gl.uniform4fv(u.uNormalST, fx.normalST);
+    gl.uniform4fv(u.uMaskST, fx.maskST);
+    gl.uniform4f(u.uSpeed, ...fx.normalSpeed, ...fx.maskSpeed);
+    gl.uniform4f(u.uDisplace, fx.direction[0] * fx.strength * fx.alpha, fx.direction[1] * fx.strength * fx.alpha,
+      fx.offset[0] * 0.01 * fx.strength, fx.offset[1] * 0.01 * fx.strength);
+    gl.uniform3fv(u["uChannels[0]"], fx.channels.flat());
+    gl.uniform1f(u.uShift, fx.shift);
+    gl.uniform1f(u.uSplit, fx.split);
+    for (const [unit, slot, tex] of [[0, u.uScene, ctx.hdr.opaqueColorTex], [1, u.uNormal, normal.tex], [2, u.uMask, mask.tex]]) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(slot, unit);
+    }
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    gl.depthMask(false);
+    return true;
+  }
+
   function bindVfxMaterial(ctx, mat, mirrored, isParticle, timeSec, view, proj, w, h) {
     const { gl, vfx, white } = ctx;
     const vu = vfx.u;
@@ -6623,16 +7321,17 @@ self.onmessage = async (event) => {
     if (!fx) return false;
     const layers = fx.layers || [];
     const slotCount = Math.min(layers.length, 7);
-    // Exported OBJ meshes carry UV0 only and drop vertex colors; skip non-particle VFX meshes whose main
+    // Skip non-particle VFX meshes whose main
     // layer requires UV1 without a bound main/mask texture, or whose main/mask/dissolve layers are all unbound (solid white card).
     const hasBoundMask = layers.some((l) => l.role === "mask" && Boolean(l.rel));
     const hasBoundDissolve = layers.some((l) => l.role === "dissolve" && Boolean(l.rel));
-    if (!isParticle && slotCount > 0) {
+    if (!isParticle && slotCount > 0 && !mat.portalStencil?.write) {
       if (layers[0].src === 1 && !layers[0].rel && !hasBoundMask) return false;
       if (!layers[0].rel && !hasBoundMask && !hasBoundDissolve && (!fx.masked || fx.vertColor)) return false;
     }
     // Skip quad billboard particles with an unbound main texture and no bound mask (otherwise renders a solid square card).
     if (isParticle === 1 && (slotCount === 0 || (!layers[0].rel && !hasBoundMask))) return false;
+    const planetEffect = mat.name?.startsWith("M_fx_base01_lv001_planetcorrode_");
     const metaBuf = S.vfxMetaScratch || (S.vfxMetaScratch = new Int32Array(28));
     const stBuf = S.vfxStScratch || (S.vfxStScratch = new Float32Array(28));
     const animBuf = S.vfxAnimScratch || (S.vfxAnimScratch = new Float32Array(28));
@@ -6655,7 +7354,9 @@ self.onmessage = async (event) => {
       if (l.rel) {
         const entry = requestTexture(l.rel, isSrgb, true);
         if (!entry || entry.state !== "ready") {
-          if (roleId === 6 || roleId === 3 || roleId === 5) return false;
+          // A white placeholder in the planet's HDR blend slot flashes through
+          // the whole shell. Wait for the distortion and blend inputs too.
+          if (planetEffect || roleId === 6 || roleId === 3 || roleId === 5) return false;
         } else {
           tex = entry.tex;
         }
@@ -6709,14 +7410,13 @@ self.onmessage = async (event) => {
     // Lockstep vertical shaft travel + gentle local-Z spin for OMV Dijiang pod rings;
     // leave ceiling ship_line_07/carshield rings to their authored UV scroll (no off-axis tumbling).
     let spinAngle = 0;
-    let convOn = 0, convSpd = 0, convYOff = 0;
+    let convOn = 0, convYOff = 0;
     if (!isParticle && mat.name) {
       const mn = mat.name;
       if (/^M_dijiang_pod_ring_/i.test(mn)) {
         const dir = mn.endsWith("0") ? 1 : -1;
         spinAngle = timeSec * dir * 0.85;
         convOn = 1;
-        convSpd = 1.0;
         // PRESENTATION ONLY: Center ring band around the lower-middle of the m01 cargo pod body (matching retail reference)
         convYOff = -0.08;
         S.hasActiveAnim = true;
@@ -6727,7 +7427,7 @@ self.onmessage = async (event) => {
       }
     }
     gl.uniform1f(vu.uVfxSpin, spinAngle);
-    gl.uniform4f(vu.uVfxConveyor, convOn, timeSec, convSpd, convYOff);
+    gl.uniform3f(vu.uVfxConveyor, convOn, timeSec, convYOff);
     gl.uniform1i(vu.uIsParticle, typeof isParticle === "number" ? isParticle : (isParticle ? 1 : 0));
     gl.uniform1i(vu.uSheet, 0);
     gl.uniform1i(vu.uSlotCount, slotCount);
@@ -6797,8 +7497,11 @@ self.onmessage = async (event) => {
     if (fx.breathing) gl.uniform4f(vu.uVfxBreathing, fx.breathing[0], fx.breathing[1], fx.breathing[2], 1);
     else gl.uniform4f(vu.uVfxBreathing, 0, 1, 1, 0);
 
-    const bmode = mat.blend === "opaque" ? 2 : ((isSoftDitherHolo || isConveyorStrip) ? 1 : (fx.blendMode ?? 0));
-    gl.uniform3i(vu.uVfxMode, bmode, fx.unfogged ?? 1, fx.screenUv ?? 1);
+    const bmode = mat.portalStencil?.write ? 3 : mat.blend === "opaque" ? 2 : ((isSoftDitherHolo || isConveyorStrip) ? 1 : (fx.blendMode ?? 0));
+    gl.uniform1i(vu.uPlanetEffect, planetEffect ? 1 : 0);
+    const dottedMonitor = mat.name?.startsWith("M_fx_base01_lv001_ship_monitor_")
+      && layers[1]?.role === "mask" && layers[1].rel?.includes("/T_fx_mask_804_M_");
+    gl.uniform4i(vu.uVfxMode, bmode, fx.unfogged ?? 1, fx.screenUv ?? 1, dottedMonitor ? 1 : 0);
 
     const cull = (isParticle === 1 || isTombstoneTopMesh) ? 0 : (mat.cull ?? 2);
     if (cull === 0) gl.disable(gl.CULL_FACE);
@@ -6860,11 +7563,13 @@ self.onmessage = async (event) => {
     if (mat && mat.look === "unlit" && mat.family === "vfxDitherAlpha" && mat.blend === "alphaTest" && !mat.vfx) {
       mat = resolveDitherAlphaVfx(mat);
     }
-    if (mat && mat.look === "vfx") {
+    if (mat && (mat.look === "vfx" || mat.look === "refract")) {
+      const stencil = mat.portalStencil;
+      if (stencil && !ctx.hdr && !gl.getContextAttributes()?.stencil) return 0;
       if (S.mode !== "shaded" && S.mode !== "unlit") return 0;
       if (ctx.hdrActive && ctx.hdr) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
       gl.useProgram(ctx.vfx.program);
-      const ok = bindVfxMaterial(
+      const ok = mat.refraction ? bindRefraction(ctx, mat.refraction) : bindVfxMaterial(
         ctx, mat, item.mirrored, 0,
         ctx.frameTimeSec || 0, ctx.frameView, ctx.frameProj, ctx.frameW || 1, ctx.frameH || 1,
       );
@@ -6881,7 +7586,23 @@ self.onmessage = async (event) => {
           for (let k = 0; k < 4; k += 1) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, 64, k * 16);
           gl.bufferData(gl.ARRAY_BUFFER, item.data, gl.DYNAMIC_DRAW);
         }
+        // The portal sky cards are larger than the opening. Only the
+        // invisible aperture writes the stencil, subject to opaque depth.
+        if (stencil) {
+          gl.enable(gl.STENCIL_TEST);
+          gl.stencilMask(stencil.write ? stencil.mask : 0);
+          gl.stencilFunc(stencil.write ? gl.ALWAYS : gl.EQUAL, stencil.ref, stencil.mask);
+          gl.stencilOp(gl.KEEP, gl.KEEP, stencil.write ? gl.REPLACE : gl.KEEP);
+          if (stencil.write) gl.colorMask(false, false, false, false);
+          if (stencil.alwaysDepth) gl.disable(gl.DEPTH_TEST);
+        }
         gl.drawElementsInstanced(gl.TRIANGLES, sub.count, mesh.indexType, sub.start * mesh.indexBytes, item.count);
+        if (stencil) {
+          gl.stencilMask(0xff);
+          gl.disable(gl.STENCIL_TEST);
+          if (stencil.write) gl.colorMask(true, true, true, true);
+          if (stencil.alwaysDepth) gl.enable(gl.DEPTH_TEST);
+        }
         S.stats.drawn += item.count;
         S.stats.triangles += (sub.count / 3) * item.count;
       }
@@ -6911,15 +7632,19 @@ self.onmessage = async (event) => {
       for (let k = 0; k < 4; k += 1) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, 64, k * 16);
       gl.bufferData(gl.ARRAY_BUFFER, item.data, gl.DYNAMIC_DRAW);
     }
+    if (mesh.motion) bindFixtureMotion(ctx, mesh.motion, item.machine);
     const meshMeta = S.level && S.level.meshes && S.level.meshes[item.meshIdx];
     const isConveyorCrate = Boolean(meshMeta && meshMeta.path && meshMeta.path.includes("S_animation_zmdbox+1_001_"));
-    if (isConveyorCrate && ctx.u && ctx.u.uNpcAnim) {
-      const isPod = meshMeta.path.includes("_m01_");
-      gl.uniform4f(ctx.u.uNpcAnim, 3, ctx.frameTimeSec || 0, isPod ? 1.0 : 1.25, 0.0);
+    const rigidSpin = meshMeta?.rigidSpinZ;
+    if (rigidSpin && ctx.u?.uNpcAnim) {
+      gl.uniform4f(ctx.u.uNpcAnim, 4, (ctx.frameTimeSec || 0) * rigidSpin, 0, 0);
+      S.hasActiveAnim = true;
+    } else if (isConveyorCrate && ctx.u?.uNpcAnim) {
+      gl.uniform4f(ctx.u.uNpcAnim, 3, ctx.frameTimeSec || 0, 0, 0);
       S.hasActiveAnim = true;
     }
     gl.drawElementsInstanced(gl.TRIANGLES, sub.count, mesh.indexType, sub.start * mesh.indexBytes, item.count);
-    if (isConveyorCrate && ctx.u && ctx.u.uNpcAnim) {
+    if ((isConveyorCrate || rigidSpin) && ctx.u?.uNpcAnim) {
       gl.uniform4f(ctx.u.uNpcAnim, 0, 0, 0, 1.72);
     }
     S.stats.drawn += item.count;
@@ -6942,7 +7667,40 @@ self.onmessage = async (event) => {
   // Baked irradiance volume (scripts/webui/map/scene3d_irradiance.py): gzip of
   // A (u32 R11G11B10F L0) then B (rgba8, per z: R, G, B slabs of ny rows).
   const MAX_COARSE_IV_BYTES = 384 * 1024 * 1024;
-  async function loadIrradiance(levelId, info) {
+  function releaseIrradiance(gl) {
+    const bake = S.ivBake;
+    if (bake?.textures) {
+      gl.deleteTexture(bake.textures.a);
+      gl.deleteTexture(bake.textures.b);
+    }
+    S.ivBake = null;
+    S.irradiance = null;
+    ivFineRelease(gl);
+  }
+
+  function syncIrradiance(names) {
+    const base = S.level?.irradiance;
+    if (!base || !S.gl) return;
+    // Only use a complete, unambiguous state bake. Partial patches never
+    // overwrite base cells. A new token also invalidates queued uploads on A→B→A.
+    const matches = (base.variants || []).filter((v) => v.states.length && v.states.every((n) => names.includes(n)));
+    const info = matches.length === 1 ? matches[0] : base;
+    if (S.ivBake?.info === info) return;
+    releaseIrradiance(S.gl.gl);
+    const bake = S.ivBake = { info };
+    const levelId = S.levelId;
+    deferLoad(280, () => {
+      if (S.ivBake !== bake) return;
+      ivFineInit(levelId, info);
+      S.dirty = true;
+    });
+    deferLoad(750, () => {
+      if (S.ivBake === bake) loadIrradiance(levelId, bake);
+    });
+  }
+
+  async function loadIrradiance(levelId, bake) {
+    const { info } = bake;
     try {
       if (S.levelId !== levelId || !S.gl) return;
       const [nx, ny, nz] = info.dims;
@@ -6955,10 +7713,10 @@ self.onmessage = async (event) => {
         );
         return;
       }
-      const res = await fetch(`${DATA_ROOT}/${levelId}/${info.file}`);
+      const res = await fetch(`${DATA_ROOT}/${levelId}/${info.file}?v=${SCENE_DATA_VER}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-      if (S.levelId !== levelId || !S.gl) return;
+      if (S.ivBake !== bake || !S.gl) return;
       const { gl } = S.gl;
       if (buf.byteLength !== rawBytes) throw new Error(`size ${buf.byteLength}`);
       // Storage first, then z slabs of about 2 MB per queued upload job, so
@@ -6968,6 +7726,7 @@ self.onmessage = async (event) => {
       gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R11F_G11F_B10F, nx, ny, nz);
       ivParams(gl);
       const b = gl.createTexture();
+      bake.textures = { a, b };
       gl.bindTexture(gl.TEXTURE_3D, b);
       gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, nx, 3 * ny, nz);
       ivParams(gl);
@@ -6978,7 +7737,7 @@ self.onmessage = async (event) => {
       for (let z0 = 0; z0 < nz; z0 += slab) {
         const dz = Math.min(slab, nz - z0);
         scheduleUpload(() => {
-          if (S.levelId !== levelId || S.generation !== generation || !S.gl) return;
+          if (S.ivBake !== bake || S.generation !== generation || !S.gl) return;
           const ts = performance.now();
           const g = S.gl.gl;
           g.bindTexture(g.TEXTURE_3D, a);
@@ -7020,7 +7779,7 @@ self.onmessage = async (event) => {
   function ivFineFetch(L, key) {
     let pr = L.cache.get(key);
     if (!pr) {
-      const url = `${DATA_ROOT}/${L.levelId}/${L.row.dir}/${L.row.ivLevel}_${key}.bin.gz`;
+      const url = `${DATA_ROOT}/${L.levelId}/${L.row.dir}/${L.row.ivLevel}_${key}.bin.gz?v=${SCENE_DATA_VER}`;
       pr = fetch(url).then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
@@ -7669,6 +8428,7 @@ self.onmessage = async (event) => {
     const meterDt = S.lastMeterAt ? Math.min((now - S.lastMeterAt) / 1000, 0.1) : 0.016;
     S.lastMeterAt = now;
     step();
+    if (S.levelId === SHIP_LEVEL && S.shipMap) drawShipMap();
     streamChunks();
     streamTerrain();
     evaluateDynamicControls();
@@ -7724,6 +8484,23 @@ self.onmessage = async (event) => {
       .catch(() => {});
   }
 
+  function compareLayers(a, b) {
+    return (a.order - b.order) || (a.queue - b.queue);
+  }
+
+  function groupParticleLayers(emitters, materials) {
+    const groups = new Map();
+    emitters.forEach((em, index) => {
+      const order = em.sortingOrder || 0;
+      const queue = materials[em.mat]?.queue || 3000;
+      const key = `${order}:${queue}`;
+      if (!groups.has(key)) groups.set(key, { order, queue, emitters: [] });
+      // Preserve the source index as the deterministic simulation seed.
+      groups.get(key).emitters.push({ em, index });
+    });
+    return Array.from(groups.values()).sort(compareLayers);
+  }
+
   function loadLevelParticles(levelId) {
     const generation = S.generation;
     const url = `${DATA_ROOT}/${encodeURIComponent(levelId)}/particles.json?v=${SCENE_DATA_VER}`;
@@ -7731,7 +8508,7 @@ self.onmessage = async (event) => {
       if (generation !== S.generation || S.levelId !== levelId || !S.level) return;
       const { data: doc } = await loadJsonWorker(url);
       if (!doc || generation !== S.generation || S.levelId !== levelId || !S.level) return;
-      S.particles = Array.isArray(doc.emitters) ? doc.emitters : [];
+      S.particleLayers = groupParticleLayers(Array.isArray(doc.emitters) ? doc.emitters : [], S.level.materials);
       S.dirty = true;
     }, 68);
   }
@@ -7846,9 +8623,21 @@ self.onmessage = async (event) => {
     }
   }
 
-  function drawSceneParticles(ctx, timeSec, view, proj, _viewProj, w, h) {
-    const emitters = S.particles;
-    if (!emitters || !emitters.length || (S.mode !== "shaded" && S.mode !== "unlit") || !S.level) return false;
+  // Integrate each constant-velocity segment to the current normalized age.
+  // A step key changes velocity immediately, while position stays continuous.
+  function steppedTravel(keys, age, life) {
+    if (!keys?.length) return 0;
+    let offset = 0;
+    for (let i = 0; i < keys.length; ++i) {
+      const end = keys[i + 1]?.[0] ?? 1;
+      offset += (Math.min(age, end) - (i ? keys[i][0] : 0)) * keys[i][1];
+      if (age <= end) break;
+    }
+    return offset * life;
+  }
+
+  function drawSceneParticles(ctx, emitters, timeSec, view, proj, w, h) {
+    if (S.mode !== "shaded" && S.mode !== "unlit") return false;
     const { gl } = ctx;
     const dynFlags = S.dynControlsActive;
     const eye = S.camera.pos;
@@ -7883,8 +8672,7 @@ self.onmessage = async (event) => {
       }
     };
 
-    for (let emIdx = 0; emIdx < emitters.length; emIdx += 1) {
-      const em = emitters[emIdx];
+    for (const { em, index: emIdx } of emitters) {
       if (em.dc !== undefined && em.dc >= 0 && dynFlags && !dynFlags[em.dc]) continue;
       let mat = materials[em.mat];
       if (!mat || mat.look === "hidden" || mat.tier === "unresolved") continue;
@@ -7908,14 +8696,17 @@ self.onmessage = async (event) => {
         : 2.0;
       const maxLife = Math.max(em.life[0], em.life[1], 0.1);
       const maxSpd = Math.max(Math.abs(em.speed[0]), Math.abs(em.speed[1]), 0) * maxEs;
-      const emRad = shExt + maxSpd * maxLife + 10.0;
+      // Planet sheets are hundreds of metres wide, even with a point emitter.
+      const planet = S.levelId === SHIP_LEVEL && em.n?.startsWith("P_fxmap_base01_lv001_planetcorrode_");
+      const extent = planet ? maxEs * Math.max(...em.size.flat()) * Math.hypot(...(em.meshSizes?.[0] || [1, 1])) / 2 : 0;
+      const emRad = shExt + maxSpd * maxLife + extent + 10.0;
 
       const cdx = ewx - eye[0], cdy = ewy - eye[1], cdz = ewz - eye[2];
       const distSq = cdx * cdx + cdy * cdy + cdz * cdz;
       // FBDynamicSceneEffect rows carry their own streaming distance; ParticleSystems inside
       // FBDynamicSceneModel prefabs (e.g. the sky pyramid's orbiting rocks) stream with their model.
       const cullDist = em.dis > 5 ? Math.max(em.dis * 1.4, 240) : (em.fx ? (emRad > 75 ? 4800 : 400) : 6000);
-      const limitR = cullDist + emRad;
+      const limitR = (planet ? 6000 : cullDist) + emRad;
       if (distSq > limitR * limitR) continue;
       if (planes) {
         let inside = true;
@@ -7959,6 +8750,7 @@ self.onmessage = async (event) => {
       }
 
       const ring = em.ring || 0;
+      const simTime = timeSec * (em.simulationSpeed ?? 1);
       // UVModule sheets (`_Sub` textures) apply to quads and meshes alike, alongside CustomDataModule streams.
       const hasFlipbook = Boolean(em.uvSheet && (em.uvSheet[0] > 1 || em.uvSheet[1] > 1));
       const hasCustom = Boolean(em.custom1 && em.custom1.length);
@@ -7973,10 +8765,21 @@ self.onmessage = async (event) => {
         const life = Math.max(0.05, em.life[0] + (em.life[1] - em.life[0]) * rLife);
         let ageSec = 0;
         let uAge = 0;
-        if (ring === 1 && !em.loop) {
-          // PauseUntilReplaced on a one-shot system: hold curve evaluation at end-of-life while rotation/drift continues
-          uAge = 0.9999;
-          ageSec = timeSec + hash01(seedBase + 2) * 17.0;
+        if (ring === 2 && !em.loop && burstTotal === 1 && !rateTotal) {
+          // LoopUntilReplaced keeps the particle alive between emissions.
+          // Cycle the lifetime curves, integrating rotation without a seam.
+          ageSec = Math.max(0, simTime - bursts[0][0]);
+          uAge = (ageSec % life) / life;
+        } else if (ring && em.loop && em.maxP === 1 && burstTotal === 1 && !rateTotal && em.dur > 0) {
+          // A single-slot burst replaces its predecessor every cycle even
+          // when lifetime exceeds duration (e.g. the planet's polar sheets).
+          ageSec = ((simTime - bursts[0][0]) % em.dur + em.dur) % em.dur;
+          uAge = Math.min(1, ageSec / life);
+        } else if (ring === 1 && !em.loop) {
+          const born = i < burstTotal ? bursts[0][0] : (i - burstTotal) / Math.max(em.rate, 1e-5);
+          if (simTime < born) continue;
+          ageSec = Math.min(life, simTime - born);
+          uAge = ageSec / life;
         } else {
           const isBurstSlot = i < burstTotal;
           const cycleDur = em.loop
@@ -7985,7 +8788,7 @@ self.onmessage = async (event) => {
           const birthOff = isBurstSlot
             ? (bursts[0] ? bursts[0][0] : 0) + hash01(seedBase + 2) * 0.08
             : ((i - burstTotal + hash01(seedBase + 2) * 0.85) / Math.max(1, totalSlots - burstTotal)) * cycleDur;
-          const cycT = (((timeSec - birthOff) % cycleDur) + cycleDur) % cycleDur;
+          const cycT = (((simTime - birthOff) % cycleDur) + cycleDur) % cycleDur;
           if (cycT >= life) continue;
           ageSec = cycT;
           uAge = cycT / life;
@@ -8084,9 +8887,20 @@ self.onmessage = async (event) => {
         if (velOL && velOL.v) {
           const vv = velOL.v;
           const rvx = hash01(seedBase + 10), rvy = hash01(seedBase + 11), rvz = hash01(seedBase + 12);
-          const ox = vv[0] + (vv[1] - vv[0]) * rvx;
-          const oy = vv[2] + (vv[3] - vv[2]) * rvy;
-          const oz = vv[4] + (vv[5] - vv[4]) * rvz;
+          const steps = velOL.steps;
+          // The position calculation below multiplies by elapsed time, so
+          // supply average velocity for stepped axes only.
+          const ox = steps?.[0]?.length ? steppedTravel(steps[0], uAge, 1) / Math.max(uAge, 1e-6) : vv[0] + (vv[1] - vv[0]) * rvx;
+          const oy = steps?.[1]?.length ? steppedTravel(steps[1], uAge, 1) / Math.max(uAge, 1e-6) : vv[2] + (vv[3] - vv[2]) * rvy;
+          const oz = steps?.[2]?.length ? steppedTravel(steps[2], uAge, 1) / Math.max(uAge, 1e-6) : vv[4] + (vv[5] - vv[4]) * rvz;
+          if (!velOL.world && velOL.orbitalZ) {
+            const [lo, hi] = velOL.orbitalZ;
+            const angle = (lo + (hi - lo) * hash01(seedBase + 30)) * moveAge;
+            const cos = Math.cos(angle), sin = Math.sin(angle);
+            const x = px * cos - py * sin;
+            py = px * sin + py * cos;
+            px = x;
+          }
           if (velOL.world) { wvx += ox; wvy += oy; wvz += oz; }
           else { lvx += ox; lvy += oy; lvz += oz; }
         }
@@ -8269,6 +9083,14 @@ self.onmessage = async (event) => {
             c0x = hz * qsx; c0y = 0; c0z = -hx * qsx;
             c1x = 0; c1y = qsy; c1z = 0;
             c2x = hx; c2y = 0; c2z = hz;
+          } else if (em.align === 2 && em.uRot) {
+            // Local billboards rotate with the emitter. Reflect the Unity
+            // basis in X once, since this quad is generated in the viewer.
+            eulerRadToMat3(rx, ry, -rz, m3a);
+            mulMat3(em.uRot, m3a, m3b);
+            c0x = -m3b[0] * qsx; c0y = m3b[1] * qsx; c0z = m3b[2] * qsx;
+            c1x = -m3b[3] * qsy; c1y = m3b[4] * qsy; c1z = m3b[5] * qsy;
+            c2x = m3b[6]; c2y = -m3b[7]; c2z = -m3b[8];
           } else {
             // Standard camera-facing billboard; clockwise Z rotation on front face
             const czR = Math.cos(-rz), szR = Math.sin(-rz);
@@ -8294,7 +9116,8 @@ self.onmessage = async (event) => {
           const invX = 1 / tx, invY = 1 / ty;
           // whole-sheet animation (frameOverTime linear, `cycles` loops per lifetime)
           const totalFrames = tx * ty;
-          const frameIdx = Math.min(totalFrames - 1, Math.floor(((uAge * cycles) % 1.0) * totalFrames));
+          const progress = em.frameOL ? evalLut5Pair(em.frameOL, uAge, hash01(seedBase + 29)) : uAge;
+          const frameIdx = Math.min(totalFrames - 1, Math.floor(((progress * cycles) % 1.0) * totalFrames));
           const colIdx = frameIdx % tx;
           const rowTop = Math.floor(frameIdx / tx);
           sheetBuf[co] = invX;
@@ -8570,11 +9393,11 @@ self.onmessage = async (event) => {
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
       gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]);
       gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
     } else {
       gl.clearColor(0, 0, 0, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     }
     // Sky
     // Mirrored scene batches can leave clockwise face culling active between frames.
@@ -8585,6 +9408,7 @@ self.onmessage = async (event) => {
     gl.useProgram(ctx.sky.program);
     setEnvironment(ctx, ctx.sky.u);
     bindSkyCelestial(ctx);
+    gl.uniform1f(ctx.sky.u.uRayPixelAngle, 2 / (Math.abs(proj[5]) * h));
     gl.uniformMatrix4fv(ctx.sky.u.uInvViewProj, false, invert(viewProj));
     gl.bindVertexArray(ctx.skyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -8679,6 +9503,7 @@ self.onmessage = async (event) => {
     drawTerrain(ctx);
     drawProps(ctx);
     drawNpcs(ctx);
+    if (S.levelId === SHIP_LEVEL) updateCrewEvidence();
     if (hdr && S.mode === "shaded" && runOpaqueScreenSpacePass(ctx, hdr, view, proj, w, h)) {
       ctx.opaqueDepthReady = true;
       gl.useProgram(program);
@@ -8686,11 +9511,33 @@ self.onmessage = async (event) => {
     }
     drawWater(ctx);
     ctx.boundMat = null;
-    for (const item of S.selection.blended) drawItem(ctx, item);
-    const drewParticles = typeof drawSceneParticles === "function"
-      ? drawSceneParticles(ctx, ctx.frameTimeSec, view, proj, viewProj, w, h)
-      : false;
-    S.hasActiveAnim ||= Boolean(drewParticles);
+    // Merge sorted layers without rebuilding or resorting either list
+    // every frame. For ties keep the existing mesh-before-particles order.
+    const refractors = [];
+    const blended = S.selection.blended;
+    const particleLayers = S.particleLayers || [];
+    let mi = 0, pi = 0;
+    while (mi < blended.length || pi < particleLayers.length) {
+      if (pi < particleLayers.length && (mi === blended.length || compareLayers(particleLayers[pi], blended[mi]) < 0)) {
+        const active = drawSceneParticles(ctx, particleLayers[pi++].emitters, ctx.frameTimeSec, view, proj, w, h);
+        S.hasActiveAnim ||= active;
+        ctx.boundMat = null;
+      } else {
+        const item = blended[mi++];
+        if (S.level.materials[item.matIdx]?.refraction) refractors.push(item);
+        else drawItem(ctx, item);
+      }
+    }
+    if (ctx.hdrActive && refractors.length) {
+      // SSR has finished sampling this texture. Reuse level zero for a
+      // feedback-free snapshot including translucent mesh and particle FX.
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, hdr.fbo);
+      gl.readBuffer(gl.COLOR_ATTACHMENT0);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, hdr.opaqueColorFbo);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, hdr.fbo);
+      for (const item of refractors) drawItem(ctx, item);
+    }
     ctx.opaqueDepthReady = false;
     gl.bindVertexArray(null);
     gl.depthMask(true);
@@ -8704,11 +9551,32 @@ self.onmessage = async (event) => {
     S.stats.hlod = S.selection.hlod;
     perfEnd(ctx);
     updateHud();
+    updateShipFixtures(viewProj);
     update3dPins(viewProj);
   }
 
   const NPC_DATA_ROOT = "data/map_recovery/npc3d";
-  const NPC_DATA_VER = "20261212-npc2";
+  const NPC_DATA_VER = "20261212-npc21";
+
+  function sampleMount(out, offset, frames, cycle) {
+    const f = cycle * (frames.length - 1);
+    const j = Math.floor(f), a = frames[j], b = frames[j + 1] || a;
+    for (let k = 0; k < 16; ++k) out[offset + k] = a[k] + (b[k] - a[k]) * (f - j);
+  }
+
+  function npcHeadAxes(out, world, yUp, pose, offset) {
+    // The pose maps upright bind vertices to character space. Convert back
+    // to the OBJ frame before applying placement, as in the skinning VS.
+    // Unity renderer X is opposite the mesh's reflected X. Omit translation.
+    for (let col = 0; col < 3; ++col) {
+      const j = offset + 4 * col;
+      const x = pose[j], y = yUp ? pose[j+1] : -pose[j+2], z = yUp ? pose[j+2] : pose[j+1];
+      for (let i = 0; i < 3; ++i) {
+        out[3*col+i] = (col === 0 ? -1 : 1) * (world[i]*x + world[4+i]*y + world[8+i]*z);
+      }
+    }
+    return out;
+  }
   const MAX_ACTIVE_NPCS = 64;
   const NPC_CULL_DIST = 145;
 
@@ -8935,6 +9803,9 @@ self.onmessage = async (event) => {
           rec.npcs = doc?.schema === "endfield.webui.map-npc3d.v2" ? doc.npcs : [];
           for (const n of rec.npcs) n.matData = new Float32Array(n.m);
           rec.state = "ready";
+          rec.groups = [...new Set(rec.npcs.map((n) => n.crewGroup).filter(Boolean))].sort();
+          rec.crewByMission = doc?.crewByMission || {};
+          if (mapLevelId === (S.mapLevelId || S.levelId)) syncNpcSelect();
           S.lastSignature = "";
           S.dirty = true;
         })
@@ -9017,6 +9888,12 @@ self.onmessage = async (event) => {
     const byEntity = new Map();
     for (const npc of npcs) {
       const missions = npc.missions || [];
+      // A reviewed room preview only selects its own unscoped registry row.
+      // Do not attach another encounter's dialogue to this stand-in.
+      if (named && !phase && !missions.length && npc.proxyId && npc.proxyId === overlay?.speakerPreview?.proxyId) {
+        byEntity.set(npc.entityId || npc.id, { npc, rank: 8 });
+        continue;
+      }
       if (named ? !missions.some((id) => missionScope.has(id)) : missions.length) continue;
       const phases = npc.missionPhases?.filter((p) => missionScope.has(p.missionId));
       const atQuest = quest && phases?.some((p) => p.questId === quest);
@@ -9037,9 +9914,51 @@ self.onmessage = async (event) => {
     return [...byEntity.values()].sort((a, b) => b.rank - a.rank);
   }
 
+  function activeCrewGroup(level, mission, override) {
+    const captured = `${SHIP_LEVEL}_normal_003`;
+    const groups = level.groups || [];
+    return [override, level.crewByMission?.[mission], captured].find((id) => groups.includes(id)) || groups[0] || "";
+  }
+
+  function shipOccupants(npcs, group) {
+    // Cabin attract points do not identify an occupant. Keep only authored
+    // placements and never assign a gesture from a neighbour's orientation.
+    return npcs.filter((n) => n.ambient ? n.crewGroup === group : (n.pos[1] >= 0.8 && n.pos[1] < 10));
+  }
+
+  function npcTalkChoices(npc, dialog, missionScope) {
+    const choices = dialog?.convHref ? [dialog] : [];
+    for (const talk of npc.envTalkBindings || []) {
+      if (!talk.convHref || (talk.missionId && !missionScope.has(talk.missionId))) continue;
+      if (!choices.some((row) => row.convHref === talk.convHref)) choices.push(talk);
+    }
+    return choices;
+  }
+
+  function npcLodSize(tpl, meshes, clip, squared) {
+    if (tpl.minDrawSize == null) {
+      tpl.minDrawSize = Math.min(...tpl.draws.map((draw) => draw[5]));
+    }
+    let minimum = tpl.minDrawSize;
+    if (/_(?:sit\d*|sorryfinger|point2|fistangry)_loop$/i.test(clip || "")) {
+      // Rigid hands lose the lap clearance, fingertip contact or gesture.
+      // Keep the coarsest band that still has authored finger weights.
+      if (tpl.minFingerSize == null) {
+        const fingerBands = tpl.draws.filter(([idx]) =>
+          meshes[idx]?.armGroups?.some((group) => group >= 7 && group <= 36));
+        tpl.minFingerSize = fingerBands.length ? Math.min(...fingerBands.map((draw) => draw[5])) : minimum;
+      }
+      minimum = tpl.minFingerSize;
+    }
+    return squared <= minimum ? minimum + 1e-6 : squared;
+  }
+
   function drawNpcs(ctx) {
     S.npcVisible = [];
+    S.shipOccupants = null;
+    S.crewInView = [];
     S.stats.npcs = 0;
+    const aboard = S.levelId === SHIP_LEVEL;
     if (S.npcMode === "off" || S.mode === "normals") return;
     const map = window.WebUI?.mapRecovery;
     const mapLvl = S.mapLevelId || map?.currentLevelId?.() || S.levelId;
@@ -9052,11 +9971,32 @@ self.onmessage = async (event) => {
     if (inMission && !missionScope.size) return;
     const phase = inMission ? map?.currentNpcPhase?.() : "";
     const overlay = inMission ? activeStoryOverlayForScene() : null;
-    const layoutKey = [activeMission, ...missionScope, phase, overlay?.activeQuestId, overlay?.stepKey].join("|");
+    if (aboard) {
+      const group = activeCrewGroup(level, activeMission, S.npcGroupOverrides.get(mapLvl));
+      if (group !== S.crewGroup) {
+        S.crewGroup = group;
+        syncNpcSelect();
+      }
+    }
+    const beacon = aboard && S.propLevels.get(SHIP_LEVEL)?.props.find((p) => p.detailId === "int_campfire_v2_smaller");
+    const layoutKey = [aboard && S.crewGroup, !!beacon, activeMission, ...missionScope, phase, overlay?.activeQuestId, overlay?.stepKey].join("|");
     if (level.layoutKey !== layoutKey) {
-      level.layout = npcLayout(level.npcs, missionScope, phase, overlay);
+      level.layout = inMission || !aboard ? npcLayout(level.npcs, missionScope, phase, overlay) : [];
+      if (aboard) {
+        // Keep Story placements and dialogue authoritative. The additional
+        // deck preview can only supply unscoped occupants.
+        const seen = new Set(level.layout.map(({ npc }) => npc.entityId || npc.id));
+        for (const row of npcLayout(shipOccupants(level.npcs, S.crewGroup), new Set(), "", null)) {
+          const { npc: n } = row;
+          if (seen.has(n.entityId || n.id) || (inMission && !n.ambient)) continue;
+          if (beacon && n.ambient && Math.hypot(n.pos[0] - beacon.pos[0], n.pos[2] - beacon.pos[2]) < 1.5) continue;
+          if (Math.abs(n.pos[0]) < 33 && Math.abs(n.pos[2]) < 33 && (n.pos[1] < 0.9 || n.pos[1] > 2)) continue;
+          level.layout.push(inMission ? { npc: n } : row);
+        }
+      }
       level.layoutKey = layoutKey;
     }
+    if (aboard) S.shipOccupants = level.layout;
     const eye = S.camera.pos;
     const tanHalf = Math.tan(activeFovRad(S.camera) / 2);
     const bias = S.lodBias || 1;
@@ -9089,6 +10029,7 @@ self.onmessage = async (event) => {
     const templates = S.npcCatalog.templates || {};
     const materials = S.npcCatalog.materials || [];
 
+    const shownClusters = new Set();
     for (const item of chosen) {
       const { npc, wy, distSq, dialog } = item;
       const dist = Math.max(Math.sqrt(distSq), 0.25);
@@ -9100,8 +10041,9 @@ self.onmessage = async (event) => {
       }
       const tpl = npc.template ? templates[npc.template] : null;
       const hasRealNpcDraws = Boolean(tpl && tpl.draws && tpl.draws.length);
+      let talkHeight = 2;
       if (hasRealNpcDraws) {
-        const animTime = (performance.now() - (S.vfxT0 || 0)) * 0.001;
+        const animTime = ctx.frameTimeSec || 0;
         let phaseHash = 0;
         const idStr = String(npc.id || "");
         for (let ci = 0; ci < idStr.length; ci += 1) phaseHash = ((phaseHash * 31) + idStr.charCodeAt(ci)) | 0;
@@ -9116,19 +10058,63 @@ self.onmessage = async (event) => {
               ? 1.68
               : 1.75;
         const animMode = !isHumanoid ? 0 : (tpl.yUp ? 2 : 1);
-        let minBand = Infinity;
-        for (const d of tpl.draws) { if (d[5] < minBand) minBand = d[5]; }
-        const effSq = squared <= minBand ? minBand + 1e-6 : squared;
-        for (const d of tpl.draws) {
-          const [meshIdx, submesh, matIdx, lod, maxSq, minSq] = d;
+        const motion = npc.montage?.palette && S.npcCatalog.idle?.[npc.montage.palette];
+        const idle = motion || S.npcCatalog.idle?.[tpl.idle];
+        const standIn = aboard && npc.ambient && !motion;
+        const mount = motion && !tpl.yUp && S.npcCatalog.mounts?.[npc.montage.source];
+        const head = motion && tpl.headTracks?.[npc.montage.source];
+        // Anchor the label to the starting pose so seated speakers keep it
+        // overhead without making the text bob during the idle loop.
+        if (npc.envTalkBindings?.length && isHumanoid) {
+          const first = head?.[0];
+          talkHeight = (first ? first[5] * npcH + first[13] : npcH) + 0.2;
+        }
+        const spine = motion && tpl.spineTracks?.[npc.montage.source];
+        const cycle = idle && !standIn ? ((animTime + phase) % idle.duration) / idle.duration : 0;
+        if (aboard && npc.ambient) S.crewInView.push({ npc, playing: !!motion, mount, head: !!head, spine: !!spine });
+        gl.uniform1i(ctx.u.uArmIdle, idle ? 1 : 0);
+        if (idle) {
+          gl.vertexAttrib4f(11, 0, 0, 0, 0);
+          gl.vertexAttrib4f(12, 0, 0, 0, 0);
+          const f = cycle * (idle.frames.length - 1);
+          const idx = Math.floor(f), frac = f - idx;
+          const a = idle.frames[idx], b = idle.frames[idx + 1] || a;
+          const pose = ctx.armPalette || (ctx.armPalette = new Float32Array(44 * 16));
+          for (let k = 0; k < a.length; ++k) pose[k] = a[k] + (b[k] - a[k]) * frac;
+          if (idle.body) gl.uniformMatrix4fv(ctx.u.uNpcBody, false, pose, 42 * 16, 16);
+          else gl.uniformMatrix4fv(ctx.u.uNpcBody, false, IDENTITY);
+          // Slot 43 temporarily holds the body. Fill both upper-body slots
+          // every draw, even when switching from a seated rig to a static one.
+          if (spine) sampleMount(pose, 43 * 16, spine, cycle);
+          else if (idle.body) pose.copyWithin(43 * 16, 42 * 16, 43 * 16);
+          else pose.set(IDENTITY, 43 * 16);
+          if (head) sampleMount(pose, 42 * 16, head, cycle);
+          else pose.copyWithin(42 * 16, 43 * 16);
+          gl.uniformMatrix4fv(ctx.u.uArms, false, pose);
+        }
+        const axes = ctx.npcAxes || (ctx.npcAxes = new Float32Array(9));
+        gl.uniformMatrix3fv(ctx.u.uNpcRenderer, false, npcHeadAxes(axes, npc.matData, tpl.yUp,
+          idle ? ctx.armPalette : IDENTITY, idle ? 42 * 16 : 0));
+        const effSq = npcLodSize(tpl, S.npcCatalog.meshes, motion && npc.montage.clip, squared);
+        // Mounted items share the body clock, with a separate baked sample rate.
+        // Their rigid vertices have no weights so uNpcBody supplies the whole pose.
+        const drawCount = tpl.draws.length + (mount ? mount.draws.length : 0);
+        for (let i = 0; i < drawCount; ++i) {
+          const item = i - tpl.draws.length;
+          const [meshIdx, submesh, matIdx, lod, maxSq, minSq] = item < 0 ? tpl.draws[i] : mount.draws[item];
           if (!(effSq > minSq && (maxSq < 0 || effSq <= maxSq))) continue;
           const mesh = requestNpcMesh(meshIdx);
           if (!mesh || mesh.state !== "ready") continue;
           const sub = mesh.submeshes[submesh] || mesh.submeshes[0];
           if (!sub || !sub.count) continue;
+          if (item >= 0) {
+            const pose = ctx.mountPose || (ctx.mountPose = new Float32Array(16));
+            sampleMount(pose, 0, mount.frames, cycle);
+            gl.uniformMatrix4fv(ctx.u.uNpcBody, false, pose);
+          }
           const mat = materials[matIdx] || { look: "lit", layout: 0, tier: "conditional", baseColor: [0.85, 0.84, 0.82, 1] };
           bindMaterial(ctx, mat, { meshIdx: -2, lod, mirrored: false });
-          if (ctx.u.uNpcAnim) gl.uniform4f(ctx.u.uNpcAnim, animMode, animTime, phase, npcH);
+          if (ctx.u.uNpcAnim) gl.uniform4f(ctx.u.uNpcAnim, animMode, standIn ? -1 : animTime, phase, npcH);
           gl.bindVertexArray(mesh.vao);
           gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instanceBuffer);
           for (let k = 0; k < 4; k += 1) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, 64, k * 16);
@@ -9138,6 +10124,7 @@ self.onmessage = async (event) => {
           S.stats.triangles += sub.count / 3;
         }
         if (ctx.u.uNpcAnim) gl.uniform4f(ctx.u.uNpcAnim, 0, 0, 0, 1.72);
+        if (idle) gl.uniform1i(ctx.u.uArmIdle, 0);
       } else {
         const pawn = npcPawnMesh(gl);
         bindMaterial(ctx, inMission ? pawn.materialMission : pawn.materialAmbient, { meshIdx: -3, lod: 0, mirrored: false });
@@ -9150,7 +10137,17 @@ self.onmessage = async (event) => {
         S.stats.triangles += pawn.submeshes[0].count / 3;
       }
       S.stats.npcs += 1;
-      if (dist < 78 && dialog) {
+      if (dist < 78 && (dialog || (dist < 10 && npc.envTalkBindings?.length))) {
+        // The nearest visible member carries one group link. A slot number
+        // alone does not establish which mesh speaks a particular line.
+        const choices = npcTalkChoices(npc, dialog, missionScope);
+        const primary = choices[0] || dialog;
+        if (!primary) continue;
+        const ambient = !dialog?.convHref && !!primary.convHref;
+        if (ambient && primary.clusterId) {
+          if (shownClusters.has(primary.clusterId)) continue;
+          shownClusters.add(primary.clusterId);
+        }
         const label = isZh() ? (npc.name?.zh || npc.npcId) : (npc.name?.en || npc.name?.zh || npc.npcId);
         const prompt = isZh()
           ? (npc.interactPrompt?.zh || "")
@@ -9159,11 +10156,14 @@ self.onmessage = async (event) => {
           id: `npctag:${npc.id}`,
           nodeId: npc.markerId || npc.id,
           type: inMission ? "npc_mission" : "npc",
-          badge: dialog.convHref ? "💬" : "👤",
-          title: label,
-          interactPrompt: prompt,
-          preview: dialog.id,
-          convHref: dialog.convHref || "",
+          badge: primary.convHref ? "💬" : "👤",
+          title: ambient ? (isZh() ? "环境对话" : "Ambient talk") : label,
+          interactPrompt: ambient ? "" : prompt,
+          preview: primary.id,
+          ambientTalk: ambient,
+          talkY: ambient ? wy + talkHeight : undefined,
+          npcTalks: npc.envTalkBindings?.length ? choices : null,
+          convHref: primary.convHref || "",
           x: npc.pos[0],
           y: wy + 0.35,
           groundY: wy,
@@ -9180,7 +10180,32 @@ self.onmessage = async (event) => {
 
   // ---------------------------------------------------------------- 3D World Objects, Items, Chests, Ores, Plants, Devices & Enemies
   const PROP_DATA_ROOT = "data/map_recovery/prop3d";
-  const PROP_DATA_VER = "20261207-tpvfx2";
+  const PROP_DATA_VER = "20261212-ship16";
+
+  function bindFixtureMotion({ gl, u, frameTimeSec }, motion, machine) {
+    const running = !machine || !S.shipDisabled.has(machine.key);
+    const t = running ? frameTimeSec % motion.duration : 0;
+    const sample = (keys) => {
+      for (let i = 1; i < keys.length; i++) {
+        const [end, b] = keys[i];
+        if (t > end) continue;
+        const [start, a] = keys[i - 1];
+        return end > start ? a + (b - a) * Math.max(0, (t - start) / (end - start)) : b;
+      }
+      return keys[keys.length - 1][1];
+    };
+    const [a, b] = motion.tracks;
+    const offset = sample(a.offset);
+    if (a.angle) {
+      gl.uniform4f(u.uPartA, 0, offset, 0, sample(a.angle));
+      gl.uniform4f(u.uPartB, 0, sample(b.offset), 0, sample(b.angle));
+    } else {
+      // The gripper inherits carriage translation along the horizontal rail.
+      gl.uniform4f(u.uPartA, offset, 0, 0, 0);
+      gl.uniform4f(u.uPartB, offset, sample(b.offset), 0, 0);
+    }
+    if (running) S.hasActiveAnim = true;
+  }
   const MAX_PROP_PINS = 34;
 
   function mulPropMat4Into(out, a, b) {
@@ -9330,19 +10355,21 @@ self.onmessage = async (event) => {
   }
 
   function drawProps(ctx) {
+    S.visibleBeacon = null;
     S.propVisible = [];
     S.propRopes = [];
     S.propZiplines = [];
     S.propBoundaries = null;
     S.stats.props = 0;
     const mapLvl = S.mapLevelId || window.WebUI?.mapRecovery?.currentLevelId?.() || S.levelId;
+    const propMode = S.propMode;
     const rec = ensurePropLevel(mapLvl);
     if (rec) {
       S.propBoundaries = rec.boundaries || null;
     }
-    if (S.propMode === "off" || S.mode === "normals") return;
+    if (propMode === "off" || S.mode === "normals") return;
     if (!rec || !S.propCatalog) return;
-    if (S.propMode === "all" || S.propMode === "device") {
+    if (propMode === "all" || propMode === "device") {
       S.propRopes = rec.ropes || [];
       S.propZiplines = rec.ziplines || [];
     }
@@ -9373,9 +10400,19 @@ self.onmessage = async (event) => {
 
     for (const p of props) {
       const cat = p.cat;
-      if (S.propMode === "loot" && cat !== "chest_item" && cat !== "resource") continue;
-      if (S.propMode === "device" && cat !== "device_travel" && cat !== "lore") continue;
-      if (S.propMode === "enemy" && cat !== "enemy") continue;
+      // When the scene has the actual renderer hierarchy, it replaces
+      // the flattened, untextured prop catalog fallback.
+      if (S.level.meetingModels?.includes(p.detailId)) continue;
+      // The cabin frame is streamed with the room. Omit the closed leaf.
+      if (S.levelId === SHIP_LEVEL && (p.detailId === "int_base01_autodoor" || p.detailId?.endsWith("_door"))) {
+        const [x, y, z] = p.pos;
+        const sideways = Math.abs(p.m[8]) > 0.7;
+        const door = shipFixture("door", [-x, y + 1.7, z, sideways ? 0.2 : 1.55, 1.7, sideways ? 1.55 : 0.2]);
+        if (!S.shipDisabled.has(door.key)) continue;
+      }
+      if (propMode === "loot" && cat !== "chest_item" && cat !== "resource") continue;
+      if (propMode === "device" && cat !== "device_travel" && cat !== "lore") continue;
+      if (propMode === "enemy" && cat !== "enemy") continue;
       // Strict mission isolation for mission-scoped props/dialogues: never mix other missions' props
       const pMissions = p.missions || [];
       if (pMissions.length) {
@@ -9426,12 +10463,34 @@ self.onmessage = async (event) => {
           if (ms < minBand) minBand = ms;
         }
         const effSq = squared <= minBand ? minBand + 1e-6 : squared;
+        let usingRings = null;
+        if (tpl.usingRings && S.levelId === SHIP_LEVEL) {
+          const target = shipFixture("beacon", [wx, wy + 1.25, wz, 0.9, 1.25, 0.9]);
+          S.visibleBeacon = target;
+          if (S.shipDisabled.has(target.key)) {
+            // Keep both standby bands until the replacement pair is ready.
+            let ready = true;
+            for (const [mat] of Object.values(tpl.usingRings)) {
+              const rel = materials[mat]?.textures?.base?.rel;
+              if (!rel || requestTexture(rel, true, true)?.state !== "ready") ready = false;
+            }
+            if (ready) usingRings = tpl.usingRings;
+          }
+        }
         for (let di = 0; di < tpl.draws.length; di += 1) {
           const d = tpl.draws[di];
-          const [meshIdx, submesh, matIdx, lod, maxSq, minSq, localM16] = d;
+          const [meshIdx, submesh, defaultMat, lod, maxSq, minSq, defaultTransform] = d;
           if (!(effSq > minSq && (maxSq < 0 || effSq <= maxSq))) continue;
+          const ring = usingRings?.[di];
+          const matIdx = ring ? ring[0] : defaultMat;
+          const localM16 = ring ? ring[1] : defaultTransform;
           const mInfo = materials[matIdx];
           if (mInfo && mInfo.look === "hidden") continue;
+          const isBand = ring || mInfo?.name === "M_fx_campfire_116" || mInfo?.name === "M_fx_campfire_115";
+          if (isBand && !ring) {
+            const rel = mInfo?.textures?.base?.rel;
+            if (!rel || requestTexture(rel, true, true)?.state !== "ready") continue;
+          }
           const mesh = requestPropMesh(meshIdx);
           if (mesh && mesh.state === "ready") {
             const bkey = `${meshIdx}:${submesh}:${matIdx}`;
@@ -9441,7 +10500,7 @@ self.onmessage = async (event) => {
               meshBatches.set(bkey, b);
             }
             let baseMat = p.matData;
-            if (Array.isArray(localM16) && localM16.length === 16) {
+            if (!isBand && Array.isArray(localM16) && localM16.length === 16) {
               if (!p.partMats) p.partMats = new Map();
               let entry = p.partMats.get(di);
               if (!entry || entry.wy !== p.matData[13]) {
@@ -9454,12 +10513,10 @@ self.onmessage = async (event) => {
             }
             // Live motion for animated interactive props:
             // - TP Point (`int_campfire_postmodel_v2.prefab` / `A_campfire_working`):
-            //   pillar, characters (`_003_02`), and console screen (`_003_03`) stay static;
-            //   ONLY the extra `shouquan1`/`shouquan2` holographic VFX rings (`M_fx_campfire_116`/`115`)
+            //   Separate from the stone and text, the two holographic VFX rings
             //   rotate horizontally around world Y at `-360 deg / 40s` (`-0.15708 rad/s`).
             // - PRESENTATION ONLY: Hovering drones gently bob and sway.
-            const matName = (mInfo && mInfo.name) || "";
-            if ((matName === "M_fx_campfire_116" || matName === "M_fx_campfire_115") && Array.isArray(localM16) && localM16.length === 16) {
+            if (isBand && Array.isArray(localM16) && localM16.length === 16) {
               const ang = -propTime * (Math.PI * 2.0 / 40.0);
               const cs = Math.cos(ang), sn = Math.sin(ang);
               // Rotate in prop-local XZ plane around vertical Y axis BEFORE applying localM16 (which carries Rx(-90) + T(0,1.22,0)):
@@ -9580,6 +10637,7 @@ self.onmessage = async (event) => {
         if (!sub || !sub.count) continue;
         const mat = materials[b.matIdx] || { look: "lit", layout: 0, tier: "conditional", baseColor: [0.85, 0.84, 0.82, 1] };
         bindMaterial(ctx, mat, { meshIdx: -4, lod: b.lod, mirrored: false });
+        if (b.mesh.motion) bindFixtureMotion(ctx, b.mesh.motion);
         gl.bindVertexArray(b.mesh.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, arena.buffer);
         const base = b.offset * 4;
@@ -10313,7 +11371,20 @@ self.onmessage = async (event) => {
     return { camPos, toYaw, toPitch };
   }
 
+  function clearShipBookmark() {
+    if (!S.shipBookmark) return;
+    S.shipBookmark = null;
+    S.shipClue = 0;
+    const url = new URL(location.href);
+    url.searchParams.delete("ship");
+    url.searchParams.delete("clue");
+    history.replaceState(history.state, "", url);
+    renderShipControls();
+    S.dirty = true;
+  }
+
   function centerCameraOnPoint(target, opts = {}) {
+    clearShipBookmark();
     if (S.dimension !== "3d" || !Array.isArray(target) || target.length < 3) return;
     const [tx, ty, tz] = target.map(Number);
     if (!Number.isFinite(tx) || !Number.isFinite(ty) || !Number.isFinite(tz)) return;
@@ -10395,6 +11466,7 @@ self.onmessage = async (event) => {
     const shots = Array.isArray(cam.shots) && cam.shots.length > 1 ? cam.shots : null;
     const targetShot = shots ? shots[S.directorShotIdx % shots.length] : cam;
     if (!targetShot || !Array.isArray(targetShot.pos) || targetShot.pos.length < 3) return;
+    clearShipBookmark();
     const toPos = [-Number(targetShot.pos[0]), Number(targetShot.pos[1]), Number(targetShot.pos[2])];
     const toYaw = Number.isFinite(Number(targetShot.yaw)) ? Number(targetShot.yaw) : 0;
     const toPitch = Number.isFinite(Number(targetShot.pitch)) ? Number(targetShot.pitch) : 0;
@@ -10925,6 +11997,124 @@ self.onmessage = async (event) => {
     }
   }
 
+  // Bounds use viewer axes. Shared static and interactive leaves at the same
+  // opening must follow one switch, even when their chunks arrive separately.
+  function shipFixture(kind, bounds) {
+    const [x, y, z] = bounds;
+    for (const target of S.shipFixtures.values()) {
+      const b = target.bounds;
+      if (kind === target.kind && Math.hypot(x - b[0], y - b[1], z - b[2]) < 1.5) return target;
+    }
+    const key = [kind, x, y, z].join(":");
+    const target = { kind, key, bounds };
+    S.shipFixtures.set(key, target);
+    return target;
+  }
+
+  function machineState(inst) {
+    if (!inst.controller) {
+      for (const target of S.shipFixtures.values()) {
+        const b = target.bounds;
+        if (target.kind === "factory" && Math.abs(b[0] - inst.b[0]) <= b[3] + 0.5
+            && Math.abs(b[2] - inst.b[2]) <= b[5] + 0.5) {
+          inst.controller = target;
+          break;
+        }
+      }
+    }
+    return S.shipDisabled.has(inst.controller?.key) ? "VFX_Shutdown" : "VFX_Working";
+  }
+
+  function toggleShipFixture(target) {
+    if (S.shipDisabled.has(target.key)) S.shipDisabled.delete(target.key);
+    else S.shipDisabled.add(target.key);
+    if (S.gl?.shadow) S.gl.shadow.keys = [];
+    S.shadowPending = true;
+    S.lastSignature = "";
+    S.dirty = true;
+    S.canvas?.focus();
+  }
+
+  function fixtureHit(bounds, dir) {
+    let near = 0, far = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const delta = bounds[i] - S.camera.pos[i], extent = bounds[i + 3];
+      if (Math.abs(dir[i]) < 1e-6) {
+        if (Math.abs(delta) > extent) return Infinity;
+        continue;
+      }
+      const a = (delta - extent) / dir[i], b = (delta + extent) / dir[i];
+      near = Math.max(near, Math.min(a, b));
+      far = Math.min(far, Math.max(a, b));
+    }
+    return near <= far ? near : Infinity;
+  }
+
+  function pickShipFixture(x, y) {
+    const { fwd, up, right } = cameraBasis(S.camera);
+    const { clientWidth: w, clientHeight: h } = S.canvas;
+    const k = Math.tan(activeFovRad() / 2) / h;
+    const dir = fwd.map((v, i) => v + ((2*x - w)*right[i] + (h - 2*y)*up[i]) * k);
+    let nearest = Infinity, hit = null;
+    for (const target of S.shipFixtures.values()) {
+      if (!target.button || target.button.hidden) continue;
+      const distance = fixtureHit(target.bounds, dir);
+      // An open doorway is empty. Its jamb button remains available but
+      // must not intercept a click aimed at equipment beyond the threshold.
+      if (target.kind === "door" && !S.shipDisabled.has(target.key)) continue;
+      if (distance < nearest) { nearest = distance; hit = target; }
+    }
+    return hit;
+  }
+
+  function updateShipFixtures(vp) {
+    if (S.levelId !== SHIP_LEVEL || !S.canvas) return;
+    const eye = S.camera.pos, zh = isZh();
+    const bar = S.host.querySelector(".ms3d-bar");
+    const top = bar.offsetTop + bar.offsetHeight + 20;
+    const right = bar.offsetLeft + bar.offsetWidth + 65;
+    const occupied = [];
+    for (const target of S.shipFixtures.values()) {
+      const door = target.kind === "door", off = S.shipDisabled.has(target.key);
+      const [x, y, z] = target.bounds;
+      const dir = [x - eye[0], y - eye[1], z - eye[2]];
+      // Keep the same DOM focus while a keyboard user tracks a moving button.
+      const hide = () => { if (target.button) target.button.hidden = true; };
+      if (target.kind === "beacon" && target !== S.visibleBeacon) { hide(); continue; }
+      if (Math.hypot(...dir) > (door ? 8 : 13) || Math.abs(dir[1]) > 4) { hide(); continue; }
+      if (!door && [...S.shipFixtures.values()].some((t) => t.kind === "door"
+          && S.shipDisabled.has(t.key) && fixtureHit(t.bounds, dir) < 1)) { hide(); continue; }
+      const project = (i) => vp[i]*x + vp[4+i]*y + vp[8+i]*z + vp[12+i];
+      const w = project(3);
+      if (w < 0.25) { hide(); continue; }
+      const nx = project(0) / w, ny = project(1) / w;
+      if (Math.abs(nx) > 1 || Math.abs(ny) > 1) { hide(); continue; }
+      if (!target.button) {
+        target.button = el("button", { type: "button", class: "ms3d-fixture",
+          onclick: () => toggleShipFixture(target) });
+        S.host.append(target.button);
+      }
+      const btn = target.button;
+      const label = target.kind === "beacon"
+        ? (zh ? (off ? "切换为已授权" : "切换为已激活") : (off ? "Show authorized" : "Show activated"))
+        : door
+        ? (zh ? (off ? "开启舱门" : "关闭舱门") : (off ? "Open door" : "Close door"))
+        : (zh ? (off ? "停工中 · 开工" : "施工中 · 停工") : (off ? "Halted · Start" : "Working · Halt"));
+      if (btn.textContent !== label) btn.textContent = label;
+      btn.classList.toggle("is-off", off);
+      btn.hidden = false;
+      const sx = (nx + 1) * S.canvas.clientWidth / 2;
+      const floor = sx < right ? top : 66;
+      let sy = Math.max(floor, (1 - ny) * S.canvas.clientHeight / 2 + (door ? 23 : -24));
+      for (const [px, py] of occupied) {
+        if (Math.abs(px - sx) < 124 && Math.abs(py - sy) < 38) sy = py + 40;
+      }
+      occupied.push([sx, sy]);
+      btn.style.left = `clamp(70px, ${sx.toFixed(1)}px, 100% - 70px)`;
+      btn.style.top = `min(${sy.toFixed(1)}px, 100% - 42px)`;
+    }
+  }
+
   function update3dPins(viewProj) {
     updateTourHud();
     const layer = S.host && (S._pinsLayerEl || (S._pinsLayerEl = S.host.querySelector(".ms3d-pins")));
@@ -10935,6 +12125,9 @@ self.onmessage = async (event) => {
     }
     const basePins = window.WebUI?.mapRecovery?.active3dPins?.(S.mapLevelId || S.levelId) || [];
     const pins = [...basePins, ...(S.npcVisible || []), ...(S.propVisible || [])];
+    // Keep co-located quest labels above the head at portrait distances.
+    const closeActors = (S.npcVisible || []).filter((n) =>
+      Math.hypot(S.camera.pos[0] + n.x, S.camera.pos[2] - n.z) < 4);
     if (S.dynFocus) {
       const { ctrl, idx } = S.dynFocus;
       const [x, y, z] = ctrl.pos.map(Number);
@@ -10970,10 +12163,18 @@ self.onmessage = async (event) => {
             S.lastSignature = "";
             return;
           }
-          window.WebUI?.mapRecovery?.selectNodeFrom3d?.(cur.nodeId || cur.id, {
+          const handled = window.WebUI?.mapRecovery?.selectNodeFrom3d?.(cur.nodeId || cur.id, {
             convHref: cur.convHref || "",
             convPath: cur.convPath || "",
+            npcTalks: cur.npcTalks,
+            mergedItems: cur.mergedItems,
           });
+          const useInspector = handled && (cur.npc || cur.type?.startsWith("npc") || /:npc:/.test(cur.nodeId || cur.id));
+          if (useInspector) {
+            // Keep an existing close-up instead of flying away from the speaker.
+            if (cur.ambientTalk || Math.hypot(S.camera.pos[0] + cur.x, S.camera.pos[2] - cur.z) < 4) return;
+          }
+          if (focusPreviewSpeaker(cur.nodeId || cur.id)) return;
           const wx = -cur.x;
           const wy = Number.isFinite(cur.groundY)
             ? cur.groundY
@@ -10985,7 +12186,6 @@ self.onmessage = async (event) => {
             defaultDist: isCloseObj ? 12.0 : 22.0,
             baseDur: 440,
           });
-          show3dPinCard(cur);
         });
         layer.append(node);
         S.pinEls.set(pin.id, node);
@@ -11002,7 +12202,19 @@ self.onmessage = async (event) => {
         if (badgeEl.dataset.iconHref) badgeEl.dataset.iconHref = "";
         badgeEl.textContent = pin.badge;
       }
-      node.querySelector(".ms3d-pin-label").textContent = pin.title;
+      const pinLabel = node.querySelector(".ms3d-pin-label");
+      const excerptHref = pin.ambientTalk && Math.hypot(eye[0] + pin.x, eye[2] - pin.z) < 5 ? pin.convHref : "";
+      if (node._excerptHref !== excerptHref) {
+        node._excerptHref = excerptHref;
+        node._excerpt = "";
+        if (excerptHref) window.WebUI?.mapRecovery?.ambientExcerpt?.(excerptHref).then((text) => {
+          if (node._excerptHref !== excerptHref || !text) return;
+          node._excerpt = text;
+          pinLabel.textContent = text;
+        });
+      }
+      const labelText = node._excerpt || pin.title;
+      if (pinLabel.textContent !== labelText) pinLabel.textContent = labelText;
       const promptEl = node.querySelector(".ms3d-pin-prompt");
       if (promptEl) {
         const ptxt = pin.interactPrompt || "";
@@ -11013,7 +12225,9 @@ self.onmessage = async (event) => {
       // Unity (x, y, z) -> viewer (-x, y, z)
       const wx = -pin.x;
       const baseY = pin.y !== null && Number.isFinite(pin.y) ? pin.y : sampleGroundY(wx, pin.z);
-      const wy = baseY + 1.65;
+      const speaker = closeActors.find((n) => n !== pin && Math.hypot(n.x - pin.x, n.z - pin.z) < 0.75
+        && Math.abs(n.groundY - baseY) < 1);
+      const wy = pin.talkY ?? (speaker ? speaker.groundY + 2.2 : baseY + 1.65);
       const wz = pin.z;
       const clipX = viewProj[0] * wx + viewProj[4] * wy + viewProj[8] * wz + viewProj[12];
       const clipY = viewProj[1] * wx + viewProj[5] * wy + viewProj[9] * wz + viewProj[13];
@@ -11030,8 +12244,8 @@ self.onmessage = async (event) => {
       }
       const dist = Math.hypot(wx - eye[0], wy - eye[1], wz - eye[2]);
       const lodClass = dist < 95 ? "is-near" : dist < 260 ? "is-mid" : "is-far";
-      const isSel = Boolean(pin.selected || S.selectedPin?.id === pin.id);
-      node.className = `ms3d-pin type-${pin.type} ${lodClass}${isSel ? " is-selected" : ""}`;
+      const isSel = Boolean(pin.selected);
+      node.className = `ms3d-pin type-${pin.type} ${lodClass}${isSel ? " is-selected" : ""}${pin.ambientTalk ? " is-envtalk" : ""}`;
       node.hidden = false;
       const sx = (ndcX * 0.5 + 0.5) * cw;
       const sy = (-ndcY * 0.5 + 0.5) * ch;
@@ -11043,50 +12257,6 @@ self.onmessage = async (event) => {
         S.pinEls.delete(id);
       }
     }
-  }
-
-  function show3dPinCard(pin) {
-    S.selectedPin = pin;
-    const card = S.host && S.host.querySelector(".ms3d-pin-card");
-    if (!card) return;
-    if (!pin) {
-      card.hidden = true;
-      return;
-    }
-    card.hidden = false;
-    card.replaceChildren(
-      el("div", { class: "ms3d-pin-card-head" }, [
-        el("strong", { text: `${pin.badge} · ${pin.title}` }),
-        el("button", { type: "button", text: "✕", onclick: () => { S.selectedPin = null; card.hidden = true; } }),
-      ]),
-      ...(pin.interactPrompt
-        ? [el("div", { class: "ms3d-pin-card-prompt" }, [
-            el("span", { class: "ms3d-pin-card-key", text: "F" }),
-            el("span", { text: pin.interactPrompt }),
-          ])]
-        : []),
-      el("div", { class: "ms3d-pin-card-coords", text: `X ${pin.x.toFixed(1)} · Y ${pin.y !== null ? pin.y.toFixed(1) : "?"} · Z ${pin.z.toFixed(1)}${pin.missionId ? ` · ${pin.missionId}` : ""}` }),
-      ...(Array.isArray(pin.mergedItems) && pin.mergedItems.length > 1
-        ? [el("div", { class: "ms3d-pin-card-list" }, pin.mergedItems.map((it) =>
-            el("button", {
-              type: "button",
-              class: `ms3d-pin-card-item${it.selected ? " is-selected" : ""}`,
-              onclick: () => {
-                window.WebUI?.mapRecovery?.selectNodeFrom3d?.(it.id, {
-                  convHref: it.convHref || "",
-                  convPath: it.convPath || "",
-                });
-              },
-            }, [
-              el("span", { class: "ms3d-pin-card-item-badge", text: it.badge || "•" }),
-              el("span", { class: "ms3d-pin-card-item-text", text: it.preview || it.title || it.id }),
-            ]),
-          ))]
-        : [
-            ...(pin.preview ? [el("p", { class: "ms3d-pin-card-preview", text: pin.preview })] : []),
-            ...(pin.storyHref ? [el("a", { class: "ms3d-pin-card-link", href: pin.storyHref, text: isZh() ? "在剧情页打开 ↗" : "Open in Story ↗" })] : []),
-          ]),
-    );
   }
 
   let lastStep = 0;
@@ -11204,6 +12374,28 @@ self.onmessage = async (event) => {
     }
   }
 
+  function updateCrewEvidence() {
+    const panel = S.host?.querySelector(".ms3d-evidence");
+    if (!panel?.classList.contains("is-open") || panel.classList.contains("is-error") || !S.level) return;
+    const zh = isZh();
+    const lines = (S.crewInView || []).map(({ npc, playing, mount, head, spine }) => {
+      const name = npc.montage?.clip || (zh ? "未关联" : "unresolved");
+      const mode = playing ? (zh ? "动作预览" : "retargeted") : (zh ? "静态参考" : "static");
+      const rows = [npc.proxyId, `  ${npc.defaultMontage ?? "—"} → ${name} (${mode})`];
+      if (head) rows.push(zh ? "  头部 · 烘焙挂点轨迹" : "  Head · baked mount track");
+      if (spine) rows.push(zh ? "  上胸椎 · 烘焙挂点轨迹" : "  Spine2 · baked mount track");
+      if (mount) rows.push(`  ${zh ? "挂点" : "Mount"} ${mount.point} · ${mount.prefab} · ${mount.track}`);
+      return rows.join("\n");
+    });
+    const summary = lines.length ? [
+      zh ? "环境 NPC · 配置的默认动作（实际播放未确认）" : "Ambient NPCs · Authored defaults (live playback unverified)",
+      S.crewGroup, ...lines, "",
+    ].join("\n") : "";
+    if (panel.crewSummary === summary) return;
+    panel.crewSummary = summary;
+    panel.textContent = summary + evidenceText(S.level);
+  }
+
   function evidenceText(level) {
     const stats = level.stats || {};
     const ev = level.evidence || {};
@@ -11268,9 +12460,7 @@ self.onmessage = async (event) => {
       for (const tex of S.textures.values()) if (tex.tex) gl.deleteTexture(tex.tex);
       for (const a of Object.values(S.arenas || {})) if (a.buffer) gl.deleteBuffer(a.buffer);
     S.arenas = null;
-    if (S.irradiance) { gl.deleteTexture(S.irradiance.a); gl.deleteTexture(S.irradiance.b); }
-    S.irradiance = null;
-    ivFineRelease(gl);
+    releaseIrradiance(gl);
     if (S.ivDummyA) { gl.deleteTexture(S.ivDummyA); gl.deleteTexture(S.ivDummyB); }
     S.ivDummyA = S.ivDummyB = null;
       for (const tile of S.terrain) {
@@ -11328,7 +12518,7 @@ self.onmessage = async (event) => {
       for (const b of S.particleQuad.buffers || []) S.gl.gl.deleteBuffer(b);
     }
     S.particleQuad = null;
-    S.particles = null;
+    S.particleLayers = null;
     S.meshes.clear();
     S.batchKeys = null;
     S.batchSlots = null;
@@ -11336,6 +12526,8 @@ self.onmessage = async (event) => {
     S.shadowCasters = null;
     S.textures.clear();
     S.chunks.clear();
+    for (const target of S.shipFixtures.values()) target.button?.remove();
+    S.shipFixtures.clear();
     S.streamWindow = null;
     S.dynFocus = null;
     S.envProbe = null;
@@ -11451,6 +12643,8 @@ self.onmessage = async (event) => {
   async function selectLevel(levelId) {
     resetGpu();
     S.levelId = levelId;
+    S.shipBookmark = null;
+    renderShipControls();
     S.level = null;
     const level = await fetchLevelIndex(`${DATA_ROOT}/${encodeURIComponent(levelId)}/index.json?v=${SCENE_DATA_VER}`);
     if (S.levelId !== levelId) return;
@@ -11490,6 +12684,7 @@ self.onmessage = async (event) => {
     const info = S.host.querySelector(".ms3d-evidence");
     if (info) {
       info.classList.remove("is-error");
+      info.crewSummary = "";
       info.textContent = evidenceText(level);
     }
     // Immediate first-frame essentials: nearest chunks + nearest terrain tiles.
@@ -11497,21 +12692,21 @@ self.onmessage = async (event) => {
     // Stagger secondary heavy systems so they never starve first-frame chunks/meshes/terrain.
     if (level.lights) deferLoad(80, () => loadLevelLights(levelId));
     if (level.foliage) deferLoad(150, () => loadFoliageIndex(levelId));
-    if (level.irradiance) deferLoad(280, () => ivFineInit(levelId, level.irradiance));
     if (level.terrain && level.terrain.layers) deferLoad(420, () => loadTerrainLayers(levelId, level.terrain.layers));
     if (level.particles) deferLoad(550, () => loadLevelParticles(levelId));
-    if (level.irradiance) deferLoad(750, () => loadIrradiance(levelId, level.irradiance));
   }
 
   function bindInput(canvas) {
-    let drag = null;
+    let drag = null, press = null;
     canvas.addEventListener("pointerdown", (event) => {
       drag = { x: event.clientX, y: event.clientY };
+      press = event.button === 0 && S.levelId === SHIP_LEVEL ? drag : null;
       canvas.setPointerCapture(event.pointerId);
       canvas.focus();
     });
     canvas.addEventListener("pointermove", (event) => {
       if (!drag) return;
+      if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 4) press = null;
       S.flight = null;
       S.camera.quat = null;
       S.camera.fovDeg = null;
@@ -11519,7 +12714,15 @@ self.onmessage = async (event) => {
       S.camera.pitch = Math.max(-1.55, Math.min(1.55, S.camera.pitch - (event.clientY - drag.y) * 0.004));
       drag = { x: event.clientX, y: event.clientY };
     });
-    canvas.addEventListener("pointerup", () => { drag = null; });
+    canvas.addEventListener("pointerup", (event) => {
+      if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 4) {
+        const box = canvas.getBoundingClientRect();
+        const hit = pickShipFixture(event.clientX - box.left, event.clientY - box.top);
+        if (hit) toggleShipFixture(hit);
+      }
+      drag = press = null;
+    });
+    canvas.addEventListener("pointercancel", () => { drag = press = null; });
     canvas.addEventListener("wheel", (event) => {
       event.preventDefault();
       S.camera.speed = Math.max(2, Math.min(2000, S.camera.speed * (event.deltaY < 0 ? 1.2 : 1 / 1.2)));
@@ -11927,10 +13130,219 @@ self.onmessage = async (event) => {
 
   function writeUrl(levelId) {
     const url = new URL(location.href);
+    if (levelId !== SHIP_LEVEL) {
+      url.searchParams.delete("ship");
+      url.searchParams.delete("clue");
+    }
     if (levelId) url.searchParams.set("scene3d", levelId);
     else url.searchParams.delete("scene3d");
     const next = url.pathname + url.search + url.hash;
     if (next !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", next);
+  }
+
+  function isPlanetView() {
+    const key = S.shipBookmark?.[0];
+    return key === "planet" || key === "aurora";
+  }
+
+  function jumpToShipView(stop, clue = 0) {
+    if (!S.level || S.levelId !== SHIP_LEVEL) return;
+    if (activeStoryOverlayForScene()?.tourPlaying) window.WebUI?.mapRecovery?.toggleStoryTour?.();
+    S.shipBookmark = stop;
+    S.shipClue = stop?.[0] === "clues" && CLUE_VIEWS[clue - 1] ? clue : 0;
+    S.keys.clear();
+    S.flight = null;
+    const url = new URL(location.href);
+    const [key, , , ...view] = stop;
+    const [x, y, z, yaw, pitch, fovDeg = 47] = S.shipClue
+      ? [...CLUE_VIEWS[S.shipClue - 1], Math.PI / 2, 0] : view;
+    Object.assign(S.camera, { pos: [-x, y, z], yaw, pitch, fovDeg, quat: null });
+    url.searchParams.set("ship", key);
+    url.searchParams.delete("cam");
+    if (S.shipClue) url.searchParams.set("clue", String(S.shipClue));
+    else url.searchParams.delete("clue");
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+    renderShipControls();
+    streamChunks();
+    evaluateDynamicControls();
+    evaluateEnvironmentVolume();
+    S.exposureSnap = true;
+    S.lastSignature = "";
+    S.dirty = true;
+    S.canvas?.focus();
+  }
+
+  // The shipped PNG already has the 2D map orientation. Viewer X is mirrored,
+  // so screen right is +Unity Z and screen down is +Unity X.
+  let shipChart;
+  function drawShipMap() {
+    const canvas = S.host.querySelector(".ms3d-ship-map");
+    const source = window.WebUI.mapRecovery?.levelMinimap?.(SHIP_LEVEL);
+    if (!canvas || !source?.src || !source.worldBounds) return;
+    if (shipChart?.canvas !== canvas || shipChart.src !== source.src) {
+      const image = new Image();
+      image.src = `data/map_recovery/${source.src}?v=${SCENE_DATA_VER}`;
+      shipChart = { canvas, image, src: source.src, ctx: canvas.getContext("2d") };
+    }
+    const { image, ctx } = shipChart;
+    if (!ctx || !image.naturalWidth) return;
+    const x = -S.camera.pos[0], z = S.camera.pos[2];
+    const { fwd } = cameraBasis(S.camera);
+    const angle = Math.atan2(-fwd[0], fwd[2]);
+    const props = S.propLevels.get(SHIP_LEVEL)?.props;
+    const occupants = S.shipOccupants;
+    if (shipChart.x === x && shipChart.z === z && shipChart.angle === angle
+        && shipChart.props === props && shipChart.occupants === occupants) return;
+    Object.assign(shipChart, { x, z, angle, props, occupants });
+    const { minX, maxX, minZ, maxZ } = source.worldBounds;
+    // Keep some of the deck in sight at the exterior viewpoint.
+    const scale = Math.min(2.5, 80 / Math.max(1, Math.abs(x) - 36, Math.abs(z - 20) - 82));
+    ctx.setTransform(2, 0, 0, 2, 224, 164);
+    ctx.clearRect(-112, -82, 224, 192);
+    ctx.drawImage(image, (minZ - z) * scale, (minX - x) * scale, (maxZ - minZ) * scale, (maxX - minX) * scale);
+    const dot = (u, v) => {
+      ctx.beginPath();
+      ctx.arc(u, v, 2.6, 0, Math.PI * 2);
+      ctx.strokeStyle = "#0c2424";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#59f5c9";
+      ctx.fill();
+    };
+    for (const { npc } of occupants || []) {
+      dot((npc.pos[2] - z) * scale, (npc.pos[0] - x) * scale);
+    }
+    for (const prop of props || []) {
+      const raid = prop.detailId === "int_system_week_raid_entry";
+      if (!raid && prop.detailId !== "int_campfire_v2_smaller") continue;
+      ctx.save();
+      ctx.translate((prop.pos[2] - z) * scale, (prop.pos[0] - x) * scale);
+      ctx.beginPath();
+      if (raid) ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      else {
+        ctx.rotate(Math.PI / 4);
+        ctx.rect(-3.5, -3.5, 7, 7);
+      }
+      ctx.strokeStyle = "#111820";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = raid ? "#77e4ff" : "#ffac54";
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.rotate(angle);
+    const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 52);
+    glow.addColorStop(0, "rgba(255,224,34,.6)");
+    glow.addColorStop(1, "rgba(255,224,34,0)");
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 52, -0.6, 0.6);
+    ctx.fillStyle = glow;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(11, 0);
+    ctx.lineTo(-7, -7);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-7, 7);
+    ctx.closePath();
+    ctx.strokeStyle = "#101318";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#ffe025";
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#121820";
+    ctx.fillRect(-112, 82, 224, 28);
+    ctx.fillStyle = "#f5f7f9";
+    ctx.font = "12px monospace";
+    ctx.textAlign = "center";
+    const label = `X ${x.toFixed(1)}   Z ${z.toFixed(1)}`;
+    ctx.fillText(label, occupants?.length ? -26 : 0, 100);
+    if (occupants?.length) {
+      ctx.fillText("NPC", 84, 100);
+      dot(62, 96);
+    }
+    canvas.setAttribute("aria-label", label);
+  }
+
+  function syncNpcSelect() {
+    const select = S.host?.querySelector(".ms3d-npc-mode");
+    if (!select) return;
+    const id = S.mapLevelId || S.levelId;
+    const groups = S.npcLevels.get(id)?.groups || [];
+    const override = S.npcGroupOverrides.get(id);
+    select.replaceChildren();
+    const auto = isZh() ? "NPC · 自动" : "NPC · Auto";
+    const suffix = !override && groups.includes(S.crewGroup) ? " " + S.crewGroup.split("_").pop() : "";
+    select.append(el("option", { value: "", text: auto + suffix }));
+    for (const value of groups) {
+      const number = value.slice(value.lastIndexOf("_") + 1);
+      const text = isZh() ? `NPC · 布局 ${number}` : `NPC · Layout ${number}`;
+      select.append(el("option", { value, text, title: value }));
+    }
+    select.append(el("option", { value: "off", text: isZh() ? "NPC · 关闭" : "NPC · Off" }));
+    select.value = S.npcMode === "off" ? "off" : groups.includes(override) ? override : "";
+  }
+
+  function renderShipControls() {
+    const zh = isZh();
+    S.host.classList.toggle("is-clue-board", S.shipBookmark?.[0] === "clues");
+    const aboard = S.levelId === SHIP_LEVEL;
+    S.host.querySelector(".ms3d-ship-map").hidden = !aboard || !S.shipMap;
+    const controls = S.host.querySelector(".ms3d-ship");
+    controls.hidden = !aboard;
+    syncNpcSelect();
+    if (!aboard) {
+      controls.replaceChildren();
+      return;
+    }
+    const stop = el("select", { "aria-label": zh ? "帝江号位置" : "Dijiang viewpoint" });
+    stop.append(el("option", { value: "", text: zh ? "前往地点…" : "Go to…" }));
+    SHIP_STOPS.forEach((row) => stop.append(el("option", {
+      value: row[0], text: row[zh ? 1 : 2],
+    })));
+    stop.addEventListener("change", () => {
+      const view = SHIP_STOPS.find((row) => row[0] === stop.value);
+      if (view) jumpToShipView(view, 0);
+    });
+    controls.replaceChildren(stop);
+    controls.append(
+      el("button", {
+        type: "button", text: zh ? "小地图" : "Map", "aria-pressed": String(S.shipMap),
+        onclick: (event) => {
+          S.shipMap = !S.shipMap;
+          event.currentTarget.setAttribute("aria-pressed", String(S.shipMap));
+          S.host.querySelector(".ms3d-ship-map").hidden = !S.shipMap;
+          S.canvas?.focus();
+        },
+      }),
+    );
+    if (S.shipBookmark?.[0] === "clues") {
+      const label = zh ? "线索" : "Clue";
+      const clue = el("select", { "aria-label": label, title: label });
+      clue.append(el("option", { text: zh ? "线索全览" : "All clues" }));
+      CLUE_VIEWS.forEach((_, i) => clue.append(el("option", { text: label + " 0" + (i + 1) })));
+      clue.selectedIndex = S.shipClue;
+      clue.addEventListener("change", () => jumpToShipView(S.shipBookmark, clue.selectedIndex));
+      controls.insertBefore(clue, stop.nextElementSibling);
+    }
+    if (isPlanetView()) {
+      const label = zh ? "行星亮度" : "Planet brightness";
+      const brightness = el("select", { "aria-label": label, title: label });
+      brightness.append(el("option", { value: "auto", text: zh ? "行星 · 高光压缩" : "Planet · Soft highlights" }));
+      for (const pct of [100, 25, 5, 0]) {
+        const text = pct ? `${label} ${pct}%` : (zh ? "仅看极光" : "Aurora only");
+        brightness.append(el("option", { value: String(pct / 100), text }));
+      }
+      brightness.value = String(S.planetBrightness);
+      brightness.addEventListener("change", () => {
+        S.planetBrightness = brightness.value === "auto" ? "auto" : Number(brightness.value);
+        S.dirty = true;
+        S.canvas?.focus();
+      });
+      controls.insertBefore(brightness, stop.nextElementSibling);
+    }
   }
 
   function buildHost(mapView) {
@@ -12034,21 +13446,24 @@ self.onmessage = async (event) => {
       S.lastSignature = "";
       S.dirty = true;
     });
-    const npcSelect = el("select", { class: "ms3d-npc-mode" });
-    for (const [val, zhTxt, enTxt] of [["mission", "NPC: 当前布局", "NPC: Current layout"], ["off", "NPC: 关闭", "NPC: Off"]]) {
-      npcSelect.append(el("option", { value: val, text: isZh() ? zhTxt : enTxt }));
-    }
-    npcSelect.value = S.npcMode;
+    const npcSelect = el("select", {
+      class: "ms3d-npc-mode", "aria-label": isZh() ? "NPC 显示与布局" : "NPC visibility and layout",
+      title: isZh() ? "自动跟随所选剧情，也可指定布局或关闭 NPC。" : "Follow the selected story, choose a layout or hide NPCs.",
+    });
     npcSelect.addEventListener("change", () => {
-      S.npcMode = npcSelect.value || "mission";
-      S.lastSignature = "";
-      S.dirty = true;
+      const id = S.mapLevelId || S.levelId;
+      const value = npcSelect.value;
+      if (!value) S.npcGroupOverrides.delete(id);
+      else if (value !== "off") S.npcGroupOverrides.set(id, value);
+      setOverlayState({ npcMode: value === "off" ? "off" : "mission" });
+      window.WebUI?.mapRecovery?.syncOverlayUi?.();
     });
     const evToggle = el("button", { type: "button", class: "ms3d-pins-btn", text: isZh() ? "证据" : "Evidence" });
     evToggle.addEventListener("click", () => {
       const pre = S.host && S.host.querySelector(".ms3d-evidence");
       if (!pre) return;
       const open = pre.classList.toggle("is-open");
+      if (open && S.levelId === SHIP_LEVEL) updateCrewEvidence();
       evToggle.classList.toggle("is-on", open);
     });
     const stateSelect = el("select", { class: "ms3d-state" });
@@ -12149,23 +13564,27 @@ self.onmessage = async (event) => {
     ]);
     S.host = el("div", { class: "ms3d-host" }, [
       el("div", { class: "ms3d-pins", hidden: "" }),
-      el("div", { class: "ms3d-pin-card", hidden: "" }),
       el("div", { class: "ms3d-dyn-drawer", id: "ms3d-dynamic-controls", hidden: "" }),
       tourBar,
+      el("canvas", { class: "ms3d-ship-map", width: 448, height: 384 }),
       el("div", { class: "ms3d-bar" }, [
-        el("strong", { class: "ms3d-title" }),
-        el("span", { class: "ms-exp-badge" }),
-        stateSelect,
-        dynToggleBtn,
-        camSpeedSelect,
-        routeSelect,
-        modeSelect,
-        lodSelect,
-        resSelect,
-        pinsToggle,
-        evToggle,
-        envSelect,
-        el("span", { class: "ms3d-stats" }),
+        el("div", { class: "ms3d-ship", hidden: "" }),
+        el("div", { class: "ms3d-settings" }, [
+          el("strong", { class: "ms3d-title" }),
+          el("span", { class: "ms-exp-badge" }),
+          stateSelect,
+          npcSelect,
+          dynToggleBtn,
+          camSpeedSelect,
+          routeSelect,
+          modeSelect,
+          lodSelect,
+          resSelect,
+          pinsToggle,
+          evToggle,
+          envSelect,
+          el("span", { class: "ms3d-stats" }),
+        ]),
         el("div", { class: "ms3d-load-hud", hidden: "" }, [
           el("div", { class: "ms3d-load-text" }),
           el("div", { class: "ms3d-load-track" }, [el("div", { class: "ms3d-load-fill" })]),
@@ -12205,6 +13624,7 @@ self.onmessage = async (event) => {
     }
     if (!S.host) return;
     S.host.querySelector(".ms3d-title").textContent = tr("bar");
+    renderShipControls();
     S.host.querySelector(".ms3d-bar .ms-exp-badge").textContent = tr("experimental");
     const modeSelect = S.host.querySelector(".ms3d-mode");
     modeSelect.setAttribute("aria-label", tr("shading"));
@@ -12244,6 +13664,8 @@ self.onmessage = async (event) => {
   }
 
   function releaseGl() {
+    S.shipBookmark = null;
+    renderShipControls();
     S.running = false;
     S.keys.clear();
     resetGpu();
@@ -12260,6 +13682,7 @@ self.onmessage = async (event) => {
         }
       }
       if (S.gl.lineProg) gl.deleteProgram(S.gl.lineProg.program);
+      if (S.gl.refract) gl.deleteProgram(S.gl.refract.program);
       gl.deleteVertexArray(S.gl.skyVao);
       gl.deleteTexture(S.gl.white);
       if (S.gl.dummyArr) gl.deleteTexture(S.gl.dummyArr);
@@ -12309,6 +13732,10 @@ self.onmessage = async (event) => {
   function placeInitialCameraForMap(mapLevelId) {
     const overlay = activeStoryOverlayForScene();
     if (overlay && overlay.stops && overlay.stops.length) {
+      if (overlay.speakerPreview && overlay.stepPosition) {
+        focusStoryStep({ position: overlay.stepPosition, speakerPreview: overlay.speakerPreview, instant: true });
+        return true;
+      }
       const selIdx = overlay.stops.findIndex((s) => s.selected);
       const stIdx = selIdx >= 0 ? selIdx : 0;
       const st0 = overlay.stops[stIdx];
@@ -12332,6 +13759,12 @@ self.onmessage = async (event) => {
       });
       return true;
     }
+    if (S.levelId === SHIP_LEVEL) {
+      const [, , , x, y, z, yaw, pitch, fovDeg = 47] = SHIP_STOPS[0];
+      Object.assign(S.camera, { pos: [-x, y, z], yaw, pitch, fovDeg, quat: null });
+      S.flight = null;
+      return true;
+    }
     const wb = overlay?.worldBounds || S.levelMap?.[mapLevelId]?.worldBounds;
     if (wb && Number.isFinite(wb.minX) && Number.isFinite(wb.maxX)) {
       const ux = (wb.minX + wb.maxX) / 2;
@@ -12350,12 +13783,39 @@ self.onmessage = async (event) => {
     return false;
   }
 
+  function focusPreviewSpeaker(stopId) {
+    const selected = activeStoryOverlayForScene();
+    if (!selected?.speakerPreview || selected.stepStopId !== stopId) return false;
+    focusStoryStep({ position: selected.stepPosition, speakerPreview: selected.speakerPreview });
+    return true;
+  }
+
   function focusStoryStep(stepTarget) {
     if (S.dimension !== "3d" || !stepTarget?.position) return;
+    clearShipBookmark();
     const tx = -Number(stepTarget.position.x);
     const tz = Number(stepTarget.position.z);
     const rawY = Number(stepTarget.position.y);
     const ty = Number.isFinite(rawY) && rawY !== 0 ? rawY : sampleGroundY(tx, tz);
+
+    // A room introduction can be bracketed by two stops in a distant cabin.
+    // Stand on its quest point and look into the room at the registry speaker.
+    const actor = stepTarget.speakerPreview?.position;
+    if (actor) {
+      const dx = -actor.x - tx, dz = actor.z - tz;
+      const distance = Math.hypot(dx, dz);
+      if (distance > 0.5 && distance < 20) {
+        const pos = [tx, ty + 1.55, tz];
+        const yaw = Math.atan2(dx, -dz);
+        const pitch = Math.atan2(actor.y + 1.05 - pos[1], distance);
+        if (stepTarget.instant) {
+          Object.assign(S.camera, { pos, yaw, pitch, quat: null, fovDeg: null });
+          S.flight = null;
+          S.dirty = true;
+        } else flyCameraTo(pos, yaw, pitch, 540);
+        return;
+      }
+    }
 
     // Pick a gameplay over-the-shoulder / vantage direction facing smoothly along the mission path
     let dirX = 0, dirZ = -1;
@@ -12487,6 +13947,11 @@ self.onmessage = async (event) => {
         return true;
       }
     }
+    const stop = SHIP_STOPS.find((row) => row[0] === sp.get("ship"));
+    if (stop && S.levelId === SHIP_LEVEL) {
+      jumpToShipView(stop, Number(sp.get("clue")));
+      return true;
+    }
     return false;
   }
 
@@ -12606,6 +14071,8 @@ self.onmessage = async (event) => {
       exposure: +S.exposure.toFixed(4),
       targetExposure: +S.targetExposure.toFixed(4),
       hdrActive: Boolean(S.gl && S.gl.hdr),
+      shipView: S.shipBookmark?.[0] || null,
+      irradianceBake: S.ivBake?.info.file || null,
       camera: {
         pos: [-S.camera.pos[0], S.camera.pos[1], S.camera.pos[2]],
         yaw: S.camera.yaw,
@@ -12674,6 +14141,7 @@ self.onmessage = async (event) => {
     }
     if ("npcMode" in patch && patch.npcMode) {
       S.npcMode = patch.npcMode === "off" ? "off" : "mission";
+      syncNpcSelect();
     }
     if ("propMode" in patch && patch.propMode) {
       S.propMode = String(patch.propMode);
@@ -12697,6 +14165,7 @@ self.onmessage = async (event) => {
     syncFromMap,
     centerOnTarget,
     focusStoryStep,
+    focusPreviewSpeaker,
     focusDirectorCam,
     syncFlySpeed,
     getNodeMeta,

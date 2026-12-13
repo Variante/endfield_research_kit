@@ -8,7 +8,8 @@ static dense grid, and the finer levels 0 and 1 (0.5 m / 2 m probes) as one
 dense block per stored cell (``FINE_LEVELS``), which the viewer copies into
 camera-centred clipmap textures. Evidence is conditional: the cell and probe
 reading is noclip's (see ``scripts/game_data/irradiance_cells.py``) and the
-base bake is used (scene-state bakes are not applied).
+base bake and complete alternate bakes are published separately. Sparse
+state patches need a cell selection rule and are not mixed into the base.
 
 Output ``<level>/irradiance.bin.gz`` (gzip), Unity world frame, x fastest,
 then y, then z:
@@ -35,6 +36,7 @@ next coarser level there, as noclip does; stored probes keep G alpha 255
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 import gzip
 from pathlib import Path
 from typing import Any
@@ -57,9 +59,34 @@ def build_irradiance(export_root: Path, level: str, level_out: Path) -> dict[str
     if not index_path.is_file():
         return None
     index = parse_index(index_path.read_bytes())
+    # The same cell key can occur in several state groups. Never let order
+    # or concurrent writes decide which group's light reaches the viewer.
+    groups = {}
+    for rec in index.records:
+        cells = groups.setdefault(index.file_states[rec.file], {})
+        if rec.key in cells:
+            raise ValueError(f"{level}: duplicate irradiance cell {rec.key} within one bake")
+        cells[rec.key] = rec
+    base = groups.pop((), {})
+    if not any(r.level == LEVEL for r in base.values()):
+        return None
+    result = _publish_bake(folder, replace(index, records=list(base.values())), level_out, "")
+    variants = []
+    for states, cells in groups.items():
+        if cells.keys() != base.keys():
+            continue
+        prefix = f"iv-state-{len(variants)}/"
+        variant = _publish_bake(folder, replace(index, records=list(cells.values())), level_out, prefix)
+        variants.append(dict(variant, states=list(states)))
+    if variants:
+        result["variants"] = variants
+    return result
+
+
+def _publish_bake(folder: Path, index, level_out: Path, prefix: str) -> dict[str, Any]:
     records = [r for r in index.records if r.level == LEVEL]
     if not records:
-        return None
+        raise ValueError(f"{folder}: missing coarse irradiance cells")
     spacing = probe_spacing(LEVEL)
     cache: dict = {}
     probes: list[tuple[int, int, int, bytes]] = []
@@ -90,19 +117,22 @@ def build_irradiance(export_root: Path, level: str, level_out: Path) -> dict[str
         for c in range(3):
             j = (z * 3 + c) * slab + y * nx + x
             b[4 * j : 4 * j + 4] = raw[4 + 4 * c : 8 + 4 * c]
-    level_out.mkdir(parents=True, exist_ok=True)
-    fine = _publish_fine(folder, index, level_out / "iv")
-    (level_out / "irradiance.bin.gz").write_bytes(gzip.compress(bytes(a) + bytes(b), 1, mtime=0))
+    dest = level_out / prefix
+    dest.mkdir(parents=True, exist_ok=True)
+    fine = _publish_fine(folder, index, dest / "iv")
+    for row in fine:
+        row["dir"] = prefix + row["dir"]
+    (dest / "irradiance.bin.gz").write_bytes(gzip.compress(bytes(a) + bytes(b), 1, mtime=0))
     return {
         "frame": "Unity world (viewer negates X like the OBJ frame)",
-        "file": "irradiance.bin.gz",
+        "file": prefix + "irradiance.bin.gz",
         "ivLevel": LEVEL,
         "spacing": spacing,
         "min": [lo[i] * spacing for i in range(3)],
         "dims": [nx, ny, nz],
         "probes": len(probes),
         "layout": "gzip(A u32 R11G11B10F L0 x,y,z-major; B rgba8 per z: R,G,B slabs of ny rows)",
-        "stateBake": "base (scene states not applied)",
+        "stateBake": "variant" if prefix else "base",
         "fine": fine,
     }
 

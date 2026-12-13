@@ -132,7 +132,7 @@ Load order, as `index.html` declares it:
 | `src/features/gameplay/{labels.js,loadout.js,skill_refs.js,mechanics.js,index.js}` | Gameplay entity details, loadout, semantic summaries, authored skill references and item effects |
 | `src/features/audio/{voice_checks.js,skill_preview.js,voice_triggers.js,music.js,index.js,style.css}` | Audio evidence browser |
 | `src/features/map_recovery/{index.js,encounters.js,story_flow.js,style.css}` | Map view, selection-only authored encounter overlays, and opt-in Mission Story Flow progression overlay |
-| `src/features/map_recovery/scene3d.js` | WebGL2 3D scene viewer after the 0BSD endfield-noclip project: instanced InitChunkData draws with per-renderer LOD bands and HLOD clusters, shader-family looks (lit, mist card, unlit; light beams/VFX/water hidden), sRGB textures, default-profile sun, baked irradiance-volume ambient (coarsest level) blended with the phase sky SH, a two-layer sun shadow map, atmosphere + two-layer height fog with an analytic volumetric-fog range from a name-matched environment phase (HUD select; default fog when none), sky and ACES tonemap, fly camera, 128 m cell streaming; Shaded/Albedo/Evidence tier/LOD/Normals modes. Owns the Map page's 2D / 3D switch: 2D stays mounted (invisible) in 3D so its pan/zoom/filters survive, and leaving 3D stops streaming and releases the WebGL context. With the debug toggle on, the HUD shows CPU/GPU ms and draw calls; `WebUI.mapScene3d.bench(n)` times n forced redraws; a HUD select lowers the render resolution (100/75/50 %); mesh OBJ parsing runs in Web Workers |
+| `src/features/map_recovery/scene3d.js` | WebGL2 3D scene viewer after the 0BSD endfield-noclip project: instanced InitChunkData draws with per-renderer LOD bands and HLOD clusters, shader-family looks including lit, mist, unlit and supported VFX passes, sRGB textures, default-profile sun, baked ambient light (coarse grid and fine clipmaps with separate complete state bakes) blended with the phase sky SH, a two-layer sun shadow map, atmosphere + two-layer height fog with an analytic volumetric-fog range from a name-matched environment phase (HUD select; default fog when none), sky and ACES tonemap, fly camera, Dijiang walk (`?scene3d=base01_lv001&ship=atrium#map`, default ship layer, meeting-room portal, credit shop and seven clue close-ups via `ship=clues&clue=1` through `7`, resting console effects, a stencil-masked raid portal with HDR distortion, planet particles with an optional dimmed or hidden planet background, viewpoint selector, Esc to restore the atlas), Dijiang controls in regular 3D and walk mode (local switches on doorways and manufacturing machines, doors open by default, preview crew and a camera-following minimap with NPC, teleport and raid markers), 128 m cell streaming; Shaded/Albedo/Evidence tier/LOD/Normals modes. Owns the Map page's 2D / 3D switch: 2D stays mounted (invisible) in 3D so its pan/zoom/filters survive, and leaving 3D stops streaming and releases the WebGL context. With the debug toggle on, the HUD shows CPU/GPU ms and draw calls; `WebUI.mapScene3d.bench(n)` times n forced redraws; a HUD select lowers the render resolution (100/75/50 %); mesh OBJ parsing runs in Web Workers |
 | `src/features/next_views.js` | shared page-bootstrap wiring |
 | `src/features/reference/{files,index}.js` | bounded file reads/cache and localized Text Tables browser |
 | `src/features/gameplay/{battle_stages.js,battle_stages.css}` | Combat stage catalog |
@@ -1002,8 +1002,42 @@ world bounds share an explicit transform. Generated contract:
 - **3D NPCs** use the selected mission and its unnamed sub-stages. World
   Free-Roam shows missionless placements. The viewer picks one placement
   per entity, preferring the active Story dialogue and quest phase, and
-  suppresses overlapping spawns. Only dialogue entries in scope get overhead
-  labels. Names, interaction prompts and ambient chatter alone do not qualify.
+  suppresses overlapping spawns. Nearby NPCs with published EnvTalks show
+  a dialogue marker and a short excerpt at close range. One marker represents
+  a group conversation. Select it to read the lines, switch between configured
+  conversations and play available voices in the right panel. These are
+  previews of configured dialogue, independent of live trigger timing.
+  Dijiang's location menu moves the current 3D camera and retains mission
+  and visibility settings. The scene toolbar stays expanded. Selecting a
+  3D marker opens its details in the right panel, where co-located
+  markers can be selected individually.
+  Use `ship=screens` and `ship=helm` to inspect the upper deck and bridge
+  holograms, or `ship=satellite` for rotating panels and warning lights.
+  Both `ship=planet` and the bridge close-up `ship=aurora` offer soft
+  highlights by default, original disc brightness at 100%, dimmed
+  backgrounds and an isolated aurora view.
+  Use `ship=bench`, `ship=conversation` and `ship=counter` for the seated
+  pair and the two conversations. The control on the teleport point
+  (`ship=beacon`) switches between the authorized and activated ring previews.
+  The NPC menu combines Auto, available layouts and Off. Main story
+  previews use the configured groups before completion of `e1m9`, between
+  completion of `e1m9` and `e12m5`, and after completion of `e12m5`.
+  Without a main story estimate the default is 003. A manual selection
+  overrides the preview until Auto is restored. The viewer reads no save.
+  Evidence shows each in-view atmospheric
+  proxy's configured default tag, resolved clip, preview status and available
+  head, upper spine or accessory tracks. Supported loops move held items such as tablets
+  in sync with the body. Clothing and hair use authored material variants
+  where their codes resolve. The shaded preview uses available skin lookup
+  tables, individual iris colors and separate cloth and hair highlights.
+  Face lighting follows the sampled head pose. Unresolved animation
+  defaults keep a static reference. The preview approximates retargeting
+  and cannot identify live playback. Selecting an NPC with inspector
+  details uses the right panel and keeps an existing close-up. The
+  `参考站位` badge marks a conditional
+  view. For example, `?scene3d=base01_lv001&mission=e1m10&step=6#map`
+  starts at the meeting-room objective facing Xaihi. This preview does
+  not determine when the dialogue triggers.
 - **World Atlas** opens with curated high-signal layers enabled (Story points,
   triggers, narrative documents, NPCs, travel anchors, devices, chests, and
   bosses) while leaving dense scenery doodads, patrols, and empty script slots
@@ -1591,8 +1625,10 @@ Unity material relations supply base textures, tint, alpha testing and blending.
 Missing UVs keep the affected range untextured. These name-based preview links
 do not prove runtime renderer ownership; the software fallback stays untextured.
 
-Alpha-tested materials discard pixels below their clip threshold. Queue 2450
-alone keeps depth writes. Queues above 2500 or an explicit transparent
+Alpha-tested materials discard pixels below their clip threshold. Queues
+2450–2499 keep depth writes. Explicitly disabled alpha testing suppresses
+the queue's default cutoff unless the material carries an alpha-test keyword
+or a cutout tag. Queues above 2500 or an explicit transparent
 surface enable blending, except when a geometry queue, opaque or cutout tag
 and enabled depth writes together override a conflicting surface flag.
 Each WebGL frame resets depth writes before clearing its depth buffer, then

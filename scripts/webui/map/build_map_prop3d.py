@@ -28,9 +28,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-import json
 import math
-import mmap
 from pathlib import Path
 import re
 from typing import Any
@@ -49,7 +47,8 @@ from scripts.game_data.unity_prefab_acl import resolve_acl_clip_pose0
 from scripts.game_data.unity_store import UnityObjectStore
 from scripts.source_paths import ExportLayout
 from scripts.webui.localization import HOTFIX_TABLE, localize
-from scripts.webui.map.scene3d_common import clean_text as _clean_text, pid_hex as _pid_hex
+from scripts.webui.map.scene3d_common import ASSET_MAPS, clean_text as _clean_text, pid_hex as _pid_hex, scan_asset_map_containers
+from scripts.webui.map.scene3d_rigid import attach_beacon_rings, attach_motion, fixture_bindings
 from scripts.webui.map.scene3d_materials import CUTOUT_FAMILIES, classify, extract_surface_layers, resolve_emissive_color
 
 SCHEMA = "endfield.webui.map-prop3d.v1"
@@ -74,10 +73,6 @@ VAT_MATERIAL_RE = re.compile(
     re.IGNORECASE,
 )
 VARIANT_TAIL_RE = re.compile(r"^(.*)_([0-9]{2}[a-z]?)$", re.IGNORECASE)
-_PROP_ASSET_ROW = re.compile(
-    rb'\{\s*"Name": "((?:[^"\\]|\\.)*)",\s*"Container": "((?:[^"\\]|\\.)*)",\s*'
-    rb'"Source": "(?:[^"\\]|\\.)*",\s*"PathID": (-?\d+),\s*"Type": "(Mesh|Material|Animator|MonoBehaviour)"'
-)
 _IDENTITY_M16: tuple[float, ...] = (
     1.0, 0.0, 0.0, 0.0,
     0.0, 1.0, 0.0, 0.0,
@@ -85,10 +80,6 @@ _IDENTITY_M16: tuple[float, ...] = (
     0.0, 0.0, 0.0, 1.0,
 )
 
-ASSET_MAPS = (
-    ("StreamingAssets", "endfield_streamingassets_assets.json"),
-    ("Persistent", "endfield_persistent_assets.json"),
-)
 BASE_SLOTS = ("_BaseColorMap", "_BaseMap", "_MainTex")
 MRO_SLOTS = ("_MROMap",)
 NORMAL_SLOTS = ("_NormalMap", "_BumpMap")
@@ -421,31 +412,6 @@ def _unit_local_matrix_obj(local_tf: dict[str, Any] | None) -> list[float]:
     return [round(v, 5) for v in m]
 
 
-def _scan_prop_asset_map(path: Path, containers: set[str]) -> dict[tuple[str, str], dict[str, set[int]]]:
-    """Stream an AnimeStudio asset map once for Mesh, Material, Animator, and MonoBehaviour rows."""
-    out: dict[tuple[str, str], dict[str, set[int]]] = {}
-    wanted = {value.casefold() for value in containers}
-    with open(path, "rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as view:
-        for match in _PROP_ASSET_ROW.finditer(view):
-            raw_container = match.group(2)
-            container = (
-                raw_container.decode("ascii").casefold()
-                if b"\\" not in raw_container and raw_container.isascii()
-                else json.loads(b'"' + raw_container + b'"').casefold()
-            )
-            if container not in wanted:
-                continue
-            raw_name = match.group(1)
-            name = (
-                raw_name.decode("ascii").casefold()
-                if b"\\" not in raw_name and raw_name.isascii()
-                else json.loads(b'"' + raw_name + b'"').casefold()
-            )
-            type_name = match.group(4).decode()
-            out.setdefault((type_name, container), {}).setdefault(name, set()).add(int(match.group(3)))
-    return out
-
-
 def _fallback_shape_and_tint(detail_id: str, kind: str, sub_kind: str) -> tuple[str, list[float], float]:
     """Return ``(shape, rgba_tint, nominal_size_m)`` for procedural fallback & tinting."""
     low = detail_id.lower()
@@ -511,6 +477,15 @@ def _stem_match_score(part_core: str, mat_name_low: str) -> int:
     return shared * 15 if shared >= 2 else 0
 
 
+def _door_variant_models(fields: dict[str, Any]):
+    """Only enabled, explicit template overrides supply a distinct door model."""
+    for row in fields.get("templateVariant") or ():
+        key = row.get("key")
+        override = (row.get("value") or {}).get("modelId") or {}
+        if key and override.get("enabled") is True and override.get("value"):
+            yield key, override["value"]
+
+
 class _PropAssetCatalog:
     def __init__(self, layout: ExportLayout, out_dir: Path | None = None) -> None:
         self.layout = layout
@@ -522,6 +497,7 @@ class _PropAssetCatalog:
             else self.out_dir / "_prop3d_acl_poses.json"
         )
         self.store = UnityObjectStore.for_export(layout.root)
+        self.beacon = fixture_bindings(layout, self.store)
         self.mesh_dir = layout.unity_type_dir("Mesh")
 
         # Index Mesh OBJs by PathID, exact stem, and LOD-stripped stem
@@ -609,6 +585,7 @@ class _PropAssetCatalog:
         self.model_table_ci: dict[str, str] = {k.lower(): k for k in self.model_table}
         self.interactive_model_ids: dict[str, tuple[str, float]] = {}
         self.known_interactive_ids: set[str] = set()
+        door_variants: dict[str, set[tuple[str, float]]] = defaultdict(set)
         idata_dir = DATASETS_DIR / "interactive-data"
         if idata_dir.is_dir():
             for shard in sorted(idata_dir.glob("records.*.json")):
@@ -634,6 +611,16 @@ class _PropAssetCatalog:
                             if mid:
                                 self.interactive_model_ids[did] = (mid, mscale if mscale > 0 else 1.0)
                             break
+
+                    if did == "int_system_spaceship_room_door":
+                        scale = self.interactive_model_ids.get(did, ("", 1.0))[1]
+                        for key, model in _door_variant_models(fields):
+                            if model in self.model_table:
+                                door_variants[key].add((model, scale))
+        for key, choices in door_variants.items():
+            if len(choices) == 1 and key not in self.known_interactive_ids:
+                self.interactive_model_ids[key] = next(iter(choices))
+                self.known_interactive_ids.add(key)
 
         # Discover FactoryUnitConfigAsset & FacBuildingRendererMono MonoScript PathIDs dynamically
         self._fac_unit_script_pids: set[int] = {
@@ -713,7 +700,7 @@ class _PropAssetCatalog:
             am_path = layout.asset_map_dir(layer) / name
             if not am_path.is_file():
                 continue
-            for (asset_kind, cont), rows in _scan_prop_asset_map(am_path, targets).items():
+            for (asset_kind, cont), rows in scan_asset_map_containers(am_path, targets).items():
                 dest = self.container_assets[cont][asset_kind]
                 for obj_name, pids in rows.items():
                     dest.setdefault(obj_name, set()).update(pids)
@@ -1320,6 +1307,8 @@ class _PropAssetCatalog:
         else:
             wm = WRDG_CHEST_RE.match(low)
             extra_cands: list[str] = []
+            if low == "int_campfire_v2_smaller":
+                extra_cands.append("int_campfire_smaller")
             if wm:
                 extra_cands.append(f"int_trchest_wrdgarea{int(wm.group(1))}_{int(wm.group(2)):02d}_postmodel")
             if low == "int_trchest_equip":
@@ -1771,6 +1760,16 @@ class _PropAssetCatalog:
         low_id = detail_id.lower()
         is_enemy_tpl = kind == "enemy" or low_id.startswith("eny_")
 
+        # This postmodel shares its Animator across scales. Keep the separate
+        # glyph and terminal meshes, and the FBX slot order on the body.
+        if model_id in ("int_campfire_smaller", "int_campfire_postmodel_v2"):
+            for fname, (slots, _) in self.beacon.items():
+                stem, _, suffix = fname.lower().rpartition("_lod")
+                if stem and slots and suffix.partition("_")[0].isdigit():
+                    part_lods.setdefault(stem, {})[int(suffix.partition("_")[0])] = fname
+                    fbx_part_mats[stem] = slots
+                    mesh_tier = "conditional"
+
         # 0. Verified chest & supplybox mesh+material pairings
         if not WRDG_CHEST_RE.match(low_id) and "e1m4_rock" not in low_id:
             for needle, chest_mesh_stem, chest_mat_name in CHEST_PAIRING_RULES:
@@ -1969,7 +1968,7 @@ class _PropAssetCatalog:
         # P_interactive_campfire_effect/shouquan (A_campfire_working: shouquan1/shouquan2
         # at pos=(0,1.22,0), euler=(-90,0,0->-360) and (-90,0,90->-270) over 40s,
         # scales (3.9823, 3.9823, 2.5) and (3.9823, 3.9823, 1.5473)).
-        # The pillar, characters (_003_02), and console screen (_003_03) stay static.
+        # The independent stone and character motion comes from the Animator.
         if draws and detail_id.lower().startswith("int_campfire"):
             tp_vfx_specs = (
                 (
@@ -2809,6 +2808,8 @@ def build_prop3d(layout: ExportLayout, out_dir: Path) -> dict[str, Any]:
             }
         write_canonical_json(out_dir / f"{level_id}.json", level_payload)
 
+    attach_motion(catalog.meshes, catalog.beacon)
+    attach_beacon_rings(catalog)
     index_payload = {
         "schema": SCHEMA,
         "evidence": {

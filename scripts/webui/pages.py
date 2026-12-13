@@ -252,7 +252,8 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
             module("scripts.webui.map.build_map_prop3d", *prop3d_args),
         ),
         after=("map_recovery", "characters", "data_inspector"),
-        reads=of(("streaming", "extend-data", "table", "json-data"), ("Material",), ("Texture2D", "Mesh")),
+        reads=of(("streaming", "extend-data", "table", "json-data"), ("Material", *CARRIERS),
+                 ("Texture2D", "Mesh", "Animator", "AnimationClip")),
     ))
 
     # ---- Story media --------------------------------------------------------
