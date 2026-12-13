@@ -20,6 +20,94 @@ Evidence may advance only one layer at a time. A stronger downstream fact does
 not retroactively make every upstream candidate unique. Layers 5-6 need a host
 process or a bounded capture ([`audio_native_hooks.md`](audio_native_hooks.md)).
 
+For a simple responsive voice Event, the checked path in
+`semantics/voice_playlists.py` requires a unique package-qualified Event bank
+and a single Play target. The typed container reader verifies reciprocal
+children and a complete nonrepeating playlist. Each Sound points back to
+that container and resolves a distinct codec source. The full source set
+must equal the decoded alternatives before exposing the order. Playlist
+ordinal and weight belong to the Sound choice inside one response. The
+ResponsiveDialog weight belongs to a different, earlier decision. The
+unordered candidate list cannot supply either order or repeat policy.
+Reset flags, scope and avoidance counts do not establish the state held
+between two posts.
+
+For unlinked responses, `semantics/voice_gaps.py` checks the complete
+available AKPK roster. Event absence requires a type-4 search over every
+framed HIRC record. Numeric IDs can repeat within a bank, so a dictionary
+keyed by ID alone cannot prove absence. A unique single-Play trace requires
+the typed action's own bank ID. An absent target must be absent across the
+roster. An empty type-5 target requires exact node processing through the
+state and RTPC tail, the fixed selector policy, zero children and zero
+playlist entries through EOF. Missing external keys use the full language
+and path hash. These findings exclude unavailable packages and leave runtime
+bank loading and audibility unresolved.
+
+AudioDialog signed keys, reinterpreted as unsigned words, match
+`AudioHashGenerator.Compute` on the final path component without the file
+extension, including bare Event names. Recheck the whole table before using
+this rule in reverse. For a missing definition, test only that speaker's
+authored trigger names with the speaker prefix and an optional same-speaker
+attested `_sv` suffix. Even a unique hash match within this set is a
+hypothesis. A numbered sibling path supplies a conditional external key
+only when the sibling directory and extension agree.
+
+The four-argument `VoiceManager.ResponseOnEntity` overload used by
+`VoiceTriggerAction` receives the locked ability system's entity and
+`entity.templateData.id`. It supplies OneShot and forwards the action's
+speaker type. `voice_actions.template_route` checks the field types,
+inheritance, loads, overload and arguments on the selected image. A skill
+name alone cannot establish that target.
+
+`voice_templates` follows the managed-reference root RID to an exact
+character or ability entity template, then its component RIDs to the exact
+ability system and named skill bundle fields. The template ID can differ
+from the skill prefix, especially for summons. Shared skills such as the
+common perfect dodge can have several owners.
+
+For enemies, `monobehaviour/enemy_template.py` checks the selected image's
+inherited public field order and closes the preserved root span. The inferred
+export's first string is the inherited ID. Its later string after the
+component list is the model key. The intervening raw words contain the
+aligned name, faction, counted tags, recycle and fade fields and a counted
+array of managed-reference IDs. The array must end exactly at the model key
+and resolve in the same registry. Additional references can belong to parts.
+Do not assume every non-root RID is a root component. Only a unique referenced
+AbilitySystemData with an exact bundle supplies skill links. When the field
+index cuts off later references the matching verified Unity document can
+complete them, but cannot replace the indexed root words. This check is
+specific to that closed layout and does not upgrade the entire TypeTree.
+
+`voice_admission.response_lookup` checks the ordinary unblocked queue path.
+The effective trigger key can differ from the source after runtime routing.
+The response lookup uses sentence, mapped speaker and key. The policy lookup
+pairs the response's triggerTypeId with the queued speaker type supplied by
+the action. A miss at either step reaches request removal before the delay
+check. A channel's own policy cannot rescue a missing action-type policy.
+Matching a file stem or an Event name in a response slot cannot supply a
+missing trigger key.
+
+The delay check in `voice_admission.delay_queue` follows the positive
+`get_delay` branch of `_ResolveTrigger` into `QueueDelayRequest`. The queue
+widens the Single delay, adds the current Double clock and stores a deadline.
+The drain tests the earliest entry against the same clock and returns while
+it is in the future. Eligibility at the deadline still requires processing
+and admission. Adding the delay to a skill frame time assumes both clocks
+advance together.
+
+The Audio-facing skill check in `semantics/voice_actions.py` requires
+a complete current skill through EOF and the pooled field named
+`_triggerKey` in the selected action program. The numeric union tag only
+shortlists files. The unpatched `VoiceTriggerAction.ExecuteInternal` path
+reads that key and the speaker type for `ResponseOnEntity` after the
+target lock call, followed by lifecycle registration. The separate
+`TimelineActionData.ToAction` conversion reads both frame fields and divides
+their Single conversions by the same constant. Require both resolved
+divisors and the time stores before showing seconds. A direct timeline
+record can contain a reversed interval. A nested action cannot inherit
+the enclosing frame as an unconditional start time. Matching a skill
+namespace to a speaker never proves that its entity was locked.
+
 For responsive voice, the outer `ResponsiveDialog` key is a sentence type.
 Join its speaker to `AudioDialogChannel.speakerType`, then its trigger type
 within that group in `ResponsiveTriggers`. A trigger key alone cannot pick
@@ -27,6 +115,64 @@ a policy. `audio_voice_policy_native.py` resolves the configuration getters'
 enum types and defaults on the selected native pair. Keep channel, trigger
 and base-trigger cooldowns separate. Neither the enum names nor a matching
 runtime-rule row proves admission, preemption or which checks ran.
+
+The generic `any` responses for `Sequence` have a second identity domain.
+Join their signed IDs to `AudioSequenceDialog.sequence` before looking up the
+ordered line IDs in `AudioDialog`. Keep the stored participant list separate
+from line ownership. The latter comes from each line's `speakerChannel`,
+including repeated turns. Preserve both partitions when comparing a recipe's
+ordered IDs, cast and cooldown. A collision with a direct definition withholds
+sequence expansion.
+
+`semantics/voice_native.py` checks the literal and arguments in
+`VoiceSequenceBarker.DoBark` on the selected pair. It looks up the generic
+response and uses the response trigger type in the `Characters` policy group.
+The player branch compares `PlayerInfoSystem.m_gender` with `GenMale` and
+passes a different integer key to the table lookup on equality. The other
+arm covers every other value. The check follows the detached equality arm
+back to the common call, independently of the cast's names. Withhold group
+labels when the branch changes. Trigger chat cooldown, sequence cooldown
+and participant validity have distinct calls. These establish no live
+choice, interruption timing or audible result.
+
+Keep AI request speaker and voice enums separate from channel speaker and
+sentence enums. Matching an AIBark trigger string establishes a request row.
+A native trigger literal identifies a caller, while the processor call lists
+are direct static edges without execution order. In particular, the band
+limit handler calls the cooldown handler and the selection handler references
+both weights and recent playback. A simulator's channel arbitration,
+thresholds and check order cannot substitute for these consumers.
+
+`semantics/voice_admission.py` derives three conditional paths inside the
+selected native operation. Each check follows typed loads, comparisons and
+branch destinations in the ordinary implementation. A changed path loses
+its own projection. Runtime patches, selected speakers and cache contents
+are outside these checks.
+
+* `VoiceResponseProcessor` checks the invalid-state mask, then either
+  bypasses the roll at full probability or calls `Dice`. Only `Band`
+  routes through the remaining-count check, which requires a positive
+  count. Trigger cooldown passes at equality and reaches line selection.
+  Failed checks remove the request and use distinct decision reasons.
+* `_QueueResponse` copies trigger cooldown, priority, interruption type
+  and the equal-priority flag to the voice context. On entry to
+  `_HandleSpeakChannelStatus`, Speaking and InChat go to interruption.
+  Idle goes through channel cooldown, then the last-play check keyed by
+  voice ID. A still-active timer routes to interruption. Missing voice
+  history and negative voice cooldown skip the latter comparison. State
+  outside Idle, Speaking and InChat reaches discard.
+* `_HandleInterrupt` admits an incoming Interruptable voice, or a
+  non-Abandoned voice against a channel marked Abandoned. Only then does
+  `_HandlePriority` compare signed priorities. Higher wins. Equal wins
+  only with the **incoming** tie flag, checked on the detached branch.
+  The winning path calls StopVoice on the channel handle and then
+  `_PlayVoice`. Whether the voice plays remains a separate question.
+
+The checked paths do not connect the end of response selection to channel
+dispatch. A selected response, a configured channel weight or a simulator
+busy flag alone cannot establish which channel handler ran. Keep the
+`VoiceData` short-voice enum, development stage, identifier hash, Event
+presence and reachable media as distinct facts.
 
 Audio's runtime model reads stored enum constants with the shared IL2CPP
 metadata-default reader. Its F0 payload is a raw little-endian DWORD before

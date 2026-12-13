@@ -130,7 +130,7 @@ Load order, as `index.html` declares it:
 | `src/features/gameplay/detail.js` | shared entity, item and stage detail shell, metadata, sections and attribute cards |
 | `src/features/gameplay/{items.js,items.css}` | Gameplay's item, recipe and machine catalogs using shared facets, sorting, continuous virtual lists, and Data file links |
 | `src/features/gameplay/{labels.js,loadout.js,skill_refs.js,mechanics.js,index.js}` | Gameplay entity details, loadout, semantic summaries, authored skill references and item effects |
-| `src/features/audio/{index.js,voice_triggers.js,style.css}` | Audio evidence browser |
+| `src/features/audio/{voice_checks.js,skill_preview.js,voice_triggers.js,music.js,index.js,style.css}` | Audio evidence browser |
 | `src/features/map_recovery/{index.js,encounters.js,story_flow.js,style.css}` | Map view, selection-only authored encounter overlays, and opt-in Mission Story Flow progression overlay |
 | `src/features/map_recovery/scene3d.js` | WebGL2 3D scene viewer after the 0BSD endfield-noclip project: instanced InitChunkData draws with per-renderer LOD bands and HLOD clusters, shader-family looks (lit, mist card, unlit; light beams/VFX/water hidden), sRGB textures, default-profile sun, baked irradiance-volume ambient (coarsest level) blended with the phase sky SH, a two-layer sun shadow map, atmosphere + two-layer height fog with an analytic volumetric-fog range from a name-matched environment phase (HUD select; default fog when none), sky and ACES tonemap, fly camera, 128 m cell streaming; Shaded/Albedo/Evidence tier/LOD/Normals modes. Owns the Map page's 2D / 3D switch: 2D stays mounted (invisible) in 3D so its pan/zoom/filters survive, and leaving 3D stops streaming and releases the WebGL context. With the debug toggle on, the HUD shows CPU/GPU ms and draw calls; `WebUI.mapScene3d.bench(n)` times n forced redraws; a HUD select lowers the render resolution (100/75/50 %); mesh OBJ parsing runs in Web Workers |
 | `src/features/next_views.js` | shared page-bootstrap wiring |
@@ -1119,16 +1119,98 @@ other-language panels.
 
 ### Audio
 
+Each dataset opens on an overview of its recovery filters. Counts use the
+whole active dataset and can overlap. Selecting a row resets search and
+filters to that group. Overview returns from a detail without changing the
+list filter.
+
 The Voice triggers tab loads the optional `shards.voices` dataset on demand. Search by
-speaker, trigger, voice ID or localized bark text. Filter by speaker type,
+speaker, mapped channel, trigger, sequence or voice ID, localized bark text,
+AIBark ID or native caller. Filter by speaker type,
 cooldown scope, interrupt type, response links, voice limit and speaker.
 Pin one record and select another to compare their stored settings.
+Related triggers link the same key, related policies and shared speakers.
+Conversations retain group variants and list speakers in line order. The
+preview plays only complete direct sequences, stopping on navigation.
+Group labels reflect the checked player comparison when available.
+**Test voice rules** appears on ordinary triggers with verified handler
+data. Try a game state, a roll outcome, remaining slots or elapsed time.
+Choose a current voice preset to test priority and interruption on a
+speaking channel. The response and channel controls are independent
+hypotheticals. The player does not replay game arbitration.
 Identical ordered response and weight arrays for the same speaker, trigger
 and type share a record across sentence types. Details distinguish authored
 settings, tone options, direct files and possible Wwise alternatives.
 Event and voice media details can look up triggers by exact Event ID or
 full clip path. Missing labels leave numeric codes visible. Matching rule rows show stored
 inputs only. No live choice or playback is inferred.
+
+Optional `skillActions` in the voice shard supplies an all-skills selector
+and linked timelines. Skill ID search and the skill filters use exact key,
+speaker type and skill-prefix candidates. A unique mapped channel can supply
+an explicitly labeled secondary match. A row can link to another trigger
+in the same skill. Seconds require the native conversion check. Nested
+actions and reversed intervals keep their own labels. The overview can
+isolate either case and skills with unmatched speakers. Same-key and
+same-type suggestions stay separate from candidate links. Optional `playlists`
+is keyed by signed voice ID. It orders matching candidate players by
+playlist entry, with separate weights and a previous-clip experiment for
+simple equal-weight random containers. The experiment never plays a file
+or changes the trigger checks. Multiple files under one media ID have a
+separate filter and retain their individual paths and durations.
+
+For music Events, `music.js` indexes `musicNodeEvidence` inside the selected
+bank when the explorer opens. Search covers object, group, path and media IDs.
+Switch paths, playlist slots, other owned segments and ordered transition
+rules stay separate. A clip needs the same package, bank, root action, track
+parent and typed source path. Optional `playlistItems[].timing` and
+`transitionRules[].settings` expose signed placement, trims, fade and entry
+settings. Players audition whole files. The page does not select live states
+or simulate the mix.
+
+Optional `skillActions.templates.bySkill` lists character, ability entity and
+validated enemy templates with their skill bundle fields. The overview
+search covers skill IDs, template IDs and action keys within the current
+skill filter, including sound Event names. The optional `templates.sounds`
+map links direct PlaySoundAction rows. A template's paired plunge end skill
+uses its own frame origin. Separate filters expose absent OneShot keys, conditional
+policy misses and audio name comparisons. A filename match can open the
+original slot without assigning it to the action. Select a shared skill to open
+its possible OneShot speakers. The timeline filters separate extra template
+links, shared skills and mismatched speaker types. Mismatched types can be
+inspected without assigning their response to the skill. Delayed actions
+show the policy delay separately from the trigger frame. The earliest
+processing estimate assumes equal clock rates and successful dispatch.
+
+The skill preview in `skill_preview.js` uses the optional
+`skillActions.templates.soundPrograms` map and the checked frame rate.
+Each row offers one file per audition, with independent controls for
+overlapping actions, layer children and voice responses. Changing a switch
+applies its explicit value to the entire skill. Every ancestor switch on
+a row must match. Unset switches stay silent. Only confirmed SFX and UI
+outputs enter the mix. A disclosure keeps controller motion and unresolved
+routes inspectable with the Event, frame, path, file and bus IDs. Event
+players label exact output routes and still allow raw file inspection.
+**Draw effects** advances eligible equal-weight standard SFX playlists
+in frame order, avoiding each pool's previous file. **Reset draws** clears
+the example history while preserving the selected files. Manual changes,
+voice controls and playback leave that history untouched.
+For three-item equal-weight shuffle playlists with two exclusions, selecting
+a hypothetical pair shows the remaining candidate without predicting a draw.
+The preview schedules decoded buffers on one Web Audio clock, including
+policy delay and linear end fades where supplied. Changing skills, changing
+the selection, leaving Audio or starting another player stops the mix.
+The layered filter counts multiple eligible sound actions even when some
+require an explicit switch value. Single-file audition never implies a
+successful voice request or a selected live branch.
+
+Optional `gapEvidence.byVoice` adds searchable package findings to unlinked
+responses. Coverage filters count trigger groups, while the evidence summary
+counts distinct voice IDs. The detail panel distinguishes missing Events,
+absent Play targets, empty containers and missing external keys. It shows
+the available package scope and keeps 64-bit keys as decimal strings.
+A possible name on a missing definition stays unplayable. Without the audit,
+the original definition and decode diagnostics remain available.
 
 The existing runtime panel can show bounded full external-source paths and
 cookies from a verified complete capture. These are managed request arguments;

@@ -372,6 +372,92 @@ def _capture_cli_output_closure(cli_path: Path) -> dict[str, Any]:
     }
 
 
+def _base_package(audit, row, game, cli):
+    """Reopen a replaced base package from its audited StreamingAssets block."""
+    import base64
+
+    base = (game / "StreamingAssets").resolve()
+    folder = row["hashDirectory"]
+    block, virtual = row["blockName"], row["virtualPath"]
+    meta, = (m for m in audit["sourceFingerprints"]
+             if m["role"] == "fallback" and m["hashDirectory"] == folder)
+    path = Path(meta["path"]).resolve()
+
+    def check_inputs():
+        if not _outer_cli_fingerprint(audit, cli, sha256_bytes(cli.read_bytes()))["matchesOuterAudit"]:
+            raise ValueError("Selected AnimeStudio CLI differs from the VFS audit")
+        if not path.is_relative_to(base) or sha256_bytes(path.read_bytes()) != meta["sha256"].upper():
+            raise ValueError(f"StreamingAssets block metadata changed for {block}")
+
+    check_inputs()
+    result = subprocess.run([str(cli), "stream", "--streaming-assets", str(base),
+                             "--file-regex", "^" + re.escape(virtual) + "$"],
+                            check=True, capture_output=True)
+    check_inputs()
+    rows = (json.loads(line) for line in result.stdout.splitlines() if line.strip())
+    match, = (item for item in rows if item["blockType"] == block and item["fileName"] == virtual)
+    if not 0 < match["length"] <= 256 << 20:
+        raise ValueError(f"Invalid base package length for {virtual}")
+    payload = base64.b64decode(match["dataBase64"], validate=True)
+    # The active file ledger cannot authenticate this replaced file. Require
+    # the stream to equal a whole, independently inventoried base chunk.
+    candidates = [Path(c["path"]).resolve() for c in audit["physicalChunkInventory"]
+                  if c["role"] == "fallback" and c["hashDirectory"] == folder
+                  and c["length"] == len(payload)]
+    if (match["length"] != len(payload) or
+            sum(p.is_relative_to(base) and p.read_bytes() == payload for p in candidates) != 1):
+        raise ValueError(f"Expected one complete StreamingAssets chunk for {virtual}")
+    return payload
+
+
+def verified_packages(layout, game, targets, *, layer_cli=None):
+    """Read active VFS files, preserving explicit layer keys for music replay."""
+    from scripts.game_data.extraction.build_evidence import audit_paths
+    outer, ledger = audit_paths(layout)
+    fingerprint = json.loads(outer.read_bytes())["inputSetSha256"]
+    audit, _ = load_current_outer(outer, ledger, fingerprint)
+    for field, name in (("primaryAssets", "Persistent"), ("fallbackAssets", "StreamingAssets")):
+        if Path(audit[field]).resolve() != (game / name).resolve():
+            raise ValueError("Audio VFS root differs from the selected installation")
+    seen = set()
+    wanted = {(k[-2], k[-1]) for k in targets}
+    with gzip.open(ledger, "rb") as stream:
+        for line in stream:
+            if b".pck" not in line:
+                continue
+            row = json.loads(line)
+            key = row.get("blockName"), row.get("virtualPath")
+            if key not in wanted or row.get("boundaryStatus") == "shadowed":
+                continue
+            if (key in seen or row.get("recordType") != "file" or row["status"] != "verified"
+                    or row["boundaryStatus"] != "boundary_verified" or row["inputSetSha256"] != fingerprint):
+                raise ValueError(f"ambiguous or unverified package {key}")
+            seen.add(key)
+            path = Path(row["physicalChunkPath"]).resolve()
+            if (not path.is_relative_to(game) or not 0 < row["length"] <= 256 << 20
+                    or row["offset"] < 0 or row["length"] != row["actualBytesRead"]):
+                raise ValueError(f"invalid package range {key}")
+            with path.open("rb") as f:
+                f.seek(row["offset"])
+                payload = f.read(row["length"])
+            digest = hashlib.md5(payload).hexdigest().upper()
+            if (len(payload) != row["length"] or digest != row["recomputedFileDataMd5"]
+                    or digest != row["declaredFileDataMd5LittleEndianHex"]):
+                raise ValueError(f"Audio package bytes changed {key}")
+            if key in targets:
+                yield key, payload
+                continue
+            for layer in ("Persistent", "StreamingAssets"):
+                target = (layer, *key)
+                if target not in targets:
+                    continue
+                if layer == "StreamingAssets" and row["overlayState"] == "replaced":
+                    if layer_cli is not None:
+                        yield target, _base_package(audit, row, game, layer_cli)
+                else:
+                    yield target, payload
+
+
 def load_current_outer(
     outer_path: Path,
     ledger_path: Path,

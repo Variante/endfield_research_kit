@@ -92,6 +92,29 @@ def collect_ai_bark_trigger_rows(
     }
 
 
+def signed_ids(values):
+    return isinstance(values, list) and all(type(i) is int and -(1 << 31) <= i < (1 << 31) for i in values)
+
+
+def _sequences(payload):
+    """Preserve table partitions, combining only identical complete recipes."""
+    result = defaultdict(dict)
+    for group, data in payload.items() if isinstance(payload, dict) else ():
+        rows = data.get("sequence") if isinstance(data, dict) else None
+        for key, row in rows.items() if isinstance(rows, dict) else ():
+            if not isinstance(row, dict):
+                continue
+            lines, cast, cd = row.get("sequence"), row.get("involvedSpeakers"), row.get("cdTime")
+            if (not signed_ids(lines) or not lines or not isinstance(cast, list)
+                    or not all(isinstance(s, str) and s for s in cast) or type(cd) not in (float, int)):
+                continue
+            identity = (tuple(lines), tuple(cast), cd)
+            result[key].setdefault(identity, {
+                "sequence": lines, "involvedSpeakers": cast, "cdTime": cd, "groups": [],
+            })["groups"].append(group)
+    return {key: list(variants.values()) for key, variants in result.items()}
+
+
 class ResponseIndex:
     """Read each authored response array once, retaining order and repeated slots."""
 
@@ -100,6 +123,11 @@ class ResponseIndex:
         path = table / "ResponsiveDialog.json"
         self.source = _normalize_posix(path.relative_to(export_root.resolve()))
         self.tones = _load_json(table / "AudioVoTone.json", {})
+        definitions = _load_json(table / "AudioDialog.json", {})
+        self.definitions = definitions if isinstance(definitions, dict) else {}
+        self.sequences = _sequences(_load_json(table / "AudioSequenceDialog.json", {}))
+        self._barks = None
+        self._root = export_root
         self.rows = []
         payload = _load_json(path, {})
         for sentence, group in payload.items() if isinstance(payload, dict) else ():
@@ -109,6 +137,22 @@ class ResponseIndex:
                 for key, row in triggers.items() if isinstance(triggers, dict) else ():
                     if isinstance(row, dict) and isinstance(row.get("response"), list):
                         self.rows.append((sentence, speaker, key, row))
+
+
+    def sequence_for(self, sentence, speaker, key):
+        # Exact table membership only. Never reinterpret a direct dialog ID.
+        if sentence == "32" and speaker == "any" and str(key) not in self.definitions:
+            return self.sequences.get(str(key))
+        return None
+
+    def bark_rows(self, native_context):
+        # Share only within one active build. Standalone calls always re-prove.
+        if native_context.catalog_operation is None:
+            return collect_ai_bark_trigger_rows(self._root, native_context=native_context)
+        native_context.catalog_operation.read(native_context)
+        if self._barks is None or self._barks[0] is not native_context:
+            self._barks = (native_context, collect_ai_bark_trigger_rows(self._root, native_context=native_context))
+        return self._barks[1]
 
 
 def build_ai_bark_catalog(
@@ -123,10 +167,8 @@ def build_ai_bark_catalog(
     routes = native_callsite_rederivation.current_routes(native_context)
     ai_bark_route = routes["aiBark"]
 
-    bark_rows_by_trigger = collect_ai_bark_trigger_rows(
-        export_root,
-        native_context=native_context,
-    )
+    responses_index = responses_index or ResponseIndex(export_root)
+    bark_rows_by_trigger = responses_index.bark_rows(native_context)
     bark_ids = {
         str(row.get("barkId") or "")
         for rows in bark_rows_by_trigger.values()
@@ -137,7 +179,8 @@ def build_ai_bark_catalog(
         tuple[str, str, str, int, int], dict[str, Any]
     ] = {}
     source_response_occurrences = 0
-    responses_index = responses_index or ResponseIndex(export_root)
+    sequence_ids = set()
+    sequence_slots = 0
     source = responses_index.source
     for sentence_type, speaker_id, trigger_key, trigger_row in responses_index.rows:
         trigger_folded = str(trigger_key).casefold()
@@ -145,9 +188,13 @@ def build_ai_bark_catalog(
             continue
         responses = trigger_row.get("response") or []
         for response_index, raw_voice_id in enumerate(responses):
-            if not isinstance(raw_voice_id, int):
+            if type(raw_voice_id) is not int:
                 continue
             source_response_occurrences += 1
+            if responses_index.sequence_for(sentence_type, speaker_id, raw_voice_id):
+                sequence_ids.add(raw_voice_id)
+                sequence_slots += 1
+                continue
             voice_id = raw_voice_id & 0xFFFFFFFF
             identity = (
                 str(sentence_type), str(speaker_id), str(trigger_key),
@@ -223,13 +270,16 @@ def build_ai_bark_catalog(
         })
 
     return {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
+        "sequenceIds": sorted(sequence_ids),
         "counts": {
             "authoredBarkIds": len(bark_ids),
             "authoredRequestRows": sum(len(rows) for rows in bark_rows_by_trigger.values()),
             "triggerKeys": len(bark_rows_by_trigger),
             "responsiveSourceOccurrences": source_response_occurrences,
-            "responsiveUniqueOccurrences": len(response_occurrences),
+            "responsiveUniqueOccurrences": len(response_occurrences) + sequence_slots,
+            "sequenceSlots": sequence_slots,
+            "uniqueSequenceIds": len(sequence_ids),
             "uniqueResponseVoiceIds": len(response_ids),
             "directDecodedMediaVoiceIds": len(response_ids & direct_media_ids),
             "exactStoryLineBoundVoiceIds": len(response_ids & story_bound_ids),
@@ -259,7 +309,8 @@ def build_ai_bark_catalog(
         ),
         "evidenceBoundary": (
             "AIBark trigger rows and ResponsiveDialog response membership are exact; "
-            "story-line-bound media are terminal purpose matches. Missing response IDs "
+            "any/32 slots matching AudioSequenceDialog alone are counted separately from voices. "
+            "Story-line-bound media are terminal purpose matches. Missing response IDs "
             "are retained as authored configuration, not inferred as playable media. "
             "Live bark-id choice, probability/cooldown/tone selection, and execution "
             "remain unobserved."
@@ -298,10 +349,8 @@ def collect_responsive_voice_contexts(
     if not aliases:
         return {}
 
-    ai_bark_by_trigger = collect_ai_bark_trigger_rows(
-        export_root,
-        native_context=native_context,
-    )
+    responses_index = responses_index or ResponseIndex(export_root)
+    ai_bark_by_trigger = responses_index.bark_rows(native_context)
     enemy_action_by_trigger = {
         row["triggerKey"].casefold(): row
         for row in enemy_route["voiceTypes"]
@@ -355,7 +404,6 @@ def collect_responsive_voice_contexts(
             "playbackPlacementStatus": "definitionOnly",
         })
 
-    responses_index = responses_index or ResponseIndex(export_root)
     source = responses_index.source
     for sentence_type, speaker_id, trigger_key, trigger_row in responses_index.rows:
         responses = trigger_row.get("response") or []
@@ -363,7 +411,7 @@ def collect_responsive_voice_contexts(
         if not isinstance(weights, list):
             weights = []
         for response_index, raw_voice_id in enumerate(responses):
-            if not isinstance(raw_voice_id, int):
+            if type(raw_voice_id) is not int or responses_index.sequence_for(sentence_type, speaker_id, raw_voice_id):
                 continue
             event_hash = raw_voice_id & 0xFFFFFFFF
             alias = aliases.get(event_hash)

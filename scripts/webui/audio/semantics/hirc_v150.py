@@ -495,29 +495,40 @@ def iter_bnk_sections(bank_payload: bytes) -> list[tuple[bytes, bytes]]:
         pos = body_end
     return sections
 
-def parse_hirc_objects(bank_payload: bytes) -> dict[int, dict[str, Any]]:
-    objects: dict[int, dict[str, Any]] = {}
-    for tag, body in iter_bnk_sections(bank_payload):
-        if tag != b"HIRC" or len(body) < 4:
+def iter_hirc_objects(bank_payload: bytes, *, strict: bool = False):
+    """Preserve repeated IDs. Absence checks require exact section and record closure."""
+    sections = iter_bnk_sections(bank_payload)
+    if strict and sum(len(body) + 8 for _, body in sections) != len(bank_payload):
+        raise ValueError("incomplete bank sections")
+    for tag, body in sections:
+        if tag != b"HIRC":
             continue
-        count = unpack_from("<I", body, 0)[0]
+        if len(body) < 4:
+            if strict:
+                raise ValueError("missing HIRC count")
+            continue
+        count = unpack_from("<I", body)[0]
         pos = 4
-        for _ in range(count):
+        for ordinal in range(count):
             if pos + 9 > len(body):
+                if strict:
+                    raise ValueError(f"truncated HIRC header {ordinal}/{count}")
                 break
-            object_type = body[pos]
-            object_size = unpack_from("<I", body, pos + 1)[0]
-            object_id = unpack_from("<I", body, pos + 5)[0]
-            data_start = pos + 9
-            data_end = pos + 1 + 4 + object_size
-            if data_end > len(body):
+            kind, size, oid = unpack_from("<BII", body, pos)
+            end = pos + 5 + size
+            if size < 4 or end > len(body):
+                if strict:
+                    raise ValueError(f"invalid HIRC size {size} at {ordinal}/{count}")
                 break
-            objects[object_id] = {
-                "type": object_type,
-                "data": body[data_start:data_end],
-            }
-            pos = data_end
-    return objects
+            yield oid, {"type": kind, "data": body[pos + 9:end]}
+            pos = end
+        if strict and pos != len(body):
+            raise ValueError(f"unclaimed HIRC bytes: {len(body) - pos}")
+
+
+def parse_hirc_objects(bank_payload: bytes) -> dict[int, dict[str, Any]]:
+    return dict(iter_hirc_objects(bank_payload))
+
 
 def _hirc_varuint(data: bytes, offset: int) -> tuple[int, int] | None:
     """Read a Wwise variable-length count, most-significant 7-bit group first.
@@ -2190,7 +2201,12 @@ def hirc_v150_music_track(data: bytes) -> dict[str, Any] | None:
         for _ in range(playlist_count):
             if offset + 44 > len(data):
                 raise ValueError("truncated v150 MusicTrack playlist")
+            play_at, begin, end, duration = unpack_from("<dddd", data, offset + 12)
+            if not all(map(math.isfinite, (play_at, begin, end, duration))):
+                raise ValueError("non-finite v150 MusicTrack timing")
             playlist_items.append({
+                "timing": {"playAtMs": play_at, "beginTrimMs": begin, "endTrimMs": end,
+                           "sourceDurationMs": duration},
                 "trackId": unpack_from("<I", data, offset)[0],
                 "mediaId": unpack_from("<I", data, offset + 4)[0],
                 "eventId": unpack_from("<I", data, offset + 8)[0],
@@ -4705,7 +4721,14 @@ def _hirc_v150_music_transition_tail(
     data: bytes,
     offset: int,
 ) -> tuple[dict[str, Any], int] | None:
-    """Decode v150 MusicTransAware rules far enough to reach selector data."""
+    """CAkMusicTransAware::SetMusicTransNodeParams, as in FrameMusicTransNodeParams.
+
+    Keep curve, sync, jump and entry codes numeric. The presence of a
+    transition object does not imply that its segment was played.
+    """
+    def fade(pos):
+        duration, curve, shift = unpack_from("<iIi", data, pos)
+        return {"timeMs": duration, "curve": curve, "offsetMs": shift}
 
     try:
         rule_count, offset = _hirc_v150_u32(data, offset)
@@ -4729,6 +4752,15 @@ def _hirc_v150_music_transition_tail(
             if offset + 48 > len(data):
                 raise ValueError("truncated v150 music transition rule")
             # Source rule is 21 bytes; destination rule is 26 bytes in v150.
+            sync, source_filter, post = unpack_from("<IIB", data, offset + 12)
+            dest_filter, jump, jump_type, entry, pre, match = unpack_from("<IIHHBB", data, offset + 33)
+            settings = {
+                "source": {"fade": fade(offset), "syncType": sync, "cueFilterHash": source_filter,
+                           "playPostExit": bool(post)},
+                "destination": {"fade": fade(offset + 21), "cueFilterHash": dest_filter,
+                                "jumpToId": jump, "jumpToType": jump_type, "entryType": entry,
+                                "playPreEntry": bool(pre), "matchSourceCueName": bool(match)},
+            }
             offset += 47
             has_transition_segment = bool(data[offset])
             offset += 1
@@ -4737,8 +4769,13 @@ def _hirc_v150_music_transition_tail(
                 if offset + 30 > len(data):
                     raise ValueError("truncated v150 music transition segment")
                 transition_segment_id = unpack_from("<I", data, offset)[0]
+                settings["segment"] = {
+                    "fadeIn": fade(offset + 4), "fadeOut": fade(offset + 16),
+                    "playPreEntry": bool(data[offset + 28]), "playPostExit": bool(data[offset + 29]),
+                }
                 offset += 30
             rules.append({
+                "settings": settings,
                 "sourceIds": source_ids,
                 "destinationIds": destination_ids,
                 "transitionSegmentId": transition_segment_id,

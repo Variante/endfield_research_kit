@@ -106,7 +106,10 @@ from scripts.webui.audio.semantics.projectile_audio import projectile_event_key,
 from scripts.webui.audio.semantics.gameplay_audio import animation_clip_action_kind, animation_clip_audio_events, animation_clip_context, animation_clip_path_id, animation_clip_reachability_status, animation_controller_contexts, animation_override_contexts, animation_override_reachability_status, animator_controller_state_clip_refs, animestudio_storage_root, annotate_play_sound_action_owner_links, collect_animation_controller_index, collect_animation_override_index, collect_buff_play_sound_actions, collect_gameplay_animation_audio, collect_gameplay_audio_references, collect_gameplay_profile_voices, compact_gameplay_audio_link, enemy_template_animation_tokens, enemy_template_skill_references, enemy_template_source_files, enrich_gameplay_play_sound_actions, gameplay_buff_audio, gameplay_character_token_owners, gameplay_config_records, iter_json_strings, length_prefixed_matches, link_gameplay_audio, play_sound_action_marker, profile_voice_action_kind, seed_buff_play_sound_events
 from scripts.webui.audio.semantics.hirc_v150 import add_hirc_bus_definition_candidate, add_hirc_effect_definition_candidate, collect_hirc_decoded_sound_definitions, decode_hirc_v150_effect_parameters, finalize_hirc_post_process_catalog, hirc_action_target_id, hirc_action_type, hirc_bus_parent_path, hirc_bus_path_category, hirc_event_action_ids, hirc_object_parent_id, hirc_reciprocal_child_list, hirc_v150_bus_processing, hirc_v150_control_action, hirc_v150_effect_definition, hirc_v150_empty_music_children, hirc_v150_layer_child_candidate, hirc_v150_layer_tail, hirc_v150_music_random_sequence_structure, hirc_v150_music_segment_structure, hirc_v150_music_structure, hirc_v150_music_switch_structure, hirc_v150_music_track, hirc_v150_node_processing, hirc_v150_playback_action, hirc_v150_random_sequence_properties, hirc_v150_sound_source, hirc_v150_switch_mapping, iter_bnk_sections, parse_hirc_objects, refine_hirc_v150_music_switch_selector_ownership, resolve_hirc_post_process_summary, summarize_hirc_action_dispatch, summarize_hirc_node_processing, summarize_hirc_object_types, traverse_hirc_event
 from scripts.webui.audio.semantics.wwise_effect_native import check_effect_parameter_native_inputs, load_effect_parameter_contract
-from scripts.webui.audio.build_audio_semantics import build_audio_semantic_data, refresh_native_entry_data, refresh_package_catalog_data, refresh_runtime_source_data
+from scripts.webui.audio.build_audio_semantics import (
+    build_audio_semantic_data, refresh_native_entry_data, refresh_package_catalog_data,
+    refresh_runtime_source_data, refresh_music_rules, refresh_voice_view, refresh_voice_rules,
+)
 from scripts.game_data.extraction.animestudio_index_io import ObjectIndexUnavailable, iter_published_objects
 
 
@@ -5354,6 +5357,14 @@ def build_audio_semantics_only(args: argparse.Namespace) -> int:
     if metadata_path is None and args.game_root is not None:
         candidate = args.game_root / "il2cpp_data" / "Metadata" / "global-metadata.dat"
         metadata_path = candidate if candidate.is_file() else None
+    if args.voice_rules_only:
+        catalog = refresh_voice_rules(
+            audio_index, language=language, export_root=args.export_root.resolve(),
+            webui_root=args.webui_root.resolve(), metadata_path=metadata_path.resolve() if metadata_path else None,
+            gameassembly_path=(args.game_root.parent / "GameAssembly.dll").resolve(),
+        )
+        print("Voice rules", {k: v["status"] for k, v in catalog["routes"]["admission"].items()})
+        return 0
     payload = build_audio_semantic_data(
         audio_index,
         language=language,
@@ -5421,6 +5432,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--semantics-only", action="store_true",
         help="Rebuild only Audio page semantics from the existing decoded Audio index.",
     )
+    mode.add_argument("--music-rules-only", action="store_true",
+                      help="Verify published music paths and refresh transition rules and track timings.")
+    mode.add_argument("--voice-templates-only", action="store_true",
+                      help="Compare published voice skills with exact template bundles and the selected native route.")
+    mode.add_argument("--voice-gaps-only", action="store_true",
+                      help="Check unlinked voice lines against available packages for the explicit game root.")
+    mode.add_argument("--voice-rules-only", action="store_true",
+                      help="Refresh native voice rules for an existing matching voice publication and explicit game root.")
     mode.add_argument('--native-entry-only',action='store_true',
                       help='Refresh only the independent native-entry disclosure in an existing current Audio publication; requires an explicit game root and session.')
     mode.add_argument('--package-catalog-only', action='store_true',
@@ -5480,7 +5499,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Decoded audio root containing shared and per-language folders. Default: <export-root>/game/Audio.",
     )
     args = parser.parse_args(argv)
-    focused = args.semantics_only or args.native_entry_only or args.package_catalog_only or args.runtime_source_only
+    focused = (args.semantics_only or args.music_rules_only or args.voice_rules_only or args.voice_gaps_only
+               or args.voice_templates_only or args.native_entry_only
+               or args.package_catalog_only or args.runtime_source_only)
+    if (args.voice_gaps_only or args.voice_templates_only or args.music_rules_only) and (
+            not args.game_root or args.metadata or args.native_entry_session or args.runtime_trace_bundle):
+        parser.error("voice gap, template and music audits require --game-root and reject metadata or capture overrides")
+    if args.voice_rules_only and (not args.game_root or args.native_entry_session or args.runtime_trace_bundle):
+        parser.error("--voice-rules-only requires --game-root and cannot import a session or trace")
     if args.package_catalog_only != (args.package_input_set_sha256 is not None):
         parser.error('--package-catalog-only requires --package-input-set-sha256, used only with this mode')
     if args.package_catalog_only and any(value is not None for value in (
@@ -5504,7 +5530,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         args.skip_decode or args.refresh_hirc or args.refresh_lua_audio
         or args.block != "all" or args.decode_jobs != 0
         or args.streaming_assets is not None or args.fallback_assets is not None
-        or args.audio_dumper != DEFAULT_AUDIO_DUMPER
+        or (not args.music_rules_only and args.audio_dumper != DEFAULT_AUDIO_DUMPER)
     ):
         parser.error("focused Audio refresh cannot be combined with decode or HIRC refresh options")
     if args.game_root is None and not focused:
@@ -5530,8 +5556,20 @@ if __name__ == "__main__":
                           **({'diagnostic': _catalog['diagnostic']} if 'diagnostic' in _catalog else {})}))
         raise SystemExit(0 if _catalog['status'] == 'validated' else 2)
     if not (_args.native_entry_only or _args.runtime_source_only):require_export_layout(_args.export_root)
+    if _args.music_rules_only:
+        print(json.dumps(refresh_music_rules(
+            cli=_args.audio_dumper.resolve(),
+            language=_args.language, export_root=_args.export_root.resolve(),
+            webui_root=_args.webui_root.resolve(), game=_args.game_root.resolve())))
+        raise SystemExit(0)
+    if _args.voice_gaps_only or _args.voice_templates_only:
+        print(json.dumps(refresh_voice_view(
+            language=_args.language, export_root=_args.export_root.resolve(),
+            webui_root=_args.webui_root.resolve(), game=_args.game_root.resolve(),
+            templates_only=_args.voice_templates_only)))
+        raise SystemExit(0)
     raise SystemExit(
         build_runtime_source_only(_args) if _args.runtime_source_only else
         build_native_entry_only(_args) if _args.native_entry_only else
-        build_audio_semantics_only(_args) if _args.semantics_only else build_audio(_args)
+        build_audio_semantics_only(_args) if _args.semantics_only or _args.voice_rules_only else build_audio(_args)
     )

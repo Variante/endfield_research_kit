@@ -29,7 +29,7 @@ import struct
 import sys
 from scripts.webui.audio.semantics import identifiers
 from scripts.webui.audio.semantics import managed_literals
-from scripts.webui.audio.semantics import scene_backgrounds
+from scripts.webui.audio.semantics import scene_backgrounds, voice_templates
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -105,7 +105,7 @@ MONO_BEHAVIOUR_AUDIO_EVENT_PREFILTERS = tuple(sorted(
     }
 ))
 
-MONO_BEHAVIOUR_AUDIO_CONTEXT_CACHE_SCHEMA_VERSION = 4
+MONO_BEHAVIOUR_AUDIO_CONTEXT_CACHE_SCHEMA_VERSION = 6
 
 RUNTIME_MODEL_CACHE_SCHEMA_VERSION = 111
 
@@ -1166,6 +1166,7 @@ def collect_mono_behaviour_audio_id_contexts(
     raw_object_candidates: set[tuple[str, str, int]] = set()
     complete_index_sources = 0
     incomplete_index_sources = 0
+    template_index = voice_templates.TemplateIndex(store)
     index_fields_contract: dict[str, bool] = {}
     for source_root in INSTALLED_LAYERS:
         merged_path = layout.object_index_dir(source_root) / "objects.jsonl.gz"
@@ -1178,6 +1179,7 @@ def collect_mono_behaviour_audio_id_contexts(
         except ObjectIndexUnavailable:
             continue
         for row in rows:
+            template_index.add(row)
             candidate_objects += 1
             # AudioMap fields are accepted only against the complete typed schema.
             row["_audioSchemaFields"] = schema_fields.get(str(row.get("schemaId") or ""), frozenset())
@@ -1544,6 +1546,7 @@ def collect_mono_behaviour_audio_id_contexts(
         "untyped raw words, AudioVoTone selection rows, and ResponsiveDialog membership are excluded."
     )
     result = {
+        "voiceTemplates": template_index.finish() if len(source_paths) == len(INSTALLED_LAYERS) else {},
         "eventContexts": dict(contexts),
         "stats": {
             "status": "complete" if source_paths else "unavailable",

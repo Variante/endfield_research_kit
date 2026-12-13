@@ -633,8 +633,58 @@ then the semantic page data through its internal publisher
 `--game-root` and never fall back to a module-global game path. Use direct
 runs for non-CN languages or audio-only maintenance.
 The `semantics/voice_triggers.py` projection writes `audio/voices.json` from
-the shared response index, speaker/trigger tables and decoded links. Supply
-`--game-root` on a semantic-only run to derive the optional typed enum labels.
+the shared response, sequence and AIBark index, speaker/trigger tables and
+decoded links. Supply `--game-root` on a semantic-only run for typed labels
+and the optional request, trigger-group and player-branch checks in
+`semantics/voice_native.py`. The same operation gates the response, priority
+and idle-channel comparisons in `semantics/voice_admission.py`. Sequence IDs
+are counted separately in AIBark.
+
+For an existing current publication, `--voice-rules-only --game-root <Endfield_Data>`
+recomputes the voice rules and definition labels from the selected native pair,
+exported tables and decoded index. It atomically replaces only `voices.json`
+after the native exit checks and an exact comparison of the existing joins,
+policies and media. The optional `skillActions` view in the same shard uses
+`semantics/voice_actions.py` with the selected current skill reader and
+StringPool. `semantics/voice_playlists.py` checks selected bank ranges against
+the export's VFS evidence and the existing decoded candidates. Neither view
+depends on simulator output. The skill reader rechecks native code, reader
+sources and pool pages at the operation boundary, so allow time for this
+validation. Use `--semantics-only` when the existing joins have changed.
+
+For an existing Event publication, `--music-rules-only --language CN
+--game-root <Endfield_Data>` rechecks the selected packages and ordered
+music nodes before adding track timing and transition settings to Event
+detail shards. `semantics/music_rules.py` refuses changed paths or slots.
+Replaced base packages require the audited AnimeStudio CLI (`--audio-dumper`)
+and a matching whole StreamingAssets chunk.
+This leaves the decode cache intact. Use `--skip-decode --refresh-hirc`
+to update the cached HIRC graph too, or rerun the focused step after a
+semantic build that reused an older cache.
+
+Use `--voice-templates-only --game-root <Endfield_Data>` to compare an
+existing voice timeline with the selected export's effective object indexes.
+It verifies the explicit native pair and speaker route and replaces only
+`skillActions.templates` in the voice shard. Full semantics gathers the same
+template links during the MonoBehaviour pass. The comparison checks enemy
+component spans, request policy IDs and OneShot lookup behavior. A truncated
+enemy reference index uses a verified matching Unity store document.
+Focused voice refreshes project direct sound requests from the published
+Event shards after checking SkillData hashes. Full builds reuse Event rows.
+Both use `semantics/voice_playlists.py` to match eligible skill Events to
+typed bank actions, nested selectors and full media paths. The optional
+`skillActions.templates.soundPrograms` map carries branch packages,
+ordered ancestor IDs per group and exact effective bus categories per file.
+A replaced base package requires independent evidence and is omitted here.
+
+`--voice-gaps-only --game-root <Endfield_Data>` runs the available-package
+audit against an existing voice shard. `semantics/voice_gaps.py` checks
+unlinked IDs against AudioDialog and the selected export's complete AKPK
+roster. Only `voices.json` changes, with an optional `gapEvidence` view.
+The normal voice builder also collects this view with selected native inputs.
+Allow time to verify package payloads. A failed focused audit leaves the
+publication untouched.
+
 The `semantics/record_media.py` projection publishes the optional
 `lang/<LANG>/audio/record_media.json` for record-item Assets players, using
 exact SpaceshipMusicTable event contexts and decoded Audio media candidates.

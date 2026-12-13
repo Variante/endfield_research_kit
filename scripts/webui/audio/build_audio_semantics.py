@@ -75,6 +75,7 @@ from scripts.webui.audio.semantics import (
     managed_literals,
     media_ownership,
     model_view_projection,
+    music_rules,
     native_evidence,
     purpose,
     responsive_voice,
@@ -86,6 +87,9 @@ from scripts.webui.audio.semantics import (
     source_owner_capture,
     table_contexts,
     voice_requests,
+    voice_actions,
+    voice_gaps,
+    voice_templates,
     voice_triggers,
 )
 from scripts.game_data.extraction.animestudio_index_io import (
@@ -967,6 +971,108 @@ def _refresh_independent_child(language, webui_root, key, collect):
     return report
 
 
+def refresh_music_rules(*, language, export_root, webui_root, game, cli):
+    """Refresh only music timing fields in existing Event detail shards."""
+    out = webui_root / "data" / "lang" / language / "audio"
+    path = out / "index.json"
+    original = path.read_bytes()
+    index = json.loads(original)
+    if index.get("schemaVersion") != AUDIO_SEMANTIC_SCHEMA_VERSION or index.get("language") != language:
+        raise ValueError(f"Current Audio publication required: {path}")
+    staged, counts = music_rules.enrich(ExportLayout(export_root), game, out, index, cli)
+    if path.read_bytes() != original:
+        raise ValueError(f"Audio publication changed: {path}")
+    for shard, doc in staged.items():
+        json_dump(shard, doc)
+    return counts
+
+
+def refresh_voice_view(*, language, export_root, webui_root, game, templates_only=False):
+    """Update one ancillary view of an existing publication without changing voice joins."""
+    out = webui_root / "data" / "lang" / language / "audio"
+    index_path, voice_path = out / "index.json", out / "voices.json"
+    original, previous = index_path.read_bytes(), voice_path.read_bytes()
+    index, catalog = json.loads(original), json.loads(previous)
+    if (index.get("schemaVersion") != AUDIO_SEMANTIC_SCHEMA_VERSION
+            or index.get("language") != language or index.get("shards", {}).get("voices") != voice_path.name
+            or catalog.get("language") != language or catalog.get("schema") != "endfield.audio-voice-triggers.v2"
+            or not catalog.get("voices")):
+        raise ValueError(f"Current voice publication required: {out}")
+    if templates_only:
+        actions = catalog.get("skillActions") or {}
+        if actions.get("status") not in ("checked", "partial") or not actions.get("skills"):
+            raise ValueError("A published skill timeline is required for the template comparison")
+        metadata = game / "il2cpp_data" / "Metadata" / "global-metadata.dat"
+        assembly = game.parent / "GameAssembly.dll"
+        native = native_evidence.validate_native_audio_evidence(metadata, assembly)
+        if not (native.validated and native.gate_verified):
+            raise ValueError(f"Template refresh requires validated native inputs: {native.status} {native.reason}")
+        templates = voice_templates.collect(export_root)
+        if not templates:
+            raise ValueError("No exact template skill bundles in the selected object indexes")
+        route = voice_actions.checked_template_route(native, actions["consumer"])
+        if native != native_evidence.validate_native_audio_evidence(metadata, assembly):
+            raise ValueError("Native inputs changed during voice template refresh")
+        evidence = voice_triggers.refresh_skill_comparison(
+            export_root, templates, actions["skills"], route, catalog)
+        layout = ExportLayout(export_root)
+        voice_templates.attach_sounds(evidence, actions["skills"], voice_templates.published_events(out, index),
+                                      layout.game, layout=layout, installed=game)
+        voice_triggers.check_template_refresh(actions.get("templates", {}), evidence)
+        actions["templates"] = evidence
+        summary = {"skills": len(evidence["bySkill"]), "route": route,
+                   "soundPrograms": len(evidence.get("soundPrograms", {}))}
+    else:
+        evidence = voice_gaps.collect(ExportLayout(export_root), game, language, catalog["voices"])
+        catalog["gapEvidence"] = evidence
+        summary = {k: v for k, v in evidence.items() if k != "byVoice"}
+    if index_path.read_bytes() != original or voice_path.read_bytes() != previous:
+        raise ValueError(f"Audio changed during voice audit, publication withheld: {out}")
+    json_dump(voice_path, catalog)
+    return summary
+
+
+def refresh_voice_rules(audio_index, *, language, export_root, webui_root, metadata_path, gameassembly_path):
+    """Refresh only an existing compatible voice shard, under the normal native gates."""
+    out = webui_root / "data" / "lang" / language / "audio"
+    index_path, voice_path = out / "index.json", out / "voices.json"
+    original, previous = index_path.read_bytes(), voice_path.read_bytes()
+    published = json.loads(original)
+    fingerprint = {
+        "generated": audio_index.get("generated"),
+        "eventEvidenceSchemaVersion": audio_index.get("eventEvidenceSchemaVersion"),
+        "counts": audio_index.get("counts") or {},
+    }
+    if (published.get("schemaVersion") != AUDIO_SEMANTIC_SCHEMA_VERSION
+            or published.get("language") != language or published.get("shards", {}).get("voices") != voice_path.name
+            or not fingerprint["generated"] or published.get("sourceIndexFingerprint") != fingerprint):
+        raise ValueError(f"Current Audio publication and matching decoded index required: {index_path}")
+    native = native_evidence.validate_native_audio_evidence(metadata_path, gameassembly_path)
+    if not (native.validated and native.gate_verified):
+        raise ValueError(f"Voice refresh requires validated native inputs: {native.status} {native.reason}")
+    # Context enrichment does not supply voice identities. Recompute the
+    # authoritative Event and media rows, then prove the joins agree below.
+    events, media_to_events, _ = event_projection.build_event_rows(audio_index, {})
+    media = build_media_rows(audio_index, media_to_events, event_rows=events)
+    with native_callsite_rederivation.current_catalogs_operation(native, report_path=None) as measured:
+        try:
+            templates = voice_templates.collect(export_root)
+        except ObjectIndexUnavailable:
+            # Older publications may have no template view. Compatibility
+            # checks below still forbid dropping previously published evidence.
+            templates = {}
+        catalog = voice_triggers.build_voice_triggers(
+            export_root, language, responsive_voice.ResponseIndex(export_root), audio_index,
+            events, media, native_context=measured, templates=templates,
+            sound_events=voice_templates.published_events(out, published),
+        )
+        voice_triggers.check_refresh_compatibility(json.loads(previous), catalog)
+    if index_path.read_bytes() != original or voice_path.read_bytes() != previous:
+        raise ValueError(f"Audio changed during voice refresh, publication withheld: {out}")
+    json_dump(voice_path, catalog)
+    return catalog
+
+
 def build_audio_semantic_data(
     audio_index: dict[str, Any],
     *,
@@ -1538,7 +1644,7 @@ def build_audio_semantic_data(
         )
         voice_catalog = voice_triggers.build_voice_triggers(
             export_root, language, responses_index, audio_index, events, media,
-            native_context=native_context,
+            native_context=native_context, templates=mono_behaviour_audio_id_semantics.get("voiceTemplates"),
         )
         custom_footstep_model = build_custom_footstep_model(events, webui_root, language, native_context)
         spawner_event_rows = [

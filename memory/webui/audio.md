@@ -19,6 +19,17 @@ and its worker limit as `--decode-jobs`. An explicit single worker also keeps
 container-header indexing serial, so a serial page build cannot silently expand
 to CPU-count decode workers or a separate header thread pool.
 
+## Music in Event detail
+
+Open the Event for `au_music_main` and select a bank before following a
+switch key or a playlist. Search by media ID to find every containing path.
+Compare ordered slots, the other owned segments and transition rules. A
+transition can supply audio even when it has no playlist slot. The same loop
+can lead to different outcome music under different parents. The browser
+keeps the recorded rule order and raw selector values. A player auditions the
+decoded source. Live switch values, the applied transition and the heard mix
+remain open.
+
 ## Inputs and recovery flow
 
 1. AnimeStudio reads AKPK/Wwise payloads from StreamingAssets with Persistent
@@ -46,13 +57,120 @@ own sidecars: the relink owns their line, conversation-event and cutscene
 fields, the semantic refresh owns the dialog lifecycle hooks, and each replaces
 only its own. Without published Story, Audio builds and links no voice lines.
 
+The Events, Media and Voice triggers overviews count records in each
+recovery filter. A row opens that filter on the full dataset. These counts
+overlap. A decoded file with only an Event relation stays separate from one
+with an authored context, even when its playlist is known.
+
 Voice triggers share the response index with Event contexts and AIBark.
 The browser retains unlinked responses, duplicate slots, per-slot weights,
 tone lists and localized AIBark text. A decoded dialog requires the signed ID
-and path. Event alternatives require the verified AudioDialog alias. Missing
-speaker channels leave the policy open, including generic speaker rows.
-Native label failure preserves numeric fields. Response weights and trigger
-probability are separate inputs, with the live selection unresolved.
+and path. Event alternatives require the verified AudioDialog alias. The
+generic sequence rows can use the native-checked Characters lookup without
+inventing a channel. Without that check, retain the table conversations and
+leave the policy open. Native label failure preserves numeric fields. Response
+weights and trigger probability are separate inputs, with the live selection
+unresolved.
+
+Skill links retain exact template bundle membership separately from
+skill-prefix and channel-mapping candidates. Compare the action key and
+speaker type with OneShot rows for every listed template. A shared skill
+can open several responses. A speaker-type disagreement stays a comparison
+only. Enemy template links additionally require the selected-image layout
+check and an exact component reference. An explicit channel mapping is shown
+beside the template ID. When the lookup check passes, the timeline can show
+which request policy would be absent if the key and speaker were unchanged.
+A matching response file name opens a separate comparison with the containing
+OneShot. It adds no action link. The overview can search even skills whose
+actions have no corresponding trigger. Direct PlaySoundAction links require a
+matching Event and SkillData digest. A landing skill is compared only through
+the same template’s named plunge start and end fields. Its frame numbers
+belong to the end skill. A voice key can literally name a Wwise Event even
+when it has no OneShot. Compare the separate sound action's start against
+the voice frame on the same skill. They can differ, and a variant may omit
+the sound entirely. Neither a matching name nor a coincident frame proves
+a fallback from a failed voice lookup. Skill counts, action counts and response group counts have different
+denominators. Live target selection remains outside this view.
+
+The skill preview aligns checked direct sound requests with selectable
+OneShot recordings from a single matching template response. For example,
+Lifeng's normal skill has successive effect requests, a voice request and
+a later movement sound. The preview filter covers skills with several
+eligible sound requests. Enabled rows are conditional auditions. Unresolved
+switches start unset, and the local and remote labels describe value hashes.
+A group needs all its ancestor switches to match. The nested-switch and
+controller-motion filters include paths that can be inspected only. The
+checked nested switch paths lead to motion output, so a nested-switch
+match can have just one speaker switch or none. For
+Chen's ultimate, separate Sound objects feed speaker layers and gamepad
+motion. Only confirmed SFX and UI paths are auditioned together. Opening the
+Event also shows raw motion files and any exact backend names joined to
+their mapped children. A backend label leaves the connected device unknown.
+The preview distinguishes identical media order, a reordered set and a
+different set across packages. File agreement leaves routing and gain open.
+The effect draw uses the battle simulator's deterministic example for
+standard equal-weight pools with one exclusion. For a direct switch with
+one such pool shared across all packages including its default, the switch
+node keys the history and sorted IDs define a common order. Other eligible
+pools use the terminal container and bank order. A new skill starts fresh.
+Equal start frames can represent independent requests. Each enabled row
+advances its eligible pool once per draw. The audition includes rows
+outside simulator coverage and cannot recover prior encounter history.
+A chosen response runs once at the action time plus its policy delay.
+The preview does not reproduce state gates, interruption, priority or RNG.
+
+The delayed voice filter uses positive trigger delays shared by all linked
+OneShot groups for an action. A timeline estimate requires both the frame
+conversion and deadline checks. It is conditional on a request at that
+frame and equal clock rates. It does not predict audible onset.
+
+A missing decoded response can have a verified Event. Follow the displayed
+Play action to distinguish an empty container from a target ID absent in
+the available packages. The optional package audit covers only the indicated
+roster. The missing-definition filter also exposes conditional name matches
+when the stem rule holds across AudioDialog. A proposed numbered WEM path
+assumes its siblings share one folder. These suggestions never create
+definitions, Event aliases, fallback clips or simulator playback.
+
+Sequence slots carry their own signed ID, table groups, ordered speakers and
+localized lines. Identical recipes share a preview. A differing group keeps
+its own lines, and native group labels require the checked player comparison.
+Only complete, unambiguous direct clips can play consecutively. Event or
+file lookup follows member lines, never a sequence ID or template. Request
+rows and direct native calls give context without asserting activation.
+A whole group with no clips is distinct from a group with some missing
+lines. Stored durations, unresolved Event branches and absent definitions
+explain gaps without assigning a substitute clip.
+
+The voice overview also browses stored skill actions, including keys without
+a matching OneShot. The trigger detail narrows the selector to skill names
+whose prefix matches that speaker and whose key and speaker type agree.
+An otherwise unmatched prefix can also name a unique mapped channel in
+`AudioDialogChannelMappings`. The browser identifies these matches separately
+and keeps all ambiguous rows unbound. For those rows, a separate lookup
+can inspect other OneShots with that key and type without promoting them
+to timeline links. A skill match cannot establish the target
+or assign media ownership. Frame conversion is optional. Reversed ranges
+and nested actions stay visible without derived playback times.
+
+For a verified playlist, the player order is the bank order. The signed
+voice ID, Event, Play action, container, Sound and source IDs remain
+distinguishable. The previous-clip control shows the consequences of assuming
+one remembered item for an equal-weight random draw. It does not simulate
+a Wwise history reset. For an equal-weight shuffle of three with two
+exclusions, assuming two distinct clips still in memory leaves one
+candidate. Unknown history makes no prediction. Files in different packages can share a numeric media ID.
+In that case compare the full source paths and durations and leave the
+active package open. Two copies cannot establish two playlist slots.
+
+The conditional voice checks use the published flags for each verified
+native path. Ordinary trigger rows offer response and speech-channel
+experiments independently. A passed response ends at selection. A channel
+experiment starts at the channel status handler, with editable timer and
+current-voice assumptions. The preset list groups the same speaker's
+records and any pinned ordinary trigger by the Speaking comparison.
+These are hypothetical policy combinations. A missing proof withholds
+its controls. Generic sequence rows retain their own DoBark path.
 
 CharInteract recovery examines every exported owner through the current
 native-gated decoder using Audio's explicitly selected GameAssembly and

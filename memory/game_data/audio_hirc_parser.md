@@ -95,6 +95,61 @@ The other label tables (curve interpolation, RTPC accumulation, curve scaling, s
 type, bank type, plug-in type, source type, value meaning, initial properties) agree
 with the PDB up to spelling.
 
+### Skill sound paths
+
+For a plain Play, the root Action, every ancestor switch or layer, any
+terminal playlist and the Sound must reproduce a recorded path in the same
+bank. Match a switch package to its immediate child on that path. A layer
+between two switches does not remove either condition.
+The selector's authored item order determines the source order. Treat
+a layer with no RTPC assignments as a set of possible overlapping inputs.
+Separate Play actions can also contribute independent inputs. Exclude
+unresolved tails, nested selectors outside the supported shape and Play
+modifiers from this simple projection.
+
+A flat switch can use distinct Sound objects for the same source media.
+Compare each value's ordered selections before comparing the file sets.
+The hashes of `local` and `remote` match a recurrent pair of package values.
+Equal source sets can differ in order. Neither equality nor the stored
+default proves the live branch, spatialization, per-object gain or history.
+One decoded file by itself cannot establish a switch-free path.
+
+A shared SFX file can carry controller motion. Join its effective output
+bus IDs to the exact global parent paths in the same bank's direct and
+inherited output summaries. Compact Event rows can retain only hexadecimal
+IDs. A chain ending at Wwise Motion identifies control output even when
+the same Event has independent speaker layers. Keep unresolved or conflicting
+routes out of a speaker-only audition. A state setter can name a backend
+without proving which state was active.
+
+## Music timing and transitions
+
+The v150 track playlist item carries four little-endian doubles in milliseconds
+after its subtrack, source and Event IDs. Keep the signed play position,
+begin trim, end trim and source duration separately. The source interval runs
+from begin trim to source duration plus end trim. A negative play position can
+cancel a positive start trim. The segment marker clock and the available source
+interval can differ by a fraction of a sample.
+
+In the switch and random/sequence transition list, the source and destination
+ID lists precede the fixed rule body. Its source and destination fades each
+store time, curve and signed offset. Keep source sync and cue filter, destination
+cue filter, jump and entry selectors, cue matching and the two extension flags.
+An optional transition segment adds its own fades and pre-entry/post-exit flags.
+The reader follows the v150 music frame in `FrameMusicTransNodeParams`. An
+owned segment referenced only by a rule is independent of the ordered slots.
+Coincident entry and exit markers can still bound nonempty material on both
+sides of the join. The same track media can occur under several switch paths
+with different trims or endings. Resolving a live path, rule priority and
+actual playback requires additional evidence.
+
+The same virtual package path can refer to different bank bytes in the two
+VFS layers. The effective ledger covers the selected replacement. To verify
+a replaced base package independently, the focused reader streams its exact
+path from the audited base metadata and checks the returned bytes against
+one complete inventoried base chunk. Neither a matching bank ID nor an
+identical visible music graph authenticates the other layer.
+
 ## The decision tree, walked the way the SDK resolves it
 
 `0x0C` and `0x0F` hand a sized tree to `AkDecisionTree::SetTree`; `ResolvePath`

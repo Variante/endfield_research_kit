@@ -141,9 +141,21 @@
   const TEXT = {
     en: {
       relatedTriggers: "Find voice triggers", noTriggers: "No linked voice triggers",
+      selectVoice: "Select a voice trigger to inspect its settings and responses.",
       voices: "Voice triggers", voiceTrigger: "Trigger", loadingVoices: "Loading voice triggers…",
-      voiceSearch: "Speaker, trigger, voice ID or line", voiceDirect: "Direct media", voiceEvent: "Wwise Event",
-      voiceMissing: "Missing clip", voiceTones: "Tone options", voiceWeighted: "Weighted", voiceRules: "Rule rows",
+      voiceMappedSkill: "Skill via channel mapping", voiceSharedId: "One media ID, multiple files",
+      voiceTemplateSkill: "Skill listed by speaker template", voiceTemplateOnly: "Template link beyond prefix",
+      voiceDelayedSkill: "Skill with delayed voice", voiceSharedSkill: "Skill with multiple possible speakers",
+      voiceSkill: "Skill timeline", voiceMultiSkill: "Multiple actions in a skill",
+      voicePlaylist: "Wwise playlist", voiceShuffle: "Shuffle playlist",
+      voiceSearch: "Speaker, skill, trigger, ID or line", voiceDirect: "Direct media", voiceEvent: "Wwise Event",
+      voiceMissing: "At least one missing clip", voiceTones: "Tone options", voiceWeighted: "Weighted", voiceRules: "Rule rows",
+      voiceEmpty: "No clips", voiceSequence: "Conversations", voiceBark: "AIBark key match", voiceCaller: "Native trigger caller",
+      voiceSequenceBark: "Conversation with Sequence in AIBark",
+      voiceStemCandidate: "Possible name from hash", voiceEmptyPlaylist: "Empty Play target", voiceTargetAbsent: "Play target ID absent",
+      voiceEventAbsent: "Event absent from checked banks", voiceExternalAbsent: "External WEM key absent",
+      noDefinition: "Missing AudioDialog row", noEventMedia: "Event without clips",
+      noDirectMedia: "Unlinked WEM", noVerifiedEvent: "Unverified Event alias",
       title: "Audio System",
       countLabel: "records",
       events: "Events",
@@ -282,7 +294,7 @@
       locationUnknown: "Unknown",
       recoveryLibraryResolved: "Resolved to a Wwise Event object",
       recoveryLibraryUnresolved: "Unresolved to an audio-library object",
-      recoveryTriggerNameUnknown: "Wwise Event object; authored trigger unknown",
+      recoveryTriggerNameUnknown: "Wwise Event without a known trigger name",
       purposeUnknown: "Purpose unknown — investigate",
       purposePartial: "Partial purpose evidence",
       purposeKnown: "Purpose known",
@@ -359,7 +371,7 @@
       contextManagedRuntime: "Managed-code literal",
       contextNativeTrigger: "Native custom-state callsite",
       contextLuaRuntime: "Lua PostEvent callsite",
-      contextWwiseObjectOnly: "Wwise Event object; authored trigger unknown",
+      contextWwiseObjectOnly: "Wwise Event without a known trigger name",
       contextDialogMedia: "Dialog media",
       contextEventRelationOnly: "Event relation only; authored placement unknown",
       contextNone: "Playback location unknown",
@@ -439,9 +451,21 @@
     },
     zh: {
       relatedTriggers: "查找语音触发", noTriggers: "未找到关联的语音触发",
+      selectVoice: "从左侧选择语音触发记录，查看设置与响应。",
       voices: "语音触发", voiceTrigger: "触发", loadingVoices: "正在加载语音触发…",
-      voiceSearch: "说话人、触发键、语音 ID 或台词", voiceDirect: "直接媒体", voiceEvent: "Wwise 事件",
-      voiceMissing: "缺少音频", voiceTones: "语气选项", voiceWeighted: "有权重", voiceRules: "规则记录",
+      voiceMappedSkill: "频道映射关联技能", voiceSharedId: "同一媒体 ID 多个文件",
+      voiceTemplateSkill: "说话人模板含此技能", voiceTemplateOnly: "由模板补充的技能关联",
+      voiceDelayedSkill: "技能含延迟语音", voiceSharedSkill: "技能有多个可能的说话人",
+      voiceSkill: "技能时间线", voiceMultiSkill: "技能含多个语音动作",
+      voicePlaylist: "Wwise 播放列表", voiceShuffle: "随机洗牌列表",
+      voiceSearch: "说话人、技能、触发键、ID 或台词", voiceDirect: "直接媒体", voiceEvent: "Wwise 事件",
+      voiceMissing: "至少缺一段音频", voiceTones: "语气选项", voiceWeighted: "有权重", voiceRules: "规则记录",
+      voiceEmpty: "全部缺少音频", voiceSequence: "多人对话", voiceBark: "AIBark 同键请求", voiceCaller: "原生触发调用",
+      voiceSequenceBark: "AIBark 含 Sequence 的对话",
+      voiceStemCandidate: "哈希匹配候选名称", voiceEmptyPlaylist: "空播放容器", voiceTargetAbsent: "缺少播放目标 ID",
+      voiceEventAbsent: "已检查的音频库中无事件", voiceExternalAbsent: "缺少外部 WEM 键",
+      noDefinition: "缺少 AudioDialog 行", noEventMedia: "事件无音频",
+      noDirectMedia: "未关联 WEM", noVerifiedEvent: "事件别名未验证",
       title: "\u97f3\u9891\u7cfb\u7edf",
       countLabel: "\u6761\u8bb0\u5f55",
       events: "\u4e8b\u4ef6",
@@ -1794,6 +1818,7 @@
 
   async function switchMode(kind) {
     if (!["events", "media", "voices"].includes(kind) || state.mode === kind) return;
+    voiceTriggers.stop();
     state.mode = kind;
     const token = state.loadToken;
     state.selected = null;
@@ -1819,6 +1844,7 @@
       if (token !== state.loadToken || state.mode !== kind) return;
       buildFilterChips();
       applyFilters({ resetScroll: true });
+      if (!state.selected) renderDetail();
       await window.WebUI.nextPaint();
     } catch (error) {
       if (token === state.loadToken && state.mode === kind && error?.name !== "AbortError") renderLoadError(error, { index: false });
@@ -1887,6 +1913,7 @@
               <h1 id="audio-detail-title"></h1>
               <div id="audio-detail-subtitle"></div>
             </div>
+            <button id="audio-overview" class="audio-voice-preview" type="button" hidden></button>
             <button id="audio-locate-current" class="locate-current-button" type="button" disabled></button>
           </header>
           <div id="audio-detail-body"></div>
@@ -1910,6 +1937,13 @@
     $("#audio-sort", state.container)?.addEventListener("change", (event) => {
       state.sort = event.target.value;
       applyFilters({ resetScroll: true });
+    });
+    $("#audio-overview", state.container)?.addEventListener("click", () => {
+      state.selected = null;
+      clearSelectionFromUrl();
+      $("#audio-right", state.container).scrollTop = 0;
+      renderList();
+      renderDetail();
     });
     $("#audio-reset", state.container)?.addEventListener("click", () => resetFilters());
     state.container.querySelectorAll("[data-audio-mode]").forEach((button) => {
@@ -2043,6 +2077,7 @@
       "audio-context-label": t("context"), "audio-relation-label": t("relation"),
       "audio-recovery-label": t("recovery"), "audio-scope-label": t("scope"),
       "audio-source-label": t("source"), "audio-sort-purpose-priority": t("sortPurposePriority"),
+      "audio-sort-title": t("sortTitle"),
     };
     for (const [id, label] of Object.entries(labels)) {
       const node = $("#" + id, state.container);
@@ -2286,22 +2321,87 @@
     history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
+  function coveragePanel(records) {
+    const tr = (en, zh) => locale() === "zh" ? zh : en;
+    const rows = {
+      events: ["libraryResolved", "triggerNameUnknown", "libraryUnresolved", "purposeKnown", "purposePartial", "purposeUnknown"],
+      media: ["directDialogMedia", "authoredEventContext", "eventRelationOnly", "unknown", "purposeUnknown", "purposePartial"],
+      voices: ["voiceDirect", "voiceEvent", "voicePlaylist", "voiceShuffle", "voiceSkill", "voiceMultiSkill", "voiceMappedSkill",
+        "voiceTemplateSkill", "voiceTemplateOnly", "voiceSharedSkill", "voiceDelayedSkill", "voiceSharedId", "voiceMissing", "voiceEmpty",
+        "voiceEventAbsent", "voiceTargetAbsent", "voiceEmptyPlaylist", "voiceExternalAbsent", "noDefinition"],
+    }[state.mode];
+    const caption = {
+      events: tr("An Event object proves that the bank contains it. Its name, purpose and live use are separate questions.",
+        "事件对象说明音频库中存在该事件。触发名称、用途与实际调用仍需分别验证。"),
+      media: tr("Decoded files can be previewed here. A link to an Event alone cannot tell us when or where the game plays a file.",
+        "可在此试听已解码文件。仅凭事件关联无法判断游戏在何时、何处播放该文件。"),
+      voices: tr("A trigger can have several responses. Each can lead to a direct clip or a Wwise playlist. The selected speaker and final clip depend on live state.",
+        "一个触发键可有多个响应，每个响应可关联直接音频或 Wwise 播放列表。实际说话人和音频取决于运行状态。"),
+    }[state.mode];
+    const box = document.createElement("section");
+    box.className = "audio-panel audio-coverage";
+    const heading = document.createElement("h2");
+    heading.textContent = tr("What the files tell us", "从文件中已知的信息");
+    const note = document.createElement("p");
+    note.textContent = caption;
+    const hint = document.createElement("p");
+    hint.className = "audio-detail-note";
+    hint.textContent = tr("Choose a row to filter the full list. Counts can overlap.", "选择一行筛选完整列表，各项统计可能重叠。");
+    box.append(heading, note, hint);
+    const totals = new Map();
+    for (const record of records) {
+      for (const tag of record.recoveryTags) totals.set(tag, (totals.get(tag) || 0) + 1);
+    }
+    for (const tag of rows) {
+      const count = totals.get(tag) || 0;
+      if (!count && state.mode === "voices") continue;
+      const button = document.createElement("button");
+      button.className = "audio-coverage-row";
+      button.type = "button";
+      button.disabled = !count;
+      const title = document.createElement("span");
+      title.textContent = recoveryLabel(tag);
+      const track = document.createElement("span");
+      track.className = "audio-coverage-track";
+      const bar = document.createElement("span");
+      bar.style.width = (100 * count / records.length) + "%";
+      track.append(bar);
+      const amount = document.createElement("strong");
+      amount.textContent = formatNumber(count);
+      button.append(title, track, amount);
+      button.addEventListener("click", () => {
+        resetFilters({ render: false });
+        audioFacets().set("recovery", [tag]);
+        $("#audio-list-wrap", state.container)?.scrollIntoView({ block: "nearest" });
+      });
+      box.append(button);
+    }
+    return box;
+  }
+
   function renderDetail() {
+    voiceTriggers.stop();
     const eyebrow = $("#audio-detail-eyebrow", state.container);
     const title = $("#audio-detail-title", state.container);
     const subtitle = $("#audio-detail-subtitle", state.container);
     const body = $("#audio-detail-body", state.container);
     if (!eyebrow || !title || !subtitle || !body) return;
     const selected = state.selected;
+    const overview = $("#audio-overview", state.container);
+    overview.hidden = !selected;
+    overview.textContent = t("overview");
     eyebrow.textContent = selected ? kindLabel(selected.kind) : t("overview");
-    title.textContent = selected ? selected.title : t("selectRecord");
+    title.textContent = selected ? selected.title : t(state.mode === "voices" ? "selectVoice" : "selectRecord");
     subtitle.textContent = selected ? selected.meta : indexSubtitle();
     body.replaceChildren();
     if (selected) {
-      body.appendChild(selected.kind === "voices" ? voiceTriggers.panel(selected) : recordPanel(selected));
+      body.appendChild(selected.kind === "voices" ? voiceTriggers.panel(selected, state.query) : recordPanel(selected));
       title.insertAdjacentHTML("beforeend", window.WebUI.updateBadges.fileHtml(selected.raw));
       body.insertAdjacentHTML("afterbegin", window.WebUI.updateBadges.fileDetails(selected.raw));
       window.WebUI.updateBadges.decorateFiles(body);
+    } else if (state.datasets[state.mode]?.length) {
+      body.append(coveragePanel(state.datasets[state.mode]));
+      if (state.mode === "voices") body.append(...voiceTriggers.overview());
     }
   }
 
@@ -4323,7 +4423,7 @@
         const rows = await ensureDataset("voices");
         if (!rows || state.selected !== record || !section.isConnected) return;
         const matches = rows.filter(({ raw }) => {
-          const lines = [...raw.responses, ...Object.values(raw.tones).flat()];
+          const lines = voiceTriggers.allLines(raw);
           return lines.some(line => record.kind === "events"
             ? line.eventId === record.key
             : [line.direct, line.candidates].some(clips => clips?.some(clip => clip.src === record.raw.src)));
@@ -4369,6 +4469,10 @@
       note.className = "audio-detail-note";
       note.textContent = t("noPlayableMedia");
       playerSection.appendChild(note);
+    }
+    if (record.kind === "events") {
+      const music = window.WebUI.musicExplorer(raw, { locale, playableRecords, renderPlayers });
+      if (music) panel.appendChild(music);
     }
     panel.appendChild(playerSection);
     if (state.index?.shards?.voices && (!raw.detailShard || raw._detailLoaded)
@@ -4981,7 +5085,47 @@
     return [...new Set(values)].slice(0, 120);
   }
 
+  function eventOutputLabels(raw) {
+    const paths = new Map();
+    const key = (bank, id) => JSON.stringify([bank.bank, bank.bankId, id]);
+    for (const bank of asArray(raw?.evidence)) {
+      const summary = bank.postProcessSummary;
+      for (const bus of [...asArray(summary?.outputBuses), ...asArray(summary?.inheritedOutputBuses)]) {
+        const id = key(bank, bus.busId);
+        const category = bus.busPathResolutionStatus === "exactGlobalBusParentPath" ? bus.busPathCategory : null;
+        paths.set(id, paths.has(id) && paths.get(id) !== category ? null : category);
+      }
+    }
+    return (media, rows) => {
+      if (!rows.length) return "";
+      const outputs = new Set();
+      for (const row of rows) {
+        const ids = row.effectiveOutputBusIds || asArray(row.effectiveOutputBusIdHexes).map(Number);
+        if (!ids.length) return "";
+        for (const id of ids) outputs.add(paths.get(key(row, id)));
+      }
+      if (outputs.size !== 1) return "";
+      if (outputs.has("sfx")) return locale() === "en" ? "SFX bus" : "音效总线";
+      if (outputs.has("ui")) return locale() === "en" ? "UI bus" : "界面总线";
+      if (!outputs.has("control")) return "";
+      const values = new Set();
+      for (const b of asArray(raw.selectorBranches)) {
+        if (!b.typedExact || b.groupSemantic?.semanticRole !== "gamepadMotionBackend" ||
+            !rows.some(r => r.bank === b.bank && r.bankId === b.bankId)) continue;
+        for (const pkg of asArray(b.packages)) {
+          if (pkg.mediaPackageJoinStatus !== "exactSamePackageSoundObjectJoin" ||
+              !asArray(pkg.directMediaIds).includes(media.mediaId)) continue;
+          values.add(pkg.semantic?.semanticEvidence === "exactNativeCallConstant"
+            ? pkg.semantic.semanticName : pkg.valueId);
+        }
+      }
+      const label = locale() === "en" ? "Controller motion · raw file" : "手柄振动 · 原始文件";
+      return values.size ? label + " · " + [...values].join(" / ") : label;
+    };
+  }
+
   function playableRecords(raw, kind) {
+    const outputLabel = kind === "events" && raw?.evidence ? eventOutputLabels(raw) : null;
     const candidates = [];
     const add = (value) => {
       if (!value) return;
@@ -5000,7 +5144,7 @@
       const soundObjectCount = wwise.reduce((total, row) => total + Number(row.soundObjectCount || 0), 0);
       return {
         raw: candidate, src, id, title: kind === "media" ? recordTitle(raw, "media") : id, bytes: candidate.bytes, format: candidate.format,
-        rootActionIds, relationTypes, soundObjectCount,
+        rootActionIds, relationTypes, soundObjectCount, outputLabel: outputLabel?.(candidate, wwise),
         contentSha256: normalize(candidate.contentSha256),
         contentEquivalentCount: Number(candidate.contentEquivalentCount || 0),
         hotfixMediaReplacement: candidate.hotfixMediaReplacement === true,
@@ -5068,10 +5212,11 @@
       meta.textContent = [
         candidate.format,
         candidate.bytes !== undefined ? formatBytes(candidate.bytes) : "",
-      ].filter(Boolean).join(" 路 ");
+      ].filter(Boolean).join(" · ");
       const evidence = document.createElement("div");
       evidence.className = "audio-player-meta";
       evidence.textContent = [
+        candidate.outputLabel,
         candidate.soundObjectCount ? `${candidate.soundObjectCount} Sound objects` : "",
         candidate.contentEquivalentCount > 1 ? `${t("equivalentContent")} × ${candidate.contentEquivalentCount}` : "",
         candidate.hotfixMediaReplacement ? t("hotfixMediaReplacement") : "",

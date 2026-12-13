@@ -282,7 +282,9 @@ Only Gameplay enlarged-image captions link to the exact Assets entry; ordinary n
 closes the popup, while modifier clicks keep the native link behavior.
 Gameplay record-item headers link to Audio events using exact SpaceshipMusicTable
 keys and musicEvent/musicEventSample references; playable-media availability
-remains determined by the Audio publication.
+remains determined by the Audio publication. Skill preview uses the same
+Audio-owned media and Event publication, with no simulator or cross-page
+build dependency. Its selection and playback rules live in [Audio](webui/audio.md).
 Audio's optional `lang/<LANG>/audio/record_media.json` supplies decoded record
 media to the same Gameplay Assets section. Empty media stays hidden; this exact
 record-table join does not enable unrelated Gameplay sound sidecars or players.
@@ -590,6 +592,9 @@ changes and explicit retries refresh the catalogs. Characters and Activities
 share pending requests for the requested language. Audio search and facet
 changes reuse dataset sorting and cached facet values; large record
 normalization yields to browser input and rejects superseded generations.
+Audio overview selections use the same shared facet state as filter chips.
+Optional voice research views stay inside Audio's lazy voice shard and
+do not change Story or Gameplay media ownership.
 
 Assets PNG previews offer an opt-in `Ignore alpha / RGB` control. It sets alpha
 to opaque on decoded pixels before browser bitmap conversion, preserving RGB
