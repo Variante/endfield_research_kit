@@ -17,6 +17,10 @@ comparisons into one searchable interface.
 > Code and documentation are provided **AS IS**, without warranties or a
 > commitment to support, compatibility, or continued maintenance.
 
+## Very Quick Start
+
+Explore the mission story and more at https://prts.chat/#/archive
+
 ## Quick start
 
 Requirements: Windows, Git, Python 3 on `PATH`, and a local Endfield client.
