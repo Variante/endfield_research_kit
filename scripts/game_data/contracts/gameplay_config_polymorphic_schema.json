@@ -2627,7 +2627,8 @@
             "Beyond.Gameplay.MapMarkVisibilityDataFoodBox, Gameplay.Beyond",
             "Beyond.Gameplay.MapMarkVisibilityDataInn, Gameplay.Beyond",
             "Beyond.Gameplay.MapMarkVisibilityDataRanch, Gameplay.Beyond",
-            "Beyond.Gameplay.MapMarkVisibilityDataActivityContingencyContract, Gameplay.Beyond"
+            "Beyond.Gameplay.MapMarkVisibilityDataActivityContingencyContract, Gameplay.Beyond",
+            "Beyond.Gameplay.MapMarkVisibilityDataMultiStageActivity, Gameplay.Beyond"
           ]
         },
         "@Beyond.Gameplay.MapMarkVisibilityDataMapDetectorEntity, Gameplay.Beyond.distToPosThreshold": {
@@ -3626,6 +3627,31 @@
           "types": [
             "boolean"
           ]
+        },
+        "@Beyond.Gameplay.MapMarkVisibilityDataMultiStageActivity, Gameplay.Beyond.distToPosThreshold": {
+          "types": [
+            "number"
+          ]
+        },
+        "@Beyond.Gameplay.MapMarkVisibilityDataMultiStageActivity, Gameplay.Beyond.dynamicVisibility": {
+          "types": [
+            "boolean"
+          ]
+        },
+        "@Beyond.Gameplay.MapMarkVisibilityDataMultiStageActivity, Gameplay.Beyond.activityId": {
+          "types": [
+            "string"
+          ]
+        },
+        "@Beyond.Gameplay.MapMarkVisibilityDataMultiStageActivity, Gameplay.Beyond.activityStageId": {
+          "types": [
+            "string"
+          ]
+        },
+        "@Beyond.Gameplay.MapMarkVisibilityDataMultiStageActivity, Gameplay.Beyond.disappearStageId": {
+          "types": [
+            "string"
+          ]
         }
       },
       "taggedObjects": {
@@ -4206,6 +4232,18 @@
               "distToPosThreshold",
               "dynamicVisibility",
               "activityId"
+            ]
+          ]
+        },
+        "Beyond.Gameplay.MapMarkVisibilityDataMultiStageActivity, Gameplay.Beyond": {
+          "shapes": [
+            [
+              "$type",
+              "distToPosThreshold",
+              "dynamicVisibility",
+              "activityId",
+              "activityStageId",
+              "disappearStageId"
             ]
           ]
         }
