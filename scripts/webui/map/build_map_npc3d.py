@@ -51,7 +51,8 @@ from scripts.game_data.unity_store import UnityObjectStore
 from scripts.source_paths import ExportLayout
 from scripts.webui.localization import HOTFIX_TABLE, localize
 from scripts.webui.map.mission_conditions import eval_condition_node, mission_series_key, preview_mission_state
-from scripts.webui.map.npc_idle import arm_groups, publish_idle, publish_mounts, resolve_montages
+from scripts.webui.map.npc_idle import arm_groups, fbx_rig_info, publish_idle, publish_mounts, resolve_dialog_montages, resolve_montages
+from scripts.game_data.dialog_tree import DialogTreeError, decode_dialog_tree, dialog_stage
 from scripts.webui.map.scene3d_common import (
     ASSET_MAPS,
     clean_text as _clean_text,
@@ -64,7 +65,7 @@ from scripts.webui.map.scene3d_common import (
 
 SCHEMA = "endfield.webui.map-npc3d.v2"
 DEFAULT_OUTPUT = OUT_DIR / "map_recovery" / "npc3d"
-POSED_POSE_VERSION = "bip001-relaxed-v1"
+POSED_POSE_VERSION = "bip001-relaxed-v2"
 RELAXED_BIP001_POSE: dict[str, tuple[float, float, float]] = {
     "Bip001_L_Clavicle": (0.0, 5.0, 0.0),
     "Bip001_R_Clavicle": (0.0, -5.0, 0.0),
@@ -82,7 +83,7 @@ ACTOR_MESH_PART_RE = re.compile(
 )
 ANIMAL_MESH_RE = re.compile(r"^s_npc_animal_([a-z0-9]+?)_(.+?)_lod([0-3])$", re.IGNORECASE)
 MONSTER_BOSS_MESH_RE = re.compile(r"^s_monster_boss_([a-z0-9]+?)_(.+?)_lod([0-3])$", re.IGNORECASE)
-EXCLUDED_ACTOR_TOKENS = ("hairshadow", "eyeshadow", "shadowproxy", "vfx", "fx", "collider", "bound", "proxy", "outline", "weapon", "skill", "4x")
+EXCLUDED_ACTOR_TOKENS = ("hairshadow", "eyeshadow", "shadowproxy", "_hs_", "vfx", "fx", "collider", "bound", "proxy", "outline", "weapon", "skill", "4x")
 ACTOR_SLUG_ALIASES: dict[str, str] = {
     "adaxier": "ardashir",
     "georege": "giovanni",
@@ -206,6 +207,7 @@ class _NpcAssetCatalog:
         self.mesh_dir = layout.unity_type_dir("Mesh")
         self.posed_dir = posed_dir
         self.arm_rigs = {}
+        self.fbx_rigs = {}
         self._posed_version_ok = False
         if posed_dir is not None:
             ver_file = posed_dir / ".pose_version"
@@ -287,38 +289,84 @@ class _NpcAssetCatalog:
         # Index NPC/Actor Material names in Unity.sqlite via public prefix globs.
         # Non-GPU materials take priority; GPU-only materials (e.g. M_npc_gentleman_cloth_efscholar_a_01_GPU_...)
         # are registered in a second pass under their stripped base name so authored cloths/hairs are not lost.
+        # Duplicate Material object names across bundles (e.g. M_actor_chen_body_01 vs an unused bounda copy)
+        # are disambiguated by matching each candidate's resolved base texture stem against the material stem.
         self.mat_docs_by_name: dict[str, str] = {}
         self.mat_family_index: dict[str, list[tuple[str, str]]] = defaultdict(list)
-        gpu_mat_rows: list[tuple[str, str]] = []
+        mat_cands_by_name: dict[str, list[str]] = defaultdict(list)
+        gpu_cands_by_name: dict[str, list[str]] = defaultdict(list)
         for glob_pat in ("M_npc_*", "M_actor_*", "MI_npc_*", "M_monster_*"):
             for row in self.store.rows("Material", glob_pat):
                 obj_name = str(row.object_name)
                 low = obj_name.lower()
+                doc_s = str(row.name)
                 if "_gpu_" in low:
                     base_low = re.sub(r"_gpu_[0-9a-f]+$", "", low)
-                    gpu_mat_rows.append((base_low, str(row.name)))
+                    if doc_s not in gpu_cands_by_name[base_low]:
+                        gpu_cands_by_name[base_low].append(doc_s)
                     continue
-                self.mat_docs_by_name.setdefault(low, str(row.name))
-                toks = [t for t in low.split("_") if t not in {"m", "mi", "npc", "actor", "lod"}]
-                if len(toks) >= 2:
-                    self.mat_family_index[f"{toks[0]}_{toks[1]}"].append((low, str(row.name)))
-                    if len(toks) >= 3:
-                        self.mat_family_index[f"{toks[0]}_{toks[2]}"].append((low, str(row.name)))
-        for base_low, doc_name_g in gpu_mat_rows:
+                if doc_s not in mat_cands_by_name[low]:
+                    mat_cands_by_name[low].append(doc_s)
+
+        def _register_mat_doc(mat_low: str, chosen_doc: str) -> None:
+            self.mat_docs_by_name[mat_low] = chosen_doc
+            toks = [t for t in mat_low.split("_") if t not in {"m", "mi", "npc", "actor", "lod"}]
+            if len(toks) >= 2:
+                self.mat_family_index[f"{toks[0]}_{toks[1]}"].append((mat_low, chosen_doc))
+                if len(toks) >= 3:
+                    self.mat_family_index[f"{toks[0]}_{toks[2]}"].append((mat_low, chosen_doc))
+
+        for low, cands in mat_cands_by_name.items():
+            _register_mat_doc(low, self._select_best_mat_doc(low, cands))
+        for base_low, cands_g in gpu_cands_by_name.items():
             if base_low in self.mat_docs_by_name:
                 continue
-            self.mat_docs_by_name[base_low] = doc_name_g
-            toks = [t for t in base_low.split("_") if t not in {"m", "mi", "npc", "actor", "lod"}]
-            if len(toks) >= 2:
-                self.mat_family_index[f"{toks[0]}_{toks[1]}"].append((base_low, doc_name_g))
-                if len(toks) >= 3:
-                    self.mat_family_index[f"{toks[0]}_{toks[2]}"].append((base_low, doc_name_g))
+            _register_mat_doc(base_low, self._select_best_mat_doc(base_low, cands_g))
 
         self.meshes: list[dict[str, Any]] = []
         self._mesh_idx: dict[str, int] = {}
         self._mesh_submeshes: dict[int, int] = {}
         self.materials: list[dict[str, Any]] = []
         self._mat_idx: dict[str, int] = {}
+
+    def _select_best_mat_doc(self, mat_low: str, docs: list[str]) -> str:
+        if len(docs) == 1:
+            return docs[0]
+        m_core = re.sub(r"_lod[0-9]*_", "_", re.sub(r"^(?:m|mi)_(?:lod_)?", "", mat_low))
+        m_toks = [
+            t for t in m_core.split("_")
+            if t and t not in {"npc", "actor", "major", "monster", "common", "01", "02", "03", "04"}
+        ]
+        m_actor_slug = m_core.split("_")[1] if m_core.startswith("actor_") and "_" in m_core else ""
+
+        def _rank(doc_name: str) -> tuple[int, int, int, int, str]:
+            payload = self.store.read_json("Material", doc_name) or {}
+            tex_envs = (payload.get("m_SavedProperties") or {}).get("m_TexEnvs") or {}
+            t_stem = ""
+            for slot in BASE_SLOTS:
+                env = tex_envs.get(slot) or {}
+                tex = env.get("m_Texture") or {}
+                pid = tex.get("m_PathID")
+                if tex.get("IsNull") or not pid:
+                    continue
+                fname = self.tex_by_pid.get(_pid_hex(int(pid)), "")
+                if fname:
+                    m = PID_FILE_RE.match(fname)
+                    t_stem = m.group(1).lower() if m else fname.lower()
+                    break
+            if not t_stem:
+                return (0, 0, 0, 0, doc_name)
+            t_core = re.sub(r"_(?:d|bc|basecolor|albedo)$", "", re.sub(r"^t_", "", t_stem))
+            t_toks = set(t_core.split("_"))
+            exact = 1 if t_core == m_core else 0
+            slug_match = (
+                (1 if m_actor_slug in t_toks else (-1 if t_core.startswith("actor_") else 0))
+                if m_actor_slug else 0
+            )
+            overlap = sum(1 for t in m_toks if t in t_toks)
+            return (-1, -exact, -slug_match, -overlap, doc_name)
+
+        return min(sorted(set(docs)), key=_rank)
 
     def _count_submeshes(self, filename: str, custom_path: Path | None = None) -> int:
         return _count_obj_submeshes(custom_path if custom_path is not None else (self.mesh_dir / filename))
@@ -345,20 +393,32 @@ class _NpcAssetCatalog:
         keywords.update(str(payload.get("m_ShaderKeywords") or "").split())
 
         textures: dict[str, Any] = {}
+        low_lbl = label.lower()
+        is_iris = "iris" in low_lbl or ("eye" in low_lbl and "eyebrow" not in low_lbl and "eyelid" not in low_lbl)
+        is_face_or_skin = any(t in low_lbl for t in ("face", "body", "skin", "brow", "eyelid")) and not is_iris
+        is_hair = "hair" in low_lbl and not is_face_or_skin
         use_mg = "_METALLICSPECGLOSSMAP" in keywords or float(floats.get("_UseMetallicGlossMap") or 0.0) > 0.5
         split = "_SPECULAR_NORMALMAP" in keywords or float(floats.get("_UseSpecBumpMap") or 0) > 0.5
         face_sdf = "_SDFLIGHTMAP" in keywords and floats.get("_UseSDFLightmap", 1) > 0.5
         highlight = face_sdf and "_HIGHLIGHT_MAP" in keywords and floats.get("_FaceHighlightMap", 0) > 0.5
         shadow_lut = "_SHADOW_LUT_TEX" in keywords and floats.get("_UseShadowLutTex", 1) > 0.5
+        use_iris_matcap = is_iris and ("_MATCAP_ON" in keywords or float(floats.get("_UseMatcap") or 0.0) > 0.5)
+        use_outline_mask = (
+            "_OUTLINE_MASK" in keywords
+            and max(float(floats.get("_EnableOutlineMask") or 0.0), float(floats.get("_UseOutlineMask") or 0.0)) > 0.5
+        )
         slot_pairs: tuple[tuple[str, tuple[str, ...]], ...] = (
             ("base", BASE_SLOTS),
             *((("mro", ("_MetallicGlossMap",)),) if use_mg else ()),
+            *((("matcap", ("_MatcapTex",)),) if use_iris_matcap else ()),
             ("normal", ("_SplitNormalMap",) if split else NORMAL_SLOTS),
             *((("diffRamp", ("_DiffRampMap",)),) if "_DIFF_RAMP_ON" in keywords and floats.get("_UseDiffRampMap", 1) > 0.5 else ()),
             *((("specRamp", ("_SpecRampMap",)),) if "_SPEC_RAMP_ON" in keywords and floats.get("_UseSpecRampMap", 1) > 0.5 else ()),
             *((("faceSdf", ("_SDFLightmap",)), ("faceMask", ("_SDFMask",))) if face_sdf else ()),
             *((("faceHighlight", ("_HighlightMap",)),) if highlight else ()),
             *((("shadowLut", ("_ShadowLutTex",)),) if shadow_lut else ()),
+            *((("hairBrowMask", ("_HairBrowMask",)),) if is_hair else ()),
+            *((("outlineMask", ("_OutlineMask",)),) if use_outline_mask else ()),
             ("emissive", EMISSIVE_SLOTS),
         )
         for out_key, slots in slot_pairs:
@@ -390,19 +450,34 @@ class _NpcAssetCatalog:
             if isinstance(bc, dict)
             else [1.0, 1.0, 1.0, 1.0]
         )
-        low_lbl = label.lower()
         is_card_or_double = any(t in low_lbl for t in ("hair", "lash", "brow", "fur", "cloth", "ear", "tail", "beard"))
         has_alpha_blend = "_ALPHABLEND_ON" in keywords
         has_alpha_clip = (
             "_ALPHATEST_ON" in keywords
             or any(float(floats.get(f) or 0.0) >= 0.5 for f in ("_AlphaClip", "_AlphaTest", "_EnableAlphaTest"))
         )
+        is_transparent_surface = (
+            float(floats.get("_SurfaceType") or 0.0) > 0.5
+            or float(floats.get("_DstBlend") or 0.0) >= 5.0
+        )
+        blend_mode = (
+            "alphaBlend" if has_alpha_blend and (is_transparent_surface or "_ALPHATEST_ON" not in keywords)
+            else "alphaTest" if has_alpha_clip else "opaque"
+        )
+        raw_queue = int(payload.get("m_CustomRenderQueue") or -1)
+        queue_val = (
+            raw_queue if raw_queue >= 0
+            else (3000 if blend_mode == "alphaBlend" else (2450 if blend_mode == "alphaTest" else 2000))
+        )
+        z_write = float(floats.get("_ZWrite", 1.0 if blend_mode != "alphaBlend" else 0.0)) > 0.5
+        is_child_mat = float(floats.get("_IsChildMaterial") or 0.0) > 0.5
         has_mg_tex = "mro" in textures
-        cull_raw = floats.get("_CullMode") if "_CullMode" in floats else floats.get("_Cull")
-        cull_val = 0 if is_card_or_double else (int(round(float(cull_raw))) if cull_raw is not None else 0)
-        is_iris = "iris" in low_lbl or ("eye" in low_lbl and "eyebrow" not in low_lbl and "eyelid" not in low_lbl)
-        is_face_or_skin = any(t in low_lbl for t in ("face", "body", "skin", "brow", "eyelid")) and not is_iris
-        is_hair = "hair" in low_lbl and not is_face_or_skin
+        cull_raw = floats.get("_Cull") if "_Cull" in floats else floats.get("_CullMode")
+        authored_cull = int(round(float(cull_raw))) if isinstance(cull_raw, (int, float)) else None
+        if is_hair and (is_child_mat or low_lbl.startswith(("m_actor_", "m_npc_major_"))) and authored_cull is not None:
+            cull_val = authored_cull
+        else:
+            cull_val = 0 if is_card_or_double else (authored_cull if authored_cull is not None else 0)
         part_kind = 3 if is_iris else (1 if is_face_or_skin else (2 if is_hair else 0))
         raw_spec = float(floats.get("_Specular", 0.0 if is_face_or_skin else 0.75))
         raw_smooth = float(floats.get("_Smoothness", 0.5))
@@ -417,8 +492,9 @@ class _NpcAssetCatalog:
             "tier": tier,
             "look": "lit",
             "layout": 4,
-            "blend": "alphaBlend" if has_alpha_blend and "_ALPHATEST_ON" not in keywords
-                     else "alphaTest" if has_alpha_clip else "opaque",
+            "blend": blend_mode,
+            "queue": queue_val,
+            "zWrite": z_write,
             "cull": cull_val,
             "RoughnessMin": 0.0,
             "RoughnessMax": round(smooth_out, 4),
@@ -462,6 +538,70 @@ class _NpcAssetCatalog:
                 for key, prop in (("irisHighlight", "_EyeHighLightColor"), ("irisScatter", "_EyeScatteringColor")):
                     if isinstance(colors.get(prop), dict):
                         out[key] = [round(colors[prop][c], 6) for c in "rgb"]
+        if use_iris_matcap and "matcap" in textures:
+            mc = colors.get("_MatcapColor") if isinstance(colors.get("_MatcapColor"), dict) else {}
+            out["irisMatcap"] = [
+                round(float(mc.get("r", 1.0)), 6),
+                round(float(mc.get("g", 1.0)), 6),
+                round(float(mc.get("b", 1.0)), 6),
+                round(float(mc.get("a", 1.0)), 6),
+                round(float(floats.get("_MatcapNormalScale", 1.0)), 4),
+                round(float(floats.get("_ParallaxScale", 0.03)), 4),
+            ]
+        if (is_iris or "brow" in low_lbl) and (int(round(float(floats.get("_PreZStencilRefOption") or 0.0))) & 16):
+            out["eyeBrowStencil"] = True
+        if is_hair:
+            brow_thresh = round(float(floats.get("_HairBrowMaskThreshold", 0.5)), 4)
+            if is_child_mat:
+                out["hairUnderBrowChild"] = brow_thresh
+            elif "_DRAW_UNDER_BROW" in keywords and float(floats.get("_DrawUnderBrow") or 0.0) > 0.5:
+                out["drawUnderBrow"] = brow_thresh
+        disabled_passes = {str(p).strip().lower() for p in (payload.get("m_DisabledShaderPasses") or [])}
+        outline_width = float(floats.get("_OutlineWidth") or 0.0)
+        # Inverted-hull outlines require closed single-sided (Cull Back = 2) surfaces;
+        # double-sided (Cull Off = 0) open jackets and cloth expose back-facing inner linings.
+        if (
+            cull_val == 2
+            and low_lbl.startswith(("m_actor_", "m_npc_major_"))
+            and "characteroutline" not in disabled_passes
+            and not is_child_mat
+            and float(floats.get("_EnableOutline") or 0.0) > 0.5
+            and outline_width > 0.0
+            and blend_mode != "alphaBlend"
+        ):
+            ol_off_z = floats["_OutlineOffsetZ"] if "_OutlineOffsetZ" in floats else floats.get("_OutlineZOffset", 0.0)
+            ol_brt = floats["_OutlineColorBrightness"] if "_OutlineColorBrightness" in floats else floats.get("_OutlineBrightness", 0.5)
+            ol_sat = floats["_OutlineColorSaturation"] if "_OutlineColorSaturation" in floats else floats.get("_OutlineSaturation", 1.4)
+            out["outline"] = [
+                round(outline_width, 4),
+                round(float(ol_off_z), 4),
+                round(float(ol_brt), 4),
+                round(float(ol_sat), 4),
+                1 if (use_outline_mask and "outlineMask" in textures) else 0,
+                1 if float(floats.get("_OutlineAverageNormal", 1.0)) > 0.5 else 0,
+            ]
+        if (
+            "_SILK_STOCKINGS" in keywords
+            and float(floats.get("_SilkStockings", 1.0)) > 0.5
+            and float(floats.get("_SilkStockingsAdvance", 0.0)) < 0.5
+        ):
+            sc_edge = colors.get("_SilkStockingsColor") if isinstance(colors.get("_SilkStockingsColor"), dict) else {}
+            sc_dry = colors.get("_SilkStockingsDryColor") if isinstance(colors.get("_SilkStockingsDryColor"), dict) else {}
+            out["silkStockings"] = [
+                round(_srgb_to_linear(float(sc_edge.get("r", 0.0))), 6),
+                round(_srgb_to_linear(float(sc_edge.get("g", 0.0))), 6),
+                round(_srgb_to_linear(float(sc_edge.get("b", 0.0))), 6),
+                round(float(sc_edge.get("a", 1.0)), 6),
+                round(_srgb_to_linear(float(sc_dry.get("r", 1.0))), 6),
+                round(_srgb_to_linear(float(sc_dry.get("g", 1.0))), 6),
+                round(_srgb_to_linear(float(sc_dry.get("b", 1.0))), 6),
+                round(float(floats.get("_SilkStockingsMinAffect", 0.05)), 4),
+                round(float(floats.get("_SilkStockingsMaxAffect", 0.9)), 4),
+                round(float(floats.get("_SilkStockingsAnisoDirection", 0.0)), 4),
+                round(float(floats.get("_SilkStockingsSpecularFalloff", 0.8)), 4),
+                round(float(floats.get("_SilkStockingsSpecularInt", 0.0)), 4),
+                round(float(floats.get("_SilkStockingsSpecularValue", 2.0)), 4),
+            ]
         if ("_EMISSION" in keywords or float(floats.get("_UseEmission") or 0.0) > 0.5) and "emissive" in textures:
             em_c = colors.get("_EmissionColor") or colors.get("_EmissiveColor")
             if isinstance(em_c, dict):
@@ -472,9 +612,11 @@ class _NpcAssetCatalog:
                 if er > 0.0 or eg > 0.0 or eb > 0.0:
                     out["emission"] = "map"
                     out["emissiveColor"] = [round(er, 5), round(eg, 5), round(eb, 5), 1.0]
-        if out["blend"] == "alphaTest":
-            default_clip = 0.35
-            out["clip"] = round(float(floats.get("_AlphaClipThreshold", floats.get("_Cutoff", default_clip))), 4)
+        if out["blend"] == "alphaTest" or (out["blend"] == "alphaBlend" and has_alpha_clip):
+            default_clip = 0.35 if out["blend"] == "alphaTest" else 0.05
+            clip_th = float(floats.get("_AlphaClipThreshold", floats.get("_Cutoff", default_clip)))
+            if out["blend"] == "alphaTest" or clip_th > 0.0:
+                out["clip"] = round(clip_th, 4)
         normal_scale = floats.get("_NormalScale", floats.get("_BumpScale"))
         if isinstance(normal_scale, (int, float)):
             out["NormalScale"] = round(float(normal_scale), 4)
@@ -892,6 +1034,9 @@ class _NpcAssetCatalog:
         if int(posed_scene.get("matchedBoneCount") or 0) < 2:
             return [], False
         self.arm_rigs[safe_prefix] = arm_groups(posed_scene)
+        yup_rig = fbx_rig_info(posed_scene, RELAXED_BIP001_POSE)
+        if yup_rig is not None:
+            self.fbx_rigs[safe_prefix] = yup_rig
         fbx_mesh_by_name = {
             str(m.get("name") or "").strip().lower(): m
             for m in (posed_scene.get("meshes") or [])
@@ -938,6 +1083,16 @@ class _NpcAssetCatalog:
                     m_name = mat_names[sub_i] if sub_i < len(mat_names) else (mat_names[0] if mat_names else "")
                     mat_idx = self.resolve_exact_material(m_name, p_stem) if m_name else self.resolve_part_material(p_stem)
                     draws.append([mesh_idx, sub_i, mat_idx, lod_num, upper, lower])
+                    mat_obj = self.materials[mat_idx]
+                    if mat_obj.get("drawUnderBrow") is not None and m_name:
+                        child_name = re.sub(r"_hair_", "_hairt_", m_name, count=1, flags=re.I)
+                        if child_name != m_name and child_name.strip().lower() in self.mat_docs_by_name:
+                            child_idx = self.resolve_exact_material(child_name, p_stem)
+                            child_mat = self.materials[child_idx]
+                            parent_brow = (mat_obj.get("textures") or {}).get("hairBrowMask")
+                            if parent_brow and "hairBrowMask" not in (child_mat.get("textures") or {}):
+                                child_mat.setdefault("textures", {})["hairBrowMask"] = parent_brow
+                            draws.append([mesh_idx, sub_i, child_idx, lod_num, upper, lower])
         return (draws, True) if (posed_any and draws) else ([], False)
 
     def _resolve_lod_stem(self, raw_stem: str) -> str | None:
@@ -1162,7 +1317,7 @@ class _NpcAssetCatalog:
                     draw[0] = idx
             if draw is not None:
                 draw[2] = self.resolve_exact_material(mat, match[1])
-        draws.sort(key=lambda d: self.materials[d[2]].get("blend") == "alphaBlend")
+        draws.sort(key=lambda d: (self.materials[d[2]].get("blend") == "alphaBlend", self.materials[d[2]].get("queue", 2000)))
 
     def accessory_draws(self, name: str) -> list[list[Any]]:
         """Match modular attachment meshes and materials via the accessory's own path hashes."""
@@ -1310,6 +1465,145 @@ def _cluster_talks(clusters, published):
             for proxy in row.get("npcIds") or ():
                 by_member[row["levelId"], proxy].extend(talks)
     return by_member
+
+
+_PLAYER_TEMPLATES = {"npc_chr_0002_endminm", "npc_chr_0003_endminf"}
+
+
+def _dialog_stages(store, level_dialogs, level_bounds, resolve_identity, templates_out, stats):
+    """DialogTree stage actors for each level's published on-level dialogue keys.
+
+    The Endministrator is the player avatar and is left to the viewer's
+    camera. Every other private actor is placed by ``rootPos + Ry * local``.
+    """
+    wanted = {asset for mapping in level_dialogs.values() for asset in mapping.values()}
+    rows = {}
+    for row in store.rows("TextAsset", "dlg_*"):
+        name = str(row.object_name)
+        if name in wanted:
+            rows.setdefault(name, []).append(row)
+    trees = {}
+    for name, found in rows.items():
+        if len(found) != 1:
+            continue
+        try:
+            stage = dialog_stage(decode_dialog_tree(store.read_bytes("TextAsset", found[0].name)))
+        except DialogTreeError:
+            continue
+        if stage and stage["actors"]:
+            trees[name] = stage
+    result: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for level, mapping in level_dialogs.items():
+        bounds = level_bounds.get(level)
+        for step_key, asset_name in sorted(mapping.items()):
+            stage = trees.get(asset_name)
+            if not stage:
+                continue
+            if bounds is not None:
+                rx, _ry, rz = stage["root"]
+                if not (bounds[0] <= rx <= bounds[1] and bounds[2] <= rz <= bounds[3]):
+                    continue
+            actors = []
+            for actor in stage["actors"]:
+                template = actor["template"]
+                if template in _PLAYER_TEMPLATES:
+                    continue
+                npc_id, tpl_key, names, tier = resolve_identity(template)
+                if not tpl_key:
+                    continue
+                tpl = templates_out.get(tpl_key) or {}
+                scale = tpl.get("scale", 1.0)
+                x, y, z = actor["world"]
+                named = re.fullmatch(r"npc_chr_[0-9]+_(.+)", template)
+                actors.append({
+                    "template": tpl_key,
+                    "npcId": named[1] if named else npc_id,
+                    "name": names,
+                    "tier": "direct" if tier == "exact" else tier,
+                    "pos": [round(x, 3), round(y, 3), round(z, 3)],
+                    "yaw": round(actor["yaw"], 2),
+                    "m": _npc_world_matrix(x, y, z, actor["yaw"], scale, scale, scale,
+                                           y_up=bool(tpl.get("yUp"))),
+                    "_tags": stage["montages"].get(template, []),
+                })
+            if actors:
+                result.setdefault(level, {})[step_key] = actors
+                stats["dialogStageActors"] += len(actors)
+    return result
+
+
+def _dialog_pose_requests(layout, store, strings, level_stages):
+    """Attach a resolved dialogue state loop per stage actor; return idle holders."""
+    requests: dict[str, list[str]] = {}
+    for actors in level_stages.values():
+        for actor in actors:
+            for tag in actor.get("_tags", ()):
+                if tag not in requests.setdefault(actor["template"], []):
+                    requests[actor["template"]].append(tag)
+    resolved = resolve_dialog_montages(layout, store, strings, requests) if requests else {}
+    holders: dict[str, list[dict[str, Any]]] = {}
+    for actors in level_stages.values():
+        for actor in actors:
+            tags = actor.pop("_tags", ())
+            choice = next((resolved[actor["template"], tag] for tag in tags
+                           if (actor["template"], tag) in resolved), None)
+            if not choice:
+                continue
+            actor["montage"] = {"clip": choice["clip"], "seconds": choice["seconds"],
+                                "tag": choice["tag"], "evidence": "conditional"}
+            holders.setdefault(actor["template"], []).append(
+                {"clip": choice["clip"], "seconds": choice["seconds"], "target": actor["montage"]})
+    return holders
+
+
+def _proxy_segments(json_dir: Path) -> dict[str, int]:
+    """Registry ``segmentIdGlobal`` per proxy; it is also the owning LevelScript key."""
+    registry = read_json(json_dir / "GameplayConfig" / "WorldEntityRegistry.json") or {}
+    result = {}
+    for info in (registry.get("npcProxyBriefInfos") or {}).values():
+        proxy = str((info or {}).get("proxyId") or "")
+        seg = (info or {}).get("segmentIdGlobal")
+        if proxy and isinstance(seg, int) and seg > 0:
+            result[proxy] = seg
+    return result
+
+
+def _subdata_missions(json_dir: Path, proxy_levels: dict[str, str],
+                      proxy_segments: dict[str, int]) -> dict[str, list[str]]:
+    """Join proxies to mission-scoped sub LevelData by their registry segment.
+
+    A proxy's ``npcProxyBriefInfos`` ``segmentIdGlobal`` is also the key of
+    its owning LevelScript. Mission sub LevelData files
+    (``<level>_lv_data_sub_(mission_)?<mission>.json``) carry those keys in
+    their ``levelScriptBriefDataDict``. The current dictionary child codec is
+    not proved, so the key is matched as an exact little-endian u64 in the
+    same level's sub file, and the filename token must be a MissionRuntime ID.
+    The placement belongs to that mission's sub data. Level default proxies
+    also live in mission sub data, so this does not make a placement
+    mission-only. Runtime loading and unloading remain unresolved.
+    """
+    segments: dict[str, dict[bytes, str]] = defaultdict(dict)
+    for proxy, seg in proxy_segments.items():
+        level = proxy_levels.get(proxy)
+        if level:
+            segments[level][seg.to_bytes(8, "little")] = proxy
+    runtime_dir = json_dir / "MissionRuntimeAsset"
+    mission_ids = {p.stem for p in runtime_dir.glob("*.json") if not p.stem.endswith("_meta")}
+    result: dict[str, list[str]] = defaultdict(list)
+    for level, needles in sorted(segments.items()):
+        prefix = f"{level}_lv_data_sub_"
+        for path in sorted((json_dir / "LevelData" / level).glob(f"{prefix}*.json")):
+            # Same filename grammar as Story's mission_flow.parse_level_ref_name;
+            # importing it would load the native-gated LevelScript codecs.
+            token = path.stem[len(prefix):]
+            token = re.sub(r"_v[0-9A-Za-z]+$", "", token.removeprefix("mission_").lstrip("_"))
+            if token not in mission_ids:
+                continue
+            data = path.read_bytes()
+            for needle, proxy in needles.items():
+                if needle in data and token not in result[proxy]:
+                    result[proxy].append(token)
+    return dict(result)
 
 
 def _crew_by_mission(conditions: dict, missions: list[str]) -> dict[str, str]:
@@ -1500,7 +1794,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
                     for draw in asset_cat.accessory_draws(acc["name"]):
                         if draw not in draws:
                             draws.append(draw)
-        draws.sort(key=lambda d: asset_cat.materials[d[2]].get("blend") == "alphaBlend")
+        draws.sort(key=lambda d: (asset_cat.materials[d[2]].get("blend") == "alphaBlend", asset_cat.materials[d[2]].get("queue", 2000)))
         templates_out[key] = {
             "id": tpl_id,
             "scale": scale if scale > 0 else 1.0,
@@ -1592,6 +1886,12 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
     by_level: dict[str, list[dict[str, Any]]] = defaultdict(list)
     seen_proxy_per_level: dict[str, set[str]] = defaultdict(set)
 
+    proxy_segments = _proxy_segments(layout.json_dir)
+    sub_missions = _subdata_missions(layout.json_dir, {
+        pid: str(r.get("levelId") or "") for pid, r in proxy_table.items() if isinstance(r, dict)},
+        proxy_segments)
+    stats["npcsSubDataScoped"] = len(sub_missions)
+
     # 1. Exact NpcProxyTable rows
     for proxy_id, row in sorted(proxy_table.items()):
         if not isinstance(row, dict):
@@ -1674,6 +1974,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
             "yaw": round(yaw, 2),
             "m": _npc_world_matrix(px, py, pz, yaw, sx * tpl_scale, sy * tpl_scale, sz * tpl_scale, y_up=tpl_y_up),
             "missions": missions,
+            **({"subDataMissions": sub_missions[proxy_id]} if proxy_id in sub_missions else {}),
             **({"dialogs": dialogs} if dialogs else {}),
             **({"envTalks": env_talk_ids} if env_talk_ids else {}),
             **({"envTalkBindings": env_bindings} if env_bindings else {}),
@@ -1682,16 +1983,64 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
 
     # 2. Enrich / supplement from published maps/<levelId>.json NPC markers (links markerId + mission pins)
     maps_dir = OUT_DIR / "map_recovery" / "maps"
+    story_flow_dir = OUT_DIR / "map_recovery" / "story_flow"
     ship_missions = []
     crew_by_mission = {}
+    level_dialogs: dict[str, dict[str, str]] = {}
+    level_bounds: dict[str, tuple[float, float, float, float]] = {}
     if maps_dir.is_dir():
         for map_path in sorted(maps_dir.glob("*.json")):
             level_id = map_path.stem
             doc = read_json(map_path) or {}
+            wb = (doc.get("mapConfig") or {}).get("worldBounds") or {}
+            if all(isinstance(wb.get(k), (int, float)) for k in ("minX", "maxX", "minZ", "maxZ")):
+                level_bounds[level_id] = (
+                    float(wb["minX"]) - 64.0,
+                    float(wb["maxX"]) + 64.0,
+                    float(wb["minZ"]) - 64.0,
+                    float(wb["maxZ"]) + 64.0,
+                )
+            dlg_map: dict[str, str] = {}
             if level_id == "base01_lv001":
                 ship_missions = doc.get("missions") or []
             existing_rows = by_level[level_id]
+            for row in existing_rows:
+                for d in row.get("dialogs") or ():
+                    did = str(d.get("id") or "")
+                    if did.startswith(("dlg_", "misc_dlg_")):
+                        dlg_map[did] = did.removeprefix("misc_")
             by_proxy = {r["proxyId"]: r for r in existing_rows}
+            # Story triggers in a proxy's own LevelScript name the scenes that
+            # script plays. A step preview may prefer that placement; this does
+            # not prove where the actor stands when the scene starts.
+            script_scenes: dict[str, list[str]] = defaultdict(list)
+            for marker in doc.get("markers") or []:
+                for sk in marker.get("sceneKeys") or ():
+                    sk_s = str(sk or "")
+                    if sk_s.startswith(("dlg_", "misc_dlg_")):
+                        dlg_map[sk_s] = sk_s.removeprefix("misc_")
+                parts = str(marker.get("identity") or "").split(":")
+                if parts[0] == "story_trigger" and len(parts) > 1:
+                    for key in marker.get("sceneKeys") or ():
+                        if key and key not in script_scenes[parts[1]]:
+                            script_scenes[parts[1]].append(key)
+            sf_path = story_flow_dir / f"{level_id}.json"
+            if sf_path.is_file():
+                sf_doc = read_json(sf_path) or {}
+                for m_entry in (sf_doc.get("missions") or {}).values():
+                    if not isinstance(m_entry, dict):
+                        continue
+                    for step in m_entry.get("steps") or ():
+                        if not isinstance(step, dict) or step.get("levelId") != level_id:
+                            continue
+                        skey = str(step.get("key") or "")
+                        if skey.startswith(("dlg_", "misc_dlg_")):
+                            dlg_map[skey] = skey.removeprefix("misc_")
+            level_dialogs[level_id] = dlg_map
+            for row in existing_rows:
+                scenes = script_scenes.get(str(proxy_segments.get(row["proxyId"], "")))
+                if scenes:
+                    row["scriptScenes"] = scenes
             for marker in doc.get("markers") or []:
                 if marker.get("kind") != "npc":
                     continue
@@ -1835,9 +2184,17 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
     output.mkdir(parents=True, exist_ok=True)
     if posed_dir.is_dir():
         (posed_dir / ".pose_version").write_text(POSED_POSE_VERSION + "\n", encoding="utf-8")
+    stages = _dialog_stages(asset_cat.store, level_dialogs, level_bounds, resolve_npc_identity,
+                            templates_out, stats)
     aboard = by_level.get("base01_lv001", [])
+    dialog_holders = _dialog_pose_requests(layout, asset_cat.store, sp, stages.get("base01_lv001", {}))
+    for actors in stages.values():
+        for actor in (a for rows in actors.values() for a in rows):
+            actor.pop("_tags", None)
+    ship_stage_actors = [a for rows in (stages.get("base01_lv001") or {}).values() for a in rows]
+    aboard_all = [*aboard, *ship_stage_actors]
     avatars = {}
-    for key in sorted({n["template"] for n in aboard if n.get("template")}):
+    for key in sorted({n["template"] for n in aboard_all if n.get("template")}):
         tpl = templates_out.get(key)
         if tpl and not tpl.get("yUp") and key in prefab_files:
             prefab = read_json(prefab_files[key]) or {}
@@ -1848,7 +2205,7 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
     mount_sources = {}
     if any(n.get("defaultMontage") for n in aboard):
         mount_sources = resolve_montages(layout, asset_cat.store, aboard, sp)
-    idle = publish_idle(layout, asset_cat, templates_out, aboard, mount_sources)
+    idle = publish_idle(layout, asset_cat, templates_out, aboard_all, mount_sources, dialog_holders)
     mounts = publish_mounts(asset_cat, aboard, mount_sources)
     used_templates: set[str] = set()
     levels_summary: dict[str, dict[str, Any]] = {}
@@ -1859,11 +2216,15 @@ def build_npc3d(layout: ExportLayout = EXPORT_LAYOUT, output: Path = DEFAULT_OUT
         for r in npcs:
             if r.get("template"):
                 used_templates.add(r["template"])
+        level_stages = stages.get(level_id) or {}
+        for actors in level_stages.values():
+            used_templates.update(a["template"] for a in actors)
         level_missions = sorted({m for r in npcs for m in (r.get("missions") or [])})
         write_canonical_json(output / f"{level_id}.json", {
             "schema": SCHEMA,
             "levelId": level_id,
             **({"crewByMission": crew_by_mission} if level_id == "base01_lv001" else {}),
+            **({"dialogStages": dict(sorted(level_stages.items()))} if level_stages else {}),
             "npcs": npcs,
         })
         levels_summary[level_id] = {

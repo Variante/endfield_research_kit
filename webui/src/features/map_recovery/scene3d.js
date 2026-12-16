@@ -658,8 +658,9 @@
   layout(location=11) in vec4 aJoints;
   layout(location=12) in vec4 aWeights;
   layout(location=13) in vec4 aNpcTangent;
+  layout(location=14) in vec3 aOutlineNormal;
   uniform bool uArmIdle;
-  uniform mat4 uArms[44]; // limbs and fingers, then head and upper spine
+  uniform mat4 uArms[96]; // limbs (1..6), fingers (7..36), legs (37..42), head/spine (43..44), actor cloth/corrective helpers (45..96)
   uniform mat4 uNpcBody;
   uniform vec4 uPartA;
   uniform vec4 uPartB;
@@ -667,6 +668,11 @@
   uniform mat4 uProj;
   uniform vec3 uEye;
   uniform int uLook;
+  uniform int uOutlinePass;
+  uniform vec4 uOutlineParams; // width, offsetZ, useMask, useAverageNormal
+  uniform vec2 uViewport;
+  uniform sampler2D uOutlineMask;
+  uniform vec4 uST;
   uniform vec4 uBeamCone;
   uniform vec4 uBeamDir;
   uniform vec4 uBeamFalloff;
@@ -694,6 +700,9 @@
     mat4 m = mat4(vec4(aM0.xyz, 0.0), vec4(aM1.xyz, 0.0), vec4(aM2.xyz, 0.0), vec4(aM3.xyz, 1.0));
     vec3 localPos = aPos;
     vec3 localNorm = aNormal;
+    vec3 localOutlineN = (uOutlineParams.w > 0.5 && dot(aOutlineNormal, aOutlineNormal) > 0.25)
+      ? aOutlineNormal
+      : aNormal;
     vec3 localT = aNpcTangent.xyz;
     if (aRigidPart > 0.5) {
       vec4 pose = aRigidPart < 1.5 ? uPartA : uPartB;
@@ -732,12 +741,15 @@
         }
         vec3 p = isZUp ? vec3(localPos.x, localPos.z, -localPos.y) : localPos;
         vec3 n = isZUp ? vec3(localNorm.x, localNorm.z, -localNorm.y) : localNorm;
+        vec3 on = isZUp ? vec3(localOutlineN.x, localOutlineN.z, -localOutlineN.y) : localOutlineN;
         p = (pose * vec4(p, 1.0)).xyz;
         n = mat3(pose) * n;
+        on = mat3(pose) * on;
         vec3 tRig = mat3(pose) * (isZUp ? vec3(localT.x, localT.z, -localT.y) : localT);
         localT = isZUp ? vec3(tRig.x, -tRig.z, tRig.y) : tRig;
         localPos = isZUp ? vec3(p.x, -p.z, p.y) : p;
         localNorm = isZUp ? vec3(n.x, -n.z, n.y) : n;
+        localOutlineN = isZUp ? vec3(on.x, -on.z, on.y) : on;
       } else if (isZUp && uAvatar == 0) {
         float ax = abs(localPos.x);
         float sgn = localPos.x >= 0.0 ? 1.0 : -1.0;
@@ -762,6 +774,14 @@
           float nnz = -sgn * localNorm.x * sa + localNorm.z * ca;
           localNorm.x = nnx;
           localNorm.z = nnz;
+          float onx = localOutlineN.x * ca + sgn * localOutlineN.z * sa;
+          float onz = -sgn * localOutlineN.x * sa + localOutlineN.z * ca;
+          localOutlineN.x = onx;
+          localOutlineN.z = onz;
+          float tnx = localT.x * ca + sgn * localT.z * sa;
+          float tnz = -sgn * localT.x * sa + localT.z * ca;
+          localT.x = tnx;
+          localT.z = tnz;
         }
       }
       // Never add procedural motion to a sampled clip or a fixed stand-in.
@@ -784,10 +804,14 @@
             vec2 pxy = vec2(localPos.x * cy - localPos.y * sy, localPos.x * sy + localPos.y * cy);
             localPos.xy = pxy;
             localNorm.xy = vec2(localNorm.x * cy - localNorm.y * sy, localNorm.x * sy + localNorm.y * cy);
+            localOutlineN.xy = vec2(localOutlineN.x * cy - localOutlineN.y * sy, localOutlineN.x * sy + localOutlineN.y * cy);
+            localT.xy = vec2(localT.x * cy - localT.y * sy, localT.x * sy + localT.y * cy);
           } else {
             vec2 pxz = vec2(localPos.x * cy + localPos.z * sy, -localPos.x * sy + localPos.z * cy);
             localPos.xz = pxz;
             localNorm.xz = vec2(localNorm.x * cy + localNorm.z * sy, -localNorm.x * sy + localNorm.z * cy);
+            localOutlineN.xz = vec2(localOutlineN.x * cy + localOutlineN.z * sy, -localOutlineN.x * sy + localOutlineN.z * cy);
+            localT.xz = vec2(localT.x * cy + localT.z * sy, -localT.x * sy + localT.z * cy);
           }
         }
       }
@@ -840,7 +864,31 @@
     vUv1 = aUv1;
     vec4 v = uView * w;
     vDepth = -v.z;
-    gl_Position = uProj * v;
+    vec4 clipPos = uProj * v;
+    if (uOutlinePass == 1) {
+      vec3 outN = normalize(mat3(m) * localOutlineN);
+      vec3 normalVS = mat3(uView) * outN;
+      vec2 maskSample = uOutlineParams.z > 0.5
+        ? textureLod(uOutlineMask, aUv * uST.xy + uST.zw, 0.0).rg
+        : vec2(1.0);
+      vec2 projN = vec2(uProj[0][0] * normalVS.x, uProj[1][1] * normalVS.y);
+      float pLen = length(projN);
+      projN = pLen > 1e-6 ? (projN / pLen) : vec2(0.0);
+      float halfFov = max(atan(1.0 / max(abs(uProj[1][1]), 1e-5)), 1e-5);
+      float widthScale = (0.39269909 / halfFov) * uOutlineParams.x;
+      float depthFade = clamp(clipPos.w * halfFov * 4.5836625, 0.0, 1.0);
+      vec2 vp = max(uViewport, vec2(1.0));
+      vec2 off = depthFade * widthScale * projN * vec2(vp.y / vp.x, 1.0) * 0.005;
+      vec2 minOff = min(1.5707964 / halfFov, max(clipPos.w, 0.0)) / vp;
+      vec2 sgn = pLen > 1e-6 ? vec2(off.x >= 0.0 ? 1.0 : -1.0, off.y >= 0.0 ? 1.0 : -1.0) : vec2(0.0);
+      clipPos.xy += sgn * max(abs(off), minOff) * maskSample.r;
+      float depthOff = 0.1 * uOutlineParams.y * maskSample.g;
+      if (abs(depthOff) > 1e-6) {
+        vec4 shiftedClip = uProj * vec4(v.xy, v.z - depthOff, 1.0);
+        clipPos.z = clipPos.w * shiftedClip.z / max(abs(shiftedClip.w), 1e-8);
+      }
+    }
+    gl_Position = clipPos;
   }`;
 
   const FS = `#version 300 es
@@ -910,6 +958,8 @@
   const int FACE_MAPS = 8192 | 16384; // uMro SDF lightmap, uEmissive feature mask
   const int FACE_HIGHLIGHT = 65536; // uTint when no cloud or triplanar mask is bound
   const int SKIN_LUT = 32768; // uControl flattened colour lookup
+  const int IRIS_MATCAP = 131072; // uMro iris MatCap texture
+  const int HAIR_BROW_MASK = 262144; // uEmissive _HairBrowMask texture
   uniform int uLook; // 0 lit, 1 mist, 2 unlit, 3 water, 4 erosion
   uniform int uLayout;
   uniform int uBlend; // 0 opaque, 1 alpha test, 2 alpha, 3 premultiplied, 4 additive
@@ -1038,6 +1088,16 @@
   uniform vec3 uIrisTint;
   uniform vec3 uIrisHighlight;
   uniform vec3 uIrisScatter;
+  uniform vec4 uIrisMatcap;
+  uniform vec2 uIrisParams; // matcapNormalScale, parallaxScale
+  uniform int uOutlinePass;
+  uniform vec2 uOutlineColor; // brightness, saturation
+  uniform float uDrawUnderBrow;
+  uniform float uHairUnderBrow;
+  uniform vec4 uSilkEdge;
+  uniform vec3 uSilkDry;
+  uniform vec4 uSilkParams; // enabled, minAffect, maxAffect, anisoDir
+  uniform vec3 uSilkSpec; // specFalloff, specInt, specValue
   uniform vec4 uNprShadow; // x: shadowBrt, y: shadowSat, z: partKind (0 cloth, 1 face/skin, 2 hair, 3 iris), w: specScale
   uniform int uMode; // 0 shaded, 1 tier, 2 normals, 3 albedo, 4 lod
   uniform vec3 uTierColor;
@@ -1649,10 +1709,26 @@ uniform vec4 uWetB;
       return;
     }
     vec2 uv = vUv * uST.xy + uST.zw;
+    vec2 sampleUv = uv;
+    if (uLayout == 4 && uNprShadow.z == 3.0 && (uHas & IRIS_MATCAP) != 0 && abs(vNpcTangent.w) > 0.5) {
+      vec3 eyeN = normalize(vNormal);
+      vec3 eyeTRaw = vNpcTangent.xyz - eyeN * dot(eyeN, vNpcTangent.xyz);
+      if (dot(eyeTRaw, eyeTRaw) > 1e-8) {
+        vec3 eyeT = normalize(eyeTRaw);
+        vec3 eyeB = cross(eyeN, eyeT) * sign(vNpcTangent.w);
+        vec3 eyeV = normalize(uEye - vWorld);
+        vec3 viewTS = vec3(dot(eyeT, eyeV), dot(eyeB, eyeV), dot(eyeN, eyeV));
+        float viewInvLen = inversesqrt(max(dot(viewTS, viewTS), 1e-4));
+        vec2 cUv = fract(uv) - 0.5;
+        float pRaw = clamp((dot(cUv, cUv) - 0.25) * -5.0, 0.0, 1.0);
+        float pSmooth = pRaw * pRaw * (3.0 - 2.0 * pRaw);
+        sampleUv -= (viewTS.xy * viewInvLen) * vec2(1.0, 0.25) * (uIrisParams.y * pSmooth);
+      }
+    }
     vec2 uvNorm = vUv * uNormalST.xy + uNormalST.zw;
     vec4 base = vec4(1.0);
     if ((uHas & 1) != 0) {
-      base = texture(uBase, uv);
+      base = texture(uBase, sampleUv);
       if (uAvatar == 1) {
         // Ear and tail masks use linear RGBA8 shading and tint weights.
         vec3 avMask = base.rgb;
@@ -1791,14 +1867,16 @@ uniform vec4 uWetB;
     // control flow, so the triplanar layer reads below can use textureGrad.
     vec3 uw = vec3(-vWorld.x, vWorld.y, vWorld.z);
     vec3 uwdx = dFdx(uw), uwdy = dFdy(uw);
+    float browMaskR = (uHas & HAIR_BROW_MASK) != 0 ? texture(uEmissive, uv).r : 1.0;
     float clipValue = uClipChannel == 1 ? nmTex.a : base.a;
-    if (uBlend == 1) {
+    if (uBlend == 1 || (uLayout == 4 && uBlend == 2 && uClip > 0.0)) {
       if (uClipChannel == 1) {
         if ((uHas & 4) == 0 || clipValue < uClip) discard;
       } else {
         if (((uHas & 32) != 0 && (uHas & 1) == 0) || ((uHas & 1) != 0 && clipValue < uClip)) discard;
       }
     }
+    if (uOutlinePass == 1 && uDrawUnderBrow >= 0.0 && browMaskR < uDrawUnderBrow) discard;
     if (uShadowPass == 1) { outColor = vec4(0.0); return; }
     vec3 geomN = normalize(vNormal);
     bool isGrass = uFolA.x > 0.5 && uFolA.x < 1.5;
@@ -2060,7 +2138,11 @@ uniform vec4 uWetB;
     float metal = uMetallic, rough = 0.5, ao = 1.0;
     float specMask = uLayout == 4 ? uNprShadow.w : 1.0;
     float materialShadow = 1.0;
-    float alpha = uBlend >= 2 ? base.a * uBaseColor.a : 1.0;
+    float silkCov = 0.0;
+    float silkAniso = 0.0;
+    float alpha = uHairUnderBrow >= 0.0
+      ? (browMaskR >= uHairUnderBrow ? 1.0 : base.a * uBaseColor.a)
+      : (uBlend >= 2 ? base.a * uBaseColor.a : 1.0);
 
     if (uLook == 4) {
       // HGRP/Erosion & HGRP/ErosionDynamic (erosion.ts): base/detail normals, MetalMixMap, NoisePatternMap, FlowRampMap, ColorLUTMap.
@@ -2133,6 +2215,30 @@ uniform vec4 uWetB;
       // HGRP Lit albedo: mix(saturate(base · _BaseColor · brighter), _BaseColor, tintCover).
       albedo = mix(clamp(base.rgb * uBaseColor.rgb * uBrighter, 0.0, 1.0), uBaseColor.rgb, uTintCover);
       if (uLayout == 4 && uNprShadow.z == 3.0) albedo *= uIrisTint;
+      if (uOutlinePass == 1) {
+        vec3 scaledOl = albedo * uOutlineColor.x;
+        float olLuma = dot(scaledOl, vec3(0.212673, 0.715152, 0.072175));
+        vec3 olAlb = max(mix(vec3(olLuma), scaledOl, uOutlineColor.y), vec3(0.0));
+        vec3 olKey;
+        vec3 olIrr = max(ambientIrradiance(vWorld, geomN, olKey), ambientProbe(geomN) * 0.32 + vec3(0.06));
+        float olSun = sunShadow(geomN);
+        vec3 olLit = olAlb * (max(olIrr, vec3(0.32, 0.33, 0.35)) + uSunIlluminance * (0.18 * olSun));
+        if (uNpcAnim.x > 0.5 && uNpcAnim.x < 2.5) {
+          olLit = mix(olLit, max(olLit, (olAlb * 0.52) / max(uPostExposure, 0.05)), 1.0 - clamp(olSun, 0.0, 1.0));
+        }
+        olLit = applyFogWithShadow(olLit, uEye, vWorld, fogShadowVis(uEye, vWorld)) + evalLocalFogScatter(uEye, vWorld);
+        outColor = encodeSceneOut(olLit, 1.0);
+        return;
+      }
+      if (uLayout == 4 && uSilkParams.x > 0.5) {
+        // EndfieldCharacterClothRecovered _SILK_STOCKINGS non-advanced branch (dry state).
+        silkCov = clamp(base.a + 1.0 - uSilkEdge.a, 0.0, 1.0);
+        silkAniso = -mix(uSilkParams.w, 0.5, clamp(base.a * 0.5, 0.0, 1.0));
+        float silkNdotV = clamp(dot(n, normalize(uEye - vWorld)), 0.0, 1.0);
+        float silkView = min(pow(max(1.05 - silkNdotV, 0.0), 2.0 * silkCov), 1.0);
+        float silkAffect = mix(uSilkParams.y, uSilkParams.z, silkView);
+        albedo = mix(albedo * uSilkDry, uSilkEdge.rgb, silkAffect);
+      }
       if (hasDetail) {
         vec3 dOv = mix(clamp(albedo * uDetailOverlay.rgb * uDetailFade.z, 0.0, 1.0), uDetailOverlay.rgb, uDetailOverlay.a);
         albedo = mix(albedo, dOv, detailWeight * clamp(1.0 - uDetailParams.x, 0.0, 1.0) * (1.0 - detTex.b));
@@ -2381,6 +2487,13 @@ uniform vec4 uWetB;
         faceMask = texture(uEmissive, uv).rgb;
         rawNl = faceRamp(l, diffN, uv, faceMask.g, camera, localNormal);
         indNl = rawNl;
+        if (uSkinRim.x >= 0.0 && uNpcAnim.x >= 1.5) {
+          vec3 camPlane = safeUnit(vec3(dot(camera, uNpcRenderer[0]), dot(camera, uNpcRenderer[2]), 0.0));
+          float rimArea = faceMask.r * mix(clamp(camPlane.y + 0.5, 0.0, 1.0), 1.0, faceMask.g);
+          float rimGrazing = 0.85 * (1.0 - clamp(dot(n, v), 0.0, 1.0));
+          float faceRim = clamp(rimGrazing * rimArea * mix(uFaceParams.x, uFaceParams.y, faceMask.b), 0.0, 1.0);
+          albedo *= mix(vec3(1.0), uSkinRim, faceRim);
+        }
       } else if (uCrewLighting && uNprShadow.z == 1.0 && (uHas & SKIN_LUT) != 0) {
         // Body skin samples the signed light dot directly, without cloth wrap.
         rawNl = dot(diffN, l);
@@ -2439,6 +2552,30 @@ uniform vec4 uWetB;
       } else if (hasRamp) {
         spec *= specRampAt(vec2(nv, 1.0-rough));
       }
+      if (uSilkParams.x > 0.5 && uSilkSpec.y > 0.0 && hasTangent) {
+        float sFall = 1.0 - clamp(silkCov * uSilkSpec.x, 0.0, 1.0);
+        float sRoughBase = max(rough * rough, 0.0078125);
+        float sRx = max(sRoughBase * (1.0 + silkAniso * sFall), 1e-3);
+        float sRy = max(sRoughBase * (1.0 - silkAniso * sFall), 1e-3);
+        vec3 sT = normalize(tNorm - n * dot(tNorm, n));
+        vec3 sB = cross(n, sT) * (abs(vNpcTangent.w) > 0.5 ? sign(vNpcTangent.w) : 1.0);
+        vec3 sCam = vec3(camera.x, mix(0.5, l.y, nprSunVis), camera.z);
+        vec3 sHalfBase = safeUnit(l * nprSunVis + safeUnit(sCam) * 2.0 + v * (2.0 + nprSunVis));
+        vec3 sHalf = safeUnit(sHalfBase + v * uSilkSpec.z);
+        float sProd = sRx * sRy;
+        vec3 sDv = vec3(sRx * dot(sT, sHalf), sRy * dot(sB, sHalf), sProd * dot(n, sHalf));
+        float sDen = dot(sDv, sDv);
+        float sDen2 = sDen * sDen;
+        float sNum = sProd * sProd * sProd;
+        float sDist = sDen2 > 1e-12 ? clamp(sNum / sDen2, 0.0, 20.0) : 1.0;
+        vec3 sSpecCol = mix(vec3(0.04 * specMask), albedo, metal);
+        vec3 sRamp = hasRamp ? specRampAt(vec2(nv * nv, (1.0 - metal) * rough)) : vec3(1.0);
+        characterGlint += (sDist * uSilkSpec.y) * sSpecCol * sRamp;
+      }
+      if (faceSdf && (uHas & FACE_HIGHLIGHT) != 0 && uNpcAnim.x >= 1.5) {
+        vec2 hlShift = vec2(dot(v, uNpcRenderer[0]), dot(v, uNpcRenderer[1])) * uFaceParams.zw;
+        characterGlint += texture(uTint, uv + hlShift).rgb * 0.35;
+      }
       characterGlint *= materialShadow;
       if (skinLut || faceSdf) {
         fillAlbedo = mix(nprShadowAlb, albedo, indoorBand);
@@ -2446,12 +2583,26 @@ uniform vec4 uWetB;
       }
       if (pKind == 3.0 && (uHas & 1) != 0) {
         // The authored highlight islands sit outside the centred iris disc.
-        vec2 delta = fract(uv) - 0.5;
-        vec3 eye = mix(vec3(1.0), uIrisHighlight, step(0.25, dot(delta, delta)))
+        vec2 fracUv = fract(uv);
+        vec2 delta = fracUv - 0.5;
+        float outsideIris = step(0.25, dot(delta, delta));
+        vec3 eye = mix(vec3(1.0), uIrisHighlight, outsideIris)
                  * mix(vec3(1.0), uIrisScatter, base.a);
         litAlb *= eye;
         fillAlbedo *= eye;
         ambient *= eye;
+        if ((uHas & IRIS_MATCAP) != 0 && hasTangent) {
+          vec2 sphereXY = fracUv * 2.0 - 1.0;
+          float sphereZ = sqrt(clamp(1.0 - dot(sphereXY, sphereXY), 0.0, 1.0));
+          vec2 scaledXY = -sphereXY * uIrisParams.x;
+          vec3 matcapN = normalize(tNorm * scaledXY.x + bNorm * scaledXY.y + geomN * sphereZ);
+          vec2 matcapUv = normalize(mat3(uView) * matcapN).xy * 0.5 + 0.5;
+          vec4 mcSample = texture(uMro, matcapUv);
+          vec3 mcCol = (mcSample.rgb * uIrisMatcap.a + mcSample.a * uIrisMatcap.rgb) * (1.0 - outsideIris) * 0.75;
+          litAlb += mcCol;
+          fillAlbedo += mcCol;
+          ambient += mcCol * 0.25;
+        }
       }
       vec3 nprDiff = (1.0 - metal) * litAlb / 3.14159;
       vec3 indoorKey = vec3(0.0);
@@ -4728,7 +4879,9 @@ uniform vec4 uWetB;
       "uEroMetalColor", "uEroScales", "uEroNoiseTint", "uEroNoiseAlphaTint", "uEroNoise", "uEroFlowTop", "uEroFlowBottom", "uEroFlow", "uEroFlow2",
       "uBrighter", "uTintCover", "uMetallic", "uRoughness", "uOcclusion", "uNormalScale",
       "uAvatar", "uAvatarBase", "uAvatarTint", "uAvatarAdd", "uNprShadow", "uTextile", "uSpecBumpScale",
-      "uNpcRenderer", "uIrisTint", "uIrisHighlight", "uIrisScatter",
+      "uNpcRenderer", "uIrisTint", "uIrisHighlight", "uIrisScatter", "uIrisMatcap", "uIrisParams",
+      "uOutlinePass", "uOutlineParams", "uOutlineColor", "uOutlineMask", "uViewport", "uDrawUnderBrow", "uHairUnderBrow",
+      "uSilkEdge", "uSilkDry", "uSilkParams", "uSilkSpec",
       "uStrands", "uStrandControls", "uStrandColor", "uClothIridescence",
       "uSkinRim", "uFaceParams", "uCrewLighting",
       "uClip", "uClipChannel", "uMist", "uMistFade", "uMistCard", "uMistWind", "uMistLight", "uMistIndirect", "uWaterA", "uWaterB", "uWaterC", "uWaterD", "uWaterE", "uWaterF", "uWaterG", "uWaterH", "uCloudLo", "uCloudHi", "uMistFresnel", "uMistNoiseST", "uMode", "uTierColor", "uSunIlluminance", "uSkyL0", "uSkyL1", "uSh", "uIndirect", "uWetA", "uWetB",
@@ -4807,6 +4960,8 @@ uniform vec4 uWetB;
     VFX_TEXTURE_UNITS.forEach((unit, ti) => gl.uniform1i(vfx.u[`uVfxTex${ti}`], unit));
     gl.uniform1i(vfx.u.uSceneDepth, 7);
     gl.useProgram(main.program);
+    gl.uniform1i(main.u.uMro, 1);
+    gl.uniform1i(main.u.uOutlineMask, 1);
     gl.uniform1i(main.u.uTerrainHt, TERRAIN_HT_UNIT);
     const white = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, white);
@@ -4816,6 +4971,8 @@ uniform vec4 uWetB;
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, white);
     gl.activeTexture(gl.TEXTURE12);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, dummyArr);
     gl.activeTexture(gl.TEXTURE13);
@@ -4826,6 +4983,7 @@ uniform vec4 uWetB;
     gl.bindTexture(gl.TEXTURE_2D, white);
     gl.activeTexture(gl.TEXTURE0);
     gl.vertexAttrib4f(10, 1, 1, 1, 1); // white for quads and OBJs without #@color
+    gl.vertexAttrib3f(14, 0, 0, 0);
     const skyVao = gl.createVertexArray();
     const shadow = createShadowTarget(gl);
     return { gl, program: main.program, u: main.u, sky, vfx, post, floatColor, floatLinear, hdr: null, skyVao, white, dummyArr, shadow };
@@ -4837,7 +4995,8 @@ uniform vec4 uWetB;
   // reversed, so faces stay counter-clockwise in the mirrored frame.
   // Newer exports append `#@uv1 u v` (and other `#@<stream>`) records in
   // vertex order; standard readers ignore them as comments.
-  function parseObj(text, armGroups = null) {
+  function parseObj(text, armGroups = null, isNpc = false) {
+    const wantNpcStreams = Boolean(armGroups || isNpc);
     const arms = [], tangents = [];
     const pos = [], nor = [], uv = [], uv1 = [], colors = [];
     let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
@@ -4901,7 +5060,7 @@ uniform vec4 uWetB;
           current = { submesh: match ? Number(match[1]) : groups.length, faces: [] };
           groups.push(current);
         } else if (c0 === 35 && c1 === 64) { // #@
-          if (armGroups && text.startsWith("#@tangent ", lineStart)) {
+          if (wantNpcStreams && text.startsWith("#@tangent ", lineStart)) {
             readFloats(lineStart + 10, effEnd, 4);
             tangents.push(nums[0], nums[1], nums[2], nums[3]);
           } else if (armGroups && text.startsWith("#@skin ", lineStart)) {
@@ -4910,7 +5069,7 @@ uniform vec4 uWetB;
             arms.push(0, 0, 0, 0, 0, 0, 0, 0);
             for (let k = 0; k < 4; k++) {
               const group = armGroups[nums[k]];
-              if (!(group > 0 && group <= 44 && nums[k + 4] > 0)) continue;
+              if (!(group > 0 && group <= 96 && nums[k + 4] > 0)) continue;
               arms[offset + k] = group;
               arms[offset + k + 4] = Math.round(255 * Math.min(1, nums[k + 4]));
             }
@@ -4932,7 +5091,7 @@ uniform vec4 uWetB;
     const outPos = [], outNor = [], outUv = [], outUv1 = [];
     // The optional stream follows position indices even across UV seams.
     const outArms = arms.length && arms.length === (pos.length / 3) * 8 ? [] : null;
-    const outT = outArms && tangents.length === (pos.length / 3) * 4 && tangents.every(Number.isFinite) ? [] : null;
+    const outT = wantNpcStreams && tangents.length === (pos.length / 3) * 4 && tangents.every(Number.isFinite) ? [] : null;
     const outColors = colors.length && colors.length === (pos.length / 3) * 4 ? [] : null;
     const hasUv1 = uv1.length > 0 && uv1.length === (pos.length / 3) * 2;
     const submeshes = [];
@@ -4983,6 +5142,36 @@ uniform vec4 uWetB;
       }
       submeshes.push({ start, count: indices.length - start });
     }
+    let outlineNormals = null;
+    if (wantNpcStreams && outPos.length >= 9) {
+      const vCount = outPos.length / 3;
+      outlineNormals = new Float32Array(vCount * 3);
+      const buckets = new Map();
+      for (let i = 0; i < vCount; i += 1) {
+        const o = i * 3;
+        const k = `${Math.round(outPos[o] * 1e5)},${Math.round(outPos[o + 1] * 1e5)},${Math.round(outPos[o + 2] * 1e5)}`;
+        let acc = buckets.get(k);
+        if (!acc) { acc = [0, 0, 0]; buckets.set(k, acc); }
+        acc[0] += outNor[o];
+        acc[1] += outNor[o + 1];
+        acc[2] += outNor[o + 2];
+      }
+      for (let i = 0; i < vCount; i += 1) {
+        const o = i * 3;
+        const k = `${Math.round(outPos[o] * 1e5)},${Math.round(outPos[o + 1] * 1e5)},${Math.round(outPos[o + 2] * 1e5)}`;
+        const acc = buckets.get(k);
+        const nLen = Math.hypot(acc[0], acc[1], acc[2]);
+        if (nLen > 1e-6) {
+          outlineNormals[o] = acc[0] / nLen;
+          outlineNormals[o + 1] = acc[1] / nLen;
+          outlineNormals[o + 2] = acc[2] / nLen;
+        } else {
+          outlineNormals[o] = outNor[o];
+          outlineNormals[o + 1] = outNor[o + 1];
+          outlineNormals[o + 2] = outNor[o + 2];
+        }
+      }
+    }
     const uvTiled = uv.length > 0 && (minU < -0.1 || maxU > 1.85 || minV < -0.1 || maxV > 1.85) ? 1 : 0;
     return {
       positions: new Float32Array(outPos),
@@ -4991,6 +5180,7 @@ uniform vec4 uWetB;
       uv1s: hasUv1 ? new Float32Array(outUv1) : null,
       armWeights: outArms ? new Uint8Array(outArms) : null,
       tangents: outT ? new Float32Array(outT) : null,
+      outlineNormals,
       colors: outColors,
       indices: outPos.length / 3 > 65535 ? new Uint32Array(indices) : new Uint16Array(indices),
       submeshes,
@@ -5021,7 +5211,7 @@ uniform vec4 uWetB;
         for (let k = 0; k < 4; k++) bytes[offset + k] = parsed.colors[i * 4 + k];
       }
     }
-    return { vertices, armWeights: parsed.armWeights, tangents: parsed.tangents, indices: parsed.indices, submeshes: parsed.submeshes, uvTiled: parsed.uvTiled || 0, hasUv1, hasColor };
+    return { vertices, armWeights: parsed.armWeights, tangents: parsed.tangents, outlineNormals: parsed.outlineNormals, indices: parsed.indices, submeshes: parsed.submeshes, uvTiled: parsed.uvTiled || 0, hasUv1, hasColor };
   }
 
   // GPU uploads (mesh buffers, textures) wait in S.uploads and are applied
@@ -5084,10 +5274,11 @@ self.onmessage = async (event) => {
       self.postMessage({ id, status: 200, data });
       return;
     }
-    const parsed = interleaveMesh(parseObj(await response.text(), event.data.armGroups));
+    const parsed = interleaveMesh(parseObj(await response.text(), event.data.armGroups, event.data.isNpc));
     const transfer = [parsed.vertices.buffer, parsed.indices.buffer];
     if (parsed.armWeights) transfer.push(parsed.armWeights.buffer);
     if (parsed.tangents) transfer.push(parsed.tangents.buffer);
+    if (parsed.outlineNormals) transfer.push(parsed.outlineNormals.buffer);
     self.postMessage({ id, status: 200, parsed }, transfer);
   } catch (error) {
     self.postMessage({ id, status: 0, error: String(error) });
@@ -5175,15 +5366,16 @@ self.onmessage = async (event) => {
     return { status: 200, data };
   }
 
-  async function loadObj(rel, armGroups) {
-    const href = String(rel).startsWith("data/") ? `${rel}?v=${SCENE_DATA_VER}` : exportHref(rel);
+  async function loadObj(rel, armGroups, isNpc = false) {
+    const ver = String(rel).includes("/npc3d/") ? NPC_DATA_VER : SCENE_DATA_VER;
+    const href = String(rel).startsWith("data/") ? `${rel}?v=${ver}` : exportHref(rel);
     const pool = parseWorkers();
     if (pool) {
       const id = (pool.seq += 1);
       const worker = pickParseWorker(pool);
       const reply = await new Promise((resolve) => {
         pool.pending.set(id, resolve);
-        worker.postMessage({ id, kind: "obj", armGroups, url: new URL(href, window.location.href).href });
+        worker.postMessage({ id, kind: "obj", armGroups, isNpc, url: new URL(href, window.location.href).href });
       });
       if (reply.parsed) return { status: 200, parsed: reply.parsed };
       if (reply.status) return { status: reply.status };
@@ -5193,7 +5385,7 @@ self.onmessage = async (event) => {
     if (!response.ok) return { status: response.status };
     const text = await response.text();
     const t0 = performance.now();
-    const parsed = interleaveMesh(parseObj(text, armGroups));
+    const parsed = interleaveMesh(parseObj(text, armGroups, isNpc));
     S.perf.parseMainMs = (S.perf.parseMainMs || 0) + performance.now() - t0;
     return { status: 200, parsed };
   }
@@ -5254,7 +5446,7 @@ self.onmessage = async (event) => {
   }
 
   // Meshes load lazily, when a selected LOD first needs them.
-  function requestMeshInfo(cacheKey, info, priority = 50) {
+  function requestMeshInfo(cacheKey, info, priority = 50, isNpc = false) {
     const prio = normPriority(priority);
     let entry = S.meshes.get(cacheKey);
     if (entry) {
@@ -5267,7 +5459,7 @@ self.onmessage = async (event) => {
     const generation = S.generation;
     enqueueJob(entry, async () => {
       entry.started = true;
-      const { status, parsed } = await loadObj(info.rel, info.armGroups);
+      const { status, parsed } = await loadObj(info.rel, info.armGroups, isNpc);
       if (!parsed) { entry.state = "missing"; throw new Error(`HTTP ${status}`); }
       if (generation !== S.generation || !S.gl) return;
       scheduleUpload(() => {
@@ -5310,6 +5502,14 @@ self.onmessage = async (event) => {
         gl.enableVertexAttribArray(13);
         gl.vertexAttribPointer(13, 4, gl.FLOAT, false, 0, 0);
         buffers.push(tangents);
+      }
+      if (parsed.outlineNormals) {
+        const outlineBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, outlineBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, parsed.outlineNormals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(14);
+        gl.vertexAttribPointer(14, 3, gl.FLOAT, false, 0, 0);
+        buffers.push(outlineBuf);
       }
       if (info.motion && info.rigidParts?.length === parsed.vertices.byteLength / vStride) {
         const parts = gl.createBuffer();
@@ -5358,7 +5558,7 @@ self.onmessage = async (event) => {
 
   function requestNpcMesh(npcMeshIdx) {
     const info = S.npcCatalog && S.npcCatalog.meshes && S.npcCatalog.meshes[npcMeshIdx];
-    return requestMeshInfo(`npc:${npcMeshIdx}`, info, 18);
+    return requestMeshInfo(`npc:${npcMeshIdx}`, info, 18, true);
   }
 
   function requestPropMesh(propMeshIdx) {
@@ -6582,18 +6782,24 @@ self.onmessage = async (event) => {
       // Skin has no packed metal map or emission. Keep the sampler budget
       // fixed, and require both face textures before enabling the SDF path.
       const faceSdf = mat?.layout === 4 && mtex.faceSdf && mtex.faceMask && !mtex.mro && !hasEmMap;
+      const irisMatcap = mat?.layout === 4 && Array.isArray(mat.irisMatcap) && mtex.matcap && !mtex.mro;
+      const hairBrow = mat?.layout === 4 && (mat.drawUnderBrow !== undefined || mat.hairUnderBrowChild !== undefined)
+        && mtex.hairBrowMask && !hasEmMap;
       if (ctx.opaqueDepthReady && (look === "mist" || look === "beam" || look === "water") && ctx.hdr && ctx.hdr.opaqueDepthTex) {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, ctx.hdr.opaqueDepthTex);
         gl.uniform1i(u.uMro, 1);
       } else if (faceSdf) {
         bindTex(1, mtex.faceSdf, 8192, u.uMro, false);
+      } else if (irisMatcap) {
+        bindTex(1, mtex.matcap, 131072, u.uMro, true);
       } else {
         bindTex(1, mtex.mro, 2, u.uMro, false);
       }
       // HGRP/LitHLOD _NormalMap is baked HLOD data, not tangent-space normal (surfaces/lit.ts)
       bindTex(2, isHlod ? null : mtex.normal, 4, u.uNormalMap, false);
       if (faceSdf) bindTex(3, mtex.faceMask, 16384, u.uEmissive, false);
+      else if (hairBrow) bindTex(3, mtex.hairBrowMask, 262144, u.uEmissive, false);
       else if (hasEmMap) bindTex(3, mtex.emissive, 8, u.uEmissive, true);
       else if (hasLayMask) bindTex(3, lay.mask, 512, u.uEmissive, false);
       else if (useDetSlot) bindTex(3, det.tex, 64, u.uEmissive, false);
@@ -6659,7 +6865,7 @@ self.onmessage = async (event) => {
       gl.uniform1i(u.uCrewLighting, S.levelId === SHIP_LEVEL ? 1 : 0);
       gl.uniform1f(u.uClothIridescence, mat.clothIridescence ?? -1);
       const rim = mat.skinRim;
-      if (rim && S.levelId === "base01_lv001") {
+      if (rim) {
         gl.uniform3f(u.uSkinRim, rim[0], rim[1], rim[2]);
         gl.uniform4f(u.uFaceParams, rim[3], rim[4], mat.highlightShift?.[0] ?? 0, mat.highlightShift?.[1] ?? 0);
       } else gl.uniform3f(u.uSkinRim, -1, -1, -1);
@@ -6669,13 +6875,34 @@ self.onmessage = async (event) => {
         gl.uniform3f(u.uStrandControls, lobes[4], lobes[5], lobes[6]);
         gl.uniform3fv(u.uStrandColor, mat.hairSecondary);
       } else gl.uniform3f(u.uStrandControls, 0, 0, -1);
+      const silk = mat.silkStockings;
+      if (silk && silk.length >= 13) {
+        gl.uniform4f(u.uSilkEdge, silk[0], silk[1], silk[2], silk[3]);
+        gl.uniform3f(u.uSilkDry, silk[4], silk[5], silk[6]);
+        gl.uniform4f(u.uSilkParams, 1, silk[7], silk[8], silk[9]);
+        gl.uniform3f(u.uSilkSpec, silk[10], silk[11], silk[12]);
+      } else {
+        gl.uniform4f(u.uSilkParams, 0, 0, 0, 0);
+      }
+    } else {
+      gl.uniform4f(u.uSilkParams, 0, 0, 0, 0);
     }
     const npr = mat && mat.nprShadow;
     if (npr?.[2] === 3) {
       gl.uniform3fv(u.uIrisTint, mat.irisTint || [1, 1, 1]);
       gl.uniform3fv(u.uIrisHighlight, mat.irisHighlight || [1, 1, 1]);
       gl.uniform3fv(u.uIrisScatter, mat.irisScatter || [1, 1, 1]);
+      const imc = mat.irisMatcap;
+      if (imc && imc.length >= 6) {
+        gl.uniform4f(u.uIrisMatcap, imc[0], imc[1], imc[2], imc[3]);
+        gl.uniform2f(u.uIrisParams, imc[4], imc[5]);
+      } else {
+        gl.uniform4f(u.uIrisMatcap, 0, 0, 0, 0);
+        gl.uniform2f(u.uIrisParams, 1, 0);
+      }
     }
+    gl.uniform1f(u.uDrawUnderBrow, mat && Number.isFinite(mat.drawUnderBrow) ? mat.drawUnderBrow : -1);
+    gl.uniform1f(u.uHairUnderBrow, mat && Number.isFinite(mat.hairUnderBrowChild) ? mat.hairUnderBrowChild : -1);
     if (npr && npr.length >= 4) {
       gl.uniform4f(u.uNprShadow, npr[0], npr[1], npr[2], npr[3]);
     } else {
@@ -6892,7 +7119,8 @@ self.onmessage = async (event) => {
       gl.uniform4f(u.uFolBlendA, 1, 1, 1, 0);
     }
 
-    gl.uniform1f(u.uClip, mp && Number.isFinite(mp.clip) ? mp.clip : num("clip", 0.5));
+    const defaultClip = matLayout === 4 && blendCode >= 2 ? -1 : 0.5;
+    gl.uniform1f(u.uClip, mp && Number.isFinite(mp.clip) ? mp.clip : num("clip", defaultClip));
     gl.uniform1i(u.uClipChannel, num("clipChannel", 0));
     if (look === "water") gl.uniform4f(u.uMist, num("specular", 0.5), num("envLightIntensity", 0.2), 1.33, 0);
     else gl.uniform4f(u.uMist, num("BaseAlphaIntensity", 1), num("FogNoiseIntensity", 0),
@@ -9556,7 +9784,7 @@ self.onmessage = async (event) => {
   }
 
   const NPC_DATA_ROOT = "data/map_recovery/npc3d";
-  const NPC_DATA_VER = "20261212-npc21";
+  const NPC_DATA_VER = "20261213-npc27";
 
   function sampleMount(out, offset, frames, cycle) {
     const f = cycle * (frames.length - 1);
@@ -9764,9 +9992,39 @@ self.onmessage = async (event) => {
       const cx = Math.floor(-wx / size);
       const cz = Math.floor(wz / size);
       const hit = S.level.chunks.find((c) => c.x === cx && c.z === cz && c.bounds);
+      // On non-terrain indoor/ship levels, chunk bounds[0][1] is the bottom of the exterior hull
+      // or skybox (-23.8m on base01_lv001, -1533m on dungeons), never the walkable deck floor.
+      if (!S.terrain || !S.terrain.length) {
+        const nominalY = S.levelId === SHIP_LEVEL ? (wz < -65 ? 5.93 : wz < -38 ? 2.34 : 1.015) : 0;
+        let bestSlabY = null;
+        let bestSlabDist = Infinity;
+        for (const chunk of S.level.chunks) {
+          if (!chunk?.batches) continue;
+          if (chunk.x !== null && chunk.z !== null && (Math.abs(chunk.x - cx) > 1 || Math.abs(chunk.z - cz) > 1)) continue;
+          for (const b of chunk.batches) {
+            const bb = b?.bounds;
+            if (!bb || !bb[0] || !bb[1]) continue;
+            // Batch bounds are in Unity world space (X = -wx, Z = wz)
+            const ux = -wx;
+            if (ux < bb[0][0] - 0.35 || ux > bb[1][0] + 0.35 || wz < bb[0][2] - 0.35 || wz > bb[1][2] + 0.35) continue;
+            const minY = bb[0][1], maxY = bb[1][1];
+            const thick = maxY - minY;
+            if (thick > 2.2 || maxY < -1.5 || maxY > 30) continue;
+            const dY = Math.abs(maxY - nominalY);
+            if (dY < bestSlabDist) {
+              bestSlabDist = dY;
+              bestSlabY = maxY;
+            }
+          }
+        }
+        if (bestSlabY !== null && bestSlabDist <= 6.0) return bestSlabY;
+        if (S.levelId === SHIP_LEVEL) return nominalY;
+        if (hit && hit.bounds[0][1] >= -1.5 && hit.bounds[0][1] <= 500) return hit.bounds[0][1];
+        return 0;
+      }
       if (hit) return hit.bounds[0][1];
     }
-    return S.fogBase || 0;
+    return S.levelId === SHIP_LEVEL ? 1.015 : (S.fogBase || 0);
   }
 
   function ensureNpcCatalog() {
@@ -9805,6 +10063,7 @@ self.onmessage = async (event) => {
           rec.state = "ready";
           rec.groups = [...new Set(rec.npcs.map((n) => n.crewGroup).filter(Boolean))].sort();
           rec.crewByMission = doc?.crewByMission || {};
+          rec.dialogStages = doc?.dialogStages || {};
           if (mapLevelId === (S.mapLevelId || S.levelId)) syncNpcSelect();
           S.lastSignature = "";
           S.dirty = true;
@@ -9881,7 +10140,12 @@ self.onmessage = async (event) => {
     return S.npcPawn;
   }
 
-  function npcLayout(npcs, missionScope, phase, overlay) {
+  function npcLayout(npcs, missionScope, phase, overlay, stages) {
+    // Free roam keeps a mission-bound proxy when its extension rows also give
+    // it a mission-independent dialogue (for example Akuiduo's default chat).
+    // Mission sub data only marks where a placement starts loading, so it
+    // neither adds nor removes free-roam placements.
+    const npcFreeRoamDefault = (npc) => (npc.dialogs || []).some((d) => d.id && !d.missionId);
     const named = missionScope.size > 0;
     const quest = phase || overlay?.activeQuestId;
     const step = overlay?.stepKey;
@@ -9894,14 +10158,18 @@ self.onmessage = async (event) => {
         byEntity.set(npc.entityId || npc.id, { npc, rank: 8 });
         continue;
       }
-      if (named ? !missions.some((id) => missionScope.has(id)) : missions.length) continue;
+      // Sub LevelData membership scopes placements that have no extension row.
+      const scoped = npc.subDataMissions?.length ? [...missions, ...npc.subDataMissions] : missions;
+      if (named ? !scoped.some((id) => missionScope.has(id)) : (missions.length && !npcFreeRoamDefault(npc))) continue;
       const phases = npc.missionPhases?.filter((p) => missionScope.has(p.missionId));
       const atQuest = quest && phases?.some((p) => p.questId === quest);
       if (phase && !atQuest) continue;
       const dialogs = (npc.dialogs || []).filter((d) => !d.missionId || missionScope.has(d.missionId));
       const atStep = step && dialogs.find((d) => d.id === step);
-      if (quest && phases?.length && !atQuest && !atStep) continue;
-      const rank = (atStep ? 4 : 0) + (atQuest ? 2 : 0) + (dialogs.length ? 1 : 0);
+      // A story trigger in the proxy's own LevelScript plays this step.
+      const scriptStep = Boolean(step && !atStep && npc.scriptScenes?.includes(step));
+      if (quest && phases?.length && !atQuest && !atStep && !scriptStep) continue;
+      const rank = (atStep || scriptStep ? 4 : 0) + (atQuest ? 2 : 0) + (dialogs.length ? 1 : 0);
       const key = npc.entityId || npc.id;
       // Resolve alternate placements before camera culling so turning the camera
       // cannot move a character to a different Story stop.
@@ -9910,6 +10178,20 @@ self.onmessage = async (event) => {
         p.questId === quest && p.sceneKeys?.includes(d.id)));
       const dialog = atStep || questDialog || dialogs.find((d) => d.convHref) || dialogs[0];
       byEntity.set(key, { npc, rank, dialog });
+    }
+    // The DialogTree stages the current step's actors itself. Its private
+    // actors replace that character's proxy placement for this step only,
+    // except where a reviewed speakerPreview camera frames an unscoped proxy.
+    const stage = step && !overlay?.speakerPreview && stages?.[step];
+    if (stage) {
+      stage.forEach((actor, i) => {
+        if (!actor.matData) actor.matData = new Float32Array(actor.m);
+        for (const [key, row] of byEntity) {
+          if (row.npc.npcId === actor.npcId || row.npc.template === actor.template) byEntity.delete(key);
+        }
+        const npc = { ...actor, id: `dlgstage:${step}:${i}`, entityId: `dlgstage:${step}:${i}`, missions: [], stageStep: step };
+        byEntity.set(npc.entityId, { npc, rank: 16, dialog: { id: step } });
+      });
     }
     return [...byEntity.values()].sort((a, b) => b.rank - a.rank);
   }
@@ -9981,7 +10263,7 @@ self.onmessage = async (event) => {
     const beacon = aboard && S.propLevels.get(SHIP_LEVEL)?.props.find((p) => p.detailId === "int_campfire_v2_smaller");
     const layoutKey = [aboard && S.crewGroup, !!beacon, activeMission, ...missionScope, phase, overlay?.activeQuestId, overlay?.stepKey].join("|");
     if (level.layoutKey !== layoutKey) {
-      level.layout = inMission || !aboard ? npcLayout(level.npcs, missionScope, phase, overlay) : [];
+      level.layout = inMission || !aboard ? npcLayout(level.npcs, missionScope, phase, overlay, level.dialogStages) : [];
       if (aboard) {
         // Keep Story placements and dialogue authoritative. The additional
         // deck preview can only supply unscoped occupants.
@@ -10028,6 +10310,10 @@ self.onmessage = async (event) => {
     const { gl } = ctx;
     const templates = S.npcCatalog.templates || {};
     const materials = S.npcCatalog.materials || [];
+    if (ctx.u) {
+      gl.uniform2f(ctx.u.uViewport, ctx.frameW || gl.drawingBufferWidth || 1, ctx.frameH || gl.drawingBufferHeight || 1);
+      gl.uniform1i(ctx.u.uOutlinePass, 0);
+    }
 
     const shownClusters = new Set();
     for (const item of chosen) {
@@ -10079,8 +10365,11 @@ self.onmessage = async (event) => {
           const f = cycle * (idle.frames.length - 1);
           const idx = Math.floor(f), frac = f - idx;
           const a = idle.frames[idx], b = idle.frames[idx + 1] || a;
-          const pose = ctx.armPalette || (ctx.armPalette = new Float32Array(44 * 16));
-          for (let k = 0; k < a.length; ++k) pose[k] = a[k] + (b[k] - a[k]) * frac;
+          const MAX_ARM_SLOTS = 96;
+          const pose = ctx.armPalette || (ctx.armPalette = new Float32Array(MAX_ARM_SLOTS * 16));
+          for (let s = 0; s < MAX_ARM_SLOTS; ++s) pose.set(IDENTITY, s * 16);
+          const nFloats = Math.min(a.length, pose.length);
+          for (let k = 0; k < nFloats; ++k) pose[k] = a[k] + (b[k] - a[k]) * frac;
           if (idle.body) gl.uniformMatrix4fv(ctx.u.uNpcBody, false, pose, 42 * 16, 16);
           else gl.uniformMatrix4fv(ctx.u.uNpcBody, false, IDENTITY);
           // Slot 43 temporarily holds the body. Fill both upper-body slots
@@ -10089,13 +10378,24 @@ self.onmessage = async (event) => {
           else if (idle.body) pose.copyWithin(43 * 16, 42 * 16, 43 * 16);
           else pose.set(IDENTITY, 43 * 16);
           if (head) sampleMount(pose, 42 * 16, head, cycle);
-          else pose.copyWithin(42 * 16, 43 * 16);
+          else pose.copyWithin(42 * 16, 43 * 16, 44 * 16);
           gl.uniformMatrix4fv(ctx.u.uArms, false, pose);
         }
         const axes = ctx.npcAxes || (ctx.npcAxes = new Float32Array(9));
         gl.uniformMatrix3fv(ctx.u.uNpcRenderer, false, npcHeadAxes(axes, npc.matData, tpl.yUp,
           idle ? ctx.armPalette : IDENTITY, idle ? 42 * 16 : 0));
         const effSq = npcLodSize(tpl, S.npcCatalog.meshes, motion && npc.montage.clip, squared);
+        if (tpl.hasBrowStencil == null) {
+          tpl.hasBrowStencil = tpl.draws.some((d) => {
+            const m = materials[d[2]];
+            return Boolean(m && (m.eyeBrowStencil || m.drawUnderBrow !== undefined || m.hairUnderBrowChild !== undefined));
+          });
+        }
+        const useBrowStencil = S.mode === "shaded" && tpl.hasBrowStencil;
+        if (useBrowStencil) {
+          gl.enable(gl.STENCIL_TEST);
+          gl.stencilMask(16);
+        }
         // Mounted items share the body clock, with a separate baked sample rate.
         // Their rigid vertices have no weights so uNpcBody supplies the whole pose.
         const drawCount = tpl.draws.length + (mount ? mount.draws.length : 0);
@@ -10114,6 +10414,34 @@ self.onmessage = async (event) => {
           }
           const mat = materials[matIdx] || { look: "lit", layout: 0, tier: "conditional", baseColor: [0.85, 0.84, 0.82, 1] };
           bindMaterial(ctx, mat, { meshIdx: -2, lod, mirrored: false });
+          if (useBrowStencil) {
+            if (mat.eyeBrowStencil) {
+              gl.depthFunc(gl.LEQUAL);
+              gl.stencilMask(16);
+              gl.stencilFunc(gl.ALWAYS, 16, 16);
+              gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+            } else if (mat.drawUnderBrow !== undefined) {
+              gl.depthFunc(gl.LEQUAL);
+              gl.stencilMask(0);
+              gl.stencilFunc(gl.NOTEQUAL, 16, 16);
+              gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+            } else if (mat.hairUnderBrowChild !== undefined) {
+              gl.depthFunc(gl.LESS);
+              gl.stencilMask(0);
+              gl.stencilFunc(gl.EQUAL, 16, 16);
+              gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+            } else if (mat.blend === "alphaBlend") {
+              gl.depthFunc(gl.LEQUAL);
+              gl.stencilMask(0);
+              gl.stencilFunc(gl.ALWAYS, 0, 16);
+              gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+            } else {
+              gl.depthFunc(gl.LEQUAL);
+              gl.stencilMask(16);
+              gl.stencilFunc(gl.ALWAYS, 0, 16);
+              gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+            }
+          }
           if (ctx.u.uNpcAnim) gl.uniform4f(ctx.u.uNpcAnim, animMode, standIn ? -1 : animTime, phase, npcH);
           gl.bindVertexArray(mesh.vao);
           gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instanceBuffer);
@@ -10122,6 +10450,66 @@ self.onmessage = async (event) => {
           gl.drawElementsInstanced(gl.TRIANGLES, sub.count, mesh.indexType, sub.start * mesh.indexBytes, 1);
           S.stats.drawn += 1;
           S.stats.triangles += sub.count / 3;
+        }
+        if (useBrowStencil) {
+          gl.depthFunc(gl.LEQUAL);
+        }
+        if (S.mode === "shaded" && dist < 36) {
+          gl.uniform1i(ctx.u.uOutlinePass, 1);
+          gl.depthFunc(gl.LESS);
+          for (let i = 0; i < tpl.draws.length; ++i) {
+            const [meshIdx, submesh, matIdx, lod, maxSq, minSq] = tpl.draws[i];
+            if (!(effSq > minSq && (maxSq < 0 || effSq <= maxSq))) continue;
+            const mat = materials[matIdx];
+            const ol = mat && mat.outline && mat.cull === 2 ? mat.outline : null;
+            if (!ol) continue;
+            let hasMask = 0;
+            let omEntry = null;
+            if (ol[4] && mat.textures?.outlineMask?.rel) {
+              omEntry = requestTexture(mat.textures.outlineMask.rel, false, true);
+              if (!omEntry || omEntry.state !== "ready") continue;
+              hasMask = 1;
+            }
+            const mesh = requestNpcMesh(meshIdx);
+            if (!mesh || mesh.state !== "ready") continue;
+            const sub = mesh.submeshes[submesh] || mesh.submeshes[0];
+            if (!sub || !sub.count) continue;
+            bindMaterial(ctx, mat, { meshIdx: -2, lod, mirrored: false });
+            gl.disable(gl.BLEND);
+            gl.depthMask(true);
+            gl.depthFunc(gl.LESS);
+            gl.enable(gl.CULL_FACE);
+            gl.cullFace(gl.FRONT);
+            gl.frontFace(gl.CCW);
+            if (useBrowStencil) {
+              gl.stencilMask(0);
+              gl.stencilFunc(mat.drawUnderBrow !== undefined ? gl.NOTEQUAL : gl.ALWAYS, 16, 16);
+              gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+            }
+            if (hasMask && omEntry) {
+              gl.activeTexture(gl.TEXTURE1);
+              gl.bindTexture(gl.TEXTURE_2D, omEntry.tex);
+              gl.activeTexture(gl.TEXTURE0);
+            }
+            gl.uniform4f(ctx.u.uOutlineParams, ol[0], ol[1], hasMask, ol[5]);
+            gl.uniform2f(ctx.u.uOutlineColor, ol[2], ol[3]);
+            if (ctx.u.uNpcAnim) gl.uniform4f(ctx.u.uNpcAnim, animMode, standIn ? -1 : animTime, phase, npcH);
+            gl.bindVertexArray(mesh.vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instanceBuffer);
+            for (let k = 0; k < 4; k += 1) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, 64, k * 16);
+            gl.bufferData(gl.ARRAY_BUFFER, npc.matData, gl.DYNAMIC_DRAW);
+            gl.drawElementsInstanced(gl.TRIANGLES, sub.count, mesh.indexType, sub.start * mesh.indexBytes, 1);
+            S.stats.drawn += 1;
+            S.stats.triangles += sub.count / 3;
+          }
+          gl.uniform1i(ctx.u.uOutlinePass, 0);
+          gl.cullFace(gl.BACK);
+          gl.depthFunc(gl.LEQUAL);
+        }
+        if (useBrowStencil) {
+          gl.stencilMask(0xff);
+          gl.disable(gl.STENCIL_TEST);
+          gl.depthFunc(gl.LEQUAL);
         }
         if (ctx.u.uNpcAnim) gl.uniform4f(ctx.u.uNpcAnim, 0, 0, 0, 1.72);
         if (idle) gl.uniform1i(ctx.u.uArmIdle, 0);
@@ -13857,15 +14245,22 @@ self.onmessage = async (event) => {
       : sh?.type === "box"
         ? Math.hypot(Number(sh.size?.x || 0), Number(sh.size?.z || 0)) * 0.4
         : 0;
-    const backDist = stepTarget.closeUp ? 3.8 : Math.min(28, Math.max(9.5, shapeRad * 0.95));
-    const camHeight = stepTarget.closeUp ? 1.75 : Math.min(14, Math.max(3.6, backDist * 0.34));
-    const targetH = stepTarget.closeUp ? 0.65 : 1.35;
+    const indoorShip = S.levelId === SHIP_LEVEL;
+    const backDist = indoorShip
+      ? (stepTarget.closeUp ? 3.1 : Math.min(5.4, Math.max(4.0, shapeRad * 0.3)))
+      : (stepTarget.closeUp ? 3.8 : Math.min(28, Math.max(9.5, shapeRad * 0.95)));
+    const camHeight = indoorShip
+      ? (stepTarget.closeUp ? 1.58 : 1.82)
+      : (stepTarget.closeUp ? 1.75 : Math.min(14, Math.max(3.6, backDist * 0.34)));
+    const targetH = indoorShip
+      ? (stepTarget.closeUp ? 0.95 : 1.25)
+      : (stepTarget.closeUp ? 0.65 : 1.35);
     const { camPos, toYaw, toPitch } = findClearCameraPose(
       [tx, ty + targetH, tz],
       [dirX, dirZ],
       backDist,
       camHeight,
-      { minDist: stepTarget.closeUp ? 2.4 : 4.2 },
+      { minDist: indoorShip ? 1.9 : (stepTarget.closeUp ? 2.4 : 4.2) },
     );
 
     if (stepTarget.instant) {
@@ -14081,6 +14476,7 @@ self.onmessage = async (event) => {
         hasQuat: Boolean(S.camera.quat),
       },
       npcsDrawn: S.stats.npcs || 0,
+      npcLayout: (S.npcLevels.get(S.mapLevelId || S.levelId)?.layout || []).map((row) => row.npc.id),
       parseWorkers: S.parseWorkers ? S.parseWorkers.workers.length : 0,
       parseMainMs: S.perf.parseMainMs || 0,
       stalls: S.perf.stalls || {},

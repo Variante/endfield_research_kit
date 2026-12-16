@@ -14,7 +14,12 @@ import zlib
 from pathlib import Path
 
 from scripts.game_data.memorypack.npc_montage import NpcMontageFramingError, montage_decoder
-from scripts.game_data.fbx_binary import mat4_inv
+from scripts.game_data.fbx_binary import (
+    fbx_local_matrix,
+    mat4_inv,
+    mat4_mul,
+    unity_qvv_to_fbx_local_matrix,
+)
 from scripts.game_data.unity_prefab_acl import col_mat4_mul, iter_acl_transform_frames, unity_quat_trs_col_matrix
 from scripts.webui.map.npc_lap import lap_offsets
 
@@ -157,7 +162,12 @@ def _solve(joints, target, body=None):
     side = math.copysign(1, origin[0])
     cross = min(1.0, max(0.0, -side * target[0] / a * 2))
     forward = cross * cross * (3 - 2 * cross) * min(1.0, max(0.0, axis[2] * 3))
-    hint = [side * 0.45 * raised, -raised, raised - 1 + raised * forward]
+    # Hand-on-hip (akimbo) pulls the wrist vertically toward the shoulder while
+    # keeping axis.y near -1; flare the bent elbow outboard instead of behind the back.
+    akimbo = (min(1.0, max(0.0, (0.82 - reach / (a + b)) * 4.0))
+              * min(1.0, max(0.0, (-0.70 - axis[1]) * 4.0)))
+    hint = [side * (0.45 * raised + 1.35 * akimbo), -raised,
+            raised - 1 + raised * forward + 0.35 * akimbo]
     along_axis = sum(p * q for p, q in zip(axis, hint))
     pole = [p - along_axis*q for p, q in zip(hint, axis)]
     bend = math.sqrt(max(0, a*a - along*along)) / max(math.hypot(*pole), 1e-6)
@@ -256,6 +266,302 @@ def _sample_track(track, cycle):
     i = int(t)
     a, b = track[i], track[min(i + 1, len(track) - 1)]
     return [x + (y - x) * (t - i) for x, y in zip(a, b)]
+
+
+MAX_YUP_EXTRA_SLOTS = 52
+
+
+def fbx_rig_info(scene, relaxed_pose=None):
+    """Build exact FBX hierarchy metadata and palette slot bindings for a Y-up actor rig.
+
+    Slots 1..6 hold upper arms, forearms, and wrists; 7..36 hold the 30 finger joints;
+    45..96 hold up to 52 weighted sleeve, collar, cuff, elbow-corrective, twist, and
+    coat/hair helper bones so authored ACL local QVV tracks deform jackets cleanly.
+    """
+    models = scene["models"]
+    parents = scene["parentModel"]
+    w_base_map = scene["worldMatrices"]
+    relaxed = relaxed_pose or {}
+
+    # Sum LOD0 skin weights per bone model ID (falling back to all meshes if no lod0 label).
+    meshes = scene.get("meshes") or ()
+    lod0_meshes = [m for m in meshes if "lod0" in str(m.get("name") or "").lower()] or list(meshes)
+    bone_weights: dict[int, float] = {}
+    for me in lod0_meshes:
+        for cl in me.get("skinClusters") or ():
+            bname = cl.get("boneName")
+            wsum = sum(float(w) for w in (cl.get("weights") or ()) if w > 0)
+            if bname and wsum > 0:
+                bone_weights[bname] = bone_weights.get(bname, 0.0) + wsum
+
+    mid_to_path: dict[int, str] = {}
+    mid_to_crc: dict[int, int] = {}
+    depth_of: dict[int, int] = {}
+    for mid in models:
+        names = []
+        cur = mid
+        while cur in models and len(names) < 64:
+            names.append(models[cur]["name"])
+            if names[-1] == "Root":
+                break
+            cur = parents.get(cur)
+        if names and names[-1] == "Root" and len(names) > 1:
+            rel = "/".join(reversed(names))
+            mid_to_path[mid] = rel
+            mid_to_crc[mid] = _crc(rel)
+            depth_of[mid] = len(names)
+
+    upper_paths = [arm_paths(s)[0] for s in _SIDES]
+    fore_paths = [arm_paths(s)[1] for s in _SIDES]
+    hand_paths = [arm_paths(s)[2] for s in _SIDES]
+    fixed_slots: dict[int, int] = {}
+    joints: dict[int, list[float]] = {}
+    for i, side in enumerate(_SIDES):
+        up_p, fo_p, ha_p = arm_paths(side)
+        fixed_slots[_crc(up_p)] = 2 * i + 1
+        fixed_slots[_crc(fo_p)] = 2 * i + 2
+        fixed_slots[_crc(ha_p)] = 5 + i
+    for idx_d, (child_crc, _, _) in enumerate(_DIGITS):
+        fixed_slots[child_crc] = 7 + idx_d
+
+    stop_paths = {
+        "Root",
+        "Root/Bip001",
+        "Root/Bip001/Bip001_Pelvis",
+        "Root/Bip001/Bip001_Pelvis/Bip001_Spine",
+        "Root/Bip001/Bip001_Pelvis/Bip001_Spine/Bip001_Spine1",
+        _SPINE,
+        _SPINE + "/Bip001_Neck",
+        _HEAD,
+        *(_SPINE + f"/Bip001_{s}_Clavicle" for s in _SIDES),
+    }
+
+    tier_a: list[tuple[int, float, int]] = []
+    tier_b: list[tuple[float, int, int]] = []
+    for mid, rel in mid_to_path.items():
+        crc = mid_to_crc[mid]
+        if crc in fixed_slots or rel in stop_paths:
+            if crc in fixed_slots and rel in (*upper_paths, *fore_paths, *hand_paths):
+                joints[crc] = w_base_map[mid][12:15]
+            continue
+        if not rel.startswith(_SPINE + "/"):
+            continue
+        bname = str(models[mid].get("name") or "")
+        w = bone_weights.get(bname, 0.0)
+        if w <= 1e-3 or bname.lower().endswith("_nub"):
+            continue
+        if rel.startswith(_HEAD + "/"):
+            low_n = bname.lower()
+            if not any(low_n.startswith(pfx) for pfx in ("hair_", "ear_", "hat_", "ribbon_", "acc_")):
+                continue
+        is_arm_or_collar = (
+            any(rel.startswith(up + "/") for up in upper_paths)
+            or "/collar_base_" in rel
+        )
+        if is_arm_or_collar:
+            tier_a.append((depth_of[mid], -w, mid))
+        else:
+            tier_b.append((-w, depth_of[mid], mid))
+
+    tier_a.sort()
+    tier_b.sort()
+    chosen_extra_mids: list[int] = []
+    for _d, _nw, mid in tier_a:
+        if len(chosen_extra_mids) >= MAX_YUP_EXTRA_SLOTS:
+            break
+        chosen_extra_mids.append(mid)
+    for _nw, _d, mid in tier_b:
+        if len(chosen_extra_mids) >= MAX_YUP_EXTRA_SLOTS:
+            break
+        chosen_extra_mids.append(mid)
+    chosen_extra_mids.sort(key=lambda m_id: (depth_of[m_id], mid_to_path[m_id]))
+
+    assigned = dict(fixed_slots)
+    next_slot = 45
+    for mid in chosen_extra_mids:
+        assigned[mid_to_crc[mid]] = next_slot
+        next_slot += 1
+    max_slot = max(44, next_slot - 1)
+
+    groups: dict[int, int] = {}
+    for mid, rel in mid_to_path.items():
+        crc = mid_to_crc[mid]
+        if crc in assigned:
+            groups[crc] = assigned[crc]
+            continue
+        cur = parents.get(mid)
+        inherited = 0
+        guard = 0
+        while cur in mid_to_path and guard < 64:
+            anc_rel = mid_to_path[cur]
+            anc_crc = mid_to_crc[cur]
+            if anc_crc in assigned:
+                inherited = assigned[anc_crc]
+                break
+            if anc_rel in stop_paths:
+                break
+            cur = parents.get(cur)
+            guard += 1
+        if inherited:
+            groups[crc] = inherited
+
+    ordered_mids = sorted(mid_to_path, key=lambda m_id: (depth_of[m_id], mid_to_path[m_id]))
+    bones = []
+    crc_set = set(mid_to_crc.values())
+    for mid in ordered_mids:
+        crc = mid_to_crc[mid]
+        pid = parents.get(mid)
+        pcrc = mid_to_crc.get(pid, 0) if pid in mid_to_crc else 0
+        if pcrc not in crc_set:
+            pcrc = 0
+        minfo = models[mid]
+        bname = str(minfo.get("name") or "")
+        rest_m = fbx_local_matrix(
+            tuple(minfo["translation"]),
+            tuple(minfo["rotation"]),
+            tuple(minfo["scaling"]),
+            tuple(minfo["preRotation"]),
+        )
+        rot_deg = relaxed.get(bname)
+        if rot_deg:
+            delta_m = fbx_local_matrix((0.0, 0.0, 0.0), rot_deg, (1.0, 1.0, 1.0), (0.0, 0.0, 0.0))
+            relaxed_m = mat4_mul(delta_m, rest_m)
+        else:
+            relaxed_m = rest_m
+        wb = w_base_map[mid]
+        bones.append((
+            crc,
+            pcrc,
+            rest_m,
+            relaxed_m,
+            tuple(float(x) for x in minfo["scaling"]),
+            wb,
+            mat4_inv(wb),
+        ))
+
+    try:
+        arms = [[joints[_crc(p)] for p in arm_paths(s)] for s in _SIDES]
+    except KeyError:
+        return None
+
+    slot_bones = sorted((slot, crc) for crc, slot in assigned.items() if crc in crc_set)
+    return {
+        "arms": arms,
+        "groups": groups,
+        "bones": bones,
+        "slotBones": slot_bones,
+        "maxSlot": max_slot,
+        "upperCrcs": tuple(_crc(arm_paths(s)[0]) for s in _SIDES),
+        "foreCrcs": tuple(_crc(arm_paths(s)[1]) for s in _SIDES),
+        "handCrcs": tuple(_crc(arm_paths(s)[2]) for s in _SIDES),
+    }
+
+
+def _sample_yup(order, attrs, decoded, rig):
+    """Evaluate exact FBX+ACL forward kinematics on top of solved limbs for a Y-up character."""
+    root = zlib.crc32(b"Root/IK_Root")
+    hands = [zlib.crc32(f"Root/IK_Root/IK_Hand_{s}_001".encode()) for s in _SIDES]
+    if any((h, 1) not in attrs or order.count(h) != 1 for h in hands):
+        return None
+    frames = decoded["frames"]
+    if len(frames) < 2 or any(len(f["tracks"]) != len(order) for f in frames):
+        return None
+    indices = [order.index(h) for h in hands]
+    root_index = order.index(root) if root in order else None
+    if any(math.dist(frames[0]["tracks"][i]["translation"],
+                     frames[-1]["tracks"][i]["translation"]) > 0.02 for i in indices):
+        return None
+    duration = frames[-1]["time"]
+    if duration <= 0:
+        return None
+
+    index = {h: i for i, h in enumerate(order) if order.count(h) == 1}
+    mask_by_crc = {
+        h: ((1 if (h, 1) in attrs else 0) | (2 if (h, 2) in attrs else 0) | (4 if (h, 3) in attrs else 0))
+        for h in index
+    }
+    arms = rig["arms"]
+    upper_crcs = rig["upperCrcs"]
+    fore_crcs = rig["foreCrcs"]
+    hand_crcs = rig["handCrcs"]
+    bones = rig["bones"]
+    slot_bones = rig["slotBones"]
+    max_slot = rig["maxSlot"]
+
+    last = len(frames) - 1
+    steps = min(last, max(1, round(last * 15 / decoded["sample_rate"])))
+    samples = []
+    for step in range(steps + 1):
+        frame = frames[round(step * last / steps)]
+        tracks = frame["tracks"]
+        if root_index is not None:
+            r = tracks[root_index]
+            if (math.hypot(*r["translation"]) > 0.001 or abs(r["rotation"][3]) < 0.99999
+                    or math.dist(r["scale"], (1, 1, 1)) > 0.001):
+                return None
+
+        up_deltas = {}
+        fo_deltas = {}
+        hand_quats = {}
+        for i, (arm, idx) in enumerate(zip(arms, indices)):
+            tx, ty, tz = tracks[idx]["translation"]
+            seg = _solve(arm, (-tx, ty, tz))
+            up_deltas[upper_crcs[i]] = seg[:16]
+            fo_deltas[fore_crcs[i]] = seg[16:]
+            if (hands[i], 2) in attrs:
+                q = tracks[idx]["rotation"]
+                if abs(math.hypot(*q) - 1) < 0.002:
+                    hand_quats[hand_crcs[i]] = q
+
+        w_anim = {0: list(_IDENTITY)}
+        for crc, pcrc, rest_m, relaxed_m, scaling, wb, _inv_wb in bones:
+            if crc in up_deltas:
+                w_anim[crc] = mat4_mul(wb, up_deltas[crc])
+                continue
+            if crc in fo_deltas:
+                w_anim[crc] = mat4_mul(wb, fo_deltas[crc])
+                continue
+            if crc in hand_crcs:
+                w_no_rot = mat4_mul(rest_m, w_anim[pcrc])
+                q = hand_quats.get(crc)
+                if q is not None:
+                    hw = unity_qvv_to_fbx_local_matrix((0.0, 0.0, 0.0), q, (1.0, 1.0, 1.0))
+                    hw[12], hw[13], hw[14] = w_no_rot[12], w_no_rot[13], w_no_rot[14]
+                    w_anim[crc] = hw
+                else:
+                    w_anim[crc] = w_no_rot
+                continue
+
+            mask = mask_by_crc.get(crc, 0)
+            if mask:
+                tr = tracks[index[crc]]
+                ut = tr["translation"] if (mask & 1) else (-rest_m[12], rest_m[13], rest_m[14])
+                sc = tr["scale"] if (mask & 4) else scaling
+                if mask & 2:
+                    loc = unity_qvv_to_fbx_local_matrix(ut, tr["rotation"], sc)
+                else:
+                    loc = list(rest_m)
+                    for row_i in range(3):
+                        old_s = max(1e-8, math.hypot(rest_m[row_i * 4], rest_m[row_i * 4 + 1], rest_m[row_i * 4 + 2]))
+                        ratio = float(sc[row_i]) / old_s
+                        loc[row_i * 4] *= ratio
+                        loc[row_i * 4 + 1] *= ratio
+                        loc[row_i * 4 + 2] *= ratio
+                    loc[12], loc[13], loc[14] = -float(ut[0]), float(ut[1]), float(ut[2])
+            else:
+                loc = relaxed_m
+            w_anim[crc] = mat4_mul(loc, w_anim[pcrc])
+
+        inv_map = {b[0]: b[6] for b in bones}
+        palette = list(_IDENTITY) * max_slot
+        for slot, crc in slot_bones:
+            delta = mat4_mul(inv_map[crc], w_anim[crc])
+            base_off = (slot - 1) * 16
+            for k in range(16):
+                palette[base_off + k] = round(delta[k], 5)
+        samples.append(palette)
+
+    return {"duration": duration, "frames": samples, "body": False}
 
 
 def _anchor_spine(body, chest, pivot):
@@ -396,6 +702,58 @@ def resolve_montages(layout, store, aboard, strings):
     return dynamic
 
 
+def resolve_dialog_montages(layout, store, strings, requests):
+    """Resolve DialogTree montage tags to a character's own state loops.
+
+    ``requests`` maps a named template (``npc_chr_NNNN_<name>``) to its unique
+    tags. The DialogTree tag IDs and paths differ from the MontageNew records
+    (``Humanoid/Girl/Pelica`` vs ``Humanoid/Particular/Girl/Pelica``), so the
+    join is by the final tag segment inside the character's own folder, with
+    ``Virtual`` tags in its ``virtual`` subfolder. It is conditional. Only a
+    decoded, bookended record with a unique ``_loop`` clip is accepted;
+    one-shot gestures have no clip and are skipped. Returns ``(template, tag)``
+    mapped to the verified clip metadata.
+    """
+    base = layout.json_dir / "NPC/MontageJson/MontageNew"
+    names = {}
+    for template in requests:
+        named = re.fullmatch(r"npc_chr_[0-9]+_(.+)", template)
+        if named:
+            names[template] = named[1].casefold()
+    if not names or not base.is_dir():
+        return {}
+    folders = {}
+    for path in base.rglob("*"):
+        if path.is_dir() and path.parent.name.casefold() != "virtual" and path.name.casefold() in names.values():
+            folders.setdefault(path.name.casefold(), []).append(path)
+    result = {}
+    try:
+        with montage_decoder(strings=strings) as decode:
+            for template, name in sorted(names.items()):
+                dirs = folders.get(name) or []
+                if len(dirs) != 1:
+                    continue
+                for tag in sorted(set(requests[template])):
+                    segment = tag.rsplit("/", 1)[-1].casefold()
+                    folder = dirs[0] / "virtual" if "/virtual" in tag.casefold() else dirs[0]
+                    files = [p for p in folder.glob("*.json") if p.stem.casefold().endswith("_" + segment)]
+                    if len(files) != 1:
+                        continue
+                    row = decode(files[0].read_bytes())
+                    info = row.get("clipInfo") or {}
+                    clip = info.get("name") or ""
+                    if (not row["wholeSchemaExact"] or not row["physicalEOF"]
+                            or not clip.casefold().endswith("_loop") or not info.get("duration", 0) > 0
+                            or len(store.rows_by_object_name("AnimationClip", clip)) != 1):
+                        continue
+                    result[template, tag] = {"tag": tag, "clip": clip, "seconds": info["duration"],
+                                             "source": files[0].relative_to(base).as_posix()}
+    except (NpcMontageFramingError, OSError) as exc:
+        print(f"build_map_npc3d: no verified dialogue montages ({exc})", file=sys.stderr)
+        return {}
+    return result
+
+
 def _unique_behaviour(store, name):
     rows = store.rows_by_object_name("MonoBehaviour", name)
     if len(rows) == 1:
@@ -518,8 +876,12 @@ def _bone_frames(catalog, family, data, path, bind):
     return [[round(x, 6) for x in col_mat4_mul(frame, inverse_bind)] for frame in selected]
 
 
-def publish_idle(layout, catalog, templates, aboard, mount_sources=None):
-    """Publish compact, shared palettes only for compatible rigs on this deck."""
+def publish_idle(layout, catalog, templates, aboard, mount_sources=None, dialog_poses=None):
+    """Publish compact, shared palettes only for compatible rigs on this deck.
+
+    ``dialog_poses`` maps a named template to holders with a ``clip``. They
+    reuse the named rig's arm-only solve and receive a ``palette``.
+    """
     # Some actors only ship a customized standing loop. Require the same
     # actor stem, and never substitute a seated, special or additive clip.
     available = {str(r.object_name).casefold()
@@ -544,21 +906,31 @@ def publish_idle(layout, catalog, templates, aboard, mount_sources=None):
     for npc in aboard:
         if npc.get("template"):
             placements.setdefault(npc["template"], []).append(npc)
+    for key in dialog_poses or ():
+        placements.setdefault(key, [])
     for key in sorted(placements):
         tpl = templates.get(key)
         if not tpl:
             continue
         named = re.fullmatch(r"npc_chr_[0-9]+_(.+)", key)
         modular = re.match(r"npc_(?:tpl_)?(gentleman|lady|boy|girl)_", key)
+        yup_rig = None
         if named and tpl.get("yUp") and key in catalog.arm_rigs:
             clip = next((f"a_actor_{named[1]}_{suffix}" for suffix in
                          ("dialog_state_idle_loop", "customized_state_idle_loop", "idle_loop")
                          if f"a_actor_{named[1]}_{suffix}" in available), None)
             if not clip:
                 continue
-            groups, joints = catalog.arm_rigs[key]
+            yup_rig = getattr(catalog, "fbx_rigs", {}).get(key)
+            if yup_rig:
+                groups, joints = yup_rig["groups"], {}
+            else:
+                groups, joints = catalog.arm_rigs[key]
         elif modular and not tpl.get("yUp"):
-            clip = f"a_actor_{modular[1]}npc_customized_state_idle_loop"
+            clip = next((c for c in (
+                f"a_actor_{modular[1]}npc_customized_state_idle_loop",
+                f"a_actor_{modular[1]}_idle_loop",
+            ) if c in available), f"a_actor_{modular[1]}npc_customized_state_idle_loop")
             groups, joints = common, {}
         else:
             continue
@@ -595,10 +967,13 @@ def publish_idle(layout, catalog, templates, aboard, mount_sources=None):
                         bind_by_hash[h] = pose
         if not parts:
             continue
-        try:
-            arms = [[joints[zlib.crc32(p.encode())] for p in arm_paths(side)] for side in _SIDES]
-        except KeyError:
-            continue
+        if yup_rig is not None:
+            arms = yup_rig["arms"]
+        else:
+            try:
+                arms = [[joints[zlib.crc32(p.encode())] for p in arm_paths(side)] for side in _SIDES]
+            except KeyError:
+                continue
         binds = bind_by_hash if modular else None
         for path, field in ((_HEAD, "headTracks"), (_SPINE, "spineTracks")):
             if not binds or _crc(path) not in binds or not mount_sources:
@@ -614,26 +989,35 @@ def publish_idle(layout, catalog, templates, aboard, mount_sources=None):
                     track_cache[cache_key] = _bone_frames(catalog, modular[1], mount_sources[source], path, bind)
                 if track_cache[cache_key]:
                     tpl.setdefault(field, {})[source] = track_cache[cache_key]
-        if not binds:
-            # Posed FBX meshes have already been baked out of Unity bind space.
+        if not binds and yup_rig is None:
+            # Posed FBX meshes without a full FBX rig fall back to rigid forearm hands.
             parts = {idx: [{5: 2, 6: 4}.get(g, g) for g in ids] for idx, ids in parts.items()}
-        candidates.setdefault(clip, []).append((tpl, arms, parts, binds, "idle"))
+        candidates.setdefault(clip, []).append((tpl, arms, parts, binds, "idle", yup_rig, key))
+        if named and not binds:
+            for holder in (dialog_poses or {}).get(key, ()):
+                candidates.setdefault(holder["clip"].casefold(), []).append(
+                    (tpl, arms, parts, binds, dict(holder, armsOnly=True), yup_rig, key))
         if modular:
             for npc in placements[key]:
                 choice = npc.get("montage")
                 if choice:
                     action = choice["clip"].casefold()
-                    candidates.setdefault(action, []).append((tpl, arms, parts, binds, choice))
+                    candidates.setdefault(action, []).append((tpl, arms, parts, binds, choice, None, key))
     leg_joints = {h for leg in _LEGS for h in leg}
     palettes = {}
     for clip, order, attrs, decoded in iter_acl_transform_frames(layout, set(candidates), humanoid=True):
         rigs = {}
-        for tpl, arms, parts, binds, role in candidates[clip]:
-            if role != "idle" and (not decoded.get("bodyRoots")
+        for tpl, arms, parts, binds, role, yup_rig, tpl_key in candidates[clip]:
+            arms_only = role != "idle" and role.get("armsOnly")
+            if arms_only and abs(role["seconds"] - decoded["duration"]) > 1e-4:
+                continue
+            if role != "idle" and not arms_only and (not decoded.get("bodyRoots")
                                    or abs(role["seconds"] - decoded["duration"]) > 1e-4):
                 continue
             signature = tuple(round(x, 4) for arm in arms for joint in arm for x in joint)
-            spine = None if role == "idle" else tpl.get("spineTracks", {}).get(role["source"])
+            if yup_rig is not None:
+                signature += ("yup", tpl_key)
+            spine = None if role == "idle" or arms_only else tpl.get("spineTracks", {}).get(role["source"])
             # Only share an arm solve when it used the same cached chest track.
             signature += (id(spine),)
             signature += tuple((h, tuple(round(x, 5) for x in bind)) for h, bind in sorted((binds or {}).items())
@@ -645,7 +1029,9 @@ def publish_idle(layout, catalog, templates, aboard, mount_sources=None):
                     token in meshes[idx]["rel"].lower() for token in ("_body_", "_cloth_")))),)
             if signature not in rigs:
                 try:
-                    data = _sample(order, attrs, decoded, arms, binds, spine, seated=seated)
+                    data = (_sample_yup(order, attrs, decoded, yup_rig)
+                            if yup_rig is not None
+                            else _sample(order, attrs, decoded, arms, binds, spine, seated=seated))
                 except ValueError:
                     continue
                 if not data:
@@ -665,12 +1051,14 @@ def publish_idle(layout, catalog, templates, aboard, mount_sources=None):
                 name = f"{clip}:{len(rigs)}"
                 palettes[name] = data
                 rigs[signature] = name
-            if role != "idle" and not palettes[rigs[signature]]["body"]:
+            if role != "idle" and not arms_only and not palettes[rigs[signature]]["body"]:
                 continue
             if role == "idle":
                 tpl["idle"] = rigs[signature]
             else:
                 role["palette"] = rigs[signature]
+                if arms_only:
+                    role["target"]["palette"] = rigs[signature]
             for idx, ids in parts.items():
                 meshes[idx]["armGroups"] = ids
     return palettes

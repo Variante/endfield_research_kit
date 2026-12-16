@@ -2753,6 +2753,29 @@
     state.flowModel = flowModel || null;
     state.flowNodes = flowNodes;
 
+    const flowCoveredStoryKeys = new Set();
+    for (const fn of flowNodes) {
+      for (const st of fn.stories || []) {
+        if (st?.key) {
+          flowCoveredStoryKeys.add(st.key);
+          flowCoveredStoryKeys.add(String(st.key).replace(/^misc_/, ""));
+        }
+      }
+      for (const sk of fn.sceneKeys || []) {
+        if (sk) {
+          flowCoveredStoryKeys.add(sk);
+          flowCoveredStoryKeys.add(String(sk).replace(/^misc_/, ""));
+        }
+      }
+    }
+    const visibleMarkerRows = flowNodes.length
+      ? markerRows.filter((row) => {
+        if (row.kind !== "trigger" || row.subKind === "mission_area") return true;
+        const sks = row.sceneKeys || [];
+        return !sks.length || sks.some((k) => !flowCoveredStoryKeys.has(k) && !flowCoveredStoryKeys.has(String(k).replace(/^misc_/, "")));
+      })
+      : markerRows;
+
     const baseNodes = [
       // A map now carries the quests of every mission that plays in the level,
       // and a region surface merges several levels, so both the mission and the
@@ -2765,7 +2788,7 @@
         plot: plot(oriented(row.position, row)),
         px: { x: 0, y: 0 },
       })),
-      ...markerRows.map((row) => ({ ...row, id: `m:${row.levelId}:${row.identity}`, plot: plot(oriented(row.position, row)), px: { x: 0, y: 0 } })),
+      ...visibleMarkerRows.map((row) => ({ ...row, id: `m:${row.levelId}:${row.identity}`, plot: plot(oriented(row.position, row)), px: { x: 0, y: 0 } })),
     ].map((node) => {
       const labelText = nodeDisplayLabel(node);
       return {
@@ -3043,6 +3066,14 @@
     const triggerZoneSvg = baseNodes.map((node) => {
       const shape = node.triggerShape;
       if (!shape || !shape.position) return "";
+      if (flowNodes.length && node.id !== state.selectedId && node.id !== state.previewId) {
+        const span = shape.type === "sphere"
+          ? Number(shape.radius || 0) * 2
+          : shape.type === "box"
+            ? Math.max(Number(shape.size?.x || 0), Number(shape.size?.z || 0))
+            : 0;
+        if (span > 24) return "";
+      }
       const center = finitePosition(shape.position);
       if (!center) return "";
       const projected = (position) => plot(oriented(position, node));
@@ -3052,7 +3083,9 @@
         const c = projected(center);
         const x = projected({ ...center, x: center.x + Number(shape.radius) });
         const z = projected({ ...center, z: center.z + Number(shape.radius) });
-        geometry = `<ellipse class="mr-trigger-zone-shape" cx="${c.x.toFixed(3)}" cy="${c.y.toFixed(3)}" rx="${Math.abs(x.x - c.x).toFixed(3)}" ry="${Math.abs(z.y - c.y).toFixed(3)}"/>`;
+        const rx = Math.hypot(x.x - c.x, x.y - c.y);
+        const ry = Math.hypot(z.x - c.x, z.y - c.y);
+        geometry = `<ellipse class="mr-trigger-zone-shape" cx="${c.x.toFixed(3)}" cy="${c.y.toFixed(3)}" rx="${rx.toFixed(3)}" ry="${ry.toFixed(3)}"/>`;
       } else if (shape.type === "box") {
         const sx = Number(shape.size?.x);
         const sz = Number(shape.size?.z);

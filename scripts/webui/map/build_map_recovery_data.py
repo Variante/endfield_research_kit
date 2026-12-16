@@ -4645,22 +4645,28 @@ def _registry_markers(
     return markers
 
 
+_TP_FOR_LS_ID_RE = re.compile(r"^TpForLs_(?P<script>\d+)_[0-9a-fA-F]+$")
+
+
 def _teleport_markers(level_id: str, entries: list[dict], attachment_index: dict[str, list[dict]], language: str) -> list[dict]:
     markers: list[dict] = []
     for entry in entries:
         position = _finite_position(entry.get("position"))
         if not position:
             continue
+        detail_id = str(entry.get("id") or "")
         parent = str(entry.get("subDataParentId") or "")
-        script_file = _script_file_for_id(parent, level_id)
-        stories = attachment_index.get(f"condition:{parent}", [])
+        tp_match = _TP_FOR_LS_ID_RE.match(detail_id)
+        script_id = tp_match.group("script") if tp_match else parent
+        script_file = _script_file_for_id(script_id, level_id) or _script_file_for_id(parent, level_id)
+        stories = attachment_index.get(f"condition:{script_id}", [])
         markers.append({
             "kind": "spawn",
             "subKind": "teleport_arrival",
             "label": "传送落点",
-            "identity": f"teleport:{entry.get('id')}",
+            "identity": f"teleport:{detail_id}",
             "position": position,
-            "detailId": str(entry.get("id") or ""),
+            "detailId": detail_id,
             "interactionStatus": "teleport_arrival",
             "detailAlias": {"canonical": "teleport_arrival", "zh": "传送落点", "en": "Teleport Arrival"},
             "evidence": "LevelScriptTeleportValidationDataTable exact arrival transform",

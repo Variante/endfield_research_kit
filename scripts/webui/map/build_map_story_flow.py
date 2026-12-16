@@ -55,7 +55,9 @@ from scripts.game_data.codecs.levelscript import (
     top_level_tail as levelscript_top_level_tail,
 )
 from scripts.game_data.codecs.levelscript.framing_common import _u64_offsets
+from scripts.game_data.dialog_tree import DialogTreeError, decode_dialog_tree, dialog_stage
 from scripts.game_data.levelscript_union_tags import contract_native_inputs
+from scripts.game_data.unity_store import UnityObjectStore
 from scripts.repo_paths import REPO_ROOT
 from scripts.webui.data_inspector.contract import json_safe
 from scripts.webui.map.mission_conditions import do_compare_int, eval_condition_node, preview_mission_state
@@ -109,6 +111,7 @@ NARRATIVE_KINDS = frozenset({
 SOURCE_EDGE_KINDS = frozenset({
     "levelscriptChain",
     "levelscriptFileOrder",
+    "levelscriptCrossFileOrder",
     "questSequence",
     "dialogFinish",
     "dialogTree",
@@ -1559,6 +1562,53 @@ def build(
     mission_models: dict[str, dict[str, Any]] = {}
     mission_levels_index: dict[str, list[str]] = {}
     _scene3d_quest_gates_cache: dict[str, set[str]] = {}
+    _unity_store: UnityObjectStore | None = None
+    _dlg_asset_files: dict[str, str] = {}
+    _dlg_stage_cache: dict[str, dict[str, Any] | None] = {}
+    from scripts.common import ExportLayout
+    try:
+        if ExportLayout(export_root).unity_store_path.is_file():
+            _unity_store = UnityObjectStore.for_export(export_root)
+            _by_obj_name: dict[str, list[str]] = defaultdict(list)
+            for _row in _unity_store.rows("TextAsset", "dlg_*"):
+                _by_obj_name[str(_row.object_name)].append(_row.name)
+            _dlg_asset_files = {k: v[0] for k, v in _by_obj_name.items() if len(v) == 1}
+    except (OSError, ValueError):
+        _unity_store = None
+
+    def _get_dialog_stage(asset_name: str) -> dict[str, Any] | None:
+        if asset_name in _dlg_stage_cache:
+            return _dlg_stage_cache[asset_name]
+        if _unity_store is None or asset_name not in _dlg_asset_files:
+            _dlg_stage_cache[asset_name] = None
+            return None
+        try:
+            st = dialog_stage(decode_dialog_tree(_unity_store.read_bytes("TextAsset", _dlg_asset_files[asset_name])))
+        except (DialogTreeError, OSError, ValueError):
+            st = None
+        _dlg_stage_cache[asset_name] = st
+        return st
+
+    def _level_declared_bounds(lvl_id: str) -> tuple[float, float, float, float] | None:
+        mp = map_payloads.get(lvl_id) or {}
+        wb = ((mp.get("minimap") or {}).get("worldBounds")) or ((mp.get("mapConfig") or {}).get("worldBounds"))
+        if not isinstance(wb, dict):
+            return None
+        vals = (wb.get("minX"), wb.get("maxX"), wb.get("minZ"), wb.get("maxZ"))
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
+            return None
+        return (float(vals[0]), float(vals[1]), float(vals[2]), float(vals[3]))
+
+    def _edge_has_non_playback_action(edge_obj: dict[str, Any]) -> bool:
+        for act in edge_obj.get("sourceActions") or ():
+            s_act = str(act or "")
+            if any(tok in s_act for tok in NON_PLAYBACK_WRAPPER_TOKENS):
+                return True
+        for acls in edge_obj.get("sourceActionClasses") or ():
+            s_cls = str(acls or "").lower()
+            if s_cls.startswith(("preload_", "unload_", "stop_", "cancel_", "clear_")):
+                return True
+        return False
 
     def _get_level_quest_gates(lvl_id: str) -> set[str]:
         if lvl_id in _scene3d_quest_gates_cache:
@@ -1613,6 +1663,9 @@ def build(
 
         for conn in flow.get("missionStoryConnections") or []:
             if isinstance(conn, dict) and conn.get("key"):
+                owner_m = str(conn.get("storyOwnerMission") or "").strip()
+                if conn.get("direction") == "context" and owner_m and owner_m not in variant_missions:
+                    continue
                 _add_universe(conn["key"])
         for node in list((flow.get("sceneGraph") or {}).get("nodes") or []) + list(flow.get("nodes") or []):
             if isinstance(node, dict) and node.get("key"):
@@ -1722,44 +1775,127 @@ def build(
             quest_prev_adj[qe["to"]].append(qe["from"])
             quest_next_adj[qe["from"]].append(qe["to"])
 
-        # Compute true topological order over the authored Quest DAG (`prevQuestIds`) using
-        # `(dag_depth, flowIndex, initial_index, qid)` so side-branches (flowIndex=1, e.g. e1m2_q#3
-        # after e1m2_q#2) sit at the exact moment they unlock instead of after the closing quest!
+        # Compute true topological order over the authored Quest DAG (`prevQuestIds`).
+        # Order each mission/variant sub-mission DAG as a contiguous block first so sub-mission
+        # quests (e.g. e5m2d5 in e5m2, c16m1d5 in c16m1) never zipper-interleave by q_depth.
         import heapq as _qheap
         all_qids = list(quest_nodes_by_id.keys())
-        q_in_deg: dict[str, int] = {q: 0 for q in all_qids}
-        q_adj: dict[str, list[str]] = defaultdict(list)
-        for qe in quest_edges:
-            u_q, v_q = qe["from"], qe["to"]
-            if u_q in q_in_deg and v_q in q_in_deg:
-                q_adj[u_q].append(v_q)
-                q_in_deg[v_q] += 1
-        q_depth: dict[str, int] = {q: 0 for q in all_qids}
-        q_ready: list[tuple[tuple[int, int, int, str], str]] = [
-            ((0, *quest_initial_rank.get(q, (9, 9999)), q), q)
-            for q in all_qids
-            if q_in_deg[q] == 0
-        ]
-        _qheap.heapify(q_ready)
-        topo_q_list: list[str] = []
-        seen_topo_q: set[str] = set()
-        while q_ready:
-            _qp, cq = _qheap.heappop(q_ready)
-            if cq in seen_topo_q:
-                continue
-            seen_topo_q.add(cq)
-            topo_q_list.append(cq)
-            for nq in q_adj.get(cq, []):
-                q_depth[nq] = max(q_depth[nq], q_depth[cq] + 1)
-                q_in_deg[nq] -= 1
-                if q_in_deg[nq] == 0:
-                    _qheap.heappush(
-                        q_ready,
-                        ((q_depth[nq], *quest_initial_rank.get(nq, (9, 9999)), nq), nq),
-                    )
-        for rem_q in sorted(all_qids, key=lambda q: (*quest_initial_rank.get(q, (9, 9999)), q)):
-            if rem_q not in seen_topo_q:
-                topo_q_list.append(rem_q)
+
+        def _topo_sort_quest_subset(subset_qids: list[str]) -> list[str]:
+            sub_set = set(subset_qids)
+            q_in_deg: dict[str, int] = {q: 0 for q in subset_qids}
+            q_adj: dict[str, list[str]] = defaultdict(list)
+            for qe in quest_edges:
+                u_q, v_q = qe["from"], qe["to"]
+                if u_q in sub_set and v_q in sub_set:
+                    q_adj[u_q].append(v_q)
+                    q_in_deg[v_q] += 1
+            q_depth: dict[str, int] = {q: 0 for q in subset_qids}
+            q_ready: list[tuple[tuple[int, int, int, str], str]] = [
+                ((0, *quest_initial_rank.get(q, (9, 9999)), q), q)
+                for q in subset_qids
+                if q_in_deg[q] == 0
+            ]
+            _qheap.heapify(q_ready)
+            out_q: list[str] = []
+            seen_q: set[str] = set()
+            while q_ready:
+                _qp, cq = _qheap.heappop(q_ready)
+                if cq in seen_q:
+                    continue
+                seen_q.add(cq)
+                out_q.append(cq)
+                for nq in q_adj.get(cq, []):
+                    q_depth[nq] = max(q_depth[nq], q_depth[cq] + 1)
+                    q_in_deg[nq] -= 1
+                    if q_in_deg[nq] == 0:
+                        _qheap.heappush(
+                            q_ready,
+                            ((q_depth[nq], *quest_initial_rank.get(nq, (9, 9999)), nq), nq),
+                        )
+            for rem_q in sorted(subset_qids, key=lambda q: (*quest_initial_rank.get(q, (9, 9999)), q)):
+                if rem_q not in seen_q:
+                    out_q.append(rem_q)
+            return out_q
+
+        if len(variant_missions) <= 1:
+            topo_q_list = _topo_sort_quest_subset(all_qids)
+        else:
+            q_by_vm: dict[str, list[str]] = defaultdict(list)
+            for q in all_qids:
+                q_pfx = q.split("_", 1)[0] if "_" in q else ""
+                q_by_vm[q_pfx if q_pfx in variant_missions else mid].append(q)
+            topo_q_list = _topo_sort_quest_subset(q_by_vm.get(mid, []))
+            sub_vms = [vm for vm in sorted(variant_missions - {mid}) if q_by_vm.get(vm)]
+            if sub_vms:
+                # Reverse quest -> bound story sequence lookup for fallback splicing
+                stories_by_q: dict[str, list[str]] = defaultdict(list)
+                for sk_b, qlist_b in quest_story_bindings.items():
+                    for qb in qlist_b:
+                        stories_by_q[qb].append(sk_b)
+
+                def _quest_seq_samples(qids_sample: list[str], fam_target: str) -> list[float]:
+                    vals: list[float] = []
+                    for qs in qids_sample:
+                        for sk_s in stories_by_q.get(qs, ()):
+                            m_sq = _STORY_SEQ_RE.match(sk_s)
+                            if m_sq and m_sq.group("fam").lower() == fam_target:
+                                whole = float(int(m_sq.group("num")))
+                                dec_s = m_sq.group("dec")
+                                vals.append(whole + (float(f"0.{dec_s}") if dec_s else 0.0))
+                    return sorted(vals)
+
+                raw_mruntime = _read_json(export_root / f"game/Json/MissionRuntimeAsset/{mid}.json", {})
+                raw_qdic = (raw_mruntime.get("questDic") or {}) if isinstance(raw_mruntime, dict) else {}
+
+                for vm in sub_vms:
+                    vm_topo = _topo_sort_quest_subset(q_by_vm[vm])
+                    if not topo_q_list:
+                        topo_q_list.extend(vm_topo)
+                        continue
+                    # 1. Exact MissionRuntimeAsset parent quest reference to sub-mission `vm`
+                    host_qids = [
+                        pq for pq in topo_q_list
+                        if pq in raw_qdic and vm in json.dumps(raw_qdic[pq], ensure_ascii=False)
+                    ]
+                    if host_qids:
+                        ins_idx = topo_q_list.index(host_qids[-1]) + 1
+                        topo_q_list[ins_idx:ins_idx] = vm_topo
+                        continue
+                    # 2. Fallback: cross-quest edges between `mid` and `vm`
+                    parent_preds = [
+                        qe["from"] for qe in quest_edges
+                        if qe["to"] in set(vm_topo) and qe["from"] in set(topo_q_list)
+                    ]
+                    if parent_preds:
+                        last_pred = max(parent_preds, key=lambda pq: topo_q_list.index(pq))
+                        ins_idx = topo_q_list.index(last_pred) + 1
+                        topo_q_list[ins_idx:ins_idx] = vm_topo
+                        continue
+                    # 3. Fallback: compare bound story sequence numbers (`dlg`, then `radio`)
+                    spliced = False
+                    for fam_chk in ("dlg", "radio"):
+                        vm_seqs = _quest_seq_samples(vm_topo, fam_chk)
+                        if not vm_seqs:
+                            continue
+                        vm_med = vm_seqs[len(vm_seqs) // 2]
+                        parent_q_seqs = [
+                            (pq, pseqs[len(pseqs) // 2])
+                            for pq in topo_q_list
+                            if (pseqs := _quest_seq_samples([pq], fam_chk))
+                        ]
+                        if parent_q_seqs:
+                            earlier = [pq for pq, pmed in parent_q_seqs if pmed <= vm_med]
+                            if not earlier:
+                                ins_idx = topo_q_list.index(parent_q_seqs[0][0])
+                            else:
+                                ins_idx = topo_q_list.index(earlier[-1]) + 1
+                            topo_q_list[ins_idx:ins_idx] = vm_topo
+                            spliced = True
+                            break
+                    if not spliced:
+                        topo_q_list.extend(vm_topo)
+
         for idx_tq, tq in enumerate(topo_q_list):
             quest_order_by_id[tq] = idx_tq
             if tq in quest_nodes_by_id:
@@ -1922,7 +2058,7 @@ def build(
 
         raw_scene_adj: dict[str, list[tuple[str, str]]] = defaultdict(list)
         for edge in tr.get("sourceBackedSceneEdges") or []:
-            if not isinstance(edge, dict):
+            if not isinstance(edge, dict) or _edge_has_non_playback_action(edge):
                 continue
             raw_u = str(edge.get("from") or "").strip()
             raw_v = str(edge.get("to") or "").strip()
@@ -1950,7 +2086,7 @@ def build(
                             })
 
         for edge in list((flow.get("sceneGraph") or {}).get("edges") or []) + list(flow.get("edges") or []):
-            if not isinstance(edge, dict):
+            if not isinstance(edge, dict) or _edge_has_non_playback_action(edge):
                 continue
             raw_u = str(edge.get("from") or "").strip()
             raw_v = str(edge.get("to") or "").strip()
@@ -2043,11 +2179,12 @@ def build(
             candidates: list[dict[str, Any]] = []
             seen_ls: set[tuple[str, str]] = set()
             for r_env in radio_placements_by_key.get(sk, []):
-                if r_env.get("placementTier") == "script_envelope" and r_env.get("levelId") and r_env.get("position"):
+                r_pos = _finite_position(r_env.get("position"))
+                if r_env.get("placementTier") == "script_envelope" and r_env.get("levelId") and r_pos is not None:
                     r_pair = (str(r_env["levelId"]), str(r_env.get("scriptId") or r_env.get("envelopeKind") or ""))
                     if r_pair not in seen_ls:
                         seen_ls.add(r_pair)
-                        candidates.append(r_env)
+                        candidates.append({**r_env, "position": r_pos})
             for f_obs in frontier_by_story.get(sk, []):
                 pair = (f_obs["levelId"], f_obs["scriptId"])
                 if pair in seen_ls:
@@ -2060,14 +2197,15 @@ def build(
                     envelopes,
                     map_entities_by_level,
                 )
-                if resolved:
+                f_pos = _finite_position(resolved.get("position")) if resolved else None
+                if resolved and f_pos is not None:
                     candidates.append({
                         "placementTier": "script_envelope",
                         "evidenceGrade": "conditional",
                         "levelId": f_obs["levelId"],
                         "scriptId": f_obs["scriptId"],
                         "eventNames": [f_obs["eventName"]] if f_obs.get("eventName") else [],
-                        "position": resolved["position"],
+                        "position": f_pos,
                         "shape": resolved["shape"],
                         "envelopeKind": resolved["envelopeKind"],
                         "envelopeRadius": resolved.get("envelopeRadius"),
@@ -2086,14 +2224,15 @@ def build(
                     resolved = _resolve_script_anchor(
                         level_id, script_id, None, envelopes, map_entities_by_level
                     )
-                    if resolved:
+                    w_pos = _finite_position(resolved.get("position")) if resolved else None
+                    if resolved and w_pos is not None:
                         candidates.append({
                             "placementTier": "script_envelope",
                             "evidenceGrade": "conditional",
                             "levelId": level_id,
                             "scriptId": script_id,
                             "eventNames": [wrapper_name],
-                            "position": resolved["position"],
+                            "position": w_pos,
                             "shape": resolved["shape"],
                             "envelopeKind": resolved["envelopeKind"],
                             "envelopeRadius": resolved.get("envelopeRadius"),
@@ -2218,6 +2357,110 @@ def build(
                 "speakerPreview": {"proxyId": actor["npcProxyId"], "position": actor["position"]},
                 "evidence": f"Reviewed room preview via {qid} and {actor['npcProxyId']} (conditional, trigger and actor activation unresolved)",
             }]
+
+        # Refine trigger-volume / script-envelope / quest-anchor dialogue placements with
+        # authored on-level DialogTree stage actor coordinates (`dialogType == 2`) when present.
+        if _unity_store is not None:
+            for sk in universe_keys:
+                pls_dt = story_placements.get(sk) or []
+                if not pls_dt:
+                    continue
+                asset_name = sk.removeprefix("misc_") if sk.startswith("misc_dlg_") else sk
+                if not asset_name.startswith("dlg_"):
+                    continue
+                stage = _get_dialog_stage(asset_name)
+                if not stage or stage.get("dialogType") != 2 or not stage.get("actors"):
+                    continue
+                actors_w = [a["world"] for a in stage["actors"] if isinstance(a.get("world"), list) and len(a["world"]) >= 3]
+                if not actors_w:
+                    continue
+                stage_pos = _finite_position([
+                    sum(w[0] for w in actors_w) / len(actors_w),
+                    sum(w[1] for w in actors_w) / len(actors_w),
+                    sum(w[2] for w in actors_w) / len(actors_w),
+                ])
+                if stage_pos is None:
+                    continue
+                for pl in pls_dt:
+                    ptier = pl.get("placementTier")
+                    p_pos = pl.get("position")
+                    p_lvl = str(pl.get("levelId") or "")
+                    if ptier not in {"exact", "script_envelope", "quest_anchor"} or not isinstance(p_pos, dict) or not p_lvl:
+                        continue
+                    if ptier == "exact":
+                        is_trigger_marker = (
+                            pl.get("markerKind") == "trigger"
+                            or str(pl.get("markerSubKind") or "") in {"story_trigger", "exact_story_trigger_volume", "mission_area"}
+                            or p_pos.get("y") in (None, 0.0)
+                        )
+                        if not is_trigger_marker:
+                            continue
+                    lvl_wb = _level_declared_bounds(p_lvl)
+                    if lvl_wb is not None:
+                        if not (lvl_wb[0] - 5.0 <= float(stage_pos["x"]) <= lvl_wb[1] + 5.0 and lvl_wb[2] - 5.0 <= float(stage_pos["z"]) <= lvl_wb[3] + 5.0):
+                            continue
+                    sh = pl.get("shape") if isinstance(pl.get("shape"), dict) else None
+                    trig_rad = float(pl.get("envelopeRadius") or 0.0)
+                    oversized_shape = False
+                    if sh:
+                        if sh.get("type") == "sphere" and isinstance(sh.get("radius"), (int, float)):
+                            r_sh = float(sh["radius"])
+                            trig_rad = max(trig_rad, r_sh)
+                            oversized_shape = r_sh >= 10.0
+                        elif sh.get("type") == "box" and isinstance(sh.get("size"), dict):
+                            bx_w = float((sh["size"].get("x") or 0.0))
+                            bz_w = float((sh["size"].get("z") or 0.0))
+                            trig_rad = max(trig_rad, 0.5 * math.hypot(bx_w, bz_w))
+                            oversized_shape = max(bx_w, bz_w) >= 12.0
+                    d_xz = math.hypot(float(stage_pos["x"]) - float(p_pos["x"]), float(stage_pos["z"]) - float(p_pos["z"]))
+                    if d_xz > max(25.0, trig_rad + 12.0):
+                        continue
+                    pl["triggerPosition"] = p_pos
+                    pl["position"] = dict(stage_pos)
+                    pl["dialogStage"] = {"asset": asset_name, "actorCount": len(actors_w)}
+                    pl["evidence"] = f"{pl.get('evidence') or 'Story placement'}; refined to DialogTree stage ({asset_name})"
+                    if oversized_shape or ptier == "script_envelope":
+                        pl["shape"] = None
+
+            # Align multi-volume / broad same-script cutscenes directly chained (`levelscriptChain`)
+            # to an on-stage dialogue in the exact same LevelScript (e.g. cutscene_e1m10_2 in 9800020005).
+            for sk in universe_keys:
+                pls_cs = story_placements.get(sk) or []
+                if len(pls_cs) != 1:
+                    continue
+                pl0 = pls_cs[0]
+                if pl0.get("placementTier") != "script_envelope" or pl0.get("dialogStage"):
+                    continue
+                if pl0.get("envelopeKind") not in {"triggerVolumeGroup", "activeShape", "startShape"}:
+                    continue
+                lvl_cs = str(pl0.get("levelId") or "")
+                sid_cs = str(pl0.get("scriptId") or "")
+                if not lvl_cs or not sid_cs:
+                    continue
+                chain_nbs = [
+                    nb for nb, ek in [*chain_in.get(sk, []), *chain_out.get(sk, [])]
+                    if ek == "levelscriptChain"
+                ]
+                for nb in chain_nbs:
+                    nb_pls = story_placements.get(nb) or []
+                    nb_match = next(
+                        (
+                            np for np in nb_pls
+                            if np.get("levelId") == lvl_cs
+                            and np.get("dialogStage")
+                            and (
+                                str(np.get("scriptId") or "") == sid_cs
+                                or any(sr.get("levelId") == lvl_cs and str(sr.get("scriptId") or "") == sid_cs for sr in script_refs_by_story.get(nb, []))
+                            )
+                        ),
+                        None,
+                    )
+                    if nb_match is not None:
+                        pl0["triggerPosition"] = pl0["position"]
+                        pl0["position"] = dict(nb_match["position"])
+                        pl0["shape"] = None
+                        pl0["evidence"] = f"{pl0.get('evidence') or 'Script envelope'}; aligned to same-script chain stage ({nb})"
+                        break
 
         # Tier 4a: Chained continuations & attachedTo propagation (multi-hop BFS across source edges)
         universe_set = set(universe_keys)
@@ -2430,7 +2673,7 @@ def build(
             tier0 = pl0.get("placementTier")
             env_k0 = pl0.get("envelopeKind")
             chain_k0 = pl0.get("chainKind")
-            if chain_k0 in ("speakerNpc", "reviewedQuest"):
+            if chain_k0 == "speakerNpc":
                 continue
             if tier0 == "script_envelope" and env_k0 in {"activeShape", "triggerVolumeGroup"}:
                 env_rad = pl0.get("envelopeRadius")
@@ -2461,6 +2704,17 @@ def build(
                         t_proj = max(0.0, min(1.0, ((sx - ax) * vx + (sz - az) * vz) / seg_len_sq))
                         px, pz = ax + t_proj * vx, az + t_proj * vz
                     dist = math.hypot(sx - px, sz - pz)
+                    # Prevent an outgoing chord from a stationary multi-quest room cluster (e.g. q#1 == q#2 == q#4)
+                    # from undercutting the room vertex distance by a few centimeters for markers inside that room.
+                    if (
+                        seg_len_sq > 6.25
+                        and idx_t > 0
+                        and t_proj < 0.45
+                        and math.hypot(track[idx_t - 1][1] - ax, track[idx_t - 1][2] - az) <= 2.5
+                    ):
+                        d_room_vtx = math.hypot(sx - ax, sz - az)
+                        if d_room_vtx <= 12.0:
+                            dist = max(dist, d_room_vtx)
                     proj_q = qa + t_proj * (qb - qa)
                     if dist <= 55.0:
                         seg_hits.append((dist, proj_q))
@@ -2493,14 +2747,25 @@ def build(
             near_hits = [h for h in seg_hits if h[0] <= min_d + 18.0]
             fam_s, seq_s = story_fam_seq.get(sk, ("other", None))
             d_knots = direct_knots_by_fam.get(fam_s) or []
-            if len(near_hits) > 1 and seq_s is not None and d_knots:
-                lo_bound = max((kp for ks, kp in d_knots if ks <= seq_s), default=-1e9)
-                hi_bound = min((kp for ks, kp in d_knots if ks >= seq_s), default=1e9)
-                in_bounds = [h for h in near_hits if lo_bound - 0.5 <= h[1] <= hi_bound + 0.5]
-                chosen_hit = min(in_bounds, key=lambda h: (h[0], h[1])) if in_bounds else min(near_hits, key=lambda h: h[0])
+            chosen_hit: tuple[float, float] | None = None
+            if seq_s is not None and d_knots:
+                lo_bound = max((kp for ks, kp in d_knots if ks < seq_s), default=-1e9)
+                eq_bound = max((kp for ks, kp in d_knots if ks == seq_s), default=-1e9)
+                hi_bound = min((kp for ks, kp in d_knots if ks > seq_s), default=1e9)
+                eff_lo = max(lo_bound, eq_bound)
+                in_bounds = [h for h in near_hits if eff_lo - 0.05 <= h[1] <= hi_bound + 0.05]
+                if in_bounds:
+                    chosen_hit = min(in_bounds, key=lambda h: (round(h[0], 1), h[1]))
+                else:
+                    cand_hit = min(near_hits, key=lambda h: (round(h[0], 1), h[1]))
+                    # Only accept an out-of-band spatial hit if it does not cross a direct quest knot
+                    # from another map visit (e.g. returning to a hub map at mission epilogue).
+                    if eff_lo - 0.5 <= cand_hit[1] <= hi_bound + 0.5:
+                        chosen_hit = cand_hit
             else:
                 chosen_hit = min(near_hits, key=lambda h: (round(h[0], 1), h[1]))
-            spatial_prog[sk] = chosen_hit[1]
+            if chosen_hit is not None:
+                spatial_prog[sk] = chosen_hit[1]
 
         # Step B2: Sub-level quest-completion stage bounds (e.g. indie_dg004 gated on e0m0_q#13 == 3)
         sublevel_completed_quests: dict[str, set[str]] = {}
@@ -2586,10 +2851,10 @@ def build(
                         slope = 0.15 if len(mono_chains) > 1 else max(0.25, max_q_ord / max(fam_items[-1][0], 1.0))
                     if seq_v <= active_chain[0][0]:
                         s0, p0 = active_chain[0]
-                        if s0 > 1.0 and p0 > 0.0 and len(mono_chains) == 1:
-                            computed_prog[sk] = max(0.0, p0 * ((seq_v - 0.8) / max(s0 - 0.8, 0.2)))
+                        if s0 > 1.0 and p0 > 0.05 and len(mono_chains) == 1:
+                            computed_prog[sk] = max(-0.98, p0 * ((seq_v - 0.8) / max(s0 - 0.8, 0.2)))
                         else:
-                            computed_prog[sk] = max(0.0, p0 - (s0 - seq_v) * min(slope, 0.2))
+                            computed_prog[sk] = max(-0.98, p0 - (s0 - seq_v) * min(slope, 0.2))
                     elif seq_v >= active_chain[-1][0]:
                         sn, pn = active_chain[-1]
                         computed_prog[sk] = pn + (seq_v - sn) * slope
@@ -2606,8 +2871,9 @@ def build(
                 n_fam = len(fam_items)
                 for idx_f, (seq_v, sk) in enumerate(fam_items):
                     if n_fam == 1:
-                        # Single opening cutscene/blackscreen with seq 1 starts near 0; otherwise mid-mission
-                        computed_prog[sk] = 0.05 if seq_v <= 1.0 and fam in {"cutscene", "black", "dlg"} else max_q_ord * 0.5
+                        # Single opening cutscene/blackscreen with seq 1 starts at mission prologue; otherwise mid-mission
+                        min_existing = min(computed_prog.values(), default=0.05)
+                        computed_prog[sk] = min(0.05, min_existing - 0.02) if seq_v <= 1.0 and fam in {"cutscene", "black", "dlg"} else max_q_ord * 0.5
                     else:
                         computed_prog[sk] = (idx_f / (n_fam - 1)) * max_q_ord
 
@@ -2723,6 +2989,17 @@ def build(
                 strong_dag_edges.add((u, v))
             dag_out[u].append(v)
             in_deg[v] += 1
+
+        # Propagate upper progress bounds backwards across strong causal DAG edges so an opening chain
+        # root (e.g. cutscene_e0m2_1 -> ... -> dlg_e0m2_1) is never delayed past an unrelated later scene.
+        for _ in range(8):
+            changed_ub = False
+            for u_s, v_s in strong_dag_edges:
+                if u_s in computed_prog and v_s in computed_prog and computed_prog[u_s] > computed_prog[v_s] - 0.002:
+                    computed_prog[u_s] = computed_prog[v_s] - 0.002
+                    changed_ub = True
+            if not changed_ub:
+                break
 
         import heapq
         ready_heap: list[tuple[tuple[float, int, float, int, str], str]] = [

@@ -199,8 +199,8 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
         after=("story", "data_inspector", "assets", "characters"),
         reads=of(("table", "json-data")),
         # Height grids feed the elevation underlay; Texture2D the minimap
-        # chunks; Mesh the unplaced-model links.
-        optional=of(("terrain-height",), convert_types=("Texture2D", "Mesh")),
+        # chunks; Mesh the unplaced-model links; TextAsset the DialogTree stages.
+        optional=of(("terrain-height",), json_types=("TextAsset",), convert_types=("Texture2D", "Mesh")),
     ))
     # Streams InitChunkData from the installed game and joins the exported
     # StreamingAssets asset map and Mesh; its scene list is map_recovery's
@@ -254,6 +254,7 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
         after=("map_recovery", "characters", "data_inspector"),
         reads=of(("streaming", "extend-data", "table", "json-data"), ("Material", *CARRIERS),
                  ("Texture2D", "Mesh", "Animator", "AnimationClip")),
+        optional=of(json_types=("TextAsset",)),
     ))
 
     # ---- Story media --------------------------------------------------------

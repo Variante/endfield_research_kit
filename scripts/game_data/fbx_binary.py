@@ -635,6 +635,8 @@ def deform_obj_with_skin_clusters(
     verts: list[tuple[float, float, float]] = []
     vn_line_idxs: list[int] = []
     norms: list[tuple[float, float, float]] = []
+    tan_line_idxs: list[int] = []
+    tans: list[tuple[float, float, float, str]] = []
     vn_to_v: dict[int, int] = {}
     for li, line in enumerate(lines):
         if line.startswith("v "):
@@ -647,6 +649,11 @@ def deform_obj_with_skin_clusters(
             if len(parts) >= 4:
                 vn_line_idxs.append(li)
                 norms.append((float(parts[1]), float(parts[2]), float(parts[3])))
+        elif line.startswith("#@tangent "):
+            parts = line.split()
+            if len(parts) >= 5:
+                tan_line_idxs.append(li)
+                tans.append((float(parts[1]), float(parts[2]), float(parts[3]), parts[4]))
         elif line.startswith("f "):
             for tok in line.split()[1:]:
                 segs = tok.split("/")
@@ -712,6 +719,19 @@ def deform_obj_with_skin_clusters(
             if ln > 1e-8:
                 rx /= ln; ry /= ln; rz /= ln
                 lines[li] = f"vn {rx:.5f} {ry:.5f} {rz:.5f}"
+
+    if len(tans) == n_verts:
+        for vi, li in enumerate(tan_line_idxs):
+            if w_sum[vi] > 1e-6:
+                tx, ty, tz, tw_s = tans[vi]
+                r = acc_m[vi]
+                rx = tx * r[0] + ty * r[1] + tz * r[2]
+                ry = tx * r[4] + ty * r[5] + tz * r[6]
+                rz = tx * r[8] + ty * r[9] + tz * r[10]
+                ln = math.sqrt(rx * rx + ry * ry + rz * rz)
+                if ln > 1e-8:
+                    rx /= ln; ry /= ln; rz /= ln
+                    lines[li] = f"#@tangent {rx:.6f} {ry:.6f} {rz:.6f} {tw_s}"
 
     dst_p.parent.mkdir(parents=True, exist_ok=True)
     dst_p.write_text("\n".join(lines) + "\n", encoding="utf-8")

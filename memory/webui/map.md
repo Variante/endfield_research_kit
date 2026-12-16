@@ -306,7 +306,18 @@ merged. Registry previews address exact world/NPC keys or script ID + slot.
   every mission Story file gets one tier — `exact`, `script_envelope`,
   `quest_anchor`/`chained_anchor`, `cross_level`, `non_spatial`. Step order is
   a topological sort over game-data edges plus source order; manual
-  `story_order.json` order and `possiblyUnused` are ignored. Edges keep
+  `story_order.json` order and `possiblyUnused` are ignored, non-playback
+  wrapper edges (`Preload*`, `Unload*`, `Stop*`, `Cancel*`, `Clear*`) and
+  cross-mission `direction == "context"` shell rows are excluded, and variant
+  sub-mission Quest DAGs (`<id>d<N>`) are ordered as contiguous blocks spliced
+  at their parent quest host rather than interleaved by DAG depth. `TpForLs_<scriptId>_<uid>`
+  teleport arrivals resolve condition bindings against `<scriptId>` rather than
+  `subDataParentId`. Trigger, envelope and quest-anchor dialogue placements with
+  an on-level `DialogTree` (`dialogType == 2`) refine their display pin to the
+  authored stage actor centroid (preserving `triggerPosition` and `conditional`
+  display-order boundaries). In 3D on non-terrain levels, `sampleGroundY`
+  samples local floor-slab tops (never exterior chunk minimum Y) and indoor ship
+  step framing clamps camera distance/height inside room bounds. Edges keep
   `source`, `cross_level_bridge` and `presentation_order` distinct. Scene
   timelines, decor and `LoadLevelSequence` pre/post states are `conditional`
   static evaluation of `MapConfig.sceneStateConditions` and LevelScript
@@ -342,6 +353,30 @@ merged. Registry previews address exact world/NPC keys or script ID + slot.
   for the current step and suppressing overlapping models are preview rules,
   with runtime activation unresolved. Meshes use template joins and
   `conditional` stem-matched LOD meshes, with a pawn when no mesh is exported.
+  A proxy's registry `segmentIdGlobal` is also its owning LevelScript key.
+  Mission sub LevelData (`<level>_lv_data_sub_(mission_)?<mission>.json`)
+  lists those keys, so `subDataMissions` joins placements with no extension
+  row to the mission view, for example Perlica and Xaihi in `e1m10`. The
+  dictionary child codec is unproved; the key is an exact u64 match inside
+  the same level's file. Level defaults also live in mission sub data, so
+  this neither hides nor adds free-roam placements. Free roam keeps a
+  mission-tagged proxy only when an extension row gives it a dialogue with
+  no mission, such as Akuiduo's `dlg_db01m1_2` default chat.
+  Story triggers in a proxy's own LevelScript give `scriptScenes`. A step
+  preview prefers that placement, so `e1m10` shows Perlica's bridge
+  placement for `dlg_e1m10_6`/`_7`. Her first placement is the start of
+  patrol 20003 in the same sub data; its yaw faces the first leg toward the
+  bridge. The viewer draws the start pose, not the walk.
+  Dialogue placement is in the DialogTree, not the proxy: rotate each
+  `privateActors` local transform by `derivedData.rootRot` and add `rootPos`,
+  admitting only on-level dialogue keys (markers, proxies, same-level
+  `story_flow` steps within `worldBounds`) and preserving reviewed
+  `speakerPreview` camera overrides.
+  Perlica's `dlg_e1m10_4` actor lands exactly on proxy `e1m10002` and her
+  `dlg_e1m10_5` actor on the last point of patrol 20003. Per-line
+  `montageDesc` tags name the dialogue pose. Their tag IDs differ from the
+  MontageNew records, so resolve each `(template, tag)` loop clip by name
+  inside the character's own folder (or `virtual/` subfolder) as `conditional`.
   On Dijiang, join each complete atmospheric key through
   `AtmosphericNpcActiveSwitcherDataTable` and check its normal group against
   `AtmosphericNpcSwitcherDataTable`. Never merge these groups by distance.
@@ -412,11 +447,36 @@ merged. Registry previews address exact world/NPC keys or script ID + slot.
   per-LOD bindings before drawing. Entry and exit events, finger contact,
   gaze and face deformation remain unresolved.
   The Dijiang template pass uses the matching AvatarMesh slots and
-  PrefabInfo material codes before falling back to stem candidates.
+  PrefabInfo material codes before falling back to stem candidates; duplicate
+  `Material` object names across bundles disambiguate by matching their
+  resolved base-texture stem against the material stem.
   CharacterNPR cloth and hair use the Lab recovered packed channels
   (metal, specular mask, shadow mask, smoothness) and split hair normals
-  (RG diffuse, BA specular). Skin the OBJ tangent with the vertex and keep
-  the exported handedness. The regular cloth ramp uses GGX distribution
+  (RG diffuse, BA specular). Skin the OBJ tangent with the vertex (including
+  when baking Y-up `posed/` OBJs from FBX clusters) and keep the exported
+  handedness. Sort character draws by blend class and `m_CustomRenderQueue`
+  (`2000` skin/face -> `2015` brow/iris -> `2450` cutout cloth/hair -> `2985`
+  `*_hairt_*` child hair -> `3000` transparent cloth). Brow and iris draws
+  with `_PreZStencilRefOption & 16` set stencil bit `16`; `_DRAW_UNDER_BROW`
+  opaque hair tests `NOTEQUAL 16` and its `*_hairt_*` child pass tests
+  `EQUAL 16` with `ZTest Less` and `_HairBrowMask` alpha gating so eyebrows
+  and eyes remain visible under feathered bangs without forehead holes.
+  Enabled `_MATCAP_ON` iris materials apply centered refraction parallax and
+  spherical `_MatcapTex` reflections. Read `_Cull` before legacy `_CullMode`
+  and preserve authored `_Cull` on actor hair; restrict front-face-culled
+  `CharacterOutline` (`ZTest Less`) to closed single-sided (`_Cull == 2`,
+  non-child, `CharacterOutline` not disabled) actor/major-NPC surfaces so
+  double-sided (`_Cull == 0`) open jackets and linings never draw back-face
+  outline blotches. Keep `_ALPHABLEND_ON` materials with `_SurfaceType == 1` or
+  `_DstBlend >= 5` in `alphaBlend` even when `_ALPHATEST_ON` supplies a low-alpha
+  depth-write discard threshold (sheer aprons, veils, and gradient stockings).
+  Exclude `_hs_` head-shadow proxy meshes from actor draws,
+  and evaluate non-advanced `_SILK_STOCKINGS` view-angle sheer edge tint and
+  tangent-anisotropic specular lobes on clothed legs. For Y-up actor FBX rigs,
+  evaluate `IK_Hand` wrist rotations, all 30 finger joints, outboard akimbo
+  elbow poles, and up to 52 weighted sleeve, collar, cuff, elbow-corrective,
+  twist, and coat/hair ACL helper tracks per template so off-shoulder jackets
+  and folded sleeves deform without tearing. The regular cloth ramp uses GGX distribution
   and nonmetal roughness. Hair with a split normal and no stroke offset uses
   two strand lobes and alpha-weighted tints. Use linear ramp samples.
   The scene light drives the face SDF in the sampled Dijiang gameplay mode.
