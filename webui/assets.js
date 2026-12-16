@@ -140,7 +140,7 @@
       modelRecoveryGap: "已导出 {exported}/{expected} 个源网格实例。部分引用的网格数据尚未找到。",
       modelEmission: "显示发光",
       modelGameShading: "游戏着色",
-      modelGameShadingHelp: "按材质的渐变贴图 (_DiffRampMap) 和遮罩/MRO 贴图近似游戏的角色 NPR 与场景 HGRP 着色；材质按名称关联，是候选绑定，不是零售版渲染。关闭则使用通用预览光照。",
+      modelGameShadingHelp: "使用按名称关联的候选材质近似角色概览或场景着色。WebGL2 可使用面部阴影、发丝和服装高光贴图。关闭则使用通用预览光照。",
       modelEmissionHelp: "开启材质发光；强光可能遮住表面细节。关闭可查看原有贴图和形状。",
       previewBackgroundCustom: "\u81ea\u5b9a\u4e49\u80cc\u666f\u8272",
       previewBackgroundPreset: "\u80cc\u666f\u8272 {color}",
@@ -369,7 +369,7 @@
       modelRecoveryGap: "{exported}/{expected} source mesh instances exported. Some referenced mesh data has not been located.",
       modelEmission: "Show emission",
       modelGameShading: "Game shading",
-      modelGameShadingHelp: "Approximate the game's character NPR and scenery HGRP shading from each material's ramp (_DiffRampMap) and mask/MRO maps. Materials are name-linked candidates and this is not the retail renderer; turn it off for the generic preview lighting.",
+      modelGameShadingHelp: "Approximate character Overview and scenery lighting using name-linked material candidates. WebGL2 uses available face shadows, hair and cloth highlights. Turn off for generic preview lighting.",
       modelEmissionHelp: "Enable material emission. Bright glow can obscure surface details; turn it off to inspect the base texture and shape.",
       previewBackgroundCustom: "Custom background color",
       previewBackgroundPreset: "Background {color}",
@@ -567,6 +567,7 @@
   };
 
   const VIEWER_DEFAULTS = { rotationX: 0.35, rotationY: -2.4, zoom: 1, panX: 0, panY: 0 };
+  const CHARACTER_DEFAULTS = { ...VIEWER_DEFAULTS, rotationX: 0, rotationY: 0 };
   const ASSET_STATE = {
     activeView: "story",
     uiLocale: "zh",
@@ -3467,9 +3468,14 @@
     renderModelStatGrid(stats);
   }
 
-  function showViewerModel(model) {
-    // Keep the current view across assets and variants; double-click resets it.
-    ASSET_STATE.viewer.model = model;
+  function showViewerModel(model, rel = "") {
+    const viewer = ASSET_STATE.viewer;
+    // Open character turntables facing the viewer. Keep manual camera changes
+    // across assets and variants until the user resets the view.
+    viewer.defaults = /(?:^|\/)chr_\d+_.+_(?:ui|post)model(?:_p[\da-f]{16})?\.fbx$/i.test(rel)
+      ? CHARACTER_DEFAULTS : VIEWER_DEFAULTS;
+    if (!viewer.cameraMoved) Object.assign(viewer, viewer.defaults);
+    viewer.model = model;
     renderModelObjectToggles(model);
     queueModelRender();
   }
@@ -3729,7 +3735,7 @@
           renderModelStats(activeVariant, { model: fbx.model, summary: fbx.summary });
           modelWrap.hidden = false;
           note.textContent = assetUiText("previewingModel", { name: activeVariant.name });
-          showViewerModel(fbx.model);
+          showViewerModel(fbx.model, activeVariant.rel);
           return;
         }
       }
@@ -3823,6 +3829,7 @@
       if (!viewer.dragging || !viewer.model) return;
       const dx = ev.clientX - viewer.lastX;
       const dy = ev.clientY - viewer.lastY;
+      if (dx || dy) viewer.cameraMoved = true;
       viewer.lastX = ev.clientX;
       viewer.lastY = ev.clientY;
       if (viewer.dragMode === "pan") {
@@ -3847,13 +3854,15 @@
 
     canvas.addEventListener("dblclick", () => {
       if (!viewer.model) return;
-      Object.assign(camera, VIEWER_DEFAULTS);
+      viewer.cameraMoved = false;
+      Object.assign(camera, viewer.defaults || VIEWER_DEFAULTS);
       redraw();
     });
 
     canvas.addEventListener("wheel", (ev) => {
       if (!viewer.model) return;
       ev.preventDefault();
+      viewer.cameraMoved = true;
       camera.zoom = clamp(camera.zoom * Math.exp(-ev.deltaY * 0.0015), 0.2, 12);
       redraw();
     }, { passive: false });
@@ -4183,6 +4192,10 @@
     in vec3 aTangent;
     uniform mat4 uModelView;
     uniform mat4 uProjection;
+    uniform vec4 uOutline; // width, depth offset, brightness, saturation
+    uniform sampler2D uOutlineMask;
+    uniform bool uUseOutlineMask;
+    uniform vec2 uViewport;
     out vec3 vNormal;
     out vec3 vObjNormal;
     out vec3 vTangent;
@@ -4198,6 +4211,21 @@
       vView = viewPos.xyz;
       vUv = aUv;
       gl_Position = uProjection * viewPos;
+      if (uOutline.x > 0.0) {
+        // CharacterOutline shell using the posed FBX normal in place of
+        // the game's additional smoothed outline-normal stream.
+        vec2 mask = uUseOutlineMask ? textureLod(uOutlineMask, aUv, 0.0).rg : vec2(1.0);
+        vec2 projected = vec2(uProjection[0].x, uProjection[1].y) * vNormal.xy;
+        vec2 dir = projected / max(length(projected), 1e-6);
+        float halfFov = atan(1.0 / uProjection[1].y);
+        float fade = clamp(gl_Position.w * halfFov * 4.5836625, 0.0, 1.0);
+        vec2 offset = dir * (0.39269909 / halfFov) * uOutline.x * fade * 0.005 * uViewport.y / uViewport;
+        vec2 minimum = min(1.5707964 / halfFov, max(gl_Position.w, 0.0)) / uViewport;
+        gl_Position.xy += sign(offset) * max(abs(offset), minimum) * mask.r;
+        viewPos.z -= 0.1 * uOutline.y * mask.g;
+        vec4 shifted = uProjection * viewPos;
+        gl_Position.z = gl_Position.w * shifted.z / max(abs(shifted.w), 1e-6);
+      }
     }
   `;
 
@@ -4243,6 +4271,192 @@
         radiance = uEmission * glow.r + uEmissionGBA * glow.gba;
       }
       return radiance * mix(albedo, vec3(1.0), uEmissiveCfg.z);
+    }
+  `;
+
+  // CharacterNPR treats ramp RGB as UNORM data. In particular a dark,
+  // nearly grey texel must not become a saturated hue by division by its
+  // own luminance. Restore the *surface's* luminance after chroma weighting.
+  const MODEL_RAMP_TINT = `
+    vec3 rampTint(vec3 surface, vec3 ramp) {
+      float chroma = max(max(ramp.r, ramp.g), ramp.b) - min(min(ramp.r, ramp.g), ramp.b);
+      vec3 tinted = surface * mix(vec3(1.0), ramp, chroma);
+      return tinted * clamp(luma(surface) / max(luma(tinted), 0.001), 0.0, 1.5);
+    }
+  `;
+
+  // Static, unoccluded preview of the Lab's CharacterNPR forward programs.
+  // Use the orbit basis for the actor axes. There is no live head transform,
+  // shadow atlas, character light buffer or temporal resolve in the FBX.
+  const MODEL_CHARACTER_LIGHTING = `
+    uniform mat4 uModelView;
+    uniform vec4 uOutline;
+    uniform vec3 uNprShadow; // brightness, saturation, scalar specular
+    uniform float uSplitScale; // negative without a split hair normal
+    uniform float uSpecMode; // negative without a specular ramp
+    uniform sampler2D uSpecRamp;
+    uniform bool uHasSkinLut;
+    uniform sampler2D uSkinLut;
+    uniform bool uHasFace;
+    uniform sampler2D uFaceSdf;
+    uniform sampler2D uFaceMask;
+    uniform vec3 uFaceRim;
+    uniform vec2 uFaceScales;
+    uniform bool uHasHighlight;
+    uniform sampler2D uHighlight;
+    uniform vec2 uHighlightShift;
+    uniform vec4 uStrands; // two shifts, secondary width and edge fade
+    uniform vec3 uStrandParams; // direction, intensity, weight
+    uniform vec3 uSecondary;
+    uniform sampler2D uStroke;
+    uniform vec4 uStrokeSt;
+    uniform float uStrokeScale;
+    uniform sampler2D uMatcap;
+    uniform vec4 uMatcapColor;
+    uniform float uMatcapScale; // negative without an iris matcap
+    uniform vec3 uEyeTint;
+    uniform vec3 uEyeGlint;
+    uniform vec3 uEyeScatter;
+
+    vec3 safeUnit(vec3 p) { return p * inversesqrt(max(dot(p, p), 1e-12)); }
+    vec4 lookup(sampler2D map, vec2 uv) {
+      vec2 edge = 0.5 / vec2(textureSize(map, 0));
+      return textureLod(map, clamp(uv, edge, 1.0 - edge), 0.0);
+    }
+    vec4 diffuseRamp(float d) {
+      // The Lab resolves mip-zero samples over time. Here filter only
+      // subpixel changes across the narrow colour bands in a single frame.
+      float width = float(textureSize(uRampTexture, 0).x);
+      float x = clamp(0.5 + 0.5 * d, 0.0, 1.0);
+      float lod = log2(clamp(fwidth(x) * width, 1.0, 16.0));
+      float edge = min(0.5, exp2(ceil(lod)) * 0.5 / width);
+      return textureLod(uRampTexture, vec2(clamp(x, edge, 1.0 - edge), 0.5), lod);
+    }
+    vec3 characterShadow(vec3 base) {
+      // EndfieldSampleFlattenedLut32: sRGB coordinates, linear result.
+      if (uHasSkinLut && all(equal(textureSize(uSkinLut, 0), ivec2(1024, 32)))) {
+        vec3 p = toSrgb(base) * 31.0;
+        vec2 uv = (p.rg + 0.5) / vec2(1024.0, 32.0);
+        float slice = floor(p.b);
+        vec2 a = uv + vec2(slice / 32.0, 0.0);
+        vec2 b = uv + vec2(min(slice + 1.0, 31.0) / 32.0, 0.0);
+        return mix(srgbToLinear(textureLod(uSkinLut, a, 0.0).rgb),
+                   srgbToLinear(textureLod(uSkinLut, b, 0.0).rgb), fract(p.b));
+      }
+      return max(vec3(0.0), mix(vec3(luma(base)), base, uNprShadow.y)) * uNprShadow.x;
+    }
+
+    // EndfieldCharacterSkinRecovered: mirror the light-side SDF, retaining
+    // geometric lighting on the features selected by the green mask.
+    float faceLight(vec2 uv, vec3 light, vec3 right, vec3 front, float nl, float feature) {
+      vec2 local = vec2(dot(light, right), dot(light, front));
+      local *= inversesqrt(max(dot(local, local), 1e-8));
+      vec2 coord = vec2(local.x > 0.0 ? uv.x : 1.0 - uv.x, uv.y);
+      vec2 sdf = lookup(uFaceSdf, coord).rg;
+      float cut = clamp(1.0 - local.y, 0.002, 1.998);
+      float band = smoothstep(max(cut - 1.0, 0.0), min(cut, 1.0), 0.5 * (sdf.r + sdf.g));
+      return mix(2.0 * band + max(local.y, 0.0) - 1.0, nl, feature);
+    }
+
+    // EndfieldCharacterHairRecovered: the two shifted strand highlights
+    // use the BA normal independently of the diffuse RG normal.
+    vec3 hairSpec(vec2 uv, vec3 n, vec3 v, vec3 light, vec3 up, vec3 right, vec4 mask) {
+      if (uStrandParams.z <= 0.0 || uSpecMode < 0.0) return vec3(0.0);
+      vec3 direction = safeUnit(up + right * uStrandParams.x);
+      vec3 strand = safeUnit(direction - n * dot(n, direction));
+      vec3 planeV = v - up * dot(v, up);
+      vec3 planeN = n - up * dot(n, up);
+      float facing = clamp(dot(safeUnit(planeV), safeUnit(planeN)), 0.0, 1.0);
+      float edge = uStrands.w > 0.0 ? pow(facing, uStrands.w) : 1.0;
+      vec3 projected = planeV + up * dot(light, up);
+      vec3 h = safeUnit(safeUnit(light + 2.0 * projected) + v);
+      vec2 shift = 2.0 * uStrands.xy - 1.0;
+      if (uStrokeScale != 0.0) {
+        shift += (texture(uStroke, uv * uStrokeSt.xy + uStrokeSt.zw).r * 2.0 - 1.0) * uStrokeScale;
+      }
+      float t1 = dot(safeUnit(strand + n * shift.x), h);
+      float t2 = dot(safeUnit(strand + n * shift.y), h);
+      float first = pow(max(1.0 - t1*t1, 0.0), 100.0) * mask.g;
+      float second = pow(max(1.0 - t2*t2, 1e-8), floor(max(1.0 - uStrands.z, 0.0) * 200.0) * 0.5);
+      vec3 primary = edge * first * lookup(uSpecRamp, vec2(first, t1 > 0.0 ? edge*edge : 0.0)).rgb;
+      float peak = max(primary.r, max(primary.g, primary.b));
+      vec3 secondary = edge * second * mask.a * srgbToLinear(uSecondary);
+      return (0.2 * mask.g * primary * uStrandParams.y + secondary * (1.0 - peak)) * uStrandParams.z;
+    }
+
+    vec3 characterShade(vec3 base, vec3 n, vec3 specN, vec3 v, vec2 uv, vec4 mask, float baseAlpha) {
+      vec3 right = normalize(uModelView[0].xyz);
+      vec3 up = normalize(uModelView[1].xyz);
+      vec3 front = normalize(uModelView[2].xyz);
+      vec3 camera = vec3(0.0, 0.0, 1.0);
+      vec3 light = normalize(vec3(-0.28, 0.78, 0.56));
+      float nl = dot(n, light);
+      float nv = clamp(dot(n, v), 0.0, 1.0);
+      bool hair = uSplitScale >= 0.0;
+      bool eye = uMatcapScale >= 0.0;
+      // Packed RGBA replaces the uniform fallbacks on cloth and hair.
+      float metal = uHasMask > 0.5 ? mask.r : uPbrA.x;
+      float spec = uHasMask > 0.5 ? mask.g : uNprShadow.z;
+      float rough = clamp(1.0 - (uHasMask > 0.5 ? mask.a : uPbrA.y), 0.045, 1.0);
+      float surface = uHasMask > 0.5 ? mask.b : (eye ? 1.0 : baseAlpha);
+      vec3 faceTint = vec3(1.0);
+      if (uHasFace) {
+        vec3 features = texture(uFaceMask, uv).rgb;
+        nl = faceLight(uv, light, right, front, nl, features.g);
+        spec *= features.g;
+        float area = features.r * mix(clamp(front.z + 0.5, 0.0, 1.0), 1.0, features.g);
+        float rim = 0.85 * (1.0 - nv) * area * mix(uFaceScales.x, uFaceScales.y, features.b);
+        faceTint = mix(faceTint, srgbToLinear(uFaceRim), clamp(rim, 0.0, 1.0));
+      }
+      vec3 eyeLight = vec3(0.0);
+      if (eye) {
+        vec2 xy = fract(uv) * 2.0 - 1.0;
+        float outside = step(1.0, dot(xy, xy));
+        base *= srgbToLinear(uEyeTint) * mix(vec3(1.0), uEyeGlint, outside) * mix(vec3(1.0), uEyeScatter, baseAlpha);
+        vec3 sphere = vec3(-xy * uMatcapScale, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+        vec3 eyeN = perturbViewNormal(n, vView, uv, sphere);
+        vec4 mc = lookup(uMatcap, eyeN.xy * 0.5 + 0.5);
+        eyeLight = (srgbToLinear(mc.rgb) * uMatcapColor.a + mc.a * uMatcapColor.rgb) * (1.0 - outside);
+      }
+
+      // EndfieldHGRPRecoveredLiveShadowEnergy, unoccluded endpoint.
+      vec4 ramp = diffuseRamp(nl);
+      float weight = min(surface, ramp.a);
+      float viewMask = surface * diffuseRamp(dot(n, camera)).a;
+      float scale = 0.96 * (1.0 - metal);
+      vec3 shadow = characterShadow(base) * (scale * 0.7);
+      vec3 dark = shadow * 0.65;
+      dark = mix(vec3(luma(dark)), dark, 1.2);
+      vec3 shade = mix(dark, shadow, min(viewMask + ramp.a, 1.0));
+      vec3 diffuse = rampTint(mix(shade, base * scale * faceTint, weight), ramp.rgb);
+
+      vec3 glint = eyeLight;
+      if (hair) {
+        glint += hairSpec(uv, specN, v, light, up, right, mask);
+      } else if (!eye) {
+        vec3 h = normalize(light + 2.0 * normalize(vec3(camera.x, light.y, camera.z)) + 3.0 * v);
+        float nh = dot(n, h);
+        float a = max(rough * rough, 0.0078125), a2 = a * a;
+        float d = (nh * a2 - nh) * nh + 1.0;
+        float distribution = a2 / max(d*d, 1e-12);
+        float ggx = clamp(distribution * 0.5 / (nv*2.0 + a + 1e-4) - 0.000061035, 0.0, 20.0);
+        glint += ggx * mix(vec3(0.04 * spec), base, metal);
+        if (uSpecMode >= 0.0) {
+          float x = mix(distribution * (a2 + 1e-4), nv*nv, uSpecMode);
+          glint *= lookup(uSpecRamp, vec2(x, (1.0 - metal) * rough)).rgb;
+        }
+        if (uHasHighlight) {
+          vec2 shift = vec2(dot(v, right), dot(v, up)) * uHighlightShift;
+          glint += texture(uHighlight, uv + shift).rgb;
+        }
+      }
+      // Neutral studio light substitutes for Overview's per-frame light
+      // descriptors. Retain a sky reflection on metallic accessories.
+      float ambientY = uHasMask > 0.5 ? n.y : 0.0;
+      float energy = 2.0 + 0.6 * clamp(ambientY + 0.15, 0.0, 1.0);
+      float specEnergy = mix(0.7, 1.0, weight) * (0.5 + 0.5 * weight);
+      vec3 env = studioSky(reflect(-v, specN), rough) * envBrdf(base, rough, nv) * metal;
+      return energy * (diffuse + glint * specEnergy) + env;
     }
   `;
 
@@ -4383,6 +4597,9 @@
       }
       return normalize(normalize(t) * tn.x + normalize(b) * tn.y + n * tn.z);
     }
+    ${MODEL_RAMP_TINT}
+    ${MODEL_CHARACTER_LIGHTING}
+
     vec3 gameShade(vec3 albedo, vec3 n, vec3 v, vec4 mask, vec4 detail, float detailWeight) {
       vec3 l = normalize(vec3(0.45, 0.62, 0.64));
       vec3 fillDir = normalize(vec3(-0.62, 0.18, 0.44));
@@ -4394,32 +4611,11 @@
       float vh = max(dot(v, h), 0.0);
 
       if (uShading < 1.5) {
-        // CharacterNPR: playable characters carry _DiffRampMap (R metal, G specMask, B shadowMask, A smoothness);
-        // bosses/weapons without _DiffRampMap carry PBR-NPR _MetallicGlossMap (R*metallic, G AO, A*smoothness).
-        float metal = uHasMask > 0.5 ? clamp(mask.r * uPbrA.x, 0.0, 1.0) : clamp(uPbrA.x * 0.0, 0.0, 1.0);
+        // PBR-NPR without _DiffRampMap retains the scaled mask layout.
+        float metal = uHasMask > 0.5 ? clamp(mask.r * uPbrA.x, 0.0, 1.0) : 0.0;
         float rough = uHasMask > 0.5
           ? clamp(1.0 - mask.a * uPbrA.y, 0.045, 1.0)
           : clamp(1.0 - 0.35 * uPbrA.y, 0.045, 1.0);
-        if (uHasRamp > 0.5) {
-          vec4 ramp = texture(uRampTexture, vec2(clamp(nlRaw * 0.5 + 0.5, 0.02, 0.98), 0.5));
-          vec3 rampLin = srgbToLinear(ramp.rgb);
-          float shadowMask = uHasMask > 0.5 ? mask.b : 1.0;
-          float specMask = uHasMask > 0.5 ? mask.g : 0.35;
-          float lit = min(ramp.a, shadowMask);
-          float y = max(luma(albedo), 1e-4);
-          vec3 shadowCol = clamp(mix(vec3(y), albedo, 1.22), 0.0, 1.0) * 0.42;
-          vec3 diffuse = mix(shadowCol, albedo * (1.0 - metal * 0.92), lit);
-          float ry = max(luma(rampLin), 1e-3);
-          diffuse *= mix(vec3(1.0), clamp(rampLin / ry, 0.0, 1.6), (1.0 - lit) * 0.85);
-          vec3 f0 = mix(vec3(0.04 * max(specMask, 0.25)), albedo, metal);
-          vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
-          vec3 spec = f * ggxSpec(nh, nv, max(nl, 0.08), rough) * max(lit, 0.15) * specMask * 1.35;
-          vec3 reflDir = reflect(-v, n);
-          vec3 envSpec = studioSky(reflDir, rough) * envBrdf(f0, rough, nv) * mix(0.35, 1.0, metal);
-          float rim = smoothstep(0.68, 1.0, 1.0 - nv) * (0.10 + 0.12 * nl);
-          return diffuse * 1.12 + spec + envSpec + albedo * rim;
-        }
-        // Boss / enemy / weapon CharacterNPR without _DiffRampMap (e.g. Reaper):
         float ao = uHasMask > 0.5 ? mix(1.0, mask.g, uPbrB.x) : 1.0;
         vec3 diffuseColor = albedo * (1.0 - metal);
         vec3 f0 = mix(vec3(0.04), albedo, metal);
@@ -4497,8 +4693,11 @@
           : uHasNormal < 0.5 ? 0.0 : source < 3.5 ? nmTex.b : nmTex.a;
       }
       vec3 n = geomN;
+      vec3 specN = geomN;
+      bool character = uShading == 1.0 && uHasRamp > 0.5;
       if (uHasTexture > 0.5 && uShading > 0.5 && uHasNormal > 0.5 && uEffect < 0.5) {
-        bool packedRaG = (uShading < 1.5) || (uPbrC.x < 0.5);
+        bool split = character && uSplitScale >= 0.0;
+        bool packedRaG = !split && (uShading < 1.5 || uPbrC.x < 0.5);
         vec3 tn = tangentNormal(packedRaG ? vec2(nmTex.r * nmTex.a, nmTex.g) : nmTex.rg, uPbrB.y);
         if (detailWeight > 0.0 && uDetailParams.z > 0.0) {
           // Reorient the detail normal onto the base tangent-space normal.
@@ -4507,6 +4706,7 @@
           tn = b * (dot(b, d) / b.z) - d;
         }
         n = perturbViewNormal(geomN, vView, pbrUv, tn);
+        specN = split ? perturbViewNormal(geomN, vView, pbrUv, tangentNormal(nmTex.ba, uSplitScale)) : n;
       }
 
       float layCover = 0.0;
@@ -4607,8 +4807,15 @@
             effMask.rgb = mix(effMask.rgb, vec3(0.0, layBump.ba), layCover);
           }
           albedoForEmissive = albedo;
+          if (uOutline.x > 0.0) {
+            vec3 edge = max(vec3(0.0), mix(vec3(luma(albedo)), albedo, uOutline.w)) * uOutline.z;
+            outColor = vec4(uPbrC.y > 0.5 ? edge : toSrgb(acesModified(edge)), 1.0);
+            return;
+          }
           color = uEffect > 0.5
             ? albedo
+            : character
+            ? characterShade(albedo, n, specN, v, uv, effMask, texel.a)
             : uShading > 0.5
             ? gameShade(albedo, n, v, effMask, detail, detailWeight * (1.0 - layCover))
             : albedo * (0.48 + key * 0.55 + fill * 0.16) + vec3(0.05) * rim;
@@ -4816,6 +5023,7 @@
     uniform float uHasMask;
     ${MODEL_HGRP_INPUTS}
     float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+    ${MODEL_RAMP_TINT}
     float ggx(float nh, float nv, float rough) {
       float a = max(rough * rough, 1.0 / 128.0);
       float a2 = a * a;
@@ -4837,8 +5045,7 @@
         float y = luma(albedo);
         vec3 shadow = clamp(mix(vec3(y), albedo, 1.25), 0.0, 1.0) * 0.55;
         vec3 diffuse = mix(shadow, albedo * (1.0 - metal * 0.96), lit);
-        float ry = max(luma(ramp.rgb), 1e-3);
-        diffuse *= mix(vec3(1.0), clamp(ramp.rgb / ry, 0.0, 1.5), 1.0 - lit);
+        diffuse = rampTint(diffuse, ramp.rgb);
         vec3 f0 = mix(vec3(0.04 * mask.g), albedo, metal);
         vec3 spec = f0 * ggx(nh, nv, 1.0 - mask.a) * lit * mask.g;
         float rim = smoothstep(0.75, 1.0, 1.0 - nv) * 0.12;
@@ -5113,6 +5320,14 @@
         uShading: gl.getUniformLocation(program, "uShading"),
         uRampTexture: gl.getUniformLocation(program, "uRampTexture"),
         uHasRamp: gl.getUniformLocation(program, "uHasRamp"),
+        character: isWebGl2 ? Object.fromEntries([
+          "NprShadow", "SplitScale", "SpecMode", "SpecRamp", "HasSkinLut", "SkinLut",
+          "HasFace", "FaceSdf", "FaceMask", "FaceRim", "FaceScales", "HasHighlight",
+          "Highlight", "HighlightShift", "Strands", "StrandParams", "Secondary",
+          "Stroke", "StrokeSt", "StrokeScale", "Matcap", "MatcapColor", "MatcapScale",
+          "EyeTint", "EyeGlint", "EyeScatter",
+          "Outline", "OutlineMask", "UseOutlineMask", "Viewport",
+        ].map(name => [name, gl.getUniformLocation(program, "u" + name)])) : null,
         uMaskTexture: gl.getUniformLocation(program, "uMaskTexture"),
         uHasMask: gl.getUniformLocation(program, "uHasMask"),
         uNormalTexture: gl.getUniformLocation(program, "uNormalTexture"),
@@ -5211,13 +5426,28 @@
       // Packed layouts can still reference a dummy _MROMap. Never wait
       // for that texture or let it override the authored normal channels.
       const mro = relation?.blend?.pbr?.cnt > 0 ? "" : slot("_MROMap");
-      const normal = slot("_NormalMap") || slot("_BumpMap");
+      const cfg = ramp && relation?.blend?.npr;
+      const split = cfg?.split != null && slot("_SplitNormalMap");
+      const normal = split || (cfg?.normal === false ? "" : slot("_NormalMap") || slot("_BumpMap"));
       const entry = npr
-        ? { mode: 1, ramp, mask: mg, normal }
+        ? { mode: 1, ramp, mask: cfg?.mask === false ? "" : mg, normal }
         : mro || normal || slot("_BaseColorMap") || relation?.blend?.pbr
         ? { mode: 2, ramp: "", mask: mro, normal }
         : null;
       if (!entry) continue;
+      if (cfg) {
+        const face = cfg.face && slot("_SDFLightmap") && slot("_SDFMask");
+        entry.character = {
+          cfg, split: Boolean(split),
+          spec: cfg.specRamp != null && slot("_SpecRampMap"),
+          lut: cfg.lut && slot("_ShadowLutTex"),
+          sdf: face && slot("_SDFLightmap"), faceMask: face,
+          highlight: face && cfg.highlight && slot("_HighlightMap"),
+          stroke: split && cfg.stroke && slot("_StrokeMap"),
+          matcap: cfg.eye && slot("_MatcapTex"),
+          outlineMask: cfg.outlineMask && slot("_OutlineMask"),
+        };
+      }
       const name = match[1].toLowerCase();
       const base = MODEL_BASE_TEXTURE_SLOTS.map((key) => slot(key)).find(Boolean) || "";
       if (!byName.has(name) || base === chosen.get(name)) byName.set(name, entry);
@@ -5400,6 +5630,54 @@
     state.uploaded = model;
   }
 
+  // WebGL2 guarantees 16 fragment texture units. Units 0–8 belong to the
+  // shared base, emission, ramp, packed maps and HGRP surface layers.
+  function bindCharacterLighting(state, character) {
+    const gl = state.context, u = state.character;
+    const cfg = character?.cfg;
+    const bind = (uniform, unit, rel) => {
+      if (!rel) return false;
+      const map = modelGroupTexture(state, "", rel);
+      if (!map) return false;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, map);
+      gl.uniform1i(uniform, unit);
+      return true;
+    };
+    gl.uniform3f(u.NprShadow, ...(cfg?.shadow || [0.55, 1]), cfg?.specular ?? 0);
+    gl.uniform1f(u.SplitScale, character?.split ? cfg.split : -1);
+    gl.uniform1f(u.SpecMode, bind(u.SpecRamp, 9, character?.spec) ? cfg.specRamp : -1);
+    gl.uniform1i(u.HasSkinLut, bind(u.SkinLut, 10, character?.lut));
+    const sdf = bind(u.FaceSdf, 11, character?.sdf);
+    const mask = bind(u.FaceMask, 12, character?.faceMask);
+    gl.uniform1i(u.HasFace, sdf && mask);
+    if (sdf && mask) {
+      const [r, g, b, low, high] = cfg.face;
+      gl.uniform3f(u.FaceRim, r, g, b);
+      gl.uniform2f(u.FaceScales, low, high);
+    }
+    const highlight = bind(u.Highlight, 13, character?.highlight);
+    gl.uniform1i(u.HasHighlight, sdf && mask && highlight);
+    if (highlight) gl.uniform2f(u.HighlightShift, ...cfg.highlight);
+    if (character?.split && cfg.strands) {
+      const [first, second, width, fade, dir, intensity, weight] = cfg.strands;
+      gl.uniform4f(u.Strands, first, second, width, fade);
+      gl.uniform3f(u.StrandParams, dir, intensity, weight);
+      gl.uniform3f(u.Secondary, ...cfg.secondary);
+    } else gl.uniform3f(u.StrandParams, 0, 0, 0);
+    const stroke = bind(u.Stroke, 14, character?.stroke);
+    gl.uniform1f(u.StrokeScale, stroke ? cfg.stroke[0] : 0);
+    if (stroke) gl.uniform4f(u.StrokeSt, ...cfg.stroke.slice(1));
+    const eye = bind(u.Matcap, 15, character?.matcap);
+    gl.uniform1f(u.MatcapScale, eye ? cfg.matcap[4] : -1);
+    if (eye) {
+      gl.uniform4f(u.MatcapColor, ...cfg.matcap.slice(0, 4));
+      gl.uniform3f(u.EyeTint, ...cfg.eye);
+      gl.uniform3f(u.EyeGlint, ...(cfg.glint || [1, 1, 1]));
+      gl.uniform3f(u.EyeScatter, ...(cfg.scatter || [1, 1, 1]));
+    }
+  }
+
   function renderModelGl(state, model, { width, height }, camera = ASSET_STATE.viewer, options = ASSET_STATE) {
     const gl = state.context;
     if (state.uploaded !== model) uploadModelGl(state, model);
@@ -5475,6 +5753,14 @@
     // queue order with their own blend factors and depth write, so glass,
     // hair cards and light effects (additive, unlit) composite over the body.
     const transparent = (item) => item.blend && item.blend.src !== undefined;
+    const drawRange = (group) => {
+      if (buffers.index) {
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.index);
+        gl.drawElements(gl.TRIANGLES, group.count, buffers.indexType, group.start * buffers.indexSize);
+      } else {
+        gl.drawArrays(gl.TRIANGLES, group.start, group.count);
+      }
+    };
     const draw = ({ group, blend }) => {
       const isTrans = transparent({ blend });
       const inspection = !modelOnly ? group.inspection : null;
@@ -5537,10 +5823,11 @@
         (!shading.mask || maskTexture) && (!normalRel || normalTexture);
       gl.uniform1f(state.uShading, ready ? shading.mode : 0);
       gl.uniform1f(state.uHasRamp, rampTexture ? 1 : 0);
+      if (ready && rampTexture && state.character) bindCharacterLighting(state, shading.character);
       gl.uniform1f(state.uHasMask, maskTexture ? 1 : 0);
       if (state.uHasNormal != null) gl.uniform1f(state.uHasNormal, normalTexture ? 1 : 0);
       if (state.uPbrA != null) {
-        const defaultMetal = ready && shading.mode === 1 ? 1 : 0;
+        const defaultMetal = ready && shading.mode === 1 && !rampTexture ? 1 : 0;
         gl.uniform4f(state.uPbrA, pbr?.m ?? defaultMetal, pbr?.s ?? 1, pbr?.r0 ?? 0, pbr?.r1 ?? 1);
         gl.uniform4f(state.uPbrB, pbr?.ao ?? 1, pbr?.ns ?? 1, pbr?.br ?? 1, pbr?.tc ?? 0);
         gl.uniform2f(state.uPbrC, pbr?.cnt ?? 0, useHdr ? 1 : 0);
@@ -5628,11 +5915,27 @@
           // Expanded vertices preserve the original index offsets.
           for (const start of order) gl.drawArrays(gl.TRIANGLES, start, 3);
         }
-      } else if (buffers.index) {
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.index);
-        gl.drawElements(gl.TRIANGLES, group.count, buffers.indexType, group.start * buffers.indexSize);
       } else {
-        gl.drawArrays(gl.TRIANGLES, group.start, group.count);
+        drawRange(group);
+        const character = ready && state.character && !isTrans && cull === 2 ? shading.character : null;
+        if (character?.cfg.outline) {
+          const u = state.character;
+          const mask = character.outlineMask ? modelGroupTexture(state, "", character.outlineMask) : null;
+          if (character.cfg.outlineMask && !mask) return;
+          // One vertex sampler in addition to the 16 fragment samplers.
+          if (mask) {
+            gl.activeTexture(gl.TEXTURE16);
+            gl.bindTexture(gl.TEXTURE_2D, mask);
+            gl.uniform1i(u.OutlineMask, 16);
+          }
+          gl.uniform1i(u.UseOutlineMask, Boolean(mask));
+          gl.uniform2f(u.Viewport, gl.drawingBufferWidth, gl.drawingBufferHeight);
+          gl.uniform4f(u.Outline, ...character.cfg.outline);
+          gl.cullFace(gl.FRONT);
+          drawRange(group);
+          gl.cullFace(gl.BACK);
+          gl.uniform4f(u.Outline, 0, 0, 0, 0);
+        }
       }
     };
     for (const item of visible) if (!transparent(item)) draw(item);

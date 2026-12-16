@@ -23,6 +23,7 @@ from scripts.webui.assets.index import (
 _PREVIEW_SLOTS = frozenset({
     "_BaseMap", "_BaseColorMap", "_MainTex", "_NormalMap", "_BumpMap",
     "_MROMap", "_MetallicGlossMap", "_DiffRampMap", "_SDFLightmap", "_ShadowLutTex",
+    "_SpecRampMap", "_SDFMask", "_HighlightMap", "_SplitNormalMap", "_StrokeMap", "_MatcapTex", "_OutlineMask",
     "_EmissionMap", "_EmissiveMap", "_DetailMap", "_Layer1BaseMap", "_Layer1BumpMap",
     "_LayerBlendMaskMap", "_MaskTex", "_AlphaMask", "_MaskMap",
 })

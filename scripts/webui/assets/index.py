@@ -317,6 +317,72 @@ def _extract_material_texture_refs(material_payload: dict) -> list[dict]:
     return out
 
 
+def _character_appearance(keywords: set[str], saved: dict, disabled_passes: list[str]) -> dict:
+    """Saved CharacterNPR switches and operands for an enabled diffuse ramp.
+
+    Texture references stay in the same Material's slot list. The viewer also
+    requires a resolved map before enabling each term. These are static
+    candidates, without renderer overrides or the Overview light buffers.
+    """
+    floats = saved.get("m_Floats") or {}
+    colors = saved.get("m_Colors") or {}
+    tex_envs = saved.get("m_TexEnvs") or {}
+
+    def scalar(key: str, default: float = 0.0) -> float:
+        return round(float(floats.get(key, default)), 5)
+
+    def vector(key: str, channels: str = "rgb", default: float = 1.0) -> list[float]:
+        color = colors.get(key) or {}
+        return [round(float(color.get(c, default)), 5) for c in channels]
+
+    def enabled(keyword: str, prop: str) -> bool:
+        return keyword in keywords and scalar(prop, 1) > 0.5
+
+    npr = {
+        "shadow": [scalar("_ShadowColorBrightness", 0.55), scalar("_ShadowColorSaturation", 1)],
+        "specular": scalar("_Specular"),
+        "mask": "_METALLICSPECGLOSSMAP" in keywords,
+        "normal": "_NORMALMAP" in keywords,
+    }
+    if enabled("_SHADOW_LUT_TEX", "_UseShadowLutTex"):
+        npr["lut"] = True
+    if enabled("_SPEC_RAMP_ON", "_UseSpecRampMap"):
+        npr["specRamp"] = scalar("_SpecRampIridescentMode")
+    if enabled("_SDFLIGHTMAP", "_UseSDFLightmap"):
+        npr["face"] = [*vector("_SDFRimColor"), scalar("_SkinRimOff"), scalar("_SkinRimOffScale")]
+        if enabled("_HIGHLIGHT_MAP", "_FaceHighlightMap"):
+            npr["highlight"] = vector("_HighlightMapVector", "rg", 0)
+    if enabled("_SPECULAR_NORMALMAP", "_UseSpecBumpMap"):
+        npr["split"] = scalar("_SpecBumpScale", 1)
+        if scalar("_Anisotropy") > 0:
+            npr["strands"] = [scalar(key) for key in (
+                "_AnisotropyValue", "_AnisotropyValue2", "_AnisotropyRange2",
+                "_AnisotropyEdgeFade", "_AnisotropyDirX", "_AnisotropyIntensity", "_Anisotropy",
+            )]
+            npr["secondary"] = vector("_AnisotropyColor2", default=0)
+            if enabled("_STROKE_ON", "_StrokeOn"):
+                env = tex_envs.get("_StrokeMap") or {}
+                npr["stroke"] = [scalar("_StrokeScale")] + [
+                    round(float((env.get(prop) or {}).get(axis, default)), 5)
+                    for prop, default in (("m_Scale", 1), ("m_Offset", 0)) for axis in "XY"
+                ]
+    if enabled("_MATCAP_ON", "_UseMatcap") and "_EyeTintColor" in colors:
+        npr["eye"] = vector("_EyeTintColor")
+        npr["matcap"] = [*vector("_MatcapColor", "rgba"), scalar("_MatcapNormalScale", 1)]
+        if enabled("_EYE_HIGHLIGHT", "_EyeHighLight"):
+            npr["glint"] = vector("_EyeHighLightColor")
+            npr["scatter"] = vector("_EyeScatteringColor")
+    # A back-face shell would expose the inside of double-sided clothing.
+    if (scalar("_Cull") == 2 and scalar("_EnableOutline") > 0.5 and scalar("_OutlineWidth") > 0
+            and scalar("_IsChildMaterial") < 0.5
+            and not any(str(name).lower() == "characteroutline" for name in disabled_passes)):
+        npr["outline"] = [scalar("_OutlineWidth"), scalar("_OutlineOffsetZ"),
+                          scalar("_OutlineColorBrightness", 0.5), scalar("_OutlineColorSaturation", 1)]
+        if "_OUTLINE_MASK" in keywords and max(scalar("_EnableOutlineMask"), scalar("_UseOutlineMask")) > 0.5:
+            npr["outlineMask"] = True
+    return npr
+
+
 def _material_blend(material_payload: dict, texture_refs: list[dict] | None = None) -> dict | None:
     """Preview appearance, including opaque tint and enabled avatar/emission.
 
@@ -454,6 +520,8 @@ def _material_blend(material_payload: dict, texture_refs: list[dict] | None = No
                 blend["emission"] = em_entry
 
     tex_envs = saved.get("m_TexEnvs") or {}
+    if "_DIFF_RAMP_ON" in keywords and floats.get("_UseDiffRampMap", 1) > 0.5:
+        blend["npr"] = _character_appearance(keywords, saved, material_payload.get("m_DisabledShaderPasses") or [])
     has_pbr_tex = any(
         slot in tex_envs
         for slot in ("_MROMap", "_MetallicGlossMap", "_DiffRampMap", "_NormalMap", "_BumpMap", "_BaseColorMap")

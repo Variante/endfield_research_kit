@@ -63,3 +63,6 @@
 # scripts/tests/ so the suite still runs locally; see the Tests section in
 # AGENTS.md.
 /scripts/tests/
+
+/shoe_gallery/data/
+/shoe_gallery/node_modules/

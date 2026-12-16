@@ -473,11 +473,20 @@ alpha clipping, transparency, mesh selection and skin pose. `Model only`
 temporarily disables the emission control without losing its selection.
 This display correction does not certify other FBXs against their source
 renderers or reconstruct the game's HDR post-processing and bloom.
-`Game shading` (on by default) approximates the retail shader families from
-the name-linked material: character NPR materials (`_DiffRampMap` ramp lit
-band and hue, `_MetallicGlossMap` metal/spec/shadow/smoothness, GGX, rim)
-and HGRP scenery. Character lighting simplifies the Reconstruction Lab's
-recovered formulas and omits face SDF, shadow LUT, outlines, hair and eye terms.
+`Game shading` uses the Lab's `EndfieldHGRPRecoveredLiveShadowEnergy` as
+the reference for CharacterNPR. Read `_DiffRampMap` as UNORM on its middle
+row. Direct and view alpha control the light bands. Weight the tint by
+RGB chroma and restore surface luminance. Linearizing and normalizing the
+ramp itself exaggerated the warm transitions on pale hair and cloth.
+The WebGL2 preview filters narrow bands across a pixel and takes packed
+metal/specular/shadow/smoothness channels in place of scalar fallbacks.
+
+`_character_appearance` projects enabled material terms into `blend.npr`.
+The viewer requires matched slots for the face SDF and feature mask,
+skin LUT, split hair normals, specular ramps, iris matcap and masked
+outline shells. The preview uses the model axes, posed normals and an
+unoccluded studio light. It cannot determine the live head basis, cast
+shadows, temporal resolve or Overview animation from these candidate links.
 
 For scenery, `sceneryMro` follows the Map viewer and Battle Sim's Lit
 layouts. At `_BaseTextureMapCount` 0 the separate `_MROMap` carries metallic,
@@ -526,8 +535,8 @@ the box corners wastes space on round models, while fitting just the longest
 axis can crop corners during rotation. For paired models the union box and
 the two mesh spheres translated to the shared center both give safe bounds,
 so Updates uses the tighter radius. The camera fits the smaller viewport
-angle. The raised three-quarter default retains user zoom and pan and
-is shared by WebGL and the software view. FBX bounds still follow the parts
+angle. WebGL and software share the default camera for each model.
+FBX bounds still follow the parts
 shown initially, excluding hidden LODs and proxies. Flat meshes normalize to
 their actual largest nonzero extent; a zero depth must not introduce a synthetic
 unit dimension and shrink a small plane. Fully degenerate bounds retain a

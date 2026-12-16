@@ -264,9 +264,10 @@ python -m scripts.game_data.sprite_crops check
 
 For material shading fixes, `python -m scripts.webui.assets.build_assets
 --publish material-appearance` refreshes existing Material appearance in
-`relations.json` from the selected export's Unity store. It preserves texture
-and model joins, the media index, and collision publications; new Material
-links still require the normal broad index build.
+`relations.json` from the selected export's Unity store. This includes
+`blend.npr` for CharacterNPR materials with the diffuse ramp enabled.
+It preserves texture and model joins, the media index, and collision
+publications. New Material links still require the normal broad index build.
 
 Map's normal builder also runs `webui/map/build_map_encounters.py`; its focused
 command refreshes only the encounter sidecars from Data's last publication.

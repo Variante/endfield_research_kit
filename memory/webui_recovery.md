@@ -107,7 +107,9 @@ material appearance without changing published geometry or material evidence.
 Its transparent-face sorting also stays frontend-only and retains published
 material render queues and depth-write settings.
 Updates can open the shared OBJ/FBX viewer before Assets loads. Both reuse
-the same lazy current Assets relations. Updates owns the previous export's
+the same lazy current Assets relations. Both read optional `blend.npr`
+and its texture slots from the selected material source. Older publications
+retain the simpler ramp preview. Updates owns the previous export's
 optional model material projection and isolates its texture cache from current
 Assets. Updates owns its comparison camera
 and loads each model from its corresponding export route. Both pages share

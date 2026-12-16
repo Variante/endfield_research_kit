@@ -1548,7 +1548,10 @@ restore the default view. This view state lasts until the page is reloaded.
 
 - OBJ and FBX previews share background presets, a custom background picker,
   and a model color picker. Colors apply to both WebGL and software previews.
-  Both pages open at a raised three-quarter angle. The camera fits the
+  Assets opens character `*_uimodel` and `*_postmodel` FBXs facing forward.
+  Other models and Updates comparisons open at a raised three-quarter angle.
+  A manual camera adjustment carries over until double-click resets the view.
+  The camera fits the
   initially visible vertices inside the narrower viewport dimension at
   every orbit angle. Zoom and pan
   remain relative to that fit. Small flat meshes normalize using their actual
@@ -1556,8 +1559,12 @@ restore the default view. This view state lasts until the page is reloaded.
   Model only switches WebGL to opaque geometry in the chosen model color,
   disabling material textures, tint, emission, blending and alpha clipping.
   `Game shading` (default on) swaps the generic key/fill/rim lighting for an
-  NPR ramp/mask approximation on character materials and HGRP shading on
-  scenery. Assets and Updates read roughness and occlusion from either a
+  static approximation of character Overview lighting and HGRP scenery.
+  WebGL2 combines the material's `blend.npr` settings with its linked textures
+  for cloth highlights, split hair normals, facial shadow masks, skin color
+  lookup, iris reflections and single-sided outlines. Older material data
+  and WebGL1 retain simpler ramp shading. The preview keeps the selected
+  FBX's pose and uses studio lights. Assets and Updates read roughness and occlusion from either a
   separate material map or the packed normal map. Lit previews respect
   texture tiling, offsets and the material's choice of UV0 or UV1. FBX previews
   use available authored normals. WebGL2 also uses tangent directions, applies

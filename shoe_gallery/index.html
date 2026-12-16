@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Sole Archive · Endfield</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js" } }
+  </script>
+  <header>
+    <strong><i></i>SOLE ARCHIVE</strong
+    ><span>ENDFIELD &nbsp; / &nbsp; FOOTWEAR</span
+    ><button id="info">About</button>
+  </header>
+  <main>
+    <aside>
+      <div class="title">Collection <small id="count"></small></div>
+      <input
+        id="find"
+        type="search"
+        placeholder="Search operators"
+        aria-label="Search operators"
+      />
+      <nav></nav>
+    </aside>
+    <section>
+      <div class="heading">
+        <small id="number"></small>
+        <h1></h1>
+      </div>
+      <div id="side">
+        <button data-side="0">Left</button><button data-side="1">Right</button
+        ><button data-side="2">Pair</button>
+      </div>
+      <div id="stage"><div id="shadow"></div></div>
+      <div id="status" role="status"></div>
+      <div id="tools">
+        <button id="plus" aria-label="Zoom in">+</button>
+        <button id="minus" aria-label="Zoom out">−</button>
+        <button id="reset" aria-label="Reset view" title="Reset view">↺</button>
+      </div>
+      <footer>
+        <div id="views">
+          <button data-view="Studio" class="active">Studio</button
+          ><button data-view="Profile">Profile</button
+          ><button data-view="Inside">Inside</button
+          ><button data-view="Section" style="display:none">Section</button
+          ><button data-view="Sole">Sole</button>
+        </div>
+        <button id="spin">▷ &nbsp; Rotate</button>
+      </footer>
+      <div class="hint">
+        Drag to turn &nbsp; / &nbsp; Scroll to zoom &nbsp; / &nbsp; Right-drag
+        to pan
+      </div>
+    </section>
+  </main>
+  <dialog>
+    <button id="close">Close</button>
+    <h2>Sole Archive</h2>
+    <p>
+      Explore footwear from the local Endfield character export. Choose a side,
+      drag to rotate, or pinch to zoom. Use two fingers to pan.
+    </p>
+    <p>
+      The exterior uses original LOD0 geometry and texture atlases. The browser
+      adapts cloth shading from the Reconstruction Lab. Cut lines, inner walls
+      and footbeds are estimates. Some styles retain garment details or gaps.
+    </p>
+    <p id="source"></p>
+  </dialog>
+  <script type="module" src="viewer.js"></script>
+</html>
