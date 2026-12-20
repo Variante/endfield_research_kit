@@ -1562,7 +1562,7 @@ restore the default view. This view state lasts until the page is reloaded.
   static approximation of character Overview lighting and HGRP scenery.
   WebGL2 combines the material's `blend.npr` settings with its linked textures
   for cloth highlights, split hair normals, facial shadow masks, skin color
-  lookup, iris reflections and single-sided outlines. Older material data
+  lookup, iris reflections and character outlines. Older material data
   and WebGL1 retain simpler ramp shading. The preview keeps the selected
   FBX's pose and uses studio lights. Assets and Updates read roughness and occlusion from either a
   separate material map or the packed normal map. Lit previews respect

@@ -487,6 +487,19 @@ skin LUT, split hair normals, specular ramps, iris matcap and masked
 outline shells. The preview uses the model axes, posed normals and an
 unoccluded studio light. It cannot determine the live head basis, cast
 shadows, temporal resolve or Overview animation from these candidate links.
+Crowd LOD proxies (`HGRP/CharacterNPR_ProxyLod`) publish `blend.proxy`. The
+retail fragment samples only the vertex-stage VAT. It blends `_BaseColor` to
+`_TintColor` by uv0.y raised to `_TintSplit` and adds a `_FresnelColor` rim
+faded in above `_FresnelRootFade`, with no N.L. The preview draws the stored
+bind pose and treats the cascaded shadow term as fully lit.
+`HGRP/Erosion` materials, selected by their exact `m_Shader` link, publish
+`blend.erosion` (`_erosion` in `scripts/webui/assets/index.py` documents the
+retail GBuffer terms). The preview lights the published albedo, metallic,
+roughness, AO and normal with the scenery rig and adds its noise and flow
+emission. The object-blend and light-facing translucency terms need scene
+depth and are omitted, and the flow ramp is drawn at time 0.
+`HGRP/ErosionDynamic` is a different program (`_erosion_dynamic`, `dyn` 1): colour-LUT albedo, matcap and detail normals, height flow ramp and the three `_RippleConfig` object-space ripple rings, drawn at time 0 without the world-space scan glow, vertex animation or VFX dissolve.
+HGRP Lit `_TRI_CHANNEL_MASK` in its default texture mode publishes `blend.tri` (`_tri_channel_mask`): mask B, G then R lerp the base albedo, absolute roughness and metallic to the per-channel colours and values; the Legacy and GWithNormal modes (per-channel textures and normals) stay unpublished. `_MACRO_NORMAL_MAP` publishes `blend.macro` (`_macro_normal`): the uv0 macro normal is reoriented under the tiled NRO normal and its W multiplies occlusion; materials whose distance fade starts beyond the preview range stay unpublished.
 
 For scenery, `sceneryMro` follows the Map viewer and Battle Sim's Lit
 layouts. At `_BaseTextureMapCount` 0 the separate `_MROMap` carries metallic,
@@ -497,7 +510,11 @@ The rainbow mushroom uses 2. The lesion mushroom cap and stalk use 0.
 
 FBX normals and tangents are addressed by control point or polygon corner
 and may be indexed. Transform normals by the cofactor of the posed linear
-transform and tangent XYZ by the transform itself. Blank or invalid directions
+transform times the sign of its determinant (the inverse-transpose direction)
+and tangent XYZ by the transform itself. A mesh node with a negative
+determinant (an odd number of negative scale axes) is mirrored: reverse its
+triangle winding, as Unity does for negatively scaled renderers, so culling
+and face normals stay outward. Blank or invalid directions
 fall back to welded face normals and the derivative tangent frame. The exported
 XYZ tangents lack a handedness component, so the WebGL2 preview orients the
 bitangent from the UV derivatives.
@@ -571,6 +588,12 @@ not classified as intrinsically geometry-free game objects.
 - Material/shader/texture presence does not establish runtime variant,
   renderer ownership, or final appearance.
 - Missing optional previews remain visible and do not erase the indexed asset.
+- Model previews sample each texture with its serialized Texture2D wrap and
+  filter (`scripts/game_data/texture_samplers.py`, export evidence
+  `meta/evidence/assets/texture_samplers.json`, pinned to the Texture2D export
+  manifests). Clamp masks no longer tile into hard VFX edges. A runtime
+  `wrapMode` assignment or inline shader `SamplerState` is not recorded, and
+  stale evidence publishes no sampler (viewer default Repeat, trilinear).
 - A Sprite image equals AnimeStudio's rendering pixel for pixel
   ([`../game_data/unity_assets.md`](../game_data/unity_assets.md)); a crop whose
   texture is not exported is left out of the index. Sprites with the same

@@ -472,7 +472,7 @@ class BuildPlan:
         if "data" in self.pages:
             families.append("jsondata-classified")
         if "assets" in self.pages:
-            families.append("collision")
+            families.extend(("collision", "texture-samplers"))
         return tuple(families)
 
 

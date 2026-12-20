@@ -340,12 +340,27 @@ def ensure_collision(layout, game_root, cli, summary):
         publish(scene_receipt, report)
 
 
+def ensure_texture_samplers(layout, cli):
+    """Serialized Texture2D wrap/filter for the exported textures (Assets viewer)."""
+    from scripts.game_data import texture_samplers
+    if not texture_samplers.manifest_shards(layout, "StreamingAssets"):
+        print("[build-evidence] texture samplers: no Texture2D export manifest", flush=True)
+        return
+    outputs, reason = texture_samplers.load(layout)
+    if outputs:
+        print("[build-evidence] texture samplers: current", flush=True)
+        return
+    stale("texture samplers", reason)
+    record = texture_samplers.build(layout, cli, log=lambda line: print("[build-evidence] " + line, flush=True))
+    print(f"[build-evidence] texture samplers: {len(record['outputs'])} outputs, {len(record['missing'])} missing", flush=True)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game-root", type=Path, required=True)
     parser.add_argument("--export-root", type=Path, required=True)
     parser.add_argument("--animestudio", type=Path, default=configured_animestudio_cli())
-    parser.add_argument("--family", choices=("jsondata-source", "jsondata-classified", "collision", "vfs"), action="append", required=True)
+    parser.add_argument("--family", choices=("jsondata-source", "jsondata-classified", "collision", "texture-samplers", "vfs"), action="append", required=True)
     parser.add_argument("--verify-only", action="store_true",
                         help="authenticate saved evidence only; write nothing, exit 1 with the first refusal")
     args = parser.parse_args(argv)
@@ -398,6 +413,8 @@ def main(argv=None):
             prepare(layout, game_root, cli, summary)
         if "collision" in families:
             ensure_collision(layout, game_root, cli, summary)
+        if "texture-samplers" in families:
+            ensure_texture_samplers(layout, cli)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         print(f"[build-evidence] failed: {error}", flush=True)
         return 1
