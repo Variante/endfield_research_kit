@@ -171,9 +171,20 @@
       factVariantDifferences: "变体差异",
       fbxPoseDifferences: "包含位置、姿态或蒙皮绑定差异。",
       modelObjects: "\u5bf9\u8c61\uff08{count}\uff09",
+      animationLabel: "动画",
+      animationSearch: "搜索动画片段",
+      animationNone: "静止姿势",
+      animationPlay: "播放",
+      animationPause: "暂停",
+      animationLoading: "正在解码动画…",
+      animationCoverage: "{name}：{matched}/{tracks} 个轨道绑定到模型，{frames} 帧，{rate} fps",
+      animationNoMatch: "{name}：没有轨道绑定到此模型的节点。",
+      animationUnavailable: "动画需要通过 serve.py 访问本地游戏数据：{reason}",
+      animationResults: "{count} 个片段",
       modelLod: "LOD {lod}",
       modelLodShared: "\u6240\u6709 LOD",
       modelObjectVfx: "\u7279\u6548",
+      modelObjectPrefabOff: "\u9884\u5236\u4f53\u5173\u95ed",
       modelObjectShadow: "\u9634\u5f71",
       modelObjectShadowProxy: "\u9634\u5f71\u4ee3\u7406",
       factSize: "\u5927\u5c0f",
@@ -401,9 +412,20 @@
       factVariantDifferences: "Variant differences",
       fbxPoseDifferences: "Includes differences in placement, pose or skin binding.",
       modelObjects: "Objects ({count})",
+      animationLabel: "Animation",
+      animationSearch: "Search animation clips",
+      animationNone: "Rest pose",
+      animationPlay: "Play",
+      animationPause: "Pause",
+      animationLoading: "Decoding clip…",
+      animationCoverage: "{name}: {matched}/{tracks} tracks bound to this model, {frames} frames at {rate} fps",
+      animationNoMatch: "{name}: no track binds to a node of this model.",
+      animationUnavailable: "Animation needs serve.py and the local game install: {reason}",
+      animationResults: "{count} clips",
       modelLod: "LOD {lod}",
       modelLodShared: "All LODs",
       modelObjectVfx: "VFX",
+      modelObjectPrefabOff: "off in prefab",
       modelObjectShadow: "Shadow",
       modelObjectShadowProxy: "Shadow proxy",
       factSize: "Size",
@@ -3471,16 +3493,323 @@
     renderModelStatGrid(stats);
   }
 
+  // ---- Animation playback -------------------------------------------------
+  // serve.py decodes one AnimationClip's ACL buffer on demand
+  // (scripts/webui/assets/animation_clips.py). Each track names a Transform
+  // by the CRC32 of its path below the Animator root; the viewer matches
+  // that against the FBX node chain and re-poses the mesh per frame.
+  const CRC32_TABLE = (() => {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32Utf8(text) {
+    let crc = 0xFFFFFFFF;
+    for (const byte of new TextEncoder().encode(text)) crc = CRC32_TABLE[(crc ^ byte) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function parseAnimationClip(buffer) {
+    const view = new DataView(buffer);
+    const size = view.getUint32(0, true);
+    const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size)));
+    const data = new Float32Array(buffer, 4 + size, header.stride * header.frames);
+    return { ...header, data };
+  }
+
+  // Unity paths are relative to the Animator object. The FBX may wrap that
+  // object in extra parents, so try every number of dropped leading names and
+  // keep the one that binds the most tracks.
+  function bindAnimationClip(clip, rig) {
+    const byId = new Map(rig.nodes.map((node) => [node.id, node]));
+    const chains = rig.nodes.map((node) => {
+      const names = [];
+      for (let current = node, depth = 0; current && depth < 256; depth += 1) {
+        names.unshift(current.name);
+        current = current.parent === null ? null : byId.get(current.parent);
+      }
+      return { id: node.id, names };
+    });
+    const wanted = new Map(clip.tracks.map((track, index) => [track.path >>> 0, index]));
+    let best = [];
+    const maxDepth = Math.max(0, ...chains.map((chain) => chain.names.length));
+    for (let drop = 0; drop < Math.min(maxDepth, 6); drop += 1) {
+      const bindings = [];
+      for (const { id, names } of chains) {
+        if (names.length <= drop) continue;
+        const index = wanted.get(crc32Utf8(names.slice(drop).join("/")));
+        if (index !== undefined) bindings.push({ id, track: index, mask: clip.tracks[index].mask ?? 7 });
+      }
+      if (bindings.length > best.length) best = bindings;
+    }
+    return best;
+  }
+
+  function unityQvvToFbxLocal(t, q, s) {
+    const tx = -t[0], ty = t[1], tz = t[2];
+    const qx = q[0], qy = -q[1], qz = -q[2], qw = q[3];
+    const xx = qx * qx, yy = qy * qy, zz = qz * qz;
+    const xy = qx * qy, xz = qx * qz, yz = qy * qz;
+    const wx = qw * qx, wy = qw * qy, wz = qw * qz;
+    return [
+      s[0] * (1 - 2 * (yy + zz)), s[0] * 2 * (xy + wz), s[0] * 2 * (xz - wy), 0,
+      s[1] * 2 * (xy - wz), s[1] * (1 - 2 * (xx + zz)), s[1] * 2 * (yz + wx), 0,
+      s[2] * 2 * (xz + wy), s[2] * 2 * (yz - wx), s[2] * (1 - 2 * (xx + yy)), 0,
+      tx, ty, tz, 1,
+    ];
+  }
+
+  function sampleClipChannel(clip, channel, width, i0, i1, a) {
+    if (channel.const) return channel.const;
+    const out = new Array(width);
+    const p = i0 * clip.stride + channel.at, q = i1 * clip.stride + channel.at;
+    for (let k = 0; k < width; k++) out[k] = clip.data[p + k] * (1 - a) + clip.data[q + k] * a;
+    if (width === 4) {
+      // Linear blend of neighbouring samples; renormalise like nlerp.
+      let dot = 0;
+      for (let k = 0; k < 4; k++) dot += clip.data[p + k] * clip.data[q + k];
+      if (dot < 0) for (let k = 0; k < 4; k++) out[k] = clip.data[p + k] * (1 - a) - clip.data[q + k] * a;
+      const length = Math.hypot(...out) || 1;
+      for (let k = 0; k < 4; k++) out[k] /= length;
+    }
+    return out;
+  }
+
+  // Mirrors fbx_binary.extract_fbx_posed_scene's ACL override: bound
+  // channels come from the clip, unbound ones from the rest local.
+  function animationLocals(animation, time) {
+    const { clip, bindings, rig } = animation;
+    const position = Math.max(0, time) * (clip.sampleRate || 30);
+    const i0 = Math.min(clip.frames - 1, Math.floor(position));
+    const i1 = Math.min(clip.frames - 1, i0 + 1);
+    const a = Math.min(1, position - i0);
+    const locals = new Map();
+    for (const { id, track, mask } of bindings) {
+      const entry = clip.tracks[track];
+      const rest = rig.restLocal(id);
+      const restScale = [0, 4, 8].map((o) => Math.hypot(rest[o], rest[o + 1], rest[o + 2]));
+      const t = mask & 1 ? sampleClipChannel(clip, entry.t, 3, i0, i1, a) : [-rest[12], rest[13], rest[14]];
+      const s = mask & 4 ? sampleClipChannel(clip, entry.s, 3, i0, i1, a) : restScale;
+      if (mask & 2) {
+        locals.set(id, unityQvvToFbxLocal(t, sampleClipChannel(clip, entry.r, 4, i0, i1, a), s));
+      } else {
+        const local = Array.from(rest);
+        for (let column = 0; column < 3; column++) {
+          const ratio = s[column] / Math.max(1e-8, restScale[column]);
+          for (let k = 0; k < 3; k++) local[column * 4 + k] *= ratio;
+        }
+        local[12] = -t[0];
+        local[13] = t[1];
+        local[14] = t[2];
+        locals.set(id, local);
+      }
+    }
+    return locals;
+  }
+
+  function animationSearchSeed(rel) {
+    const stem = String(rel || "").split("/").pop().replace(/_p[\da-f]{16}\.fbx$/i, "").replace(/\.fbx$/i, "");
+    const character = stem.match(/^chr_\d+_([a-z0-9]+?)(?:_(?:ui|post)model)?$/i);
+    if (character) return character[1];
+    return stem.replace(/_(?:lod\d+|postmodel|uimodel)$/i, "");
+  }
+
+  function stopModelAnimation() {
+    const animation = ASSET_STATE.viewer.animation;
+    if (animation?.frame) cancelAnimationFrame(animation.frame);
+    if (animation) animation.frame = 0;
+  }
+
+  function renderModelAnimationPanel(model, rel) {
+    stopModelAnimation();
+    ASSET_STATE.viewer.animation = null;
+    let wrap = document.getElementById("asset-animation-wrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "asset-animation-wrap";
+      wrap.className = "asset-preview-variants";
+      $("#asset-objects-wrap").after(wrap);
+    }
+    wrap.replaceChildren();
+    wrap.hidden = !model?.rig || !/^https?:$/.test(location.protocol);
+    if (wrap.hidden) return;
+    // Humanoid clips move the body through the Animator's Avatar; the server
+    // retargets the muscles when it knows which Animator the model came from.
+    const animatorId = /^Unity\/Animator\/.*_p([0-9A-F]{16})\.fbx$/i.exec(rel || "")?.[1] || "";
+    const animatorParam = animatorId ? `&model=${animatorId}` : "";
+    const label = document.createElement("div");
+    label.className = "asset-subhead";
+    label.textContent = assetUiText("animationLabel");
+    const search = document.createElement("input");
+    search.type = "search";
+    search.placeholder = assetUiText("animationSearch");
+    search.value = animationSearchSeed(rel);
+    search.style.cssText = "width:100%;box-sizing:border-box;margin:4px 0";
+    const select = document.createElement("select");
+    select.style.cssText = "width:100%;box-sizing:border-box";
+    const controls = document.createElement("div");
+    controls.style.cssText = "display:flex;gap:6px;align-items:center;margin-top:4px";
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "asset-variant-chip";
+    play.textContent = assetUiText("animationPause");
+    play.disabled = true;
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "1000";
+    slider.value = "0";
+    slider.disabled = true;
+    slider.style.flex = "1";
+    controls.append(play, slider);
+    const status = document.createElement("div");
+    status.className = "asset-note";
+    status.style.cssText = "font-size:12px;opacity:.8;margin-top:4px";
+    wrap.append(label, search, select, controls, status);
+
+    let animation = null;
+    const apply = (time) => {
+      if (!animation) return;
+      model.rig.pose(animationLocals(animation, time));
+      queueModelRender();
+    };
+    const tick = (now) => {
+      if (!animation || ASSET_STATE.viewer.model !== model || !wrap.isConnected) return stopModelAnimation();
+      const duration = Math.max(1e-3, animation.duration);
+      const elapsed = (now - animation.startedAt) / 1000;
+      // The viewer loops every clip; m_LoopTime only says whether the game does.
+      animation.time = elapsed % duration;
+      slider.value = String(Math.round(animation.time / duration * 1000));
+      apply(animation.time);
+      animation.frame = requestAnimationFrame(tick);
+    };
+    const setPlaying = (playing) => {
+      if (!animation) return;
+      stopModelAnimation();
+      animation.playing = playing;
+      play.textContent = assetUiText(playing ? "animationPause" : "animationPlay");
+      if (playing) {
+        animation.startedAt = performance.now() - animation.time * 1000;
+        animation.frame = requestAnimationFrame(tick);
+      }
+    };
+    play.addEventListener("click", () => setPlaying(!animation?.playing));
+    slider.addEventListener("input", () => {
+      if (!animation) return;
+      setPlaying(false);
+      animation.time = Number(slider.value) / 1000 * animation.duration;
+      apply(animation.time);
+    });
+
+    let searchToken = 0;
+    const runSearch = async () => {
+      const token = ++searchToken;
+      try {
+        const response = await fetch(`/api/animation/search?q=${encodeURIComponent(search.value)}&limit=500`);
+        const payload = await response.json();
+        if (token !== searchToken) return;
+        if (!response.ok) throw new Error(payload.error || response.statusText);
+        select.replaceChildren(new Option(assetUiText("animationNone"), ""));
+        for (const clip of payload.clips || []) select.add(new Option(clip.name, clip.pathId));
+        status.textContent = assetUiText("animationResults", { count: (payload.clips || []).length });
+      } catch (error) {
+        if (token === searchToken) status.textContent = assetUiText("animationUnavailable", { reason: error.message });
+      }
+    };
+    let searchTimer = 0;
+    search.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(runSearch, 250);
+    });
+    let loadToken = 0;
+    select.addEventListener("change", async () => {
+      const token = ++loadToken;
+      stopModelAnimation();
+      animation = null;
+      ASSET_STATE.viewer.animation = null;
+      play.disabled = slider.disabled = true;
+      model.rig.pose(new Map());
+      queueModelRender();
+      if (!select.value) return;
+      const name = select.selectedOptions[0]?.textContent || select.value;
+      status.textContent = assetUiText("animationLoading");
+      try {
+        const response = await fetch(`/api/animation/clip?id=${encodeURIComponent(select.value)}${animatorParam}`);
+        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || response.statusText);
+        const clip = parseAnimationClip(await response.arrayBuffer());
+        if (token !== loadToken || ASSET_STATE.viewer.model !== model) return;
+        const bindings = bindAnimationClip(clip, model.rig);
+        if (!bindings.length) {
+          status.textContent = assetUiText("animationNoMatch", { name });
+          return;
+        }
+        status.textContent = assetUiText("animationCoverage", {
+          name, matched: bindings.length, tracks: clip.tracks.length, frames: clip.frames, rate: clip.sampleRate,
+        });
+        animation = { clip, bindings, rig: model.rig, time: 0, playing: false, frame: 0,
+          duration: Math.max(clip.duration || 0, (clip.frames - 1) / (clip.sampleRate || 30)) };
+        ASSET_STATE.viewer.animation = animation;
+        play.disabled = slider.disabled = false;
+        setPlaying(true);
+      } catch (error) {
+        if (token === loadToken) status.textContent = assetUiText("animationUnavailable", { reason: error.message });
+      }
+    });
+    runSearch();
+  }
+
   function showViewerModel(model, rel = "") {
     const viewer = ASSET_STATE.viewer;
     // Open character turntables facing the viewer. Keep manual camera changes
     // across assets and variants until the user resets the view.
     viewer.defaults = /(?:^|\/)chr_\d+_.+_(?:ui|post)model(?:_p[\da-f]{16})?\.fbx$/i.test(rel)
-      ? CHARACTER_DEFAULTS : VIEWER_DEFAULTS;
+      ? CHARACTER_DEFAULTS : facingViewerDefaults(model, VIEWER_DEFAULTS);
     if (!viewer.cameraMoved) Object.assign(viewer, viewer.defaults);
     viewer.model = model;
     renderModelObjectToggles(model);
+    renderModelAnimationPanel(model, rel || ASSET_STATE.selectedRel || "");
     queueModelRender();
+  }
+
+  // Flat cards (UI posters, effect quads) are single-sided and back-face
+  // culled, so the default orbit can open on their invisible back. When the
+  // default-visible triangles are nearly coplanar and face away from the
+  // default view, open from the mirrored side instead.
+  function facingViewerDefaults(model, defaults) {
+    const positions = model?.positions;
+    const indices = model?.indices;
+    if (!positions || !indices || !model.groups) return defaults;
+    let nx = 0, ny = 0, nz = 0, total = 0;
+    for (const group of model.groups) {
+      const object = model.objects?.[group.object];
+      if (object && object.defaultVisible === false) continue;
+      const end = Math.min(indices.length, group.start + group.count);
+      for (let i = group.start; i + 2 < end; i += 3) {
+        const a = indices[i] * 3, b = indices[i + 1] * 3, c = indices[i + 2] * 3;
+        const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2];
+        const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+        nx += cx; ny += cy; nz += cz;
+        total += Math.hypot(cx, cy, cz);
+      }
+    }
+    if (!(total > 0) || Math.hypot(nx, ny, nz) < 0.95 * total) return defaults;
+    const facing = (view) => {
+      const rotation = viewerRotation(view);
+      return rotation[2] * nx + rotation[5] * ny + rotation[8] * nz;
+    };
+    if (facing(defaults) >= 0) return defaults;
+    const candidates = [
+      { ...defaults, rotationY: defaults.rotationY + Math.PI },
+      { ...defaults, rotationX: -defaults.rotationX },
+      { ...defaults, rotationX: -defaults.rotationX, rotationY: defaults.rotationY + Math.PI },
+    ];
+    return candidates.reduce((best, view) => (facing(view) > facing(best) ? view : best), candidates[0]);
   }
 
   // One switch per FBX mesh object, grouped by LOD. The LOD chips pick which
@@ -3557,10 +3886,11 @@
       name.textContent = object.name;
       name.title = object.name;
       label.append(input, name);
-      if (object.kind) {
+      if (object.kind || object.prefabHidden) {
         const tag = document.createElement("em");
         tag.className = "asset-object-tag";
-        tag.textContent = assetUiText(object.kind === "vfx" ? "modelObjectVfx" : object.kind === "shadow" ? "modelObjectShadowProxy" : "modelObjectShadow");
+        tag.textContent = assetUiText(object.prefabHidden ? "modelObjectPrefabOff"
+          : object.kind === "vfx" ? "modelObjectVfx" : object.kind === "shadow" ? "modelObjectShadowProxy" : "modelObjectShadow");
         label.append(tag);
       }
       sections.get(lod).lastChild.append(label);
@@ -4655,6 +4985,13 @@
     // [_GlareFrontal, _GlareBehind, _AlphaOutside, _AlphaInside], [linear _ColorFlat], _ConeParams0,
     // _ConeParams1, _DistanceFallOff, [_ConeGeomProps apex offset, _TiltVectorX, _TiltVectorY, -].
     uniform vec4 uVlb[7];
+    // HGRP/Effect/VFXFakeVolumeFog (published blend.fvf): [_FogColor.a, -, -, on],
+    // [_FogExponent, _FogDensity, _TintColorAlpha, _CubEdgeFade],
+    // [_HeightOffset, _HeightFalloff, _VerticalFalloffMin, _VerticalFalloffMax],
+    // [_NearFadeDistance, _canWalkIn, -, -], [linear _FogColor.rgb]; uFogBox maps
+    // model space to the renderer's unit cube.
+    uniform vec4 uFvf[5];
+    uniform mat4 uFogBox;
     uniform vec3 uColor;
     uniform sampler2D uTexture;
     uniform float uHasTexture;
@@ -4667,6 +5004,7 @@
     uniform sampler2D uEmissionTexture;
     uniform float uHasEmissionTexture;
     uniform float uAlphaClip;
+    uniform float uAlphaNro;
     uniform vec2 uCrossCard; // TreeFoliageCardMeshLod cross-card view culling: threshold, fade (fade < 0 = off)
     uniform float uEffect;
     uniform float uPremultiply;
@@ -4793,6 +5131,13 @@
     uniform vec4 uV2Hg[6]; // two height bands: [down, top, smooth, affectColor], [affectAlpha, invert, on, -], linear colour
     uniform vec4 uV2Emis; // linear _EmissionColor.rgb, w: on (_EmissionTex on unit 1)
     uniform vec4 uV2EmisSt;
+    // HGRP/Effect/VFXDecal (index.py _vfx_decal): x on (rgb * alpha again, as retail
+    // writes rgb * a^2), y _USE_PARALLAX relief (depth on unit 5, crack mask on unit 6,
+    // noise on unit 4 via slot 4), z _ParallaxScale, w _CrackNoiseIntensity;
+    // uV2DecC linear _CrackColor, uV2DecN linear _CrackNoiseColor.
+    uniform vec4 uV2Dec;
+    uniform vec3 uV2DecC;
+    uniform vec3 uV2DecN;
     // HGRP character overlay shadow (multiply decal), published as blend.overlay.
     uniform vec2 uOverlay; // x: on, y: _UseGrayAsAlpha
     uniform vec4 uFlatColor; // VFXCharacterOutline linear rgb * alpha, alpha; w > 0 enables
@@ -5439,6 +5784,35 @@
         outColor = vec4(rgbOut, a);
         return;
       }
+      if (uFvf[0].w > 0.5) {
+        // Retail HGRP/Effect/VFXFakeVolumeFog fragment. Retail marches from the
+        // scene point (here the box's far face, nothing else is in the
+        // preview) toward the camera through the renderer's unit cube; the
+        // near face of the culling-free draw is discarded.
+        vec3 q = (uFogBox * vec4(vObjPos, 1.0)).xyz;
+        vec3 c = (uFogBox * vec4(vCamObj, 1.0)).xyz;
+        vec3 dq = c - q;
+        vec3 inv = 1.0 / (dq + vec3(equal(dq, vec3(0.0))) * 1e-7);
+        vec3 tx = max((vec3(-0.5) - q) * inv, (vec3(0.5) - q) * inv);
+        float sExit = min(min(tx.x, tx.y), tx.z);
+        if (sExit < 1e-3) discard;
+        vec3 dir = normalize(dq);
+        float lw = min(sExit, 1.0) * length(vCamObj - vObjPos);
+        float a = (1.0 - exp2(-uFvf[1].x * lw)) * uFvf[1].y * uFvf[0].x;
+        a *= clamp(1.0 - length(cross(q, dir)) / uFvf[1].w, 0.0, 1.0);
+        a *= 1.0 - clamp(uFvf[2].y * (q.y - uFvf[2].x), 0.0, 1.0);
+        if (uFvf[2].z < uFvf[2].w) {
+          float lo = uFvf[2].z - 0.5;
+          float h = clamp((q.y - lo) / (uFvf[2].w - 0.5 - lo), 0.0, 1.0);
+          a *= 1.0 - h * h * (3.0 - 2.0 * h);
+        }
+        a *= uFvf[1].z;
+        a *= mix(clamp(lw / uFvf[3].x, 0.0, 1.0), 1.0, uFvf[3].y);
+        a = clamp(a, 0.0, 1.0);
+        vec3 fogRgb = uFvf[4].rgb;
+        outColor = vec4((uPbrC.y > 0.5 ? fogRgb : toSrgb(acesModified(fogRgb))) * a, a);
+        return;
+      }
       if (uVlb[0].x > 0.5) {
         // Retail VLB fragment (DXBC, VLB_DEPTH_BLEND) in cone space: uv.x caps,
         // uv.y the inner sheet. Scene-depth blend, the world clipping plane and
@@ -5525,7 +5899,35 @@
               ? (d.rg * 2.0 - 1.0) * uV2DistI.x
               : uV2DistI.xy * (d.r * (uV2Dist.z + 1.0) - uV2Dist.z);
           }
-          vec4 mainT = texture(uTexture, vfx2Uv(0, off * uV2DistI.z));
+          vec2 relief = vec2(0.0);
+          if (uV2Dec.y > 0.5) {
+            // Retail decal relief march in the floor's tangent frame (uv derivatives).
+            vec3 dpx = dFdx(vObjPos), dpy = dFdy(vObjPos);
+            vec2 dux = dFdx(vUv), duy = dFdy(vUv);
+            vec3 nRaw = cross(dpx, dpy);
+            vec3 tA = cross(dpy, nRaw) * dux.x + cross(nRaw, dpx) * duy.x;
+            vec3 bA = cross(dpy, nRaw) * dux.y + cross(nRaw, dpx) * duy.y;
+            vec3 tN = normalize(tA), bN = normalize(bA), nN = normalize(cross(tA, bA));
+            vec3 vv = normalize(vCamObj - vObjPos);
+            vec3 vt = normalize(vec3(dot(vv, tN), dot(vv, bN), abs(dot(vv, nN))));
+            vec2 stepUv = -uV2Dec.z * vt.xy / max(vt.z, 1e-3) / 30.0;
+            vec2 base = vfx2Uv(0, vec2(0.0));
+            vec2 gx = dFdx(base), gy = dFdy(base);
+            vec2 cur = stepUv, prevOff = vec2(0.0);
+            float layer = 0.96666667, prevLayer = 1.0, prevH = 0.0, h = 0.0;
+            for (int i = 0; i < 31; i++) {
+              h = textureGrad(uLayerBaseTex, base + cur, gx, gy).x;
+              if (layer < h) break;
+              prevOff = cur;
+              prevLayer = layer;
+              prevH = h;
+              cur += stepUv;
+              layer -= 1.0 / 30.0;
+            }
+            float den = prevH - h + layer - prevLayer;
+            relief = stepUv * (abs(den) > 1e-6 ? (prevH - prevLayer) / den : 0.0) + prevOff;
+          }
+          vec4 mainT = texture(uTexture, vfx2Uv(0, off * uV2DistI.z + relief));
           mainT = mix(mainT, vec4(1.0, 1.0, 1.0, mainT.r), uV2A.y);
           mainT.rgb = uV2A.y > 0.5 ? mainT.rgb : srgbToLinear(mainT.rgb);
           vec4 tinted = mainT * uV2Tint;
@@ -5539,6 +5941,12 @@
             vec4 b = texture(uLayerBaseTex, vfx2Uv(2, off * uV2DistI.w));
             b = mix(vec4(srgbToLinear(b.rgb), b.a), vec4(1.0, 1.0, 1.0, b.r), uV2Opt.w);
             res.rgb += b.rgb * clamp((tinted.a * mask.a + b.a) * uV2BlendTint.a, 0.0, 1.0) * uV2BlendTint.rgb;
+          }
+          if (uV2Dec.y > 0.5) {
+            float cm = texture(uLayerBumpTex, vfx2Uv(0, relief)).x;
+            vec3 crack = uV2DecC * cm;
+            vec3 noise = texture(uNormalTexture, vfx2Uv(4, relief)).rgb * uV2DecN * uV2Dec.w;
+            res.rgb += cm * (noise - crack) + crack;
           }
         }
         for (int k = 0; k < 2; k++) {
@@ -5596,6 +6004,7 @@
           outColor = vec4(rgb2, 1.0);
           return;
         }
+        if (uV2Dec.x > 0.5) rgb2 *= a2;
         outColor = uV2Out.x > 0.5
           ? vec4(rgb2, a2)
           : vec4(rgb2 * a2, a2 * clamp(1.0 - uV2A.z, 0.0, 1.0));
@@ -5710,7 +6119,8 @@
         color = linearPipe ? (baseLin * tintLin) : (vfxTex.rgb * clamp(uTint.rgb, vec3(0.0), vec3(4.0)));
         albedoForEmissive = baseLin * tintLin;
       } else if (uHasTexture > 0.5) {
-        alpha = texel.a * uTint.a;
+        // Retail _TWO_BASEMAP with _AlphaMaskChannel NRO_A takes coverage from the NRO alpha.
+        alpha = (uAlphaNro > 0.5 ? nmTex.a : texel.a) * uTint.a;
         vec3 uv2Tint = vec3(1.0);
         if (uUv2c[0].x > 0.5) {
           // Retail ForwardLit: alpha = mask.a x smoothstep(fade - 0.2, fade, |N.V|) x _BaseColor.a,
@@ -5747,7 +6157,9 @@
         if (linearPipe) {
           vec3 baseLin = srgbToLinear(texel.rgb);
           vec3 tintLin = srgbToLinear(uTint.rgb);
-          vec3 albedo = mix(clamp(baseLin * tintLin * uPbrB.z, 0.0, 4.0), tintLin, uPbrB.w) * uv2Tint;
+          // Retail Lit, LitEffect, Foliage and Factory GBuffer passes all write
+          // lerp(saturate(BrighterScale * _BaseColor * texel), _BaseColor, TintCover).
+          vec3 albedo = mix(clamp(baseLin * tintLin * uPbrB.z, 0.0, 1.0), tintLin, uPbrB.w) * uv2Tint;
           if (uAvatar > 0.5) {
             albedo = mix(
               mix(srgbToLinear(uAvatarTint), srgbToLinear(uAvatarBase), texel.g),
@@ -6046,6 +6458,7 @@
     uniform sampler2D uEmissionTexture;
     uniform float uHasEmissionTexture;
     uniform float uAlphaClip;
+    uniform float uAlphaNro;
     uniform vec2 uCrossCard; // TreeFoliageCardMeshLod cross-card view culling: threshold, fade (fade < 0 = off)
     uniform float uEffect;
     uniform float uPremultiply;
@@ -6132,7 +6545,7 @@
         if (uAvatar > 0.5) {
           texel.rgb = mix(mix(uAvatarTint, uAvatarBase, texel.g), uAvatarAdd, texel.b) * texel.r;
         }
-        alpha = texel.a;
+        alpha = uAlphaNro > 0.5 && uHasNormal > 0.5 ? nmTex.a * uTint.a : texel.a;
         if (alpha < uAlphaClip) discard;
         color = uEffect > 0.5
           ? texel.rgb
@@ -6343,6 +6756,7 @@
         uEmissiveCfg: gl.getUniformLocation(program, "uEmissiveCfg"),
         uEmissionGBA: gl.getUniformLocation(program, "uEmissionGBA"),
         uAlphaClip: gl.getUniformLocation(program, "uAlphaClip"),
+        uAlphaNro: gl.getUniformLocation(program, "uAlphaNro"),
         uCrossCard: gl.getUniformLocation(program, "uCrossCard"),
         uEffect: gl.getUniformLocation(program, "uEffect"),
         uPremultiply: gl.getUniformLocation(program, "uPremultiply"),
@@ -6419,6 +6833,8 @@
         uV2Uv: isWebGl2 ? gl.getUniformLocation(program, "uV2Uv") : null,
         uV2SC: isWebGl2 ? gl.getUniformLocation(program, "uV2SC") : null,
         uVlb: isWebGl2 ? gl.getUniformLocation(program, "uVlb") : null,
+        uFvf: isWebGl2 ? gl.getUniformLocation(program, "uFvf") : null,
+        uFogBox: isWebGl2 ? gl.getUniformLocation(program, "uFogBox") : null,
         uV2SK: isWebGl2 ? gl.getUniformLocation(program, "uV2SK") : null,
         uV2SD: isWebGl2 ? gl.getUniformLocation(program, "uV2SD") : null,
         uV2SW: isWebGl2 ? gl.getUniformLocation(program, "uV2SW") : null,
@@ -6429,6 +6845,9 @@
         uV2Hg: isWebGl2 ? gl.getUniformLocation(program, "uV2Hg") : null,
         uV2Emis: isWebGl2 ? gl.getUniformLocation(program, "uV2Emis") : null,
         uV2EmisSt: isWebGl2 ? gl.getUniformLocation(program, "uV2EmisSt") : null,
+        uV2Dec: isWebGl2 ? gl.getUniformLocation(program, "uV2Dec") : null,
+        uV2DecC: isWebGl2 ? gl.getUniformLocation(program, "uV2DecC") : null,
+        uV2DecN: isWebGl2 ? gl.getUniformLocation(program, "uV2DecN") : null,
         uV2Viewport: isWebGl2 ? gl.getUniformLocation(program, "uV2Viewport") : null,
         uOverlay: isWebGl2 ? gl.getUniformLocation(program, "uOverlay") : null,
         textures: new Map(),
@@ -6772,8 +7191,33 @@
       indexSize: indices instanceof Uint16Array ? 2 : 4,
       count,
       groups: model.groups?.length ? model.groups : [{ material: "", start: 0, count }],
+      unindexed: needsUnindexed,
     };
     state.uploaded = model;
+    state.uploadedPose = model.poseVersion || 0;
+  }
+
+  // Animation playback rewrites positions, normals and tangents in place;
+  // refresh those buffers without rebuilding the index or UV streams.
+  function refreshModelPoseGl(state, model) {
+    const gl = state.context, buffers = state.buffers;
+    const refresh = (buffer, values, width) => {
+      if (!buffer || !values) return;
+      if (buffers.unindexed) {
+        const expanded = new Float32Array(model.indices.length * width);
+        for (let i = 0; i < model.indices.length; i++) {
+          const src = model.indices[i] * width;
+          for (let j = 0; j < width; j++) expanded[i * width + j] = values[src + j];
+        }
+        values = expanded;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, values);
+    };
+    refresh(buffers.position, model.positions, 3);
+    refresh(buffers.normal, model.normals, 3);
+    refresh(buffers.tangent, model.tangents, 3);
+    state.uploadedPose = model.poseVersion || 0;
   }
 
   // WebGL2 guarantees 16 fragment texture units. Units 0–8 belong to the
@@ -6840,6 +7284,7 @@
   function renderModelGl(state, model, { width, height }, camera = ASSET_STATE.viewer, options = ASSET_STATE) {
     const gl = state.context;
     if (state.uploaded !== model) uploadModelGl(state, model);
+    else if (model.poseVersion && model.poseVersion !== state.uploadedPose) refreshModelPoseGl(state, model);
     const buffers = state.buffers;
     const background = previewBackgroundRgb();
     const modelOnly = options.modelOnly;
@@ -6937,7 +7382,9 @@
       // their decal inputs never draw colour.
       // ``pass``: the retail shader has no colour pass (depth-only, screen
       // distortion, projector decal or fog voxelization).
-      if (blend?.vfx2?.depthOnly || (blend?.pass && blend.pass !== "dither")) return;
+      if (blend?.vfx2?.depthOnly || (blend?.pass && blend.pass !== "dither" && !(blend.pass === "decal" && blend.vfx2?.decal))) return;
+      // A shadow-proxy submesh beside colour submeshes of one renderer.
+      if (group.casterOnly) return;
       const part = group.object === undefined ? null : model.objects?.[group.object];
       if (part?.kind === "overlay" && !blend?.overlay) return;
       if (blend?.overlay) {
@@ -6997,6 +7444,7 @@
         if (emMode === 1) gl.uniformMatrix3fv(state.uEmissionGBA, false, emission.channels?.flat() || [0,0,0, 0,0,0, 0,0,0]);
       }
       gl.uniform1f(state.uAlphaClip, blend?.clip ?? -1);
+      if (state.uAlphaNro) gl.uniform1f(state.uAlphaNro, blend?.alphaNro ? 1 : 0);
       if (state.uCrossCard) gl.uniform2f(state.uCrossCard, ...(blend?.crossCard || [0, -1]));
       const shading = !inspection && texture && shadingIndex && (options.modelGameShading || emission?.maskCh > 1)
         ? (group.materialRel ? materialShadingEntry((state.materialSource || ASSET_STATE).relations?.[group.materialRel])
@@ -7352,11 +7800,26 @@
           ...vlb.cone, ...vlb.fwd, ...vlb.fall, vlb.apex, ...vlb.tilt, 0,
         ] : new Float32Array(28));
       }
+      if (state.uFvf != null) {
+        const fvf = !inspection && part?.fogBox ? blend?.fvf : null;
+        const lin = (c) => (c <= 0.04045 ? c / 12.92 : c <= 1 ? ((c + 0.055) / 1.055) ** 2.4 : c ** 2.2);
+        gl.uniform4fv(state.uFvf, fvf ? [
+          fvf.c[3], 0, 0, 1, ...fvf.a, ...fvf.h, ...fvf.n, 0, 0,
+          lin(fvf.c[0]), lin(fvf.c[1]), lin(fvf.c[2]), 0,
+        ] : new Float32Array(20));
+        if (fvf) gl.uniformMatrix4fv(state.uFogBox, false, part.fogBox);
+      }
       if (vfx2) {
-        const slots = [vfx2.main, vfx2.mask, vfx2.blend, vfx2.dist, vfx2.nrm];
+        // Decal relief maps ride the blend/disturb/normal slots (units 5, 6, 4);
+        // a decal publishes none of those three.
+        const par = vfx2.decal ? vfx2.par : null;
+        const slots = par
+          ? [vfx2.main, vfx2.mask, { rel: par.depth }, par.crack ? { rel: par.crack } : null, par.noise]
+          : [vfx2.main, vfx2.mask, vfx2.blend, vfx2.dist, vfx2.nrm];
         const maps = slots.map((sample) => (sample?.rel ? modelGroupTexture(state, "", sample.rel) : null));
         const stex = vfx2.stex?.t || [];
-        const stexMaps = stex.map((sample) => modelGroupTexture(state, "", sample.rel));
+        // A compiled _SAMPLE_TEXn slot without a texture samples its "white" default.
+        const stexMaps = stex.map((sample) => (sample.rel ? modelGroupTexture(state, "", sample.rel) : modelWhiteTexture(state, gl)));
         // Wait for every authored sampler so effects never flash as solid cards.
         if (slots.some((sample, k) => sample?.rel && !maps[k]) || stexMaps.some((map) => !map)) return;
         const vo = state.voff ? vfx2.voff : null;
@@ -7385,7 +7848,19 @@
           gl.activeTexture(gl.TEXTURE4);
           gl.bindTexture(gl.TEXTURE_2D, maps[4]);
         }
-        gl.uniform4f(state.uV2Nrm, maps[4] ? 1 : 0, vfx2.nrm?.s ?? 1, vfx2.exp?.[0] ?? 1, vfx2.exp?.[1] ?? 0);
+        gl.uniform4f(state.uV2Nrm, maps[4] && !par ? 1 : 0, vfx2.nrm?.s ?? 1, vfx2.exp?.[0] ?? 1, vfx2.exp?.[1] ?? 0);
+        if (state.uV2Dec != null) {
+          const linD = (c) => (c <= 0.04045 ? c / 12.92 : c <= 1 ? ((c + 0.055) / 1.055) ** 2.4 : c ** 2.2);
+          // Unbound crack mask / noise: the shader's declared "white" defaults.
+          for (const [k, unit] of [[3, gl.TEXTURE6], [4, gl.TEXTURE4]]) {
+            if (!par || maps[k]) continue;
+            gl.activeTexture(unit);
+            gl.bindTexture(gl.TEXTURE_2D, modelWhiteTexture(state, gl));
+          }
+          gl.uniform4f(state.uV2Dec, vfx2.decal ? 1 : 0, par ? 1 : 0, par?.s ?? 0, par ? par.ni ?? 1 : 0);
+          gl.uniform3f(state.uV2DecC, ...(par?.cc || [0, 0, 0]).map(linD));
+          gl.uniform3f(state.uV2DecN, ...(par?.nc || [0, 0, 0]).map(linD));
+        }
         if (state.uV2Lit != null) gl.uniform2f(state.uV2Lit, vfx2.lit != null ? 1 : 0, vfx2.lit ?? 0);
         gl.uniform1f(state.uHasTexture, maps[0] ? 1 : 0);
         const uvs = [];
@@ -8000,10 +8475,29 @@
   // Name-linked materials are preview candidates, not renderer slot proof.
   // A single linked material can shade an exported Mesh OBJ; multiple
   // candidates require an explicit usemtl name, never guessed slot order.
+  // A Mesh OBJ whose FBX Geometry connects its Materials publishes them by
+  // submesh ("submeshMaterials"); group "<mesh>_<i>" holds submesh i's faces.
   function bindObjMaterials(model, relation, source = ASSET_STATE) {
     const linked = relation.materials || [];
     const names = [...new Set(linked.map((material) => material.name).filter(Boolean))];
+    const submeshes = Array.isArray(relation.submeshMaterials) ? relation.submeshMaterials : null;
+    // Groups exist only for faces, so the vertex-only "<mesh>" group is absent.
+    const first = model.groups?.[0]?.name || "";
+    const base = (model.groups || []).every((group) => group.name === first || group.name?.startsWith(`${first}_`))
+      && !/_\d+$/.test(first) ? first : first.replace(/_\d+$/, "");
     for (const group of model.groups || []) {
+      if (submeshes && !group.material) {
+        const suffix = group.name === base ? "0" : group.name?.startsWith(`${base}_`) ? group.name.slice(base.length + 1) : "";
+        const rel = /^\d+$/.test(suffix) ? submeshes[Number(suffix)] : null;
+        const data = rel && source.relations?.[rel];
+        if (data) {
+          group.material = rel.match(/^Unity\/Material\/(.+)_p[0-9A-F]{16}\.json$/i)?.[1] || "";
+          group.materialRel = rel;
+          group.textureRel = materialBaseTextureRel(data);
+          group.blend = data.blend || null;
+          continue;
+        }
+      }
       if (!group.material && names.length === 1) group.material = names[0];
       const candidates = linked.filter((material) => material.name?.toLowerCase() === group.material.toLowerCase());
       if (candidates.length !== 1) continue;
@@ -8043,12 +8537,46 @@
 
     const res = await fetch(assetHref(rel));
     if (!res.ok) throw new Error(`FBX HTTP ${res.status}`);
-    const asset = await parseFbxAsset(await res.arrayBuffer());
+    const relation = ASSET_STATE.relations[rel];
+    const blendFor = fbxBlendResolver(relation);
+    const asset = await parseFbxAsset(await res.arrayBuffer(), {
+      vlbFor: (name) => blendFor(name)?.vlb || null,
+      decalFor: (name) => Boolean(blendFor(name)?.vfx2?.decal),
+      fogFor: (name) => Boolean(blendFor(name)?.fvf),
+    });
     if (asset.model) bindFbxMaterials(asset.model, ASSET_STATE.relations[rel]);
     return rememberCached(ASSET_STATE.fbxSummaryCache, rel, asset);
   }
 
-  async function parseFbxAsset(buffer) {
+  // The published blend a stored FBX material slot resolves to: its bound
+  // same-name Material first, else the name join the draw itself uses.
+  function fbxBlendResolver(relation, source = ASSET_STATE) {
+    const bound = new Map();
+    for (const rel of relation?.bound || []) {
+      const name = rel.match(/^Unity\/Material\/(.+)_p[0-9A-F]{16}\.json$/i)?.[1]?.toLowerCase();
+      if (name) bound.set(name, source.relations?.[rel]?.blend || null);
+    }
+    const blends = materialBlendIndex(source);
+    return (name) => {
+      const key = String(name || "").toLowerCase();
+      return (bound.has(key) ? bound.get(key) : blends.get(key)) || null;
+    };
+  }
+
+  // Hidden/VLB_HGRP_SinglePass cone placement (see placeVlbCone) of one
+  // unit-cone vertex, written to out[0..2].
+  function vlbConeVertex(vlb, x, y, z, out) {
+    const [r0, r1] = vlb.cone;
+    const length = vlb.fall[2] || 1;
+    const [fx, fy, fz] = vlb.fwd;
+    const t = z * z;
+    const radius = r0 + (r1 - r0) * t;
+    out[0] = x * radius + (fz ? fx / fz : 0) * t * length;
+    out[1] = y * radius + (fz ? fy / fz : 0) * t * length;
+    out[2] = t * length;
+  }
+
+  async function parseFbxAsset(buffer, { vlbFor = null, decalFor = null, fogFor = null } = {}) {
     const bytes = new Uint8Array(buffer);
     const header = new TextDecoder("ascii").decode(bytes.subarray(0, Math.min(bytes.length, 21)));
     let asset;
@@ -8056,7 +8584,7 @@
       const tree = parseBinaryFbxTree(buffer);
       asset = { summary: summarizeFbxTree(tree), model: null, geometryError: "" };
       try {
-        asset.model = await buildFbxMesh(tree, buffer);
+        asset.model = await buildFbxMesh(tree, buffer, { vlbFor, decalFor, fogFor });
       } catch (error) {
         asset.geometryError = String(error?.message || error);
       }
@@ -8291,6 +8819,51 @@
     return out;
   }
 
+  // General 4x4 inverse (column-major); null when singular.
+  function mat4Invert(m) {
+    const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
+    const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10;
+    const b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+    const b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30;
+    const b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+    const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    if (!det || !Number.isFinite(det)) return null;
+    const d = 1 / det;
+    return Float64Array.from([
+      (a11 * b11 - a12 * b10 + a13 * b09) * d, (a02 * b10 - a01 * b11 - a03 * b09) * d,
+      (a31 * b05 - a32 * b04 + a33 * b03) * d, (a22 * b04 - a21 * b05 - a23 * b03) * d,
+      (a12 * b08 - a10 * b11 - a13 * b07) * d, (a00 * b11 - a02 * b08 + a03 * b07) * d,
+      (a32 * b02 - a30 * b05 - a33 * b01) * d, (a20 * b05 - a22 * b02 + a23 * b01) * d,
+      (a10 * b10 - a11 * b08 + a13 * b06) * d, (a01 * b08 - a00 * b10 - a03 * b06) * d,
+      (a30 * b04 - a31 * b02 + a33 * b00) * d, (a21 * b02 - a20 * b04 - a23 * b00) * d,
+      (a11 * b07 - a10 * b09 - a12 * b06) * d, (a00 * b09 - a01 * b07 + a02 * b06) * d,
+      (a31 * b01 - a30 * b03 - a32 * b00) * d, (a20 * b03 - a21 * b01 + a22 * b00) * d,
+    ]);
+  }
+
+  // HGRP/Effect/VFXFakeVolumeFog marches the unit cube of its renderer's
+  // object space. The returned matrix maps model space to that cube
+  // (mesh bounds normalised to -0.5..0.5, so a non-unit box still fits).
+  function fbxFogBox(vertices, matrix) {
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i + 2 < vertices.length; i += 3) {
+      for (let k = 0; k < 3; k += 1) {
+        min[k] = Math.min(min[k], vertices[i + k]);
+        max[k] = Math.max(max[k], vertices[i + k]);
+      }
+    }
+    if (!(max[0] > min[0] && max[1] > min[1] && max[2] > min[2])) return null;
+    const unit = new Float64Array(16);
+    for (let k = 0; k < 3; k += 1) {
+      unit[k * 5] = 1 / (max[k] - min[k]);
+      unit[12 + k] = -(min[k] + max[k]) / 2 / (max[k] - min[k]);
+    }
+    unit[15] = 1;
+    const inverse = matrix ? mat4Invert(matrix) : null;
+    if (matrix && !inverse) return null;
+    return Float32Array.from(inverse ? mat4Multiply(unit, inverse) : unit);
+  }
+
   // T * R * S with FBX's default XYZ Euler order (R = Rz * Ry * Rx).
   function mat4FromFbxTransform(translation, rotationDeg, scaling) {
     const [rx, ry, rz] = rotationDeg.map((deg) => (deg * Math.PI) / 180);
@@ -8411,7 +8984,7 @@
   // connected skin clusters for the stored skeleton pose, or its Model chain
   // for a rigid mesh. Vertices are emitted per polygon-vertex so UVs survive;
   // triangles use the owner Model's connected material slots.
-  async function buildFbxMesh(tree, buffer) {
+  async function buildFbxMesh(tree, buffer, { vlbFor = null, decalFor = null, fogFor = null } = {}) {
     const objects = tree.nodes.find((node) => node.name === "Objects");
     if (!objects) return null;
     const connections = tree.nodes.find((node) => node.name === "Connections");
@@ -8470,12 +9043,16 @@
           const weights = await decodeFbxArray(buffer, fbxChild(cluster, "Weights")?.props[0]);
           if (!indexes?.length && !weights?.length) continue;
           const bone = (childrenOf.get(clusterId) || []).find((id) => models.has(id));
-          const bind = await decodeFbxArray(buffer, fbxChild(cluster, "Transform")?.props[0]);
+          let bind = await decodeFbxArray(buffer, fbxChild(cluster, "Transform")?.props[0]);
           const mode = String(fbxChild(cluster, "Mode")?.props[0] || "Normalize");
-          if (!indexes || !weights || indexes.length !== weights.length || !bone || bind?.length !== 16
-            || !Array.from(bind).every(Number.isFinite)) {
+          if (!indexes || !weights || indexes.length !== weights.length || !bone || bind?.length !== 16) {
             throw new Error(`Invalid FBX skin cluster: ${clusterId}`);
           }
+          // A bone bound under a zero-scale parent has a singular retail
+          // bindpose, which the exporter writes as NaN. Unity skins those
+          // vertices to NaN, so they draw nothing; collapse them to the bone
+          // origin with a zero bind instead of rejecting the whole model.
+          if (!Array.from(bind).every(Number.isFinite)) bind = new Float64Array(16);
           if (!["Normalize", "Total1"].includes(mode)) throw new Error(`Unsupported FBX cluster mode: ${mode}`);
           for (let i = 0; i < indexes.length; i += 1) {
             if (!Number.isInteger(indexes[i]) || indexes[i] < 0 || indexes[i] >= vertexCount
@@ -8487,7 +9064,7 @@
           // (inverse(TransformLink) * meshBind), unlike the SDK getter's
           // meshBind matrix. Apply the current bone world matrix directly;
           // applying the mesh world matrix again would double its placement.
-          clusters.push({ indexes, weights, mode, matrix: mat4Multiply(worldMatrix(bone), bind) });
+          clusters.push({ indexes, weights, mode, bone, bind, matrix: mat4Multiply(worldMatrix(bone), bind) });
         }
       }
       if (new Set(clusters.map((cluster) => cluster.mode)).size > 1) throw new Error("Mixed FBX cluster modes");
@@ -8642,13 +9219,15 @@
         const mirrored = Boolean(m) && m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2])
           + m[8] * (m[1] * m[6] - m[5] * m[2]) < 0;
         parts.push({ object, vertices: skin?.posed || vertices, polygonIndex, controlPoint, uv, uv1, normal, tangent,
-          frames: skin?.frames, triangles, triangleSlots, transform: skin ? null : transform, materials, mirrored });
+          frames: skin?.frames, triangles, triangleSlots, transform: skin ? null : transform, materials, mirrored,
+          raw: vertices, clusters, geometric, owner: transform ? object : null });
         totalVertices += polygonIndex.length;
       }
     }
     if (!parts.length) return null;
 
     const meshObjects = [];
+    const shadowsOnlyModel = (object) => Number(fbxProperties70(models.get(object)).get("HGShadowsOnly")?.[0]) === 1;
     const objectIndex = new Map();
     for (const { object } of parts) {
       if (objectIndex.has(object)) continue;
@@ -8658,7 +9237,14 @@
         name: models.has(object) ? modelName(object) : "Mesh",
         lod: models.has(object) ? lodOf(object) : null,
         lodFamily: models.has(object) ? lodFamilyOf(object) : null,
-        kind: models.has(object) ? shadowPartKind(object) : null,
+        // The exporter marks a renderer whose cast mode is ShadowsOnly with the
+        // user property HGShadowsOnly; it draws no colour in retail, like a
+        // shadow proxy, whatever its material is called.
+        kind: models.has(object) ? (shadowsOnlyModel(object) ? "shadow" : shadowPartKind(object)) : null,
+        // The exporter writes Visibility 0 on a renderer the saved prefab does
+        // not draw (disabled, or below an inactive GameObject).
+        prefabHidden: models.has(object) && !shadowsOnlyModel(object)
+          && Number(fbxProperties70(models.get(object)).get("Visibility")?.[0]) === 0,
         materials: new Set(),
       });
     }
@@ -8670,23 +9256,37 @@
     // drawn (as stencilled multiply overlays); shadow proxies are caster-only.
     const vfxPattern = /(?:^|[_\s-])v?fx(?:part)?(?:[_\s\d-]|$)|effect/i;
     for (const object of meshObjects) {
-      const shadowMaterial = object.kind ? null : [...object.materials].find(isFbxShadowName);
-      if (shadowMaterial) object.kind = fbxShadowKind(shadowMaterial);
+      // Only a renderer drawn entirely with shadow materials is a shadow part;
+      // a shadow-proxy submesh next to colour submeshes (M_shadowproxy_static_opaque
+      // on a machine LOD0) is dropped per group, keeping the colour submeshes.
+      const shadowMaterials = object.kind ? [] : [...object.materials].filter(isFbxShadowName);
+      const overlayMaterial = shadowMaterials.find((name) => fbxShadowKind(name) === "overlay");
+      if (overlayMaterial) object.kind = "overlay";
+      else if (shadowMaterials.length && shadowMaterials.length === object.materials.size) object.kind = "shadow";
       if (!object.kind && (vfxPattern.test(object.name) || [...object.materials].some((name) => vfxPattern.test(name)))) {
         object.kind = "vfx";
       }
       delete object.materials;
     }
-    const hasPlain = meshObjects.some((object) => !object.kind);
+    // A prefab whose every renderer is off (switched on by gameplay or a
+    // timeline) still shows its parts; otherwise off renderers start hidden.
+    const allPrefabHidden = meshObjects.every((object) => object.prefabHidden || object.kind === "shadow");
+    for (const object of meshObjects) {
+      if (allPrefabHidden || !object.prefabHidden) delete object.prefabHidden;
+    }
+    const hasPlain = meshObjects.some((object) => !object.kind && !object.prefabHidden);
     const lodLevels = [...new Set(meshObjects.map((object) => object.lod).filter((lod) => lod !== null))].sort((a, b) => a - b);
     const bestByFamily = new Map();
     for (const object of meshObjects) {
       if (object.lod === null) continue;
       bestByFamily.set(object.lodFamily, Math.min(bestByFamily.get(object.lodFamily) ?? Infinity, object.lod));
     }
+    // A model made only of shadow casters still shows them for inspection.
+    const onlyShadows = meshObjects.length > 0 && meshObjects.every((object) => object.kind === "shadow");
     const visibleLevels = [];
     for (const object of meshObjects) {
-      object.defaultVisible = object.kind === "shadow" ? false : object.kind === "vfx" ? !hasPlain : true;
+      object.defaultVisible = object.prefabHidden ? false
+        : object.kind === "shadow" ? onlyShadows : object.kind === "vfx" ? !hasPlain : true;
       object.bestLod = object.lod === null ? null : bestByFamily.get(object.lodFamily);
       if (object.defaultVisible && object.lod !== null) visibleLevels.push(object.bestLod);
     }
@@ -8714,30 +9314,61 @@
     let totalIndices = 0;
     for (const [key, count] of groupCounts) {
       const split = key.indexOf("\u0000");
-      groups.push({ material: key.slice(split + 1), object: Number(key.slice(0, split)), start: totalIndices, count,
-        hasUv1: !missingUv1.has(key) });
+      const groupMaterial = key.slice(split + 1), groupObject = Number(key.slice(0, split));
+      groups.push({ material: groupMaterial, object: groupObject, start: totalIndices, count,
+        hasUv1: !missingUv1.has(key),
+        ...(!meshObjects[groupObject]?.kind && isFbxShadowName(groupMaterial)
+          && fbxShadowKind(groupMaterial) === "shadow" ? { casterOnly: true } : {}) });
       groupCursor.set(key, totalIndices);
       totalIndices += count;
     }
 
+    // HGRP/Effect/VFXDecal boxes project onto scene depth, which the viewer
+    // lacks: each decal part is laid onto its own floor (object y = 0, where
+    // the retail height fade is 1), keeping the top faces, with uv0 = the
+    // retail obj.xz + 0.5 (FBX negates Unity x).
+    const partDecal = (materials) => Boolean(decalFor && materials.length && materials.every(decalFor));
     const positions = new Float32Array(totalVertices * 3);
-    const uvs = hasUvs ? new Float32Array(totalVertices * 2) : null;
+    const uvs = hasUvs || parts.some((part) => partDecal(part.materials)) ? new Float32Array(totalVertices * 2) : null;
     const uvs1 = parts.some(part => part.uv1) ? new Float32Array(totalVertices * 2) : null;
     const tangents = parts.some(part => part.tangent) ? new Float32Array(totalVertices * 3) : null;
     const welds = new Uint32Array(totalVertices);
     const indices = new Uint32Array(totalIndices);
     let vertexBase = 0;
     const frameRanges = [];
-    for (const { object, vertices, polygonIndex, controlPoint, uv, uv1, triangles, triangleSlots, transform: m, materials, mirrored } of parts) {
+    // VLB beam meshes are unit cones that the retail vertex program places,
+    // and its fragment shades in that cone space. A model of nothing but
+    // beams keeps cone space as its model space; a beam inside a larger
+    // prefab is placed, then moved by its node like any other part.
+    const partVlb = (materials) => {
+      if (!vlbFor || !materials.length) return null;
+      const vlbs = materials.map(vlbFor);
+      return vlbs.every(Boolean) ? vlbs[0] : null;
+    };
+    const beamsOnly = parts.every((part) => partVlb(part.materials));
+    const coneVertex = [0, 0, 0];
+    for (const { object, vertices, polygonIndex, controlPoint, uv, uv1, triangles, triangleSlots, transform: partMatrix, materials, mirrored } of parts) {
+      const vlb = partVlb(materials);
+      const decal = !vlb && partDecal(materials);
+      const m = vlb && beamsOnly ? null : partMatrix;
+      if (fogFor && materials.length && materials.every(fogFor)) {
+        meshObjects[objectIndex.get(object)].fogBox = fbxFogBox(vertices, m);
+      }
+      const flip = mirrored && Boolean(m);
       if (meshObjects[objectIndex.get(object)].framed) {
         frameRanges.push([vertexBase * 3, (vertexBase + polygonIndex.length) * 3]);
       }
       const firstUse = new Int32Array(Math.floor(vertices.length / 3)).fill(-1);
       for (let pv = 0; pv < polygonIndex.length; pv += 1) {
         const cp = controlPoint(pv);
-        const x = vertices[cp * 3];
-        const y = vertices[cp * 3 + 1];
-        const z = vertices[cp * 3 + 2];
+        let x = vertices[cp * 3];
+        let y = vertices[cp * 3 + 1];
+        let z = vertices[cp * 3 + 2];
+        if (vlb) {
+          vlbConeVertex(vlb, x, y, z, coneVertex);
+          [x, y, z] = coneVertex;
+        }
+        if (decal) y = 0;
         const out = (vertexBase + pv) * 3;
         if (m) {
           positions[out] = m[0] * x + m[4] * y + m[8] * z + m[12];
@@ -8750,7 +9381,10 @@
         }
         if (firstUse[cp] < 0) firstUse[cp] = pv;
         welds[vertexBase + pv] = vertexBase + firstUse[cp];
-        if (uv) {
+        if (decal) {
+          uvs[(vertexBase + pv) * 2] = 0.5 - x;
+          uvs[(vertexBase + pv) * 2 + 1] = z + 0.5;
+        } else if (uv) {
           const u = fbxLayerIndex(uv, pv, cp);
           uvs[(vertexBase + pv) * 2] = uv.values[u * 2] || 0;
           uvs[(vertexBase + pv) * 2 + 1] = uv.values[u * 2 + 1] || 0;
@@ -8764,9 +9398,16 @@
       for (let t = 0; t < triangleSlots.length; t += 1) {
         const key = groupKey(object, materials[triangleSlots[t]] || "");
         let cursor = groupCursor.get(key);
+        if (decal && [0, 1, 2].some((k) => vertices[controlPoint(triangles[t * 3 + k]) * 3 + 1] <= 0)) {
+          // Only the box's top faces stay; the rest collapse to a point.
+          indices.fill(vertexBase + triangles[t * 3], cursor, cursor + 3);
+          cursor += 3;
+          groupCursor.set(key, cursor);
+          continue;
+        }
         indices[cursor++] = vertexBase + triangles[t * 3];
-        indices[cursor++] = vertexBase + triangles[t * 3 + (mirrored ? 2 : 1)];
-        indices[cursor++] = vertexBase + triangles[t * 3 + (mirrored ? 1 : 2)];
+        indices[cursor++] = vertexBase + triangles[t * 3 + (flip ? 2 : 1)];
+        indices[cursor++] = vertexBase + triangles[t * 3 + (flip ? 1 : 2)];
         groupCursor.set(key, cursor);
       }
       vertexBase += polygonIndex.length;
@@ -8789,7 +9430,95 @@
       object.visible = object.defaultVisible;
       delete object.framed;
     }
-    return Object.assign(mesh, { uvs, uvs1, tangents, groups, objects: meshObjects, lods: lodLevels, lod, mixedLods });
+
+    // Re-pose for animation playback: the same placement, skinning and
+    // direction code as above, with clip-driven local matrices replacing the
+    // rest locals of the bones a clip binds. Untouched nodes keep their rest
+    // pose, so a partial clip still deforms only what it animates.
+    const restLocals = new Map();
+    const restLocal = (id) => {
+      if (!restLocals.has(id)) restLocals.set(id, fbxModelLocalMatrix(models.get(id)).local);
+      return restLocals.get(id);
+    };
+    const parentModel = (id) => (parentsOf.get(id) || []).find((candidate) => models.has(candidate)) || null;
+    const animated = parts.some((part) => part.owner !== null);
+    const rig = animated ? {
+      nodes: [...models.keys()].map((id) => ({ id, name: modelName(id), parent: parentModel(id) })),
+      restLocal,
+      pose(locals) {
+        const worlds = new Map();
+        const world = (id, depth = 0) => {
+          if (worlds.has(id)) return worlds.get(id);
+          const local = locals.get(id) || restLocal(id);
+          const parent = parentModel(id);
+          const value = parent && depth < 256 ? mat4Multiply(world(parent, depth + 1), local) : local;
+          worlds.set(id, value);
+          return value;
+        };
+        const out = mesh.positions;
+        let base = 0;
+        for (const part of parts) {
+          const count = part.polygonIndex.length;
+          const vlb = partVlb(part.materials);
+          if (part.owner === null || (vlb && beamsOnly)) {
+            base += count;
+            continue;
+          }
+          const meshWorld = mat4Multiply(world(part.owner), part.geometric);
+          let source = part.raw, m = meshWorld, frames = null;
+          if (part.clusters.length) {
+            const skin = skinVertices(part.raw, part.clusters.map((cluster) => ({
+              ...cluster, matrix: mat4Multiply(world(cluster.bone), cluster.bind) })),
+            meshWorld, part.geometric, Boolean(part.normal));
+            source = skin.posed;
+            frames = skin.frames;
+            m = null;
+          }
+          for (let pv = 0; pv < count; pv += 1) {
+            const cp = part.controlPoint(pv);
+            let x = source[cp * 3], y = source[cp * 3 + 1], z = source[cp * 3 + 2];
+            if (vlb) {
+              vlbConeVertex(vlb, x, y, z, coneVertex);
+              [x, y, z] = coneVertex;
+            } else if (partDecal(part.materials)) {
+              y = 0;
+            }
+            const at = (base + pv) * 3;
+            if (m) {
+              out[at] = m[0] * x + m[4] * y + m[8] * z + m[12];
+              out[at + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+              out[at + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+            } else {
+              out[at] = x;
+              out[at + 1] = y;
+              out[at + 2] = z;
+            }
+          }
+          part.posedFrames = frames;
+          part.posedMatrix = m;
+          base += count;
+        }
+        if (parts.some((part) => !part.normal)) {
+          mesh.normals.set(finalizeMesh(out, mesh.indices, faceCount, meshObjects.length, welds).normals);
+        }
+        base = 0;
+        for (const part of parts) {
+          const count = part.polygonIndex.length;
+          if (part.normal && part.owner !== null && !(partVlb(part.materials) && beamsOnly)) {
+            const matrix = part.posedFrames || part.posedMatrix;
+            for (let pv = 0; pv < count; pv += 1) {
+              const cp = part.controlPoint(pv), at = (base + pv) * 3;
+              const offset = part.posedFrames ? cp * 12 : 0;
+              writeFbxDirection(mesh.normals, at, part.normal, pv, cp, matrix, offset, true);
+              if (part.tangent && tangents) writeFbxDirection(tangents, at, part.tangent, pv, cp, matrix, offset, false);
+            }
+          }
+          base += count;
+        }
+        mesh.poseVersion = (mesh.poseVersion || 0) + 1;
+      },
+    } : null;
+    return Object.assign(mesh, { uvs, uvs1, tangents, groups, objects: meshObjects, lods: lodLevels, lod, mixedLods, rig });
   }
 
   function cleanFbxSampleName(value) {

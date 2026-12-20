@@ -40,7 +40,10 @@ from pathlib import Path
 
 _PASS_DEPTH = "Blend Zero One, Zero One"
 _DISTORTION_MODES = frozenset({"distortion"})
-_DECAL_MODES = frozenset({"vfxdecal", "forwarddecal"})
+# HGRP/WaterDecal passes write the water system's decal buffers (consumed by
+# the water surface shader), never the scene colour, so they share the role.
+_DECAL_MODES = frozenset({"vfxdecal", "forwarddecal", "waterdecal", "waterdecaldisplacement",
+                          "waterdecaldeferred"})
 _VOLUME_MODES = frozenset({"volumerticfogvoxelization"})
 _LIGHTMODE = re.compile(r'"LIGHTMODE" = "([^"]+)"')
 

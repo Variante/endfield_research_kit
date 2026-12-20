@@ -58,6 +58,7 @@ MAX_WRITE_BYTES = 5 * 1024 * 1024
 EXPORT_ROUTE_PREFIXES = ("/export_full", "/export_data", "/export_previous")
 # Read-only query API over the export stores, used by the Data page.
 STORE_API_PREFIX = "/api/stores"
+ANIMATION_API_PREFIX = "/api/animation"
 UNITY_STORE_FILE = "Unity.sqlite"
 # Object documents the Unity store holds, by suffix, with the type they are served as.
 UNITY_STORE_CONTENT_TYPES = {
@@ -449,6 +450,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if urlsplit(self.path).path.startswith(STORE_API_PREFIX):
             self._handle_store_api()
             return
+        if urlsplit(self.path).path.startswith(ANIMATION_API_PREFIX):
+            self._handle_animation_api()
+            return
         if not self._redirect_webui_alias():
             super().do_GET()
 
@@ -506,6 +510,48 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
             return
         self._send_json(200, payload)
+
+    def _handle_animation_api(self) -> None:
+        """Answer ``/api/animation/search?q=`` and ``/api/animation/clip?id=``.
+
+        Clips are decoded on demand by scripts.webui.assets.animation_clips;
+        ``clip`` returns its packed binary (header JSON + float32 frames).
+        """
+        from urllib.parse import parse_qs
+
+        try:
+            from scripts.webui.assets import animation_clips
+        except ImportError as exc:  # served outside the repository
+            self._send_json(503, {"error": f"animation API unavailable: {exc}"})
+            return
+        request = urlsplit(self.path)
+        params = {key: values[-1] for key, values in parse_qs(request.query).items()}
+        endpoint = request.path[len(ANIMATION_API_PREFIX):].strip("/")
+        try:
+            if endpoint == "search":
+                limit = max(1, min(int(params.get("limit", "200") or 200), 2000))
+                self._send_json(200, {"clips": animation_clips.ClipIndex().search(params.get("q", ""), limit)})
+                return
+            if endpoint == "clip":
+                model = params.get("model", "").strip()
+                data = animation_clips.decode_clip(
+                    animation_clips.parse_path_id(params.get("id", "")),
+                    model=animation_clips.parse_path_id(model) if model else None,
+                )
+            else:
+                self._send_json(404, {"error": f"unknown animation endpoint {request.path}"})
+                return
+        except (animation_clips.AnimationClipError, ValueError) as exc:
+            self._send_json(400, {"error": str(exc)})
+            return
+        except Exception as exc:  # noqa: BLE001 - report, never crash the server thread
+            self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_HEAD(self) -> None:
         if not self._redirect_webui_alias():

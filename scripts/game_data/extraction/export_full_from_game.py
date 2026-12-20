@@ -262,10 +262,14 @@ ANIMESTUDIO_CONVERT_OUTPUT_EXTENSIONS = {
     "Shader": ".shader",
     "AnimationClip": ".anim",
     "Animator": ".fbx",
+    # A hierarchy-root GameObject without an Animator (foliage, static props,
+    # postmodels, effect prefabs): the same FBX model export, rooted there.
+    "GameObject": ".fbx",
 }
 ANIMESTUDIO_CONVERT_OUTPUT_MARKER_SUFFIXES = {
     "Texture2D": (f"{ANIMESTUDIO_TEXTURE_EXTENSION}.empty.json",),
     "Animator": (".fbx.empty.json",),
+    "GameObject": (".fbx.empty.json",),
 }
 ANIMESTUDIO_OUTPUT_BASE_RE = re.compile(r"^(?P<base>.+)_p[0-9A-Fa-f]{16}(?: \(\d+\))?(?:\..*)?$")
 ANIMESTUDIO_HEX_HASH_NAME_RE = re.compile(r"^[0-9a-fA-F]{8,}$")
@@ -275,6 +279,23 @@ ANIMESTUDIO_CONVERT_PARSE_DEPENDENCIES = {
     # controller, and clip dependencies are parsed alongside the Animator.
     "Animator": (
         "GameObject:Parse",
+        "Transform:Parse",
+        "RectTransform:Parse",
+        "MeshFilter:Parse",
+        "MeshRenderer:Parse",
+        "SkinnedMeshRenderer:Parse",
+        "Mesh:Parse",
+        "Texture2D:Parse",
+        "Material:Parse",
+        "Avatar:Parse",
+        "AnimatorController:Parse",
+        "AnimatorOverrideController:Parse",
+        "AnimationClip:Parse",
+    ),
+    # GameObject FBX export walks the same hierarchy from a root GameObject;
+    # Animator is parsed so a root carrying one is left to the Animator export.
+    "GameObject": (
+        "Animator:Parse",
         "Transform:Parse",
         "RectTransform:Parse",
         "MeshFilter:Parse",

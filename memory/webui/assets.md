@@ -18,7 +18,9 @@ evidence source for other pages, not proof that an asset was used at runtime.
    each Sprite crop document is listed as an image at
    `Unity/Sprite/<name>.png` with its size and texture (`crop`); `serve.py`
    answers that path with the document and `webui/sprite_worker.js` renders it
-   from the texture.
+   from the texture. Stored FBX come from two store types: `Unity/Animator/`
+   (prefabs with an Animator) and `Unity/GameObject/` (prefab roots without
+   one); both are listed and read the same way.
 3. Gameplay's `asset-refs` stage consumes the Assets index and owns its
    consumer-specific join; the Assets builder does not write that sidecar.
 4. [`table_asset_owners`](../../scripts/webui/assets/table_asset_owners.py)
@@ -330,7 +332,14 @@ instead of proof of effective shader sampling.
 
 OBJ WebGL previews preserve face UVs, authored normals, and `usemtl` draw
 ranges. An OBJ without `usemtl` uses a material only when its published links
-have one distinct material name; multiple candidates remain neutral. Linked
+have one distinct material name; multiple candidates remain neutral. A Mesh
+OBJ whose name a stored Animator or GameObject FBX exports as a `Geometry` instead takes
+that Geometry's connected Materials per submesh (`submeshMaterials`, from
+`scripts/webui/assets/obj_submesh_materials.py`) when every exporting FBX
+agrees, each name resolves exactly, and per-slot polygon counts equal the
+OBJ's submesh face counts; this covers shared trim/building Materials the
+name join misses. Mesh names exported by no FBX (HLOD clusters, most LOD1+,
+collision and shadow meshes) stay neutral. Linked
 Unity material relations supply base textures, tint, alpha testing and blending.
 Missing UVs keep the affected range untextured. These name-based preview links
 do not prove runtime renderer ownership; the software fallback stays untextured.
@@ -452,8 +461,21 @@ fraction and `Normalize` normalizes weighted points; uninfluenced points keep
 their mesh placement. Unsupported skin modes or invalid influences reject the
 skin bake and use the existing FBX summary/proxy fallback. The rabbit
 prefabs require this skin bake because their mesh coordinates differ from
-their stored skeleton pose. The Animation-stack count remains metadata, not
-animation playback. Ultimate assets
+their stored skeleton pose. The exported FBX carry no animation stack.
+
+Clip playback is served, not published. Store `.anim` rows drop Endfield's ACL
+payload (`m_AclCompressedBuffer`), so character clips look curve-less there;
+`scripts/webui/assets/animation_clips.py` exports one clip on request from its
+AssetMap source+offset as AnimeStudio JSON, samples the stock ACL 2.1 streams
+with `tools/endfield_acl_sampler`, and caches the result under
+`webui/data/_build/assets/animation_cache/`. `serve.py` exposes it as
+`/api/animation/search` and `/api/animation/clip?id=&model=`, so playback needs
+the local server and installed client. Transform tracks bind to FBX nodes by
+CRC32 of the path below the Animator root. Humanoid clips keep only non-human
+bones as Transform tracks; the body is the clip's muscle float stream, which
+`humanoid_retarget.py` maps through the Animator's Avatar (resolved through
+the CAB map), plays in place (root motion removed), and omits twist
+redistribution, IK goals and finger muscles. Ultimate assets
 often use `ult` or `ultskill` rather than `ultimate`, and appear as separate
 effect, camera or model pieces. AnimationClip `.anim` documents belong to the
 Data store browser, not the Assets media list. Complete FBX indexing therefore
@@ -633,6 +655,9 @@ broad investigation; the index then also carries every debug class.
   for this boundary and the bounded scene-object reader.
 
 - Improve object-level dependency and conversion diagnostics.
+- Humanoid playback approximates Mecanim: add twist redistribution
+  (`m_ArmTwist` and friends), foot/hand IK goals and finger muscles, and pick
+  clips by the Animator controller instead of name search.
 - Recover exact renderer/material/texture and animation ownership for
   standalone model previews. Streamed world entities now carry it: Map's
   InitChunkData draw-ref join (`memory/webui/map.md`) binds each draw to one

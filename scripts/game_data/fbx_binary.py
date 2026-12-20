@@ -285,6 +285,71 @@ def extract_fbx_mesh_bindings(data: bytes) -> list[dict[str, Any]]:
     return out
 
 
+_SKIP_GEOMETRY_MATERIAL_ARRAYS = _SKIP_UV_NORMAL_ARRAYS | frozenset({
+    "Vertices",
+    "Weights",
+    "Indexes",
+    "Matrix",
+    "Transform",
+    "TransformLink",
+})
+
+
+def extract_fbx_geometry_materials(data: bytes) -> list[dict[str, Any]]:
+    """Each mesh ``Geometry`` with the Materials its ``Model`` connects, in slot order.
+
+    FBX ``LayerElementMaterial`` indices address the Materials connected to the
+    owning Model in connection order, so ``materials[i]`` shades the polygons
+    whose index is ``i``. ``polygons`` counts them per slot when the layer maps
+    by polygon (``None`` for ``AllSame`` or a missing layer); callers compare it
+    with another export of the same mesh before trusting slot order there.
+    Evidence tier: ``direct`` for the stored FBX's own Geometry -> Model ->
+    Material connections; names only, the Material objects are not identified.
+    """
+    nodes = parse_fbx_nodes(data, skip_array_nodes=_SKIP_GEOMETRY_MATERIAL_ARRAYS)
+    objs = next((n for n in nodes if n[0] == "Objects"), None)
+    conns = next((n for n in nodes if n[0] == "Connections"), None)
+    if objs is None or conns is None:
+        return []
+    kinds: dict[int, str] = {}
+    names: dict[int, str] = {}
+    slot_counts: dict[int, list[int] | None] = {}
+    for ntype, nprops, nchildren in objs[2]:
+        if not nprops:
+            continue
+        nid = int(nprops[0])
+        kinds[nid] = ntype
+        names[nid] = nprops[1].split("\x00", 1)[0] if len(nprops) > 1 and isinstance(nprops[1], str) else ""
+        if ntype != "Geometry":
+            continue
+        counts = None
+        layer = next((ch for ch in nchildren if ch[0] == "LayerElementMaterial"), None)
+        if layer is not None:
+            mapping = next((ch[1][0] for ch in layer[2] if ch[0] == "MappingInformationType" and ch[1]), "")
+            indices = next((ch[1][0] for ch in layer[2] if ch[0] == "Materials" and ch[1]), None)
+            if mapping == "ByPolygon" and isinstance(indices, list) and indices and min(indices) >= 0:
+                counts = [0] * (max(indices) + 1)
+                for index in indices:
+                    counts[index] += 1
+        slot_counts[nid] = counts
+    geometry_of: dict[int, int] = {}
+    materials_of: dict[int, list[str]] = {}
+    for c in conns[2]:
+        if len(c[1]) < 3:
+            continue
+        src, dst = int(c[1][1]), int(c[1][2])
+        if kinds.get(dst) != "Model":
+            continue
+        if kinds.get(src) == "Geometry":
+            geometry_of[dst] = src
+        elif kinds.get(src) == "Material":
+            materials_of.setdefault(dst, []).append(names[src])
+    return [
+        {"name": names[geo], "materials": materials_of.get(model, []), "polygons": slot_counts.get(geo)}
+        for model, geo in geometry_of.items()
+    ]
+
+
 def unity_qvv_to_fbx_local_matrix(
     translation: list[float] | tuple[float, float, float],
     quat_xyzw: list[float] | tuple[float, float, float, float],

@@ -64,7 +64,7 @@ STORY_TEXT = ExtractionScope.of(("table", "json-data"), ("TextAsset", *CARRIERS)
 #: same game/ folders out of the Data page's file list.
 PAGE_MEDIA = ExtractionScope.of(
     structured=("video", "audit-video"),
-    convert_types=("Texture2D", "Sprite", "Mesh", "Animator"),
+    convert_types=("Texture2D", "Sprite", "Mesh", "Animator", "GameObject"),
 )
 #: Everything decodable except those media: the Data page's file viewer.
 DATA_FILES = ExtractionScope.of(
@@ -280,7 +280,7 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
         optional=of(
             ("table", "video", "audit-video", "dynamic-streaming", "bundle-manifest"),
             ("Material",),
-            ("Texture2D", "Sprite", "Mesh", "Animator"),
+            ("Texture2D", "Sprite", "Mesh", "Animator", "GameObject"),
         ),
     ))
     # Resolves media through the published asset index (scanning game/Unity

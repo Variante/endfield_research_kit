@@ -815,6 +815,58 @@ def _path_ref(asset: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+#: Character UI showcase prefabs (``<id>_uimodel``); no table names them.
+CHARACTER_UI_MODEL_DIR = "assets/beyond/dynamicassets/gameplay/prefabs/uimodels/"
+
+
+def _models_by_container(assets: Iterable[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Exported model entries by lower-case source prefab path.
+
+    An Animator or GameObject FBX exports the whole prefab, so it is preferred
+    over the individual Mesh OBJ that share the container.
+    """
+    result: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for asset in assets:
+        if asset.get("k") != "model":
+            continue
+        for container in ([asset["c"]] if asset.get("c") else asset.get("cs") or []):
+            result[str(container).replace("\\", "/").lower()].append(asset)
+    for choices in result.values():
+        choices.sort(key=lambda asset: (0 if "/Mesh/" not in str(asset.get("r")) else 1, str(asset.get("r"))))
+    return result
+
+
+def _character_models(character_id: str, model_paths: dict[str, str],
+                      models_by_container: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """The character's in-world postmodel and its UI showcase model.
+
+    The postmodel prefab is named by the ModelTable row ``<id>_postmodel``
+    (direct). No table names the UI model; its prefab is matched by the
+    ``Prefabs/UIModels/<id>_uimodel.prefab`` container name (conditional).
+    """
+    models: list[dict[str, Any]] = []
+    post_id = f"{character_id}_postmodel"
+    post_path = str(model_paths.get(post_id) or "").replace("\\", "/").lower()
+    choices = [asset for asset in models_by_container.get(post_path, []) if "/Mesh/" not in str(asset.get("r"))]
+    if choices:
+        models.append({**_path_ref(choices[0]), "role": "postmodel", "modelId": post_id,
+                       "evidenceBoundary": "direct", "association": "model-table-path"})
+    ui_path = f"{CHARACTER_UI_MODEL_DIR}{character_id.lower()}_uimodel.prefab"
+    choices = [asset for asset in models_by_container.get(ui_path, []) if "/Mesh/" not in str(asset.get("r"))]
+    if choices:
+        models.append({**_path_ref(choices[0]), "role": "uimodel",
+                       "evidenceBoundary": "conditional", "association": "ui-model-container-name"})
+    return models
+
+
+def load_model_paths(export_root: Path) -> dict[str, str]:
+    """ModelTable modelId -> prefab path, or empty when not exported."""
+    table = read_json(Path(export_root) / "game/Json/GameplayConfig/ModelTable.json", {})
+    rows = table.get("data") if isinstance(table, dict) else None
+    return {str(key): str(row["path"]) for key, row in (rows or {}).items()
+            if isinstance(row, dict) and row.get("path")}
+
+
 def build_gameplay_asset_refs(
     gameplay_payload: dict[str, Any],
     asset_entries: Iterable[dict[str, Any]],
@@ -825,8 +877,12 @@ def build_gameplay_asset_refs(
     manual_models: dict[str, list[str]] | None = None,
     manual_images: dict[str, list[str]] | None = None,
     factory_models: dict[str, list[dict[str, Any]]] | None = None,
+    model_paths: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Return representative image/model refs keyed by ``kind:id``.
+
+    ``model_paths`` is the gameplay ModelTable (modelId -> prefab path); a
+    character's ``<id>_postmodel`` row names its in-world prefab exactly.
 
     Matching is identifier-based and intentionally bounded.  A path is not
     treated as proof that a texture is a UI portrait; category and directory
@@ -834,6 +890,7 @@ def build_gameplay_asset_refs(
     """
     entries = [entry for entry in gameplay_payload.get("entries") or [] if isinstance(entry, dict)]
     assets_list = [asset for asset in asset_entries if isinstance(asset, dict)]
+    models_by_container = _models_by_container(assets_list)
     tokens_by_key: dict[str, list[str]] = {}
     nested_tokens: set[str] = set()
     raw_buff_icon_candidates = _buff_icon_candidates(gameplay_payload)
@@ -1009,6 +1066,10 @@ def build_gameplay_asset_refs(
                     ref["temporaryAssociation"] = True
                 if not any(item["rel"] == ref["rel"] for item in models):
                     models.append(ref)
+        if kind == "character" and entry.get("id"):
+            character_models = _character_models(str(entry["id"]), model_paths or {}, models_by_container)
+            if character_models:
+                models = character_models
         if images or models:
             output[key] = {"images": images, "models": models}
             matched_images += bool(images)
@@ -1162,8 +1223,9 @@ def build_from_paths(
         source_graph_path = candidate_graph if candidate_graph.is_file() else None
     from scripts.source_paths import ExportLayout
     from scripts.webui.gameplay.factory_models import load_factory_models
+    root = export_root or ExportLayout.configured().root
     factory_models, factory_diagnostics = load_factory_models(
-        export_root or ExportLayout.configured().root, gameplay.get("entries", []), asset_index.get("entries") or [])
+        root, gameplay.get("entries", []), asset_index.get("entries") or [])
     payload = build_gameplay_asset_refs(
         gameplay,
         asset_index.get("entries") or [],
@@ -1171,6 +1233,7 @@ def build_from_paths(
         manual_models=read_json(DEFAULT_OVERRIDES, {}).get("models", {}),
         manual_images=read_json(DEFAULT_OVERRIDES, {}).get("images", {}),
         factory_models=factory_models,
+        model_paths=load_model_paths(root),
     )
     payload["factoryModelDiagnostics"] = factory_diagnostics
     payload["sourcePath"] = str(asset_index_path).replace("\\", "/")

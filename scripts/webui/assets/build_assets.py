@@ -37,6 +37,7 @@ if __package__ in {None, ""}:
         "python -m scripts.webui.assets.build_assets"
     )
 
+from scripts.webui.assets.obj_submesh_materials import apply_obj_submesh_materials
 from scripts.webui.assets.index import AssetScanResult, apply_texture_samplers, refresh_material_appearance, scan_exported_media_assets
 from scripts.webui.assets.fbx_content import publish_fbx_content
 from scripts.webui.assets.story_media import build_story_media_payload, write_story_media_payload
@@ -281,10 +282,12 @@ def publish_material_appearance() -> None:
     payload = json.loads(relations_before)
     changed = refresh_material_appearance(payload["relations"], export_root=EXPORT_ROOT)
     samplers = apply_texture_samplers(payload["relations"], export_root=EXPORT_ROOT)
+    submeshes = apply_obj_submesh_materials(payload["relations"], export_root=EXPORT_ROOT)
     if index_path.read_bytes() != index_before or relations_path.read_bytes() != relations_before:
         raise ValueError("Assets publication changed during material appearance refresh; rerun against its new publication")
     write_json(relations_path, payload)
-    print(f"Material appearance refreshed: {relations_path} ({changed} changed materials, {samplers} changed texture samplers)")
+    print(f"Material appearance refreshed: {relations_path} ({changed} changed materials, {samplers} changed texture samplers, "
+          f"{submeshes.get('bound', 0)} Mesh OBJ with submesh Materials)")
 
 
 def publish_collision_only(args: argparse.Namespace) -> None:

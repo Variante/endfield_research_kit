@@ -280,6 +280,28 @@ path before that decision, so a manifest can contain both the proposed `.fbx`
 row and the actual marker. Count actual FBX store rows separately from markers;
 a clean output-accounting result is not a complete skill-presentation claim.
 
+GameObject conversion covers prefabs with no Animator (about 15.6k of 27.8k
+prefab containers). The CLI exports only hierarchy roots (no `m_Father`) with
+no Animator whose subtree reaches a renderer Mesh (`Studio.IsModelRoot`), as
+`Unity/GameObject/<name>_p<pathId>.fbx` store rows. Non-root GameObjects would
+repeat each subtree once per ancestor, and Animator roots belong to the
+Animator type. The GameObject documents live in the prefab's MonoBehaviour
+bundle, and asset maps carry no GameObject containers, so the type runs as a
+broad load and its report-only status counts no outputs.
+
+Both model types carry prefab visibility: a mesh whose renderer is disabled
+(`m_Enabled`) or whose GameObject is inactive (`m_IsActive`, read after
+`m_Name`) below the exported root is written with Model `Visibility` 0, the
+property Unity's FBX importer maps to `Renderer.enabled`. The exported root's
+own active flag is ignored, because inactive roots are switched on by
+timelines and gameplay. The native writer has no visibility setter, so
+`FbxVisibilityPatch` rewrites the saved binary FBX and leaves it untouched
+when the Model order does not match the exported frames. A renderer whose cast
+mode is ShadowsOnly (`m_PlatformSpecificCastShadows` when nonzero, else
+`m_CastShadows`; value 3 or 4) draws no colour: it gets `Visibility` 0 plus the
+user property `HGShadowsOnly` 1. Shadow proxies carry platform cast mode 3/4
+even with `m_CastShadows` 1, so the cast mode, not the material name, decides.
+
 **Rebuilding the CLI** can change the VFS audit's `inputSetSha256` (what it
 fingerprints is stated in `AGENTS.md`), so rerun the full audit and rebind
 dependent corpus gates deliberately. It records the CLI apphost EXE, not every

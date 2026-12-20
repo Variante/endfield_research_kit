@@ -1842,8 +1842,15 @@
       });
       return `<div class="gameplay-character-asset-thumb"><figure>${preview}<figcaption>${escapeHtml(fileName)}</figcaption></figure></div>`;
     }).join("");
-    const modelLink = (entry.kind === "character" ? models.slice(0, 1) : models).map((model) =>
-      `<a class="gameplay-character-asset-model" href="${escapeHtml(gameplayAssetPageHref(model.rel))}" title="${escapeHtml(text("openAsset"))}"><span>${escapeHtml(text(model.temporaryAssociation ? "assetModelsTemporary" : model.association === "factory-render-config-mesh-pathid" && model.evidenceBoundary === "conditional" ? "assetModelCandidates" : "assetModels"))}</span><code>${escapeHtml(model.rel)}</code></a>`
+    // Characters link their ModelTable postmodel and their UI model (role);
+    // without those, only the first name-matched candidate is shown.
+    const roleModels = models.filter((model) => model.role === "postmodel" || model.role === "uimodel");
+    const shownModels = entry.kind !== "character" ? models : roleModels.length ? roleModels : models.slice(0, 1);
+    const modelLabel = (model) => model.role === "postmodel" ? "assetModelPost" : model.role === "uimodel" ? "assetModelUi"
+      : model.temporaryAssociation ? "assetModelsTemporary"
+        : model.association === "factory-render-config-mesh-pathid" && model.evidenceBoundary === "conditional" ? "assetModelCandidates" : "assetModels";
+    const modelLink = shownModels.map((model) =>
+      `<a class="gameplay-character-asset-model" href="${escapeHtml(gameplayAssetPageHref(model.rel))}" title="${escapeHtml(text("openAsset"))}"><span>${escapeHtml(text(modelLabel(model)))}</span><code>${escapeHtml(model.rel)}</code></a>`
     ).join("");
     if (!imageCards && !modelLink) return "";
     return `<div class="gameplay-character-asset-strip"><div class="gameplay-character-asset-images">${imageCards}</div>${modelLink}</div>`;

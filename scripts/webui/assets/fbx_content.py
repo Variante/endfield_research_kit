@@ -22,9 +22,13 @@ def _file_state(path: Path) -> tuple[int, int] | None:
     return stat.st_size, stat.st_mtime_ns
 
 
-def _compare_file(task: tuple[str, str, str, str, int, str]) -> tuple[str, str, str]:
-    export_root, stored_name, loose_path, stem, expected_size, expected_hash = task
-    data = (UnityObjectStore.for_export(Path(export_root)).read_bytes("Animator", stored_name)
+#: Store types whose rows are FBX models (see ``index.STORED_MODEL_TYPES``).
+STORED_MODEL_TYPES = ("Animator", "GameObject")
+
+
+def _compare_file(task: tuple[str, str, str, str, str, int, str]) -> tuple[str, str, str]:
+    export_root, stored_type, stored_name, loose_path, stem, expected_size, expected_hash = task
+    data = (UnityObjectStore.for_export(Path(export_root)).read_bytes(stored_type, stored_name)
             if stored_name else Path(loose_path).read_bytes())
     digest = hashlib.sha256(data).hexdigest()
     if len(data) != expected_size or expected_hash and digest != expected_hash:
@@ -41,12 +45,14 @@ def publish_fbx_content(*, root: Path, export_root: Path, asset_dir: Path, jobs:
     payload = json.loads(before)
     if payload.get("mode") == "webui" or payload.get("root") != rel_path(export_root, root):
         raise ValueError("FBX refresh needs a broad Assets index for the selected export root")
-    if verify(output_root=export_root, requirements=Requirements(unity=("Animator",))):
-        raise ValueError("Animator export freshness failed; Assets index was not changed")
-
     layout = ExportLayout(export_root)
     store = UnityObjectStore.for_export(export_root) if layout.unity_store_path.is_file() else None
-    stored = {row.name: row for row in store.rows("Animator")} if store else {}
+    stored = {(row.type, row.name): row for type_name in STORED_MODEL_TYPES
+              for row in (store.rows(type_name) if store else [])}
+    # Animator models are required; prefab-root GameObject models are checked when exported.
+    checked = tuple(t for t in STORED_MODEL_TYPES if t == "Animator" or any(k[0] == t for k in stored))
+    if verify(output_root=export_root, requirements=Requirements(unity=checked)):
+        raise ValueError("FBX model export freshness failed; Assets index was not changed")
     roots = {"Unity": layout.unity_dir, "Game": layout.game}
     watched = {path: _file_state(path) for path in (
         layout.unity_store_path, Path(str(layout.unity_store_path) + "-wal"), layout.extraction_provenance_path,
@@ -66,19 +72,19 @@ def publish_fbx_content(*, root: Path, export_root: Path, asset_dir: Path, jobs:
             raise ValueError(f"FBX source root changed: {parts[0]}")
         name = parts[-1]
         stem = path_id_export_base_stem(Path(name).stem) or Path(name).stem
-        row = stored.get(name) if parts[:2] == ("Unity", "Animator") and len(parts) == 3 else None
+        row = stored.get((parts[1], name)) if parts[0] == "Unity" and len(parts) == 3 else None
         expected_hash = entry.get("h", "")
         if row:
             if row.size != entry["s"] or expected_hash and expected_hash != row.sha256:
                 raise ValueError(f"Published FBX is stale: {reference}")
-            task = (str(export_root), name, "", stem, row.size, row.sha256)
+            task = (str(export_root), row.type, name, "", stem, row.size, row.sha256)
             key = (row.sha256, stem)
         else:
             path = source.joinpath(*parts[1:]).resolve()
             if not path.is_relative_to(source.resolve()):
                 raise ValueError(f"FBX path escapes its source: {reference}")
             watched[path] = _file_state(path)
-            task = (str(export_root), "", str(path), stem, entry["s"], expected_hash)
+            task = (str(export_root), "", "", str(path), stem, entry["s"], expected_hash)
             key = (str(path), stem)
         if key not in task_indices:
             task_indices[key] = len(tasks)

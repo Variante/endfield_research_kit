@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import hashlib
 import os
 import re
@@ -29,6 +30,7 @@ from scripts.game_data.unity_store import open_store_if_present
 from scripts.game_data.bundle_preload_materials import animator_preload_materials
 from scripts.game_data.shader_passes import ShaderRoles
 from scripts.webui.assets.fbx_cache import FbxMetadataCache, read_fbx_metadata
+from scripts.webui.assets.obj_submesh_materials import apply_obj_submesh_materials
 from scripts.common import (
     path_id_export_base_stem,
     path_id_export_path_id,
@@ -37,8 +39,9 @@ from scripts.common import (
 )
 
 ANIMATOR_FBX_PREFIX = "Unity/Animator/"
-#: The converted-media type whose models are Unity store rows, not loose files.
-STORED_MODEL_TYPE = "Animator"
+#: The converted-media types whose models are Unity store rows, not loose
+#: files: Animator roots, and prefab-root GameObjects that carry no Animator.
+STORED_MODEL_TYPES = ("Animator", "GameObject")
 
 
 def _animator_fbx_scene_root(asset_rel: str, path: Path, stem: str, data: bytes | None = None) -> str:
@@ -990,10 +993,10 @@ def _vfx2_sample_tex_chain(floats: dict, keywords: set, sample, num, vec) -> dic
     for n in range(6):
         if f"_SAMPLE_TEX{n}" not in keywords:
             continue
+        # A compiled slot without a texture still samples its declared "white"
+        # default (rel ""), so it still feeds its accumulators (e.g. the mask).
         uv = sample(f"_SampleTex{n}", f"_SampleTex{n}", "")
-        if not uv["rel"]:
-            continue
-        k = [num(f"_SampleTex{n}UseWeight{w}") for w in range(6)]
+        k =[num(f"_SampleTex{n}UseWeight{w}") for w in range(6)]
         if n == 5:
             k = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
         textures.append({**uv, "a": num(f"_UseSampleTex{n}AsAlpha"), "ud": num(f"_SampleTex{n}UseDisturb"), "k": k})
@@ -1011,6 +1014,87 @@ def _vfx2_sample_tex_chain(floats: dict, keywords: set, sample, num, vec) -> dic
         "dis": [num("_UseDissolve"), num("_DissolveScheduleOffset"), num("_DissolveEdgeSharp", 1.0),
                 num("_DissolveEmissiveEdge")] + vec("_DissolveEmissiveColor", (0, 0, 0, 0)),
     }
+
+
+def _vfx_decal(floats: dict, colors: dict, tex_envs: dict, keywords: set,
+               texture_refs: list[dict] | None) -> dict | None:
+    """HGRP/Effect/VFXDecal inputs as a ``vfx2`` preview entry, or None.
+
+    The retail fragment (``HGRP_Effect_VFXDecal`` VFXDecal pass, d3d11
+    ``_USE_MASK`` variant) unprojects scene depth into the decal's object
+    space, clips to the unit cube and takes ``uv = obj.xz + 0.5``; main and
+    mask are sampled at ``rotate(uv - 0.5, *UVRotate degrees) + 0.5`` then
+    ``_ST`` (each optionally red-as-alpha), ``rgb = _DecalBaseColor * mask *
+    main`` with alpha scaled by ``_TintColorAlpha``, faded by height
+    (``_HeightFade``/``_HeightFadeOffset``) and edges (``_EdgeFadeX/Z``), and
+    written premultiplied (One, OneMinusSrcAlpha). That is the ``vfx2``
+    fixed-slot chain with tint intensity 1, so the decal is published in its
+    shape plus ``decal: 1``; the viewer lays the projection box onto its own
+    floor (object y = 0, where the height fade is 1) and feeds that floor's
+    ``obj.xz + 0.5`` as uv0. Static time-zero preview: UV scrolling,
+    dissolve, crack parallax, normal blend, fog and the edge fades (1 at
+    their zero defaults) are not drawn; screen-UV samples are left at the
+    mesh UV.
+    """
+    if "_DecalBaseColor" not in colors or "_UseMainTexAsAlpha" not in floats:
+        return None
+    rels = {ref.get("slot"): ref.get("rel") for ref in texture_refs or [] if ref.get("rel")}
+    if not rels.get("_MainTex"):
+        return None
+
+    def num(key: str, default: float = 0.0) -> float:
+        value = floats.get(key, default)
+        return round(float(value), 4) if isinstance(value, (int, float)) else default
+
+    def sample(slot: str, prefix: str) -> dict:
+        env = tex_envs.get(slot) if isinstance(tex_envs, dict) else None
+        scale = (env or {}).get("m_Scale") or {}
+        offset = (env or {}).get("m_Offset") or {}
+        uv = {
+            "rel": rels.get(slot) or "",
+            "st": [round(float(scale.get("X", 1)), 5), round(float(scale.get("Y", 1)), 5),
+                   round(float(offset.get("X", 0)), 5), round(float(offset.get("Y", 0)), 5)],
+        }
+        angle = math.radians(num(f"{prefix}UVRotate"))
+        if angle:
+            c, s = round(math.cos(angle), 5), round(math.sin(angle), 5)
+            uv["rot"] = [c, s, -s, c]
+        if int(num(f"{prefix}SwitchUV")) == 2 and "_USE_POLARUV" in keywords:
+            uv["w"] = [0.0, 0.0, 1.0, 0.0]
+        return uv
+
+    tint = colors.get("_DecalBaseColor") or {}
+    out = {
+        "decal": 1,
+        "mode": int(num("_BlendMode")),
+        "tint": [round(float(tint.get(c, 1.0)), 5) for c in "rgba"],
+        "ti": 1.0,
+        "ta": num("_TintColorAlpha", 1.0),
+        "pa": num("_ProcedureAlpha", 1.0),
+        "mainA": num("_UseMainTexAsAlpha"),
+        "main": sample("_MainTex", "_MainTex"),
+    }
+    if num("_UseMask") > 0 and "_USE_MASK" in keywords and rels.get("_MaskTex"):
+        out["mask"] = {**sample("_MaskTex", "_MaskTex"), "a": num("_UseMaskTexAsAlpha")}
+    if num("_UseParallax") > 0 and "_USE_PARALLAX" in keywords and rels.get("_DepthTex"):
+        # _USE_PARALLAX: 31-step relief march of _DepthTex.x (white = surface)
+        # at the main uv, step -_ParallaxScale * V.xy / V.z / 30 in the decal's
+        # tangent frame, linear refinement between the last two layers. Main
+        # and _CrackMask read at the marched uv; the mask does not. Colour adds
+        # lerp(_CrackColor * cm, noise * _CrackNoiseColor * _CrackNoiseIntensity, cm)
+        # with noise = _CrackNoiseTex(uv0 * ST + offset); alpha is unchanged.
+        crack = colors.get("_CrackColor") or {}
+        noise = colors.get("_CrackNoiseColor") or {}
+        out["par"] = {
+            "s": num("_ParallaxScale", 0.2),
+            "depth": rels["_DepthTex"],
+            "crack": rels.get("_CrackMask") or "",
+            "noise": {**sample("_CrackNoiseTex", "_CrackNoiseTex"), "rot": [1, 0, 0, 1]} if rels.get("_CrackNoiseTex") else None,
+            "cc": [round(float(crack.get(c, 0.0)), 5) for c in "rgb"],
+            "nc": [round(float(noise.get(c, 0.0)), 5) for c in "rgb"],
+            "ni": num("_CrackNoiseIntensity", 1.0),
+        }
+    return out
 
 
 def _vfx_base_v2(floats: dict, colors: dict, tex_envs: dict, keywords: set,
@@ -1508,6 +1592,11 @@ def _material_blend(
     blend: dict = {"q": queue}
     if clip is not None:
         blend["clip"] = round(float(clip), 4)
+    if "_TWO_BASEMAP" in keywords and float(floats.get("_AlphaMaskChannel", 0) or 0) > 0.5:
+        # HGRP Lit / LitEffect / LitTransparent _TWO_BASEMAP variants read
+        # coverage as lerp(base.a, NRO.a, _AlphaMaskChannel) * _BaseColor.a
+        # (DepthOnly clip, ForwardLit alpha); NRO is the _NormalMap slot.
+        blend["alphaNro"] = 1
     if transparent:
         blend["src"] = int(floats.get("_SrcBlend", 5))
         blend["dst"] = int(floats.get("_DstBlend", 10))
@@ -1519,12 +1608,24 @@ def _material_blend(
             blend["tint"] = rgba
 
     vfx2 = _vfx_base_v2(floats, colors, saved.get("m_TexEnvs") or {}, keywords, texture_refs)
+    if vfx2 is None and shader_role == "decal" and (shader_name or "").startswith("HGRP_Effect_VFXDecal"):
+        vfx2 = _vfx_decal(floats, colors, saved.get("m_TexEnvs") or {}, keywords, texture_refs)
     if vfx2 is not None:
         blend["vfx2"] = vfx2
     ice = _vfx_ice(floats, colors, saved.get("m_TexEnvs") or {}, keywords, texture_refs)
     if ice is not None:
         blend["ice"] = ice
     parallax = _lit_parallax(floats, colors, saved.get("m_TexEnvs") or {}, keywords, texture_refs)
+    if parallax is not None and shader_name == "HGRP_Lit":
+        # HGRP_Lit reads the mask as lerp(lerp(A0, A1, saturate(ch)), A2,
+        # saturate(ch - 1)): with _TWO_BASEMAP A0..A2 are base alpha and
+        # _NormalMap B/A (MRO packed there), otherwise base alpha, base alpha
+        # and _MROMap A. Map that onto the viewer's LitEffect channel switch.
+        channel = parallax["p"][5]
+        if "_TWO_BASEMAP" in keywords:
+            parallax["p"][5] = 0.0 if channel < 0.5 else 1.0 if channel < 1.5 else 2.0
+        else:
+            parallax["p"][5] = 0.0 if channel < 1.5 else 3.0
     if parallax is not None:
         blend["parallax"] = parallax
     proxy = _character_proxy_lod(floats, colors)
@@ -1918,6 +2019,14 @@ def _material_blend(
             int(floats.get("_DitherAlphaMode", 0.0) or 0),
             round(float(floats.get("_DitherAlphaEdge", 0.04)), 4),
         ]
+    if shader_name == "HGRP_Foliage_TreeFoliageCardMeshLod" and "_BLEND_COLOR" in keywords:
+        # Retail HGBuffer under _BLEND_COLOR writes the raw _BaseColorMap texel
+        # as albedo (o4.xyz = t0.rgb); the plain variant's
+        # lerp(saturate(_BaseColor * texel * BrighterScale), _BaseColor,
+        # TintCover) is gone, so the material tint never reaches the card.
+        blend.pop("tint", None)
+        for key in ("br", "tc"):
+            (blend.get("pbr") or {}).pop(key, None)
     if not transparent and clip is None and len(blend) == 1:
         return None
     cull = floats.get("_Cull", floats.get("_CullMode"))
@@ -1930,7 +2039,46 @@ def _material_blend(
         blend.update({"q": queue or 3000, "src": int(floats.get("_BlendSrcFactor", 1)),
                       "dst": int(floats.get("_BlendDstFactor", 1)), "zw": 0, "cull": 1, "vlb": vlb})
         blend.pop("tint", None)
+    if shader_name == "HGRP_Effect_VFXFakeVolumeFog":
+        fvf = _fake_volume_fog(floats, colors)
+        # ForwardOnly: Blend One OneMinusSrcAlpha, ZWrite Off, ZTest Off, Cull Front.
+        blend.update({"q": queue or 3000, "src": 1, "dst": 10, "zw": 0, "cull": 0, "fvf": fvf})
+        blend.pop("tint", None)
     return blend
+
+
+def _fake_volume_fog(floats: dict, colors: dict) -> dict:
+    """Static inputs of HGRP/Effect/VFXFakeVolumeFog for the viewer.
+
+    The retail fragment (no-keyword DXBC) reconstructs the scene point from
+    depth, carries it into the renderer's object space and marches back to
+    the camera through the unit cube: path ``L`` (world units),
+    ``a = (1 - exp2(-_FogExponent * L)) * _FogDensity * _FogColor.a``, times
+    ``saturate(1 - |cross(p, dir)| / _CubEdgeFade)``, the height falloff
+    ``1 - saturate(_HeightFalloff * (p.y - _HeightOffset))``, the vertical
+    smoothstep when ``_VerticalFalloffMin < _VerticalFalloffMax``,
+    ``_TintColorAlpha`` and ``lerp(saturate(L / _NearFadeDistance), 1,
+    _canWalkIn)``. Output is ``_FogColor.rgb * a`` premultiplied. The cbuffer
+    has no member names; slots were matched by use and by the material census.
+    Not reproduced: the game-camera distance fades (``_FogDepthStart`` /
+    ``_FogDepthEnd``, ``_FogIntensityFadeDistance``, ``_nearDisplay``), which
+    have no meaning at an orbit preview's distance, ``_USE_NOISE3D`` (a
+    Texture3D alpha disturbance) and ``_USE_FOG``.
+    """
+    def f(name: str, default: float) -> float:
+        return round(float(floats.get(name, default)), 5)
+
+    color = colors.get("_FogColor")
+    rgba = [round(float(color.get(c, 1.0)), 4) for c in "rgba"] if isinstance(color, dict) else [1.0, 1.0, 1.0, 1.0]
+    return {
+        "c": rgba,
+        # exponent, density, tint alpha, cube edge fade
+        "a": [f("_FogExponent", 0.005), f("_FogDensity", 1.0), f("_TintColorAlpha", 1.0), f("_CubEdgeFade", 0.5)],
+        # height offset, height falloff, vertical min, vertical max
+        "h": [f("_HeightOffset", 0.5), f("_HeightFalloff", 1.0), f("_VerticalFalloffMin", 1.0), f("_VerticalFalloffMax", 1.0)],
+        # near fade distance, can walk in
+        "n": [f("_NearFadeDistance", 0.001), f("_canWalkIn", 0.0)],
+    }
 
 
 def _volumetric_light_beam(floats: dict, colors: dict) -> dict | None:
@@ -2369,13 +2517,15 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
     )
     # Animator FBX exports are Unity store rows (their meshes are stored once
     # across files); they are listed at the place their folder takes in the walk.
-    pending_stored_models = (
-        sprite_store.rows(STORED_MODEL_TYPE) if sprite_store is not None and include_models else []
-    )
-    stored_model_names = {row.name for row in pending_stored_models}
+    pending_stored_models = [
+        row
+        for type_name in STORED_MODEL_TYPES
+        for row in (sprite_store.rows(type_name) if sprite_store is not None and include_models else [])
+    ]
+    stored_model_names = {(row.type, row.name) for row in pending_stored_models}
     # Export names drop prefab paths. Keep each model's exact type/PathID
     # container memberships, including shared Mesh objects.
-    model_containers = asset_map_containers(export_root, (STORED_MODEL_TYPE, "Mesh")) if include_models else {}
+    model_containers = asset_map_containers(export_root, (*STORED_MODEL_TYPES, "Mesh")) if include_models else {}
     stored_sha_by_rel: dict[str, str] = {}
     fbx_fingerprints: dict[tuple[str, str], tuple[str, str, str]] = {}
 
@@ -2420,18 +2570,22 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
             sprite_crops_by_rel[asset_rel] = crop
         pending_sprites.clear()
 
-    def add_stored_models() -> None:
-        total = len(pending_stored_models)
+    def add_stored_models(up_to: str | None = None) -> None:
+        """List the pending store models whose type folder sorts at or before ``up_to``."""
+        batch = [row for row in pending_stored_models if up_to is None or row.type <= up_to]
+        if not batch:
+            return
+        total = len(batch)
         started = last_progress = time.monotonic()
         if total >= 1000:
             print(f"[assets:models] scanning {total} stored models", flush=True)
-        for completed, row in enumerate(pending_stored_models, 1):
-            asset_rel = f"{ASSET_SOURCE_UNITY}/{STORED_MODEL_TYPE}/{row.name}"
+        for completed, row in enumerate(batch, 1):
+            asset_rel = f"{ASSET_SOURCE_UNITY}/{row.type}/{row.name}"
             stored_sha_by_rel[asset_rel] = row.sha256
             add_asset_file(
                 source=ASSET_SOURCE_UNITY,
                 source_root=Path(ASSET_SOURCE_UNITY),
-                path=Path(ASSET_SOURCE_UNITY, STORED_MODEL_TYPE, row.name),
+                path=Path(ASSET_SOURCE_UNITY, row.type, row.name),
                 stored_row=row,
             )
             now = time.monotonic()
@@ -2439,7 +2593,8 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
                 hits = fbx_cache.hits if fbx_cache is not None else 0
                 print(f"[assets:models] {completed}/{total}; persistent cache hits={hits}; {now-started:.1f}s", flush=True)
                 last_progress = now
-        pending_stored_models.clear()
+        listed = {id(row) for row in batch}
+        pending_stored_models[:] = [row for row in pending_stored_models if id(row) not in listed]
 
     def add_asset_file(
         *,
@@ -2493,7 +2648,7 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
                         metadata = fbx_cache.get(*cache_key)
                 if metadata is None:
                     try:
-                        fbx_data = sprite_store.read_bytes(STORED_MODEL_TYPE, stored_row.name) if stored_row is not None else path.read_bytes()
+                        fbx_data = sprite_store.read_bytes(stored_row.type, stored_row.name) if stored_row is not None else path.read_bytes()
                     except OSError:
                         pass
                     if fbx_data is not None and build_fbx_content:
@@ -2519,7 +2674,7 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
                 scene_root = _animator_fbx_scene_root(asset_rel, path, stem, fbx_data)
             if scene_root:
                 entry["fr"] = scene_root
-            unity_type = "Mesh" if asset_rel.startswith("Unity/Mesh/") else STORED_MODEL_TYPE
+            unity_type = "Mesh" if asset_rel.startswith("Unity/Mesh/") else (stored_row.type if stored_row is not None else "Animator")
             containers = model_containers.get((unity_type, path_id.upper()), []) if path_id else []
             if len(containers) == 1:
                 entry["c"] = containers[0]
@@ -2564,12 +2719,15 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
                 pending_stored_models
                 and models_here
                 and base_dir != source_root
-                and base_dir.relative_to(source_root).parts[0] >= STORED_MODEL_TYPE
             ):
-                add_stored_models()
-            stored_dir = models_here and base_dir == source_root / STORED_MODEL_TYPE
+                add_stored_models(base_dir.relative_to(source_root).parts[0])
+            stored_dir = (
+                base_dir.relative_to(source_root).parts[0]
+                if models_here and len(base_dir.relative_to(source_root).parts) == 1
+                else None
+            )
             for filename in filenames:
-                if stored_dir and filename in stored_model_names:
+                if stored_dir and (stored_dir, filename) in stored_model_names:
                     # The store row is the published copy; a loose one is stale.
                     continue
                 add_asset_file(
@@ -2614,6 +2772,7 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
     # mesh group named after it takes that exact Material
     # (bundle_preload_materials); unique names keep the name join.
     bound_model_count = 0
+    preload_materials: dict[str, list[str]] = {}
     if unity_store is not None:
         def material_key(material_name: str) -> str:
             stem = Path(material_name).stem
@@ -2622,14 +2781,15 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
         same_name_count: dict[str, int] = defaultdict(int)
         for material_name in unity_store.names("Material", "*.json"):
             same_name_count[material_key(material_name)] += 1
-        for model_name, material_names in animator_preload_materials(export_root, unity_store).items():
+        preload_materials = animator_preload_materials(export_root, unity_store)
+        for model_name, material_names in preload_materials.items():
             bound = [
                 f"{ASSET_SOURCE_UNITY}/Material/{material_name}"
                 for material_name in material_names
                 if same_name_count[material_key(material_name)] > 1
             ]
             if bound:
-                relations[f"{ASSET_SOURCE_UNITY}/{STORED_MODEL_TYPE}/{model_name}"] = {"bound": bound}
+                relations[f"{ASSET_SOURCE_UNITY}/Animator/{model_name}"] = {"bound": bound}
                 bound_model_count += 1
         print(f"  {bound_model_count} Animator FBX bind same-name Materials through their prefab bundle")
 
@@ -2723,6 +2883,9 @@ def _scan_exported_media_assets(*, root, export_root, build_fbx_content, fbx_cac
                             "name": Path(model_rel).stem,
                             "rel": model_rel,
                         })
+
+    if include_models and unity_store is not None:
+        apply_obj_submesh_materials(relations, export_root=export_root, cohorts=preload_materials)
 
     _add_duplicate_candidate_hashes(asset_entries, asset_paths_by_rel)
     _add_stored_duplicate_hashes(asset_entries, stored_sha_by_rel)

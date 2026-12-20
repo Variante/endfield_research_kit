@@ -118,8 +118,10 @@ UNITY_JSON_TYPES: tuple[str, ...] = (
     "HGShaderVariantCollection",
 )
 #: Every Unity class exported through Convert, in export order. Endfield's
-#: asset maps hold no GameObject, AudioClip, VideoClip, MovieTexture or
-#: MiHoYoBinData entries, so those are not offered.
+#: asset maps hold no AudioClip, VideoClip, MovieTexture or MiHoYoBinData
+#: entries, so those are not offered. GameObject has no map entries either; it
+#: is offered because the CLI exports each hierarchy-root GameObject without
+#: an Animator as an FBX model (prefabs the Animator export cannot reach).
 UNITY_CONVERT_TYPES: tuple[str, ...] = (
     "Texture2D",
     "Shader",
@@ -128,6 +130,7 @@ UNITY_CONVERT_TYPES: tuple[str, ...] = (
     "Mesh",
     "Sprite",
     "Animator",
+    "GameObject",
     "AnimationClip",
 )
 #: JSON classes that carry Story: TextAsset DialogTree sources, MonoBehaviour
@@ -270,7 +273,7 @@ UNITY_LEVELS: dict[str, ExtractionScope] = {
     "focused": ExtractionScope.of(convert_types=("Texture2D",), webui_textures_only=True),
     "default": ExtractionScope.of(
         json_types=("Material", "AnimatorController", "AnimatorOverrideController"),
-        convert_types=("Texture2D", "Mesh", "Sprite", "Animator", "AnimationClip"),
+        convert_types=("Texture2D", "Mesh", "Sprite", "Animator", "GameObject", "AnimationClip"),
     ),
     "debug": ExtractionScope.of(json_types=UNITY_JSON_TYPES, convert_types=UNITY_CONVERT_TYPES),
 }

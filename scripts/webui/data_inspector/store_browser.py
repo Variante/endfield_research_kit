@@ -63,6 +63,7 @@ FILE_SOURCES = (STORE_LOOSE, STORE_UNDECODED)
 #: `scripts.webui.pages.PAGE_MEDIA`, the same media on the extraction side.
 PAGE_MEDIA_FOLDERS = frozenset({
     "Audio", "Video", "Unity/Texture2D", "Unity/Sprite", "Unity/Mesh", "Unity/Animator",
+    "Unity/GameObject",
 })
 #: A loose-file index is rebuilt when the export's layout marker changes, and
 #: at least this often, since a changed-only refresh edits files in place.
