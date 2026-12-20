@@ -301,6 +301,12 @@ mode is ShadowsOnly (`m_PlatformSpecificCastShadows` when nonzero, else
 `m_CastShadows`; value 3 or 4) draws no colour: it gets `Visibility` 0 plus the
 user property `HGShadowsOnly` 1. Shadow proxies carry platform cast mode 3/4
 even with `m_CastShadows` 1, so the cast mode, not the material name, decides.
+Each mesh Model also carries the user string `HGMaterialSlots`: one
+`<serialized file>:<PathID>\t<material name>` line per distinct Material the
+renderer's `m_Materials` holds, in submesh order, with an empty PathID when
+one name stands for several Material objects on that renderer. It is the
+renderer's exact Material identity (FBX material connections are by name and
+may repeat); the PathIDs join one-to-one to `Unity.sqlite` Material rows.
 
 **Rebuilding the CLI** can change the VFS audit's `inputSetSha256` (what it
 fingerprints is stated in `AGENTS.md`), so rerun the full audit and rebind

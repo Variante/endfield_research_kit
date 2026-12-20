@@ -53,14 +53,14 @@ from scripts.game_data.unity_muscle_clip import MuscleClipError, curve_bindings,
 from scripts.game_data.unity_prefab_acl import _acl_source_track_order, _find_acl_sampler
 from scripts.repo_paths import REPO_ROOT
 from scripts.source_paths import ExportLayout, configured_animestudio_cli
-from scripts.webui.assets import corrective_bones
+from scripts.webui.assets import corrective_bones, runtime_controllers
 from scripts.webui.assets.humanoid_retarget import HUMANOID_FLOAT_COUNT, HumanRig, humanoid_float_frames
 
 INDEX_SCHEMA = "endfield.assets-animation-clip-index.v2"
 CACHE_SCHEMA = "endfield.assets-animation-clip.v7"
 CORRECTIVE_SCHEMA = "endfield.assets-animation-corrective.v1"
 AVATAR_SCHEMA = "endfield.assets-animation-avatar.v1"
-CONTROLLER_SCHEMA = "endfield.assets-animation-controller.v1"
+CONTROLLER_SCHEMA = "endfield.assets-animation-controller.v2"
 BUILD_DIR = REPO_ROOT / "webui/data/_build/assets"
 _MAPS = (
     ("StreamingAssets", "endfield_streamingassets_assets.json"),
@@ -173,6 +173,14 @@ class ClipIndex:
         if row is None:
             return None
         return dict(zip(("pathId", "name", "container", "source", "offset", "layer"), row))
+
+    def count_container(self, container: str) -> int:
+        """Number of Animators whose AssetMap container is ``container`` (case-insensitive)."""
+        con = self._connect()
+        try:
+            return int(con.execute("select count(*) from animators where lower(container)=?", (container.lower(),)).fetchone()[0])
+        finally:
+            con.close()
 
     def search(self, query: str, limit: int = 200) -> list[dict[str, Any]]:
         terms = [term for term in query.lower().split() if term]
@@ -535,9 +543,12 @@ def load_controller(model_path_id: int, *, index: ClipIndex | None = None, cache
 
     Follows an AnimatorOverrideController to its base controller and swaps
     each ``m_OriginalClip`` for its ``m_OverrideClip``. A null controller
-    (Timeline- or script-driven models) returns ``controller: None``. This is
-    the serialized binding only; parameters, transitions and runtime
-    ``RuntimeAnimatorController`` swaps are not evaluated.
+    (Timeline- or script-driven models) takes the controller its entity
+    template assigns at spawn (`scripts.webui.assets.runtime_controllers`,
+    ``binding: "template"``) when that join is unique and current, else
+    returns ``controller: None`` with ``runtimeReason`` when a template names
+    the prefab. Parameters, transitions and later ``RuntimeAnimatorController``
+    swaps are not evaluated.
     """
     index = index or ClipIndex()
     cache_dir = cache_dir or BUILD_DIR / "animation_controllers"
@@ -545,7 +556,8 @@ def load_controller(model_path_id: int, *, index: ClipIndex | None = None, cache
     if row is None:
         raise AnimationClipError(f"Animator {_path_id_hex(model_path_id)} is not in the AssetMaps")
     cache = cache_dir / f"{_path_id_hex(model_path_id)}.json"
-    cached = _cached(cache, CONTROLLER_SCHEMA, row["offset"])
+    cache_key = f"{row['offset']}:{_runtime_key(index)}"
+    cached = _cached(cache, CONTROLLER_SCHEMA, cache_key)
     if cached is not None:
         return cached["result"]
     result: dict[str, Any] = {"controller": None, "override": None, "states": [], "clips": {}}
@@ -554,8 +566,16 @@ def load_controller(model_path_id: int, *, index: ClipIndex | None = None, cache
         row, animator = _export_animator(index, model_path_id, work)
         ref = animator.get("m_Controller") or {}
         controller_id = int(ref.get("m_PathID") or 0)
+        located = None
         if controller_id:
             path, offset, _ = _follow_pptr(index.layout, row["layer"], animator, ref)
+            located = path, offset
+            result["binding"] = "serialized"
+        else:
+            located = _runtime_controller(index, row, result)
+            if located is not None:
+                path, offset, controller_id = located
+        if located is not None:
             overrides: dict[int, int] = {}
             try:
                 controller = _export_object(path, offset, "AnimatorController", controller_id, work)
@@ -586,8 +606,40 @@ def load_controller(model_path_id: int, *, index: ClipIndex | None = None, cache
                         result["clips"][key] = found["name"] if found else None
                 state["clips"] = [_path_id_hex(clip_id) for clip_id in state["clips"]]
             result["states"] = states
-    _write_cache(cache, {"schema": CONTROLLER_SCHEMA, "offset": row["offset"], "result": result})
+    _write_cache(cache, {"schema": CONTROLLER_SCHEMA, "offset": cache_key, "result": result})
     return result
+
+
+def _runtime_key(index: ClipIndex) -> str:
+    key = runtime_controllers.input_key(index.layout)
+    return key["inputs"] if key else "missing"
+
+
+def _runtime_controller(index: ClipIndex, row: dict[str, Any], result: dict[str, Any]):
+    """``(installed path, offset, PathID)`` of the controller the entity template assigns, else ``None``.
+
+    Only an Animator that is the single Animator of its prefab container takes
+    the template's controller; a missing, stale or ambiguous join leaves it
+    unbound and records why in ``result["runtimeReason"]``.
+    """
+    container = str(row.get("container") or "").lower()
+    entry = runtime_controllers.load_runtime_controllers(index.layout).get(container)
+    if entry is None:
+        return None
+    result["templates"] = entry.get("templates") or []
+    if entry.get("reason"):
+        result["runtimeReason"] = entry["reason"]
+        return None
+    if index.count_container(container) != 1:
+        result["runtimeReason"] = "the prefab holds more than one Animator"
+        return None
+    found = _cab_entry(index.layout, row["layer"], entry["cab"])
+    if found is None:
+        result["runtimeReason"] = f"{entry['cab']} is not in the CAB maps"
+        return None
+    result["binding"] = "template"
+    result["controllerPath"] = entry["controller"]
+    return found[0], found[1], int(entry["pathId"])
 
 
 def _sample(sampler: Path, data: str, work: Path, name: str) -> dict[str, Any]:

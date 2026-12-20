@@ -33,7 +33,7 @@ evidence source for other pages, not proof that an asset was used at runtime.
 
 ## Primary generated outputs
 
-`webui/data/assets/{index,relations,table_owners,activity_media,videos}.json`
+`webui/data/assets/{index,relations,table_owners,prefab_owners,activity_media,videos}.json`
 (`build_assets --publish index`); Story media owns `story_media.json`
 (`--publish story-media`, the `story_media` task) and Gameplay owns
 `gameplay_refs.json`. Frontend behavior is in the header comment of
@@ -477,9 +477,15 @@ installed client. The orbit does not follow playback; the panel's Center
 button moves it onto the current posed bounds. The clip list leads with the states of the controller the
 Animator serializes (`load_controller`: override controllers swap their
 clips, state names are `m_TOSData` strings matched by CRC32), above the free
-name search. This is the serialized binding, not an evaluated state
-machine; UI models carry one, while Timeline-driven postmodel/levelseq
-Animators serialize none and list only search results. Transform tracks bind to FBX nodes by
+name search. This is the stored binding, not an evaluated state
+machine. UI models serialize one. Gameplay postmodels serialize none; their
+entity template (`TemplateDataConfig` `ModelComponentData.modelId` →
+ModelTable prefab, `*AnimationComponentData._animCfgPath` → AnimationConfig
+`controllerPath` → StringPathHash → controller bundle container) assigns it
+at spawn, joined by `runtime_controllers.py` during the Assets build and
+listed as a template binding; a prefab two templates bind differently stays
+unbound. Levelseq/Timeline Animators have neither and list only search
+results. Transform tracks bind to FBX nodes by
 CRC32 of the path below the Animator root. Humanoid clips keep only non-human
 bones as Transform tracks; the body is the clip's muscle float stream, which
 `humanoid_retarget.py` maps through the Animator's Avatar (resolved through
@@ -661,8 +667,15 @@ timing.
 - Table ownership requires both gates: an asset-bearing field name and a
   whole-stem value match. A shared name prefix, a family stem, or an
   identifier field that coincides with an asset name is not ownership and is
-  not published as a candidate. Most exported assets therefore stay unowned,
-  because UI sprites are referenced from prefabs rather than from table rows.
+  not published as a candidate. Most UI sprites are referenced from prefabs
+  rather than table rows; they get a separate Prefab owner.
+- Prefab ownership (`prefab_owners.json`,
+  `scripts/game_data/bundle_image_references.py`) reads serialized component
+  references: a MonoBehaviour PPtr to an image PathID (external PPtrs only
+  for PathIDs no other indexed image shares) or a `UIImage` `imgRefPath`
+  resolved through the shipping bundle's container. The owner is the
+  component's bundle container (single entry, else the preload windows that
+  list it). It proves the serialized reference, not runtime visibility.
 
 ## Focused refresh commands
 
@@ -704,16 +717,20 @@ broad investigation; the index then also carries every debug class.
   Finger muscles are moot so far: the character avatars checked map no hand
   bones (`m_HasLeftHand`/`m_HasRightHand` false), so fingers animate as
   Transform tracks.
-  Models whose controller is assigned at runtime still pick clips by name.
+  Template-assigned controllers are bound; NPC postmodel variants and
+  cutscene models spawned without a template still pick clips by name, and
+  later runtime controller swaps (skills, cutscenes) are not followed.
 - Recover exact renderer/material/texture and animation ownership for
   standalone model previews. Streamed world entities now carry it: Map's
   InitChunkData draw-ref join (`memory/webui/map.md`) binds each draw to one
-  Mesh and Material; Assets previews still link materials by name.
-- Table rows cover only the sprites a table names directly. Activity
-  background sets, achievement icons, AI-bark portraits, attachment widget
-  models, and ability-entity models are referenced from prefabs and UI
-  layouts, so closing them needs a prefab/UI reference pass, not a wider name
-  rule.
+  Mesh and Material. FBX previews bind each submesh to the exporter's
+  `HGMaterialSlots` PathID when present and fail closed on an ambiguous or
+  unpublished Material; FBX exported before that property, and OBJ, still
+  link materials by name until Animator/GameObject FBX are re-exported.
+- Prefab image owners stop at the bundle asset. Which panel, state or Lua
+  path shows a state-controller alternate sprite, and model ownership for
+  attachment widgets and ability entities (Mesh references inside prefabs),
+  remain open.
 - Keep broad resource browsing packageable without inflating normal-page loads.
 
 See [`../game_data/unity_assets.md`](../game_data/unity_assets.md) for durable

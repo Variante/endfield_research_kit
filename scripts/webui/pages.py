@@ -278,8 +278,10 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
                 "--collision-scene-receipt", str(ExportLayout(options.export_root or ExportLayout.configured().root).evidence_dir
                                                 / "assets/collision_scene_current.json")),),
         optional=of(
-            ("table", "video", "audit-video", "dynamic-streaming", "bundle-manifest"),
-            ("Material",),
+            # json-data/extend-data + controllers: runtime-assigned controllers.
+            ("table", "video", "audit-video", "dynamic-streaming", "bundle-manifest", "json-data", "extend-data"),
+            # MonoBehaviour/AssetBundle/MonoScript: prefab image owners.
+            ("Material", "MonoBehaviour", "AssetBundle", "MonoScript", "AnimatorController", "AnimatorOverrideController"),
             ("Texture2D", "Sprite", "Mesh", "Animator", "GameObject"),
         ),
     ))

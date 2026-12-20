@@ -43,6 +43,8 @@ from scripts.webui.assets.fbx_content import publish_fbx_content
 from scripts.webui.assets.story_media import build_story_media_payload, write_story_media_payload
 from scripts.webui.assets.activity_media import build_activity_media_payload
 from scripts.webui.assets.table_asset_owners import build_table_asset_owner_payload
+from scripts.webui.assets.prefab_asset_owners import build_prefab_asset_owner_payload
+from scripts.webui.assets.runtime_controllers import build_runtime_controllers
 from scripts.webui.assets.collision import add_collision_publication, publish_collision_previews
 from scripts.webui.assets.collision_runtime import apply_runtime_publication
 from scripts.webui.assets.collision_authored import apply_authored_publication
@@ -246,6 +248,15 @@ def main(argv: list[str] | None = None) -> None:
     )
     write_json(owner_index_path, owner_payload)
     write_json(ASSET_DIR / "activity_media.json", build_activity_media_payload(full_asset_payload["entries"], TABLE_DIR))
+    # Prefab/asset ownership from serialized component references, for the
+    # images no table names (UI prefabs, environment and VFX assets).
+    prefab_owner_payload = build_prefab_asset_owner_payload(full_asset_payload["entries"], EXPORT_ROOT)
+    write_json(ASSET_DIR / "prefab_owners.json", prefab_owner_payload)
+    print("Prefab asset owners:", prefab_owner_payload["counts"])
+    # Controllers the entity templates assign at spawn, for Animators that
+    # serialize none; the animation endpoint reads this build-side join.
+    runtime_payload = build_runtime_controllers(ExportLayout(EXPORT_ROOT))
+    print("Runtime animator controllers:", runtime_payload["status"], len(runtime_payload["prefabs"]), "prefabs")
     owner_counts = owner_payload["counts"]
     print(
         "Table asset owners:",

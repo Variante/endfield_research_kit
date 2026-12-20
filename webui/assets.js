@@ -10,6 +10,11 @@
 //     and names the exported table row whose asset-bearing field holds this
 //     asset's exact normalized stem. No such row means no owner; a shared name
 //     prefix never produces one, and an absent sidecar only removes the fact.
+//   * The Prefab owner fact comes from the optional
+//     data/assets/prefab_owners.json, keyed by the shown file's exact PathID:
+//     the bundle asset (prefab, environment or VFX asset) whose serialized
+//     component field references this image. It proves the reference, not
+//     that the image is visible at runtime.
 //   * Filter chip counts are totals over grouped entries. Their tooltips and
 //     the empty-list message explain why combined filters can return no rows.
 //     Size/name sorts span all matches in a flat list; path browsing retains
@@ -185,6 +190,8 @@
       animationResults: "{count} 个片段",
       animationController: "控制器 {name}：{states} 个状态",
       animationControllerResults: "控制器 {name}：{states} 个状态；搜索 {count} 个片段",
+      animationTemplateBinding: "实体模板 {templates} 运行时指定",
+      animationTemplateUnbound: "未绑定模板控制器：{reason}",
       animationSearchGroup: "名称搜索",
       animationDefaultState: "默认",
       modelLod: "LOD {lod}",
@@ -208,6 +215,7 @@
       factLod: "LOD",
       factFamily: "\u7cfb\u5217",
       factTableOwner: "\u8868\u5f52\u5c5e",
+      factPrefabOwner: "\u9884\u5236\u4f53\u5f52\u5c5e",
       factPreviewProxy: "\u5ba1\u9605\u4ee3\u7406",
       categoryOther: "\u5176\u4ed6",
       textureRoleMaterial: "\u6750\u8d28 / \u5f15\u64ce\u8d34\u56fe",
@@ -432,6 +440,8 @@
       animationResults: "{count} clips",
       animationController: "Controller {name}: {states} states",
       animationControllerResults: "Controller {name}: {states} states; search {count} clips",
+      animationTemplateBinding: "assigned at spawn by {templates}",
+      animationTemplateUnbound: "template controller not bound: {reason}",
       animationSearchGroup: "Name search",
       animationDefaultState: "default",
       modelLod: "LOD {lod}",
@@ -455,6 +465,7 @@
       factLod: "LOD",
       factFamily: "Family",
       factTableOwner: "Table owner",
+      factPrefabOwner: "Prefab owner",
       factPreviewProxy: "Review proxy",
       categoryOther: "Other",
       textureRoleMaterial: "Material / engine texture",
@@ -621,6 +632,10 @@
     // table rows whose asset-bearing field holds that stem. Absent stems are
     // unowned; nothing here is a name-prefix guess.
     tableOwners: {},
+    // data/assets/prefab_owners.json: 16-hex image PathID -> bundle assets
+    // whose component fields reference that exact image.
+    prefabOwners: {},
+    prefabOwnerStrings: [],
     exportRoot: "",
     sourceRoots: {},
     collisionStatus: null,
@@ -1231,6 +1246,14 @@
           .then((res) => (res.ok ? res.json() : null))
           .then((owners) => {
             ASSET_STATE.tableOwners = (owners && owners.entries) || {};
+            if (ASSET_STATE.selectedEntry) renderSelectedAsset();
+          })
+          .catch(() => {});
+        fetch("data/assets/prefab_owners.json")
+          .then((res) => (res.ok ? res.json() : null))
+          .then((owners) => {
+            ASSET_STATE.prefabOwners = (owners && owners.entries) || {};
+            ASSET_STATE.prefabOwnerStrings = (owners && owners.strings) || [];
             if (ASSET_STATE.selectedEntry) renderSelectedAsset();
           })
           .catch(() => {});
@@ -2691,6 +2714,22 @@
       : shown.join("; ");
   }
 
+  // Exact PathID lookup of the shown file; a grouped entry's other variants
+  // keep their own owners.
+  function assetPrefabOwnerSummary(entry, activeVariant) {
+    if (entry?.collision) return "";
+    const pathId = String(activeVariant?.pathId || entry?.pathId || "").toUpperCase();
+    const record = pathId ? ASSET_STATE.prefabOwners[pathId] : null;
+    const owners = (record && record.owners) || [];
+    if (!owners.length) return "";
+    const text = ASSET_STATE.prefabOwnerStrings;
+    const shown = owners.map(([container, reference]) => `${text[container] || "?"} (${text[reference] || "?"})`);
+    const total = Number(record.ownerCount || owners.length);
+    return total > owners.length
+      ? `${shown.join("; ")} ... +${total - owners.length}`
+      : shown.join("; ");
+  }
+
   function renderFacts(entry) {
     const activeVariant = getActiveAssetFile(entry);
     const facts = [
@@ -2799,6 +2838,8 @@
     if (entry.family && entry.family !== entry.stem) facts.push([assetUiText("factFamily"), entry.family]);
     const tableOwnerSummary = assetTableOwnerSummary(entry);
     if (tableOwnerSummary) facts.push([assetUiText("factTableOwner"), tableOwnerSummary]);
+    const prefabOwnerSummary = assetPrefabOwnerSummary(entry, activeVariant);
+    if (prefabOwnerSummary) facts.push([assetUiText("factPrefabOwner"), prefabOwnerSummary]);
 
     const wrap = $("#asset-facts");
     const fragment = document.createDocumentFragment();
@@ -3743,9 +3784,11 @@
       apply(animation.time);
     });
 
-    // The Animator's serialized controller lists the clips its states play;
-    // they lead the list, above the free name search. Timeline-driven models
-    // serialize no controller and show only the search.
+    // The Animator's controller lists the clips its states play; they lead
+    // the list, above the free name search. A null serialized controller
+    // takes the one its entity template assigns at spawn (binding
+    // "template"); Timeline-driven models have neither and show only the
+    // search, with the server's reason when a template names the prefab.
     const controllerRequest = animatorId
       ? fetch(`/api/animation/controller?model=${animatorId}`)
         .then((response) => (response.ok ? response.json() : null))
@@ -3755,6 +3798,9 @@
       if (!controller?.controller || !controller.states?.length) return null;
       const group = document.createElement("optgroup");
       group.label = controller.override ? `${controller.override} → ${controller.controller}` : controller.controller;
+      if (controller.binding === "template") {
+        group.label += ` (${assetUiText("animationTemplateBinding", { templates: (controller.templates || []).join(", ") })})`;
+      }
       for (const state of controller.states) {
         const stateName = state.state.startsWith(`${state.layer}.`) ? state.state.slice(state.layer.length + 1) : state.state;
         const prefix = state.layerIndex ? `${state.layer} / ${stateName}` : stateName;
@@ -3787,7 +3833,9 @@
         const count = (payload.clips || []).length;
         status.textContent = states
           ? assetUiText("animationControllerResults", { name: states.label, states: controller.states.length, count })
-          : assetUiText("animationResults", { count });
+          : controller?.runtimeReason
+            ? `${assetUiText("animationResults", { count })} · ${assetUiText("animationTemplateUnbound", { reason: controller.runtimeReason })}`
+            : assetUiText("animationResults", { count });
       } catch (error) {
         if (token === searchToken) status.textContent = assetUiText("animationUnavailable", { reason: error.message });
       }
@@ -6976,6 +7024,19 @@
   // src/dst, depth write, alpha-test threshold, cull, tint, avatar masks and
   // emission), by material name.
   // Same-name materials take the one whose base texture the viewer chose.
+  // Published Material rels by unsigned 16-hex PathID (null when two share
+  // one), for the exporter's exact HGMaterialSlots identities.
+  function materialRelByPathId(source = ASSET_STATE) {
+    if (source.materialPathIds?.source === source.relations) return source.materialPathIds.byId;
+    const byId = new Map();
+    for (const rel of Object.keys(source.relations || {})) {
+      const hex = rel.match(/^Unity\/Material\/.+_p([0-9A-F]{16})\.json$/i)?.[1]?.toUpperCase();
+      if (hex) byId.set(hex, byId.has(hex) ? null : rel);
+    }
+    source.materialPathIds = { source: source.relations, byId };
+    return byId;
+  }
+
   function materialBlendIndex(source = ASSET_STATE) {
     if (source.materialBlends?.source === source.relations) return source.materialBlends.byName;
     const chosen = materialBaseTextureIndex(source);
@@ -7364,7 +7425,8 @@
     const vfxIndex = modelOnly ? null : materialVfxIndex(state.materialSource);
     const visible = buffers.groups
       .filter((group) => !modelGroupHidden(model, group))
-      .map((group) => ({ group, blend: modelOnly ? null : group.blend ?? blends.get(String(group.material || "").toLowerCase()) ?? null }));
+      .map((group) => ({ group, blend: modelOnly ? null
+        : group.blend ?? (group.exactMaterial ? null : blends.get(String(group.material || "").toLowerCase())) ?? null }));
 
     const useHdr = Boolean(
       state.hdr &&
@@ -7519,7 +7581,7 @@
       if (state.uAlphaNro) gl.uniform1f(state.uAlphaNro, blend?.alphaNro ? 1 : 0);
       if (state.uCrossCard) gl.uniform2f(state.uCrossCard, ...(blend?.crossCard || [0, -1]));
       const shading = !inspection && texture && shadingIndex && (options.modelGameShading || emission?.maskCh > 1)
-        ? (group.materialRel ? materialShadingEntry((state.materialSource || ASSET_STATE).relations?.[group.materialRel])
+        ? (group.materialRel || group.exactMaterial ? materialShadingEntry((state.materialSource || ASSET_STATE).relations?.[group.materialRel])
           : shadingIndex.get(String(group.material || "").toLowerCase())) : null;
       gl.activeTexture(gl.TEXTURE2);
       const rampTexture = !options.modelGameShading || !shading?.ramp ? null
@@ -7551,7 +7613,7 @@
         if (state.uNprSpec != null) gl.uniform1f(state.uNprSpec, pbr?.sp ?? 1);
       }
       const vfxInfo = isTrans && !inspection && vfxIndex && !blend?.vfx2 && !blend?.ice
-        ? (group.materialRel
+        ? (group.materialRel || group.exactMaterial
           ? materialVfxEntry(String(group.material || "").toLowerCase(), (state.materialSource || ASSET_STATE).relations?.[group.materialRel])
           : vfxIndex.get(String(group.material || "").toLowerCase())) || null
         : null;
@@ -8589,12 +8651,27 @@
       if (!name) continue;
       byName.set(name, byName.has(name) && byName.get(name) !== rel ? null : rel);
     }
+    const byId = materialRelByPathId(source);
     for (const group of model.groups || []) {
       delete group.materialRel;
       delete group.textureRel;
       delete group.blend;
-      const rel = byName.get(String(group.material || "").toLowerCase());
+      // An exported slot identity is exact and fails closed: an ambiguous or
+      // unpublished Material leaves the group unbound instead of guessing.
+      // The draw then skips every name-based fallback for the group
+      // (exactMaterial): an unpublished Material has no texture or blend.
+      const exact = group.materialId !== null && group.materialId !== undefined;
+      group.exactMaterial = exact;
+      const rel = exact
+        ? (group.materialId && byId.get(group.materialId)) || null
+        : byName.get(String(group.material || "").toLowerCase());
       const data = rel && source.relations?.[rel];
+      if (exact) {
+        group.materialRel = data ? rel : "";
+        group.textureRel = (data && materialBaseTextureRel(data)) || "";
+        group.blend = data?.blend || null;
+        continue;
+      }
       if (!data) continue;
       group.materialRel = rel;
       group.textureRel = materialBaseTextureRel(data);
@@ -8612,16 +8689,17 @@
     const relation = ASSET_STATE.relations[rel];
     const blendFor = fbxBlendResolver(relation);
     const asset = await parseFbxAsset(await res.arrayBuffer(), {
-      vlbFor: (name) => blendFor(name)?.vlb || null,
-      decalFor: (name) => Boolean(blendFor(name)?.vfx2?.decal),
-      fogFor: (name) => Boolean(blendFor(name)?.fvf),
+      vlbFor: (name, id) => blendFor(name, id)?.vlb || null,
+      decalFor: (name, id) => Boolean(blendFor(name, id)?.vfx2?.decal),
+      fogFor: (name, id) => Boolean(blendFor(name, id)?.fvf),
     });
     if (asset.model) bindFbxMaterials(asset.model, ASSET_STATE.relations[rel]);
     return rememberCached(ASSET_STATE.fbxSummaryCache, rel, asset);
   }
 
-  // The published blend a stored FBX material slot resolves to: its bound
-  // same-name Material first, else the name join the draw itself uses.
+  // The published blend a stored FBX material slot resolves to: the exact
+  // Material object its renderer slot holds when the export records one,
+  // else its bound same-name Material, else the name join the draw uses.
   function fbxBlendResolver(relation, source = ASSET_STATE) {
     const bound = new Map();
     for (const rel of relation?.bound || []) {
@@ -8629,7 +8707,9 @@
       if (name) bound.set(name, source.relations?.[rel]?.blend || null);
     }
     const blends = materialBlendIndex(source);
-    return (name) => {
+    const byId = materialRelByPathId(source);
+    return (name, id = null) => {
+      if (id !== null) return (id && source.relations?.[byId.get(id)]?.blend) || null;
       const key = String(name || "").toLowerCase();
       return (bound.has(key) ? bound.get(key) : blends.get(key)) || null;
     };
@@ -8878,6 +8958,28 @@
       }
     }
     return props;
+  }
+
+  // AnimeStudio writes the user string HGMaterialSlots on each mesh Model:
+  // one "<serialized file>:<path id>\t<material name>" line per connected
+  // Material, naming the Unity Material object the renderer slot holds.
+  // Returns material name -> unsigned 16-hex PathID, "" when the name stands
+  // for several Material objects on that renderer; an older export without
+  // the property gives an empty map.
+  function fbxMaterialSlots(model) {
+    const slots = new Map();
+    const text = fbxProperties70(model).get("HGMaterialSlots")?.[0];
+    if (typeof text !== "string") return slots;
+    for (const line of text.split("\n")) {
+      const tab = line.indexOf("\t");
+      if (tab < 0) continue;
+      const name = line.slice(tab + 1);
+      const pathId = line.slice(line.lastIndexOf(":", tab) + 1, tab);
+      const hex = /^-?\d+$/.test(pathId)
+        ? BigInt.asUintN(64, BigInt(pathId)).toString(16).toUpperCase().padStart(16, "0") : "";
+      slots.set(name, slots.has(name) && slots.get(name) !== hex ? "" : hex);
+    }
+    return slots;
   }
 
   function mat4Multiply(a, b) {
@@ -9318,6 +9420,7 @@
         prefabHidden: models.has(object) && !shadowsOnlyModel(object)
           && Number(fbxProperties70(models.get(object)).get("Visibility")?.[0]) === 0,
         materials: new Set(),
+        materialSlots: models.has(object) ? fbxMaterialSlots(models.get(object)) : new Map(),
       });
     }
     for (const { object, materials } of parts) {
@@ -9388,6 +9491,7 @@
       const split = key.indexOf("\u0000");
       const groupMaterial = key.slice(split + 1), groupObject = Number(key.slice(0, split));
       groups.push({ material: groupMaterial, object: groupObject, start: totalIndices, count,
+        materialId: meshObjects[groupObject]?.materialSlots.get(groupMaterial) ?? null,
         hasUv1: !missingUv1.has(key),
         ...(!meshObjects[groupObject]?.kind && isFbxShadowName(groupMaterial)
           && fbxShadowKind(groupMaterial) === "shadow" ? { casterOnly: true } : {}) });
@@ -9399,9 +9503,11 @@
     // lacks: each decal part is laid onto its own floor (object y = 0, where
     // the retail height fade is 1), keeping the top faces, with uv0 = the
     // retail obj.xz + 0.5 (FBX negates Unity x).
-    const partDecal = (materials) => Boolean(decalFor && materials.length && materials.every(decalFor));
+    const slotId = (object, name) => meshObjects[objectIndex.get(object)]?.materialSlots.get(name) ?? null;
+    const partDecal = (object, materials) => Boolean(decalFor && materials.length
+      && materials.every((name) => decalFor(name, slotId(object, name))));
     const positions = new Float32Array(totalVertices * 3);
-    const uvs = hasUvs || parts.some((part) => partDecal(part.materials)) ? new Float32Array(totalVertices * 2) : null;
+    const uvs = hasUvs || parts.some((part) => partDecal(part.object, part.materials)) ? new Float32Array(totalVertices * 2) : null;
     const uvs1 = parts.some(part => part.uv1) ? new Float32Array(totalVertices * 2) : null;
     const tangents = parts.some(part => part.tangent) ? new Float32Array(totalVertices * 3) : null;
     const welds = new Uint32Array(totalVertices);
@@ -9412,18 +9518,18 @@
     // and its fragment shades in that cone space. A model of nothing but
     // beams keeps cone space as its model space; a beam inside a larger
     // prefab is placed, then moved by its node like any other part.
-    const partVlb = (materials) => {
+    const partVlb = (object, materials) => {
       if (!vlbFor || !materials.length) return null;
-      const vlbs = materials.map(vlbFor);
+      const vlbs = materials.map((name) => vlbFor(name, slotId(object, name)));
       return vlbs.every(Boolean) ? vlbs[0] : null;
     };
-    const beamsOnly = parts.every((part) => partVlb(part.materials));
+    const beamsOnly = parts.every((part) => partVlb(part.object, part.materials));
     const coneVertex = [0, 0, 0];
     for (const { object, vertices, polygonIndex, controlPoint, uv, uv1, triangles, triangleSlots, transform: partMatrix, materials, mirrored } of parts) {
-      const vlb = partVlb(materials);
-      const decal = !vlb && partDecal(materials);
+      const vlb = partVlb(object, materials);
+      const decal = !vlb && partDecal(object, materials);
       const m = vlb && beamsOnly ? null : partMatrix;
-      if (fogFor && materials.length && materials.every(fogFor)) {
+      if (fogFor && materials.length && materials.every((name) => fogFor(name, slotId(object, name)))) {
         meshObjects[objectIndex.get(object)].fogBox = fbxFogBox(vertices, m);
       }
       const flip = mirrored && Boolean(m);

@@ -418,7 +418,7 @@ webui/data/map_recovery/encounters/{index,<levelId>,unplaced}.json
 webui/data/map_recovery/render/*.{json,png}
 webui/data/map_recovery/scene3d/{index.json,<levelId>/index.json,<levelId>/chunks/<x_z|global>.json,<levelId>/terrain/<tier>_<x>_<z>{.json,.png,_n.png}}
 webui/data/map_recovery/npc3d/{index.json,<levelId>.json}
-webui/data/assets/{index,relations,gameplay_refs,story_media,table_owners,activity_media,videos}.json
+webui/data/assets/{index,relations,gameplay_refs,story_media,table_owners,prefab_owners,activity_media,videos}.json
 webui/data/data_inspector/index.json
 webui/data/data_inspector/datasets/<datasetId>/{index,records.*}.json
 webui/data/updates/latest.json
@@ -483,7 +483,8 @@ configuration, not current availability or player progress.
   builder never writes this consumer-specific sidecar.
 - `data/lang/<LANG>/audio/conv/<key>.json` is Audio-owned and merged by Story
   at load; Story's own `conv/*.json` never carries voice.
-- `data/assets/videos.json` and `data/assets/table_owners.json` are optional;
+- `data/assets/videos.json`, `table_owners.json` and `prefab_owners.json`
+  (exact image PathID -> referencing bundle assets) are optional;
   the Assets page works without them.
 - `data/assets/relations.json` holds the material/texture/model relations that
   only the detail panel and model viewer read; the page fetches it on first
