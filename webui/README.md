@@ -504,7 +504,7 @@ configuration, not current availability or player progress.
 `webui/overrides/` is hand-maintained input, and the only tracked JSON in the
 tree. Four files are writable from the running app through `serve.py` (`PUT` or
 `POST` to the same path under `/overrides/`, validated per file and written
-atomically); the other two are edited offline. `serve.py` refuses any write
+atomically); the others are edited offline. `serve.py` refuses any write
 outside `webui/overrides/`, and export tools never replace these files.
 
 | File | Owner page | Writable from the app |
@@ -515,6 +515,7 @@ outside `webui/overrides/`, and export tools never replace these files.
 | `overrides/audio_notes.json` | Audio | yes |
 | `overrides/options.json` | Story options | no |
 | `overrides/narrative_videos.json` | Story media | no |
+| `overrides/effect_puppets.json` | Assets effect puppets | no |
 
 ## Shared behavior
 

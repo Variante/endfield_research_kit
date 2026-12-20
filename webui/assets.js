@@ -176,11 +176,17 @@
       animationNone: "静止姿势",
       animationPlay: "播放",
       animationPause: "暂停",
+      animationCenter: "居中",
+      animationCenterTitle: "把视角中心移到当前姿势的模型上",
       animationLoading: "正在解码动画…",
       animationCoverage: "{name}：{matched}/{tracks} 个轨道绑定到模型，{frames} 帧，{rate} fps",
       animationNoMatch: "{name}：没有轨道绑定到此模型的节点。",
       animationUnavailable: "动画需要通过 serve.py 访问本地游戏数据：{reason}",
       animationResults: "{count} 个片段",
+      animationController: "控制器 {name}：{states} 个状态",
+      animationControllerResults: "控制器 {name}：{states} 个状态；搜索 {count} 个片段",
+      animationSearchGroup: "名称搜索",
+      animationDefaultState: "默认",
       modelLod: "LOD {lod}",
       modelLodShared: "\u6240\u6709 LOD",
       modelObjectVfx: "\u7279\u6548",
@@ -417,11 +423,17 @@
       animationNone: "Rest pose",
       animationPlay: "Play",
       animationPause: "Pause",
+      animationCenter: "Center",
+      animationCenterTitle: "Move the view centre onto the model in its current pose",
       animationLoading: "Decoding clip…",
       animationCoverage: "{name}: {matched}/{tracks} tracks bound to this model, {frames} frames at {rate} fps",
       animationNoMatch: "{name}: no track binds to a node of this model.",
       animationUnavailable: "Animation needs serve.py and the local game install: {reason}",
       animationResults: "{count} clips",
+      animationController: "Controller {name}: {states} states",
+      animationControllerResults: "Controller {name}: {states} states; search {count} clips",
+      animationSearchGroup: "Name search",
+      animationDefaultState: "default",
       modelLod: "LOD {lod}",
       modelLodShared: "All LODs",
       modelObjectVfx: "VFX",
@@ -2615,6 +2627,16 @@
     window.WebUI.updateBadges.decorateFiles(detail, { exclude: activeVariant || entry });
     syncPreviewBackgroundControls(entry);
 
+    // Flipbook effects whose frame switching is not exported get a recipe-driven
+    // puppet below the preview (overrides/effect_puppets.json).
+    window.WebUI.effectPuppet?.mount({
+      entry: activeVariant || entry,
+      entries: ASSET_STATE.entries,
+      host: $("#asset-effect-puppet"),
+      href: assetHref,
+      locale: ASSET_STATE.uiLocale === "zh" ? "zh" : "en",
+    });
+
     if (entry.kind === "image") {
       renderImagePreview(activeVariant || entry);
     } else if (entry.kind === "model") {
@@ -3666,13 +3688,28 @@
     slider.value = "0";
     slider.disabled = true;
     slider.style.flex = "1";
-    controls.append(play, slider);
+    const center = document.createElement("button");
+    center.type = "button";
+    center.className = "asset-variant-chip";
+    center.textContent = assetUiText("animationCenter");
+    center.title = assetUiText("animationCenterTitle");
+    controls.append(play, slider, center);
     const status = document.createElement("div");
     status.className = "asset-note";
     status.style.cssText = "font-size:12px;opacity:.8;margin-top:4px";
     wrap.append(label, search, select, controls, status);
 
     let animation = null;
+    // The orbit stays where it is during playback; clips (cutscene ones in
+    // particular) can carry the body away from the bind pose's frame, and
+    // the Center button moves the orbit onto the current posed bounds.
+    model.restCenter ||= model.center.slice();
+    const recenter = () => {
+      const target = animation ? model.posedCenter : null;
+      model.center = (target || model.restCenter).slice();
+      queueModelRender();
+    };
+    center.addEventListener("click", recenter);
     const apply = (time) => {
       if (!animation) return;
       model.rig.pose(animationLocals(animation, time));
@@ -3706,17 +3743,51 @@
       apply(animation.time);
     });
 
+    // The Animator's serialized controller lists the clips its states play;
+    // they lead the list, above the free name search. Timeline-driven models
+    // serialize no controller and show only the search.
+    const controllerRequest = animatorId
+      ? fetch(`/api/animation/controller?model=${animatorId}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null)
+      : Promise.resolve(null);
+    const controllerGroup = (controller) => {
+      if (!controller?.controller || !controller.states?.length) return null;
+      const group = document.createElement("optgroup");
+      group.label = controller.override ? `${controller.override} → ${controller.controller}` : controller.controller;
+      for (const state of controller.states) {
+        const stateName = state.state.startsWith(`${state.layer}.`) ? state.state.slice(state.layer.length + 1) : state.state;
+        const prefix = state.layerIndex ? `${state.layer} / ${stateName}` : stateName;
+        const mark = state.default ? ` (${assetUiText("animationDefaultState")})` : "";
+        for (const pathId of state.clips) {
+          group.append(new Option(`${prefix}${mark} ▸ ${controller.clips[pathId] || pathId}`, pathId));
+        }
+      }
+      return group.children.length ? group : null;
+    };
     let searchToken = 0;
     const runSearch = async () => {
       const token = ++searchToken;
       try {
-        const response = await fetch(`/api/animation/search?q=${encodeURIComponent(search.value)}&limit=500`);
+        const [response, controller] = await Promise.all([
+          fetch(`/api/animation/search?q=${encodeURIComponent(search.value)}&limit=500`), controllerRequest,
+        ]);
         const payload = await response.json();
         if (token !== searchToken) return;
         if (!response.ok) throw new Error(payload.error || response.statusText);
+        const previous = select.value;
         select.replaceChildren(new Option(assetUiText("animationNone"), ""));
-        for (const clip of payload.clips || []) select.add(new Option(clip.name, clip.pathId));
-        status.textContent = assetUiText("animationResults", { count: (payload.clips || []).length });
+        const states = controllerGroup(controller);
+        if (states) select.append(states);
+        const found = document.createElement("optgroup");
+        found.label = assetUiText("animationSearchGroup");
+        for (const clip of payload.clips || []) found.append(new Option(clip.name, clip.pathId));
+        if (found.children.length) select.append(found);
+        if (previous && [...select.options].some((option) => option.value === previous)) select.value = previous;
+        const count = (payload.clips || []).length;
+        status.textContent = states
+          ? assetUiText("animationControllerResults", { name: states.label, states: controller.states.length, count })
+          : assetUiText("animationResults", { count });
       } catch (error) {
         if (token === searchToken) status.textContent = assetUiText("animationUnavailable", { reason: error.message });
       }
@@ -3734,6 +3805,7 @@
       ASSET_STATE.viewer.animation = null;
       play.disabled = slider.disabled = true;
       model.rig.pose(new Map());
+      model.center = model.restCenter.slice();
       queueModelRender();
       if (!select.value) return;
       const name = select.selectedOptions[0]?.textContent || select.value;
@@ -9515,6 +9587,17 @@
           }
           base += count;
         }
+        // Posed bounds of the framed (default-visible LOD) vertices, so
+        // the animation panel's Center button can find a model the clip moves.
+        const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+        for (const [start, end] of frameRanges.length ? frameRanges : [[0, out.length]]) {
+          for (let i = start; i < end; i += 3) for (let k = 0; k < 3; k++) {
+            const v = out[i + k];
+            if (v < min[k]) min[k] = v;
+            if (v > max[k]) max[k] = v;
+          }
+        }
+        mesh.posedCenter = min[0] <= max[0] ? min.map((value, k) => (value + max[k]) / 2) : null;
         mesh.poseVersion = (mesh.poseVersion || 0) + 1;
       },
     } : null;

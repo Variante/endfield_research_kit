@@ -512,7 +512,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self._send_json(200, payload)
 
     def _handle_animation_api(self) -> None:
-        """Answer ``/api/animation/search?q=`` and ``/api/animation/clip?id=``.
+        """Answer ``/api/animation/search?q=``, ``/controller?model=`` and ``/clip?id=``.
 
         Clips are decoded on demand by scripts.webui.assets.animation_clips;
         ``clip`` returns its packed binary (header JSON + float32 frames).
@@ -531,6 +531,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if endpoint == "search":
                 limit = max(1, min(int(params.get("limit", "200") or 200), 2000))
                 self._send_json(200, {"clips": animation_clips.ClipIndex().search(params.get("q", ""), limit)})
+                return
+            if endpoint == "controller":
+                self._send_json(200, animation_clips.load_controller(animation_clips.parse_path_id(params.get("model", ""))))
                 return
             if endpoint == "clip":
                 model = params.get("model", "").strip()

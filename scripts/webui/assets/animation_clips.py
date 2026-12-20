@@ -1,8 +1,10 @@
 """On-demand AnimationClip decoding for the Assets model viewer.
 
-Endfield clips keep their transform keys only in the ACL buffer
-(``m_AclCompressedBuffer.TransformBufferData``); the store's ``.anim`` YAML
-rows carry bindings and settings with empty curve lists. Decoding every clip
+Most Endfield clips keep their transform keys in the ACL buffer
+(``m_AclCompressedBuffer.TransformBufferData``); the rest (e.g. some cutscene
+loops) keep classic streamed/dense/constant curves in ``m_MuscleClip``, read
+by ``scripts.game_data.unity_muscle_clip``. The store's ``.anim`` YAML rows
+carry bindings and settings with empty curve lists. Decoding every clip
 ahead of time would publish hundreds of megabytes, so ``serve.py`` decodes
 one clip when the viewer asks for it:
 
@@ -21,8 +23,11 @@ left-handed space; the viewer applies the same reflection the FBX export
 uses. Channels whose value never changes are sent once as constants.
 
 What this proves: the clip's decoded transform samples, bound to path CRCs.
-It does not prove which controller state plays the clip on which model, and
-humanoid (muscle) or float curves are not applied. Decoding needs the
+``load_controller`` lists the clips of the controller the Animator
+serializes (state names by CRC32 against ``m_TOSData``); it does not
+evaluate parameters or transitions, so it does not prove which state plays
+at runtime, and models whose controller is assigned at runtime (Timeline,
+script) list none. Float curves are not applied. Decoding needs the
 installed game, the AnimeStudio CLI and the ACL sampler; without them the
 endpoint reports why and the viewer shows the static pose.
 """
@@ -31,24 +36,31 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import mmap
 import sqlite3
 import struct
 import subprocess
 import tempfile
 import threading
+import zlib
 from pathlib import Path
 from typing import Any
 
+from scripts.game_data import hg_corrective_bone
 from scripts.game_data.cabmap import ROOT_MAPS, parse_cabmap, resolve_external_cab
+from scripts.game_data.unity_muscle_clip import MuscleClipError, curve_bindings, sample_curves
 from scripts.game_data.unity_prefab_acl import _acl_source_track_order, _find_acl_sampler
 from scripts.repo_paths import REPO_ROOT
 from scripts.source_paths import ExportLayout, configured_animestudio_cli
+from scripts.webui.assets import corrective_bones
 from scripts.webui.assets.humanoid_retarget import HUMANOID_FLOAT_COUNT, HumanRig, humanoid_float_frames
 
 INDEX_SCHEMA = "endfield.assets-animation-clip-index.v2"
-CACHE_SCHEMA = "endfield.assets-animation-clip.v3"
+CACHE_SCHEMA = "endfield.assets-animation-clip.v7"
+CORRECTIVE_SCHEMA = "endfield.assets-animation-corrective.v1"
 AVATAR_SCHEMA = "endfield.assets-animation-avatar.v1"
+CONTROLLER_SCHEMA = "endfield.assets-animation-controller.v1"
 BUILD_DIR = REPO_ROOT / "webui/data/_build/assets"
 _MAPS = (
     ("StreamingAssets", "endfield_streamingassets_assets.json"),
@@ -234,7 +246,7 @@ def encode_clip(
         "sampleRate": decoded.get("sample_rate"),
         "duration": decoded.get("duration"),
         "frames": len(frames),
-        "hashOk": bool(decoded.get("hash_ok")),
+        "hashOk": decoded.get("hash_ok"),
         "stride": stride,
         "tracks": tracks,
     }
@@ -298,43 +310,284 @@ def _cab_entry(layout: ExportLayout, root: str, cab: str):
     return None
 
 
-def load_avatar(model_path_id: int, *, index: ClipIndex | None = None, cache_dir: Path | None = None) -> dict[str, Any] | None:
-    """The Avatar JSON bound by an Animator's ``m_Avatar``, or ``None`` when it has none.
+def _follow_pptr(layout: ExportLayout, layer: str, doc: dict[str, Any], ref: dict[str, Any]):
+    """``(installed path, offset, cab)`` of the CAB a PPtr in ``doc`` points into.
 
-    The Avatar normally sits in another CAB; the Animator's ``m_FileID`` indexes
-    its CAB's ordered dependency list (`scripts.game_data.cabmap`).
+    ``m_FileID`` 0 is the referrer's own CAB; otherwise it indexes that CAB's
+    ordered dependency list (`scripts.game_data.cabmap`).
     """
+    source_cab = str((doc.get("$animestudio") or {}).get("sourceFile") or "")
+    own = _cab_entry(layout, layer, source_cab)
+    if own is None:
+        raise AnimationClipError(f"CAB {source_cab} is not in the CABMaps")
+    file_id = int(ref.get("m_FileID") or 0)
+    target_cab = source_cab if file_id == 0 else resolve_external_cab(own[2], file_id)
+    target = _cab_entry(layout, layer, target_cab or "") if target_cab else None
+    if target is None:
+        raise AnimationClipError(f"CAB for m_FileID {file_id} of {source_cab} is not resolved")
+    return target[0], target[1], target_cab
+
+
+def _export_animator(index: ClipIndex, model_path_id: int, work: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    row = index.lookup(model_path_id, table="animators")
+    if row is None:
+        raise AnimationClipError(f"Animator {_path_id_hex(model_path_id)} is not in the AssetMaps")
+    return row, _export_object(Path(row["source"]), row["offset"], "Animator", model_path_id, work)
+
+
+def _cached(cache: Path, schema: str, offset: int):
+    if cache.is_file():
+        cached = json.loads(cache.read_bytes())
+        if cached.get("schema") == schema and cached.get("offset") == offset:
+            return cached
+    return None
+
+
+def _write_cache(cache: Path, payload: dict[str, Any]) -> None:
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(payload), encoding="utf-8")
+
+
+def load_avatar(model_path_id: int, *, index: ClipIndex | None = None, cache_dir: Path | None = None) -> dict[str, Any] | None:
+    """The Avatar JSON bound by an Animator's ``m_Avatar``, or ``None`` when it has none."""
     index = index or ClipIndex()
     cache_dir = cache_dir or BUILD_DIR / "animation_avatars"
     row = index.lookup(model_path_id, table="animators")
     if row is None:
         raise AnimationClipError(f"Animator {_path_id_hex(model_path_id)} is not in the AssetMaps")
     cache = cache_dir / f"{_path_id_hex(model_path_id)}.json"
-    if cache.is_file():
-        cached = json.loads(cache.read_bytes())
-        if cached.get("schema") == AVATAR_SCHEMA and cached.get("offset") == row["offset"]:
-            return cached.get("avatar")
+    cached = _cached(cache, AVATAR_SCHEMA, row["offset"])
+    if cached is not None:
+        return cached.get("avatar")
     with tempfile.TemporaryDirectory(prefix="assets_avatar_") as tmp:
         work = Path(tmp)
-        animator = _export_object(Path(row["source"]), row["offset"], "Animator", model_path_id, work)
+        row, animator = _export_animator(index, model_path_id, work)
         ref = animator.get("m_Avatar") or {}
         avatar_id = int(ref.get("m_PathID") or 0)
         avatar = None
         if avatar_id:
-            layout = index.layout
-            source_cab = str((animator.get("$animestudio") or {}).get("sourceFile") or "")
-            own = _cab_entry(layout, row["layer"], source_cab)
-            if own is None:
-                raise AnimationClipError(f"CAB {source_cab} is not in the CABMaps")
-            file_id = int(ref.get("m_FileID") or 0)
-            target_cab = source_cab if file_id == 0 else resolve_external_cab(own[2], file_id)
-            target = _cab_entry(layout, row["layer"], target_cab or "") if target_cab else None
-            if target is None:
-                raise AnimationClipError(f"Avatar CAB for m_FileID {file_id} of {source_cab} is not resolved")
-            avatar = _export_object(target[0], target[1], "Avatar", avatar_id, work)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps({"schema": AVATAR_SCHEMA, "offset": row["offset"], "avatar": avatar}), encoding="utf-8")
+            path, offset, _ = _follow_pptr(index.layout, row["layer"], animator, ref)
+            avatar = _export_object(path, offset, "Avatar", avatar_id, work)
+    _write_cache(cache, {"schema": AVATAR_SCHEMA, "offset": row["offset"], "avatar": avatar})
     return avatar
+
+
+def _export_type_from_cabs(cabs: list[tuple[Path, int]], type_name: str, work: Path) -> list[dict[str, Any]]:
+    """Every ``type_name`` object AnimeStudio decodes from the given CAB blocks."""
+    cli = configured_animestudio_cli()
+    if not Path(cli).is_file():
+        raise AnimationClipError(f"AnimeStudio CLI not built: {cli}")
+    filt = work / f"{type_name}.filter.json"
+    filt.write_text(json.dumps([{"Source": str(path), "Offset": offset} for path, offset in cabs]), encoding="utf-8")
+    out = work / f"{type_name}_deps"
+    for source in sorted({path for path, _ in cabs}):
+        subprocess.run(
+            [str(cli), str(source), str(out), "--game", "ArknightsEndfield", "--silent",
+             "--types", type_name, "--filter_data", str(filt),
+             "--group_assets", "ByType", "--export_type", "JSON"],
+            capture_output=True, text=True, timeout=600,
+        )
+    docs = []
+    for path in sorted((out / type_name).glob("*.json")) if (out / type_name).is_dir() else []:
+        try:
+            docs.append(json.loads(path.read_bytes()))
+        except ValueError:
+            continue
+    return docs
+
+
+def load_corrective(model_path_id: int, avatar: dict[str, Any] | None, *, index: ClipIndex | None = None,
+                    cache_dir: Path | None = None) -> dict[str, Any] | None:
+    """The ``HGCorrectiveBoneData`` the model's prefab bundle loads with it, or ``None``.
+
+    The serialized Animator has no field for it (the runtime attaches it), so
+    the candidates are the corrective assets in the Animator's own CAB and its
+    dependency CABs, i.e. what the prefab bundle preloads. One candidate whose
+    every bone resolves uniquely in the Avatar's ``m_TOS`` is kept; zero or
+    several leave the model without the corrective pass.
+    """
+    if not avatar or not isinstance(avatar.get("m_TOS"), dict):
+        return None
+    index = index or ClipIndex()
+    cache_dir = cache_dir or BUILD_DIR / "animation_corrective"
+    row = index.lookup(model_path_id, table="animators")
+    if row is None:
+        raise AnimationClipError(f"Animator {_path_id_hex(model_path_id)} is not in the AssetMaps")
+    cache = cache_dir / f"{_path_id_hex(model_path_id)}.json"
+    cached = _cached(cache, CORRECTIVE_SCHEMA, row["offset"])
+    if cached is not None:
+        return cached.get("corrective")
+    with tempfile.TemporaryDirectory(prefix="assets_corrective_") as tmp:
+        work = Path(tmp)
+        row, animator = _export_animator(index, model_path_id, work)
+        cab = str((animator.get("$animestudio") or {}).get("sourceFile") or "")
+        own = _cab_entry(index.layout, row["layer"], cab)
+        cabs = []
+        if own is not None:
+            cabs.append((own[0], own[1]))
+            for file_id in range(1, len(own[2]) + 1):
+                target = resolve_external_cab(own[2], file_id)
+                entry = _cab_entry(index.layout, row["layer"], target) if target else None
+                if entry is not None:
+                    cabs.append((entry[0], entry[1]))
+        docs = _export_type_from_cabs(cabs, hg_corrective_bone.TYPE_NAME, work) if cabs else []
+    paths = list(avatar["m_TOS"].values())
+    matches = []
+    for doc in docs:
+        try:
+            data = hg_corrective_bone.parse(doc)
+        except hg_corrective_bone.CorrectiveBoneDataError:
+            continue
+        if corrective_bones.resolve_paths(data, paths) is not None:
+            matches.append(doc)
+    corrective = matches[0] if len(matches) == 1 else None
+    _write_cache(cache, {"schema": CORRECTIVE_SCHEMA, "offset": row["offset"], "corrective": corrective,
+                         "candidates": len(docs), "matches": len(matches)})
+    return corrective
+
+
+def _corrective_tracks(doc: dict[str, Any], avatar: dict[str, Any], order: list[int], frames: list[dict[str, Any]],
+                       rest: dict[int, list[float]]):
+    """Driven bone tracks ``(path crc, mask, per-frame (t, q))`` from the posed drivers."""
+    data = hg_corrective_bone.parse(doc)
+    paths = corrective_bones.resolve_paths(data, avatar["m_TOS"].values())
+    if not paths:
+        return []
+    crc = {name: zlib.crc32(path.encode("utf-8")) & 0xFFFFFFFF for name, path in paths.items()}
+    slot = {path: k for k, path in enumerate(order)}
+    per_frame = []
+    for frame in frames:
+        def local_rotation(name: str, frame=frame):
+            k = slot.get(crc[name])
+            if k is None:
+                return rest.get(crc[name])
+            return frame["tracks"][k].get("rotation") or rest.get(crc[name])
+        per_frame.append(corrective_bones.solve(data, local_rotation))
+    names = sorted(per_frame[0]) if per_frame else []
+    tracks = []
+    for name in names:
+        poses = [pose[name] for pose in per_frame]
+        tracks.append((crc[name], 3, poses))
+    return tracks
+
+
+def _avatar_rest_rotations(avatar: dict[str, Any]) -> dict[int, list[float]]:
+    """Path crc -> the Avatar's default local rotation (``m_DefaultPose``)."""
+    body = avatar.get("m_Avatar") or {}
+    ids = (body.get("m_AvatarSkeleton") or {}).get("m_ID") or []
+    pose = ((body.get("m_DefaultPose") or {}).get("m_X")) or []
+    out = {}
+    for crc, x in zip(ids, pose):
+        q = x.get("q") or {}
+        out[int(crc) & 0xFFFFFFFF] = [float(q.get(k) or 0.0) for k in ("X", "Y", "Z", "W")]
+    return out
+
+
+_NO_CLIP = 0xFFFFFFFF
+
+
+def controller_states(controller: dict[str, Any], clip_ids: list[int]) -> list[dict[str, Any]]:
+    """Every state of an AnimatorController with the clip PathIDs its motion plays.
+
+    State and layer names are the ``m_TOSData`` strings whose CRC32 (Unity's
+    ``Animator.StringToHash``) equals the stored hash; a hash without a match
+    stays as hex. ``clip_ids[i]`` is the PathID of ``m_AnimationClips[i]``,
+    already substituted for an override controller. A blend tree lists every
+    leaf clip in node order.
+    """
+    names = {zlib.crc32(text.encode("utf-8")): text for text in controller.get("m_TOSData") or [] if isinstance(text, str)}
+
+    def name(value: int) -> str:
+        return names.get(int(value) & 0xFFFFFFFF) or f"0x{int(value) & 0xFFFFFFFF:08X}"
+
+    constant = controller.get("m_Controller") or {}
+    machines = [item.get("data") or item for item in constant.get("m_StateMachineArray") or []]
+    states = []
+    for layer_index, item in enumerate(constant.get("m_LayerArray") or []):
+        layer = item.get("data") or item
+        machine_index = int(layer.get("m_StateMachineIndex") or 0)
+        if machine_index >= len(machines):
+            continue
+        machine = machines[machine_index]
+        default = int(machine.get("m_DefaultState") or 0)
+        for state_index, entry in enumerate(machine.get("m_StateConstantArray") or []):
+            state = entry.get("data") or entry
+            clips: list[int] = []
+            for tree in state.get("m_BlendTreeConstantArray") or []:
+                for node in (tree.get("data") or tree).get("m_NodeArray") or []:
+                    clip = int((node.get("data") or node).get("m_ClipID", _NO_CLIP))
+                    if clip != _NO_CLIP and clip < len(clip_ids) and clip_ids[clip] and clip_ids[clip] not in clips:
+                        clips.append(clip_ids[clip])
+            states.append({
+                "layer": name(layer.get("m_Binding") or 0),
+                "layerIndex": layer_index,
+                "state": name(state.get("m_FullPathID") or 0),
+                "default": state_index == default,
+                "loop": bool(state.get("m_Loop")),
+                "speed": float(state.get("m_Speed") or 0.0),
+                "clips": clips,
+            })
+    return states
+
+
+def load_controller(model_path_id: int, *, index: ClipIndex | None = None, cache_dir: Path | None = None) -> dict[str, Any]:
+    """The controller an Animator's ``m_Controller`` binds and its states' clips.
+
+    Follows an AnimatorOverrideController to its base controller and swaps
+    each ``m_OriginalClip`` for its ``m_OverrideClip``. A null controller
+    (Timeline- or script-driven models) returns ``controller: None``. This is
+    the serialized binding only; parameters, transitions and runtime
+    ``RuntimeAnimatorController`` swaps are not evaluated.
+    """
+    index = index or ClipIndex()
+    cache_dir = cache_dir or BUILD_DIR / "animation_controllers"
+    row = index.lookup(model_path_id, table="animators")
+    if row is None:
+        raise AnimationClipError(f"Animator {_path_id_hex(model_path_id)} is not in the AssetMaps")
+    cache = cache_dir / f"{_path_id_hex(model_path_id)}.json"
+    cached = _cached(cache, CONTROLLER_SCHEMA, row["offset"])
+    if cached is not None:
+        return cached["result"]
+    result: dict[str, Any] = {"controller": None, "override": None, "states": [], "clips": {}}
+    with tempfile.TemporaryDirectory(prefix="assets_controller_") as tmp:
+        work = Path(tmp)
+        row, animator = _export_animator(index, model_path_id, work)
+        ref = animator.get("m_Controller") or {}
+        controller_id = int(ref.get("m_PathID") or 0)
+        if controller_id:
+            path, offset, _ = _follow_pptr(index.layout, row["layer"], animator, ref)
+            overrides: dict[int, int] = {}
+            try:
+                controller = _export_object(path, offset, "AnimatorController", controller_id, work)
+            except AnimationClipError:
+                override = _export_object(path, offset, "AnimatorOverrideController", controller_id, work)
+                result["override"] = override.get("m_Name")
+                for pair in override.get("m_Clips") or []:
+                    original = int((pair.get("m_OriginalClip") or {}).get("m_PathID") or 0)
+                    replaced = int((pair.get("m_OverrideClip") or {}).get("m_PathID") or 0)
+                    if original and replaced:
+                        overrides[original] = replaced
+                base_ref = override.get("m_Controller") or {}
+                if not int(base_ref.get("m_PathID") or 0):
+                    raise AnimationClipError(f"override controller {result['override']} has no base controller")
+                base_path, base_offset, _ = _follow_pptr(index.layout, row["layer"], override, base_ref)
+                controller = _export_object(base_path, base_offset, "AnimatorController", int(base_ref["m_PathID"]), work)
+            result["controller"] = controller.get("m_Name")
+            clip_ids = []
+            for clip in controller.get("m_AnimationClips") or []:
+                clip_id = int(clip.get("m_PathID") or 0)
+                clip_ids.append(overrides.get(clip_id, clip_id))
+            states = controller_states(controller, clip_ids)
+            for state in states:
+                for clip_id in state["clips"]:
+                    key = _path_id_hex(clip_id)
+                    if key not in result["clips"]:
+                        found = index.lookup(clip_id)
+                        result["clips"][key] = found["name"] if found else None
+                state["clips"] = [_path_id_hex(clip_id) for clip_id in state["clips"]]
+            result["states"] = states
+    _write_cache(cache, {"schema": CONTROLLER_SCHEMA, "offset": row["offset"], "result": result})
+    return result
 
 
 def _sample(sampler: Path, data: str, work: Path, name: str) -> dict[str, Any]:
@@ -350,22 +603,27 @@ def _sample(sampler: Path, data: str, work: Path, name: str) -> dict[str, Any]:
     return decoded
 
 
-def _humanoid_tracks(doc: dict[str, Any], avatar: dict[str, Any], sampler: Path, work: Path, times: list[float]):
-    """Human bone tracks ``(path crc, mask, per-frame (t, q))`` sampled at ``times``."""
+def _acl_muscle_values(doc: dict[str, Any], sampler: Path, work: Path, times: list[float]) -> list[list[float]] | None:
+    """The 143 humanoid values per time from the ACL float buffer, or ``None``."""
     acl = doc.get("m_AclCompressedBuffer") or {}
     data = acl.get("FloatBufferData")
     bindings = (doc.get("m_ClipBindingConstant") or {}).get("genericBindings") or []
     if not data or not humanoid_float_frames(bindings, int(acl.get("FloatCurveCount") or 0)):
-        return []
-    rig = HumanRig(avatar)
+        return None
     floats = _sample(sampler, data, work, "humanoid")
     frames = floats["frames"]
     rate = float(floats.get("sample_rate") or 0) or 30.0
-    posed = []
+    values = []
     for time in times:
         frame = frames[min(len(frames) - 1, max(0, round(time * rate)))]
-        values = [float(track.get("value") or 0.0) for track in frame["tracks"][:HUMANOID_FLOAT_COUNT]]
-        posed.append(rig.pose_frame(values))
+        values.append([float(track.get("value") or 0.0) for track in frame["tracks"][:HUMANOID_FLOAT_COUNT]])
+    return values
+
+
+def _humanoid_tracks(avatar: dict[str, Any], muscle_values: list[list[float]]):
+    """Human bone tracks ``(path crc, mask, per-frame (t, q))`` posed from muscle values."""
+    rig = HumanRig(avatar)
+    posed = [rig.pose_frame(values) for values in muscle_values]
     tracks = []
     for node, path_crc in enumerate(rig.paths):
         if node == 0:
@@ -373,6 +631,76 @@ def _humanoid_tracks(doc: dict[str, Any], avatar: dict[str, Any], sampler: Path,
         mask = 3 if node == rig.hips else 2
         tracks.append((path_crc, mask, [frame[node] for frame in posed]))
     return tracks
+
+
+def _euler_quaternion(degrees: list[float]) -> list[float]:
+    """Unity ``Quaternion.Euler``: Z, then X, then Y (``qy * qx * qz``)."""
+    hx, hy, hz = (math.radians(v) * 0.5 for v in degrees)
+    cx, sx, cy, sy, cz, sz = math.cos(hx), math.sin(hx), math.cos(hy), math.sin(hy), math.cos(hz), math.sin(hz)
+    return [
+        cy * sx * cz + sy * cx * sz,
+        sy * cx * cz - cy * sx * sz,
+        cy * cx * sz - sy * sx * cz,
+        cy * cx * cz + sy * sx * sz,
+    ]
+
+
+def _curve_clip(doc: dict[str, Any]):
+    """Sample a clip without an ACL buffer from its ``m_MuscleClip`` curve blocks.
+
+    Returns the ACL-shaped ``decoded`` dict, the Transform path order, the
+    channel masks and the humanoid muscle values (``None`` for generic clips).
+    """
+    muscle = doc.get("m_MuscleClip") or {}
+    bindings = (doc.get("m_ClipBindingConstant") or {}).get("genericBindings") or []
+    rate = float(doc.get("m_SampleRate") or 0.0) or 30.0
+    start = float(muscle.get("m_StartTime") or 0.0)
+    stop = max(start, float(muscle.get("m_StopTime") or 0.0))
+    count = max(1, round((stop - start) * rate) + 1)
+    times = [min(start + i / rate, stop) for i in range(count)]
+    curves = curve_bindings(bindings)
+    rows = sample_curves(muscle, times)
+    if rows and len(rows[0]) != len(curves):
+        raise AnimationClipError(f"{len(rows[0])} clip curves do not match {len(curves)} binding curves")
+    order: list[int] = []
+    slots: dict[int, int] = {}
+    masks: dict[int, int] = {}
+    channel = {1: "translation", 2: "rotation", 3: "scale", 4: "euler"}
+    bit = {1: 1, 2: 2, 3: 4, 4: 2}
+    transform: list[tuple[int, int, str]] = []  # (slot, first curve, channel)
+    muscle_curves: dict[int, int] = {}
+    for curve, (binding_index, component) in enumerate(curves):
+        if component:
+            continue
+        binding = bindings[binding_index]
+        attribute = int(binding.get("attribute") or 0)
+        if binding.get("typeID") in ("Transform", 4) and attribute in channel:
+            crc = int(binding["path"]) & 0xFFFFFFFF
+            if crc not in slots:
+                slots[crc] = len(order)
+                order.append(crc)
+            masks[crc] = masks.get(crc, 0) | bit[attribute]
+            transform.append((slots[crc], curve, channel[attribute]))
+        elif binding.get("typeID") in ("Animator", 95) and not int(binding.get("path") or 0) and attribute < HUMANOID_FLOAT_COUNT:
+            muscle_curves[attribute] = curve
+    frames = []
+    for index, row in enumerate(rows):
+        tracks = [{"rotation": [0.0, 0.0, 0.0, 1.0], "translation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0]} for _ in order]
+        for slot, first, name in transform:
+            if name == "rotation":
+                q = row[first:first + 4]
+                norm = math.sqrt(sum(v * v for v in q)) or 1.0
+                tracks[slot]["rotation"] = [v / norm for v in q]
+            elif name == "euler":
+                tracks[slot]["rotation"] = _euler_quaternion(row[first:first + 3])
+            else:
+                tracks[slot][name] = row[first:first + 3]
+        frames.append({"index": index, "time": times[index] - start, "tracks": tracks})
+    decoded = {"num_tracks": len(order), "sample_rate": rate, "duration": stop - start, "frames": frames}
+    muscle_values = None
+    if len(muscle_curves) == HUMANOID_FLOAT_COUNT:
+        muscle_values = [[row[muscle_curves[i]] for i in range(HUMANOID_FLOAT_COUNT)] for row in rows]
+    return decoded, order, masks, muscle_values
 
 
 def decode_clip(
@@ -400,30 +728,35 @@ def decode_clip(
                 head = {}
             if head.get("schema") == CACHE_SCHEMA and head.get("offset") == row["offset"] and head.get("source") == source.name:
                 return data
-    sampler = _find_acl_sampler()
-    if sampler is None:
-        raise AnimationClipError("ACL sampler not built (tools/endfield_acl_sampler/build.bat)")
     with tempfile.TemporaryDirectory(prefix="assets_anim_") as tmp:
         work = Path(tmp)
         doc = _export_object(source, row["offset"], "AnimationClip", path_id, work)
         buffer = str((doc.get("m_AclCompressedBuffer") or {}).get("TransformBufferData") or "")
-        if not buffer:
-            raise AnimationClipError("clip has no ACL transform buffer (curve-only clips are not decoded yet)")
-        decoded = _sample(sampler, buffer, work, "transform")
-        tracks = int(decoded.get("num_tracks") or 0)
-        order = _acl_source_track_order(doc, tracks)
-        if len(order) != tracks:
-            raise AnimationClipError(f"{tracks} ACL tracks do not match the clip's Transform bindings")
-        masks: dict[int, int] = {}
-        bit = {1: 1, 2: 2, 3: 4}
-        for binding in (doc.get("m_ClipBindingConstant") or {}).get("genericBindings") or []:
-            if binding.get("typeID") in ("Transform", 4) and int(binding.get("attribute") or 0) in bit:
-                crc = int(binding["path"]) & 0xFFFFFFFF
-                masks[crc] = masks.get(crc, 0) | bit[int(binding["attribute"])]
-        humanoid = []
-        if avatar:
+        if buffer:
+            sampler = _find_acl_sampler()
+            if sampler is None:
+                raise AnimationClipError("ACL sampler not built (tools/endfield_acl_sampler/build.bat)")
+            decoded = _sample(sampler, buffer, work, "transform")
+            tracks = int(decoded.get("num_tracks") or 0)
+            order = _acl_source_track_order(doc, tracks)
+            if len(order) != tracks:
+                raise AnimationClipError(f"{tracks} ACL tracks do not match the clip's Transform bindings")
+            masks: dict[int, int] = {}
+            bit = {1: 1, 2: 2, 3: 4}
+            for binding in (doc.get("m_ClipBindingConstant") or {}).get("genericBindings") or []:
+                if binding.get("typeID") in ("Transform", 4) and int(binding.get("attribute") or 0) in bit:
+                    crc = int(binding["path"]) & 0xFFFFFFFF
+                    masks[crc] = masks.get(crc, 0) | bit[int(binding["attribute"])]
             times = [float(frame.get("time") or 0.0) for frame in decoded["frames"]]
-            humanoid = _humanoid_tracks(doc, avatar, sampler, work, times)
+            muscle_values = _acl_muscle_values(doc, sampler, work, times) if avatar else None
+        else:
+            try:
+                decoded, order, masks, muscle_values = _curve_clip(doc)
+            except MuscleClipError as exc:
+                raise AnimationClipError(f"clip curves: {exc}") from exc
+            if not order and not muscle_values:
+                raise AnimationClipError("clip has neither an ACL buffer nor Transform/humanoid curves")
+        humanoid = _humanoid_tracks(avatar, muscle_values) if avatar and muscle_values else []
         if humanoid:
             owned = {path for path, _, _ in humanoid}
             keep = [i for i, path in enumerate(order) if path not in owned]
@@ -437,6 +770,20 @@ def decode_clip(
             order = [order[k] for k in keep] + [path for path, _, _ in humanoid]
             for path, mask, _ in humanoid:
                 masks[path] = mask
+        corrective = load_corrective(model, avatar, index=index) if avatar and model is not None else None
+        driven = _corrective_tracks(corrective, avatar, order, decoded["frames"], _avatar_rest_rotations(avatar)) if corrective else []
+        if driven:
+            owned = {path for path, _, _ in driven}
+            keep = [i for i, path in enumerate(order) if path not in owned]
+            for i, frame in enumerate(decoded["frames"]):
+                kept = [frame["tracks"][k] for k in keep]
+                for _, _, poses in driven:
+                    t, q = poses[i]
+                    kept.append({"rotation": q, "translation": t, "scale": [1.0, 1.0, 1.0]})
+                frame["tracks"] = kept
+            order = [order[k] for k in keep] + [path for path, _, _ in driven]
+            for path, mask, _ in driven:
+                masks[path] = mask
         settings = (doc.get("m_MuscleClip") or {})
         meta = {
             "name": row["name"],
@@ -446,6 +793,7 @@ def decode_clip(
             "loop": bool(settings.get("m_LoopTime")),
             "avatar": avatar_name or None,
             "humanoidTracks": len(humanoid),
+            "correctiveTracks": len(driven),
         }
         data = encode_clip(meta, order, decoded, masks)
     cache_dir.mkdir(parents=True, exist_ok=True)

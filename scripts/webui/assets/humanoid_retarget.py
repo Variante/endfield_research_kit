@@ -2,8 +2,8 @@
 
 Endfield's humanoid clips drive the body (hips, spine, neck, head, limbs)
 through Unity's muscle space, stored in the clip's ACL float stream
-(``Motion`` 7 + ``Root`` 7 + four IK goals 28 + 55 muscles + 40 finger DoF +
-TDoF), and keep Transform curves only for the bones Mecanim does not own
+(``Motion`` 7 + ``Root`` 7 + four IK goals 28 + 61 muscles + 40 finger
+DoF), and keep Transform curves only for the bones Mecanim does not own
 (twist helpers, fingers of an avatar without hands, weapons, cloth). This
 module turns one frame of muscles into local Transform rotations for the
 Avatar's human bones, in Unity's left-handed space like any Transform curve.
@@ -28,9 +28,15 @@ recorded avatar fragment; the hips/shoulders frame reproduces
 ``m_Human.m_RootX`` rotation exactly and its position within a few
 millimetres.
 
+The clip's IK goals are the check: Unity bakes each hand/foot goal (body
+space, divided by ``m_Scale``) from the import-time pose, so the posed hands
+land on them and the feet on them less a fixed sole offset along the goal's
+x axis, within ACL quantisation (``test_humanoid_retarget.py``). Applying the
+goals would therefore not move an in-place clip, and Endfield's controllers
+enable no Mecanim IK pass.
+
 Not reproduced: Mecanim's twist redistribution (``m_ArmTwist`` and friends),
-the foot/hand IK goals, finger muscles (only used when the Avatar maps hands)
-and translation DoF. Root motion is removed (the body is expressed relative
+finger muscles (only used when the Avatar maps hands) and translation DoF. Root motion is removed (the body is expressed relative
 to the clip's ``Motion`` transform), so a clip plays in place.
 """
 
@@ -42,17 +48,28 @@ from typing import Any, Iterable, Sequence
 Quat = list[float]
 Vec = list[float]
 
-#: Mecanim human bone index -> muscle index per (twist, Y, Z) DoF.
+#: Mecanim human bone index -> muscle index per (twist, Y, Z) DoF. Endfield's
+#: UnityPlayer (2021.3.34f5, custom) has 61 muscles, not stock Unity's 55: each
+#: leg adds Foot Twist Roll, Toes Left-Right and Toes Twist Roll (11 DoF), which
+#: shifts every later muscle. The order is UnityPlayer's muscle-name pointer
+#: table (``Spine Front-Back`` ... ``Right Hand In-Out``, 61 entries), and the
+#: Avatars give the foot and toes limits on all three axes.
 BONE_DOF: dict[int, tuple[int, int, int]] = {
     7: (2, 1, 0), 8: (5, 4, 3), 9: (8, 7, 6), 10: (11, 10, 9), 11: (14, 13, 12),
-    1: (23, 22, 21), 2: (31, 30, 29), 3: (25, -1, 24), 4: (33, -1, 32),
-    5: (-1, 27, 26), 6: (-1, 35, 34), 20: (-1, -1, 28), 21: (-1, -1, 36),
-    12: (-1, 38, 37), 13: (-1, 47, 46), 14: (41, 40, 39), 15: (50, 49, 48),
-    16: (43, -1, 42), 17: (52, -1, 51), 18: (-1, 45, 44), 19: (-1, 54, 53),
+    1: (23, 22, 21), 3: (25, -1, 24), 5: (28, 27, 26), 20: (31, 30, 29),
+    2: (34, 33, 32), 4: (36, -1, 35), 6: (39, 38, 37), 21: (42, 41, 40),
+    12: (-1, 44, 43), 14: (47, 46, 45), 16: (49, -1, 48), 18: (-1, 51, 50),
+    13: (-1, 53, 52), 15: (56, 55, 54), 17: (58, -1, 57), 19: (-1, 60, 59),
+}
+#: Avatar twist-split field -> (human bone, the human bone that takes the rest)
+#: per side; upper first so a forearm split sees the upper arm's.
+TWIST_PAIRS: dict[str, tuple[tuple[int, int], ...]] = {
+    "m_ArmTwist": ((14, 16), (15, 17)), "m_ForeArmTwist": ((16, 18), (17, 19)),
+    "m_UpperLegTwist": ((1, 3), (2, 4)), "m_LegTwist": ((3, 5), (4, 6)),
 }
 HIPS, LEFT_UPPER_LEG, RIGHT_UPPER_LEG, LEFT_UPPER_ARM, RIGHT_UPPER_ARM = 0, 1, 2, 14, 15
 #: Float-stream layout of a humanoid clip (``HumanoidMuscleType``).
-MOTION, ROOT, MUSCLES, MUSCLE_COUNT = 0, 7, 42, 55
+MOTION, ROOT, LIMB_GOALS, MUSCLES, MUSCLE_COUNT = 0, 7, 14, 42, 61
 HUMANOID_FLOAT_COUNT = 143
 #: Human bone -> the human bone whose head ends it (for bone mass centres).
 BONE_CHILD = {0: 7, 1: 3, 2: 4, 3: 5, 4: 6, 5: 20, 6: 21, 7: 8, 8: 9, 9: 10, 10: 11,
@@ -182,6 +199,7 @@ class HumanRig:
         self.bone_index = [int(i) for i in human["m_HumanBoneIndex"]]
         self.mass = [float(m) for m in human["m_HumanBoneMass"]]
         self.scale = float(human["m_Scale"])
+        self.twist = {key: float(human[key]) if human.get(key) is not None else 0.5 for key in TWIST_PAIRS}
         ids = [int(i) & 0xFFFFFFFF for i in body["m_AvatarSkeleton"]["m_ID"]]
         self.paths = [ids[int(i)] for i in body["m_HumanSkeletonIndexArray"]]
         if len(self.paths) != len(self.parents) or len(self.bone_index) < 22:
@@ -213,13 +231,46 @@ class HumanRig:
         arms_l, arms_r = pos(LEFT_UPPER_ARM), pos(RIGHT_UPPER_ARM)
         x = _add(_sub(legs_r, legs_l), _sub(arms_r, arms_l))
         up = _sub(_scale(_add(arms_l, arms_r), 0.5), _scale(_add(legs_l, legs_r), 0.5))
+        # Up stays exact and right is re-orthogonalised against it: keeping
+        # right exact instead rolls the hips by up to ~4 degrees whenever the
+        # spine bends sideways, which the clips' own IK goals rule out.
         z = _cross(x, up)
-        y = _cross(z, x)
-        return centre, _basis_quat(_unit(x), _unit(y), _unit(z))
+        x = _cross(up, z)
+        return centre, _basis_quat(_unit(x), _unit(up), _unit(z))
 
     def muscles_of(self, local_q: list[Quat]) -> dict[int, Vec]:
         return {bone: self.axes[self.bone_index[bone]].to_muscles(local_q[self.bone_index[bone]])
                 for bone in BONE_DOF if self.bone_index[bone] >= 0 and self.axes[self.bone_index[bone]]}
+
+    def _split_twist(self, local: list[Xform], muscles: Sequence[float]) -> None:
+        """Hand each limb bone's twist muscle on to its child by the Avatar's split.
+
+        A bone keeps ``w`` of its twist DoF (``m_ArmTwist`` upper arm,
+        ``m_ForeArmTwist`` forearm, ``m_UpperLegTwist`` thigh, ``m_LegTwist``
+        calf) and the child takes the rest, so the child's world transform is
+        unchanged. Unity's importer folds the hand's and foot's roll, which have
+        no twist muscle, into the forearm and calf twist; the character avatars'
+        ``1, 0, 1, 0`` give it back to the wrist and ankle, leaving elbow and
+        knee as hinges, which is how the source Biped rig and its keyed twist
+        helpers carry the roll.
+        """
+        for key, bone, child in ((k, b, c) for k, pairs in TWIST_PAIRS.items() for b, c in pairs):
+            keep = self.twist[key]
+            node, below = (self.bone_index[b] if b < len(self.bone_index) else -1 for b in (bone, child))
+            if keep == 1.0 or node < 0 or below < 0 or self.axes[node] is None:
+                continue
+            m = [float(muscles[i]) if i >= 0 else 0.0 for i in BONE_DOF[bone]]
+            full = self.axes[node].from_muscles(m)
+            delta = qmul(qconj(full), self.axes[node].from_muscles([m[0] * keep, m[1], m[2]]))
+            local[node] = (local[node][0], qnorm(qmul(local[node][1], delta)))
+            # The child need not be the bone's direct skeleton child.
+            path = [below]
+            while path[-1] >= 0 and self.parents[path[-1]] != node:
+                path.append(self.parents[path[-1]])
+            first = path[-1]
+            if first < 0:
+                continue
+            local[first] = xmul(([0.0, 0.0, 0.0], qconj(delta)), local[first])
 
     def pose_frame(self, values: Sequence[float], *, in_place: bool = True) -> list[Xform]:
         """Local (t, q) of every human skeleton node for one humanoid float frame."""
@@ -231,6 +282,7 @@ class HumanRig:
                 continue
             m = [float(muscles[i]) if i >= 0 else 0.0 for i in dof]
             local[node] = (local[node][0], self.axes[node].from_muscles(m))
+        self._split_twist(local, muscles)
         world = self._globals(local)
         current = self.body_xform(world)
         target: Xform = (_scale([float(v) for v in values[ROOT:ROOT + 3]], self.scale),

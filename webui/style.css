@@ -9590,3 +9590,65 @@ body.hide-update-highlights .reference-text.reference-text-changed {
   font-weight: 600;
 }
 
+
+.effect-puppet {
+  margin-top: 12px;
+  border-top: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  padding-top: 10px;
+}
+
+.effect-puppet-title {
+  font-size: 0.95rem;
+  margin: 0 0 8px;
+}
+
+.effect-puppet-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.effect-puppet-canvas {
+  width: 220px;
+  height: auto;
+  aspect-ratio: 1 / 2;
+  background: repeating-conic-gradient(rgba(127, 127, 127, 0.18) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px;
+  border-radius: 4px;
+}
+
+.effect-puppet-controls {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 200px;
+}
+
+.effect-puppet-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.effect-puppet-mouth {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.effect-puppet-controls input[type="range"] {
+  width: 100%;
+}
+
+.effect-puppet-time,
+.effect-puppet-note,
+.effect-puppet-assumptions {
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+
+.effect-puppet-assumptions ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

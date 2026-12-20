@@ -467,15 +467,40 @@ Clip playback is served, not published. Store `.anim` rows drop Endfield's ACL
 payload (`m_AclCompressedBuffer`), so character clips look curve-less there;
 `scripts/webui/assets/animation_clips.py` exports one clip on request from its
 AssetMap source+offset as AnimeStudio JSON, samples the stock ACL 2.1 streams
-with `tools/endfield_acl_sampler`, and caches the result under
+with `tools/endfield_acl_sampler` (clips without an ACL buffer, such as some
+cutscene loops, are sampled from their streamed/dense/constant `m_MuscleClip`
+curves by `scripts/game_data/unity_muscle_clip.py`), and caches the result under
 `webui/data/_build/assets/animation_cache/`. `serve.py` exposes it as
-`/api/animation/search` and `/api/animation/clip?id=&model=`, so playback needs
-the local server and installed client. Transform tracks bind to FBX nodes by
+`/api/animation/search`, `/api/animation/controller?model=` and
+`/api/animation/clip?id=&model=`, so playback needs the local server and
+installed client. The orbit does not follow playback; the panel's Center
+button moves it onto the current posed bounds. The clip list leads with the states of the controller the
+Animator serializes (`load_controller`: override controllers swap their
+clips, state names are `m_TOSData` strings matched by CRC32), above the free
+name search. This is the serialized binding, not an evaluated state
+machine; UI models carry one, while Timeline-driven postmodel/levelseq
+Animators serialize none and list only search results. Transform tracks bind to FBX nodes by
 CRC32 of the path below the Animator root. Humanoid clips keep only non-human
 bones as Transform tracks; the body is the clip's muscle float stream, which
 `humanoid_retarget.py` maps through the Animator's Avatar (resolved through
-the CAB map), plays in place (root motion removed), and omits twist
-redistribution, IK goals and finger muscles. Ultimate assets
+the CAB map), plays in place (root motion removed), splits each limb's twist
+muscle by the Avatar's `m_ArmTwist`/`m_ForeArmTwist`/`m_UpperLegTwist`/`m_LegTwist`
+(Endfield characters: 1, 0, 1, 0 — forearm and calf roll moves to the wrist and
+ankle, matching the keyed Biped twist helpers' 1/3, 2/3 pattern; the split rule
+is checked empirically, not yet against UnityPlayer code), and omits finger
+muscles. Rigs whose prefab bundle preloads an `HGCorrectiveBoneData` get
+UnityPlayer's CorrectiveBone pass after every clip (`corrective_bones.py`,
+algorithm in its docstring): the Animator serializes no link, so
+`load_corrective` keeps the one asset among the Animator CAB and its
+dependencies whose bones all resolve in the Avatar. The pass overrides keyed
+tracks as the runtime does; on mimino clips that also key those bones the
+solve reproduces every hinge, hand and foot bone within 0.2°. Endfield's UnityPlayer has 61 muscles, not
+stock Unity's 55 (each leg adds foot roll, toe left-right and toe roll; the
+order is UnityPlayer's muscle-name table). The check is the clip's own IK
+goals: Unity bakes each hand/foot goal from the import-time pose, and the
+retargeted limbs reach them within ACL quantisation (feet ~0.16 m above, on
+the sole). The goals therefore add nothing for in-place playback; Mecanim IK
+itself is off in every controller (no `m_IKPass`, no foot IK). Ultimate assets
 often use `ult` or `ultskill` rather than `ultimate`, and appear as separate
 effect, camera or model pieces. AnimationClip `.anim` documents belong to the
 Data store browser, not the Assets media list. Complete FBX indexing therefore
@@ -602,6 +627,19 @@ An empty marker with no declared ordinary Mesh renderer remains an empty export
 record; custom/procedural renderer components are recorded separately and are
 not classified as intrinsically geometry-free game objects.
 
+## Effect puppets
+
+Some dialog VFX switch flipbook frames inside ParticleSystem components the
+exporter does not decode, such as Adaxier's talking ink painting in
+`dlg_e11m1_6` (`Huajuan3`, cam43). A reviewed recipe in
+`webui/overrides/effect_puppets.json` names the frame textures by stem, the
+decoded material and timeline values, the voice line, and every assumption.
+`webui/src/features/effect_puppet/` plays it below the preview of any matching
+texture or FBX; `scripts/webui/assets/blender_puppet.py` (run by Blender from
+the repository root) builds the same recipe as a `.blend`. Mouth frames follow
+voice loudness until a capture or ParticleSystem decode recovers the real
+timing.
+
 ## Evidence boundary
 
 - Source/CAB plus PathID is the stable Unity identity. Normalized names are
@@ -655,9 +693,18 @@ broad investigation; the index then also carries every debug class.
   for this boundary and the bounded scene-object reader.
 
 - Improve object-level dependency and conversion diagnostics.
-- Humanoid playback approximates Mecanim: add twist redistribution
-  (`m_ArmTwist` and friends), foot/hand IK goals and finger muscles, and pick
-  clips by the Animator controller instead of name search.
+- Humanoid playback approximates Mecanim: confirm the twist split against
+  UnityPlayer's evaluation code. `HGCorrectiveBoneData` (native class
+  1186182244) ships only on a few NPC rigs (none on playable characters, whose
+  `_ty_` bones stay at bind); its pass runs. Upper-arm/thigh bones stay 1-4°
+  off keyed DCC tracks at large swing, traced to the keys' roll definition
+  (the native code projects the twist). `HGPoseDriverData` (class
+  1979777000), UnityPlayer's second Animator post-pass, has no instance in
+  the installed VFS, so nothing needs it yet.
+  Finger muscles are moot so far: the character avatars checked map no hand
+  bones (`m_HasLeftHand`/`m_HasRightHand` false), so fingers animate as
+  Transform tracks.
+  Models whose controller is assigned at runtime still pick clips by name.
 - Recover exact renderer/material/texture and animation ownership for
   standalone model previews. Streamed world entities now carry it: Map's
   InitChunkData draw-ref join (`memory/webui/map.md`) binds each draw to one

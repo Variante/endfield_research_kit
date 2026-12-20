@@ -1,0 +1,95 @@
+{
+  "schema": "endfield.effect-puppets.v1",
+  "note": "Manual recovery recipes for flipbook 'puppet' effects whose frame switching lives in ParticleSystem components the exporter does not decode. Textures are named by stem and resolved through the Assets index, so no per-build path id is pinned here. Values marked in 'assumptions' are not recovered from the build.",
+  "puppets": [
+    {
+      "id": "dlgtl_e11m1_6_sub_1/cam43/Huajuan3",
+      "label": {
+        "en": "Adaxier ink painting (dlg_e11m1_6, cam43 Huajuan3)",
+        "zh": "阿达希尔水墨画（dlg_e11m1_6，cam43 Huajuan3）"
+      },
+      "match": {
+        "texturePrefixes": [
+          "T_fx_dlg_e11m1_6_sub_1_007_D",
+          "T_fx_dlg_e11m1_6_sub_1_008_D",
+          "T_fx_dlg_e11m1_6_sub_1_009_D",
+          "T_fx_dlg_e11m1_6_sub_1_010_D",
+          "T_fx_dlg_e11m1_6_sub_1_011_D"
+        ],
+        "models": [
+          { "prefix": "Huajuan3", "sceneRoot": "dlgtl_e11m1_6_sub_1_Effect" }
+        ]
+      },
+      "canvas": { "width": 1024, "height": 2048 },
+      "frames": {
+        "rest": { "texture": "T_fx_dlg_e11m1_6_sub_1_007_D", "materials": ["M_fx_dlg_e11m1_6_sub_1_053", "M_fx_dlg_e11m1_6_sub_1_056"] },
+        "open": { "texture": "T_fx_dlg_e11m1_6_sub_1_008_D", "materials": ["M_fx_dlg_e11m1_6_sub_1_054"] },
+        "round": { "texture": "T_fx_dlg_e11m1_6_sub_1_009_D", "materials": ["M_fx_dlg_e11m1_6_sub_1_055"] },
+        "glance": { "texture": "T_fx_dlg_e11m1_6_sub_1_010_D", "materials": ["M_fx_dlg_e11m1_6_sub_1_081"], "pupilsDrawn": true }
+      },
+      "bodyMaterial": {
+        "source": "M_fx_dlg_e11m1_6_sub_1_053..056/081",
+        "mainTexOffset": [-0.03, 0],
+        "disturbTexture": "T_fx_flow_216_M",
+        "disturbScale": [3, 1],
+        "disturbSpeed": [-0.02, -0.3],
+        "disturbIntensity": [0.03, 0],
+        "blend": "One/OneMinusSrcAlpha"
+      },
+      "pupil": {
+        "texture": "T_fx_dlg_e11m1_6_sub_1_011_D",
+        "material": "M_fx_dlg_e11m1_6_sub_1_057",
+        "sizePx": 40,
+        "eyes": {
+          "yan_L": { "centerPx": [378, 651], "restOffsetPx": [0, 30] },
+          "yan_R": { "centerPx": [560, 645], "restOffsetPx": [0, 30] }
+        }
+      },
+      "nodes": {
+        "Huajuan3": { "position": [622.7314, 238.917, 747.9467], "rotation": [180, 2.163, 180] },
+        "Adaxier01..05": { "position": [0.009, 0, 0.01], "scale": [1.0129, 1.6947, 1.0129] },
+        "yan_L": { "position": [-0.0269, 0.6263, 0.01] },
+        "yan_R": { "position": [0.023, 0.6263, 0.01] }
+      },
+      "timeline": {
+        "clipStart": 190.9,
+        "clipEnd": 194.1667,
+        "eyeClips": [
+          {
+            "name": "Recorded (1)",
+            "start": 191.0333,
+            "curves": {
+              "yan_L": [[0.11666667, 0], [0.16666667, 41.56], [0.25, 41.56], [0.33333334, 0]],
+              "yan_R": [[0.11666667, 0], [0.16666667, 41.56], [0.25, 41.56], [0.33333334, 0]]
+            }
+          },
+          {
+            "name": "Recorded",
+            "start": 192.1333,
+            "curves": {
+              "yan_L": [[1.25, 0], [1.5, 89.07919], [1.9666667, 335.004]],
+              "yan_R": [[1.25, 0], [1.5, 92.14463], [1.9666667, 343.181]]
+            }
+          }
+        ]
+      },
+      "voice": {
+        "conv": "dlg_e11m1_6",
+        "line": "dlg_e11m1_6_019",
+        "language": "CN",
+        "timelineStart": 191.1,
+        "lipSyncDuration": 3.12
+      },
+      "background": {
+        "texture": "T_item_cine_scroll_01_D",
+        "cropPx": [36, 123, 396, 836]
+      },
+      "assumptions": [
+        "Which body frame shows at each moment: ParticleSystem data is not exported, so the mouth follows the voice loudness (quiet = rest, mid = round, loud = open).",
+        "Adaxier01..04 -> materials 053..056 and Adaxier05 -> 081 is a count match, not a decoded renderer binding.",
+        "Pupil size, rest offset and rotation direction: the particle pivot is not exported; eye centres are measured from frame 007.",
+        "Eye curves are interpolated linearly; their tangents were not decoded."
+      ]
+    }
+  ]
+}
